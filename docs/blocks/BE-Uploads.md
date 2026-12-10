@@ -22,6 +22,15 @@ job does, then `accept(only=...)`; the rest returned in `not_imported` with why)
 failed. The Purchases page's "Rows left out" download was looked at for reuse: it lists PO lines in its own columns, so the
 quote file's own layout is written here instead.
 
+Fixes from the cold review (same day): one numbering for a line everywhere, its place in the file (1..N, as the side panel),
+in the pop-up's failed list too; "No row passed the check" / "Nothing new to import" only for a batch Bulk upload's job costed
+(never one logged by calculator_upload); a batch kept at once says its rows not kept as "Not imported: why", and
+calculator_upload's answer says them so; a line costed at the check that Import does not keep (kept already meanwhile, or no
+longer costed) takes its true status and why (never "Costed"), and the failed rows' Excel is made again when one now fails;
+the Excel is let go 30 days after the batch completed (`expire`); `keep_passed` runs under the uploads' lock and lets the book
+go; Import on a ready batch with no costed line is refused (checked). `calculator.accept` takes `reasons` ({row: why}) and
+answers `already_rows`; the Reason column is set aside only when it is the sheet's last column.
+
 Checked: check_server uploads part and its assistant part (`checks/uploads_checks.py`: Summary "2 failed · 118 passed", Import
 118 rows, the line without PPI never kept, "Not imported: why", the failed rows' Excel in the template's columns + Reason read
 back as the template, a file of only not-costed rows refused at Import, calculator_upload keeping 1 of 2); ruff; blocks_check.

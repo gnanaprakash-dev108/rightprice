@@ -68,7 +68,7 @@ TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at
                   ("Freight included", "Yes or No: No adds the lane's freight to the quote; blank: the upload's terms")]
 # a quote's own terms (the gap study of 3 Dec 2026, iFactory's quote form): per row, over the upload's ticks
 ROW_TERMS = ("Price unit", "GST included", "Freight included")
-REASON_COLUMN = "Reason"      # Bulk upload's "Download the failed rows" adds it (rules/quote_job.py); read back, it is set aside
+REASON_COLUMN = "Reason"      # Bulk upload's "Download the failed rows" adds it last (rules/quote_job.py); read back, set aside
 TERM_WORDS = {"Price unit": ("per_kg", {"rs/kg": True, "kg": True, "per kg": True, "rs per kg": True, "/kg": True,
                                         "rs/m": False, "m": False, "per m": False, "rs per m": False, "/m": False, "mtr": False, "metre": False, "meter": False}),
               "GST included": ("gst_included", None), "Freight included": ("freight_included", None)}
@@ -731,7 +731,8 @@ def open_book(data):
     except Exception:
         raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
     # the failed rows downloaded from Bulk upload, fixed and uploaded again: their Reason column is not part of the quote
-    book = {k: df.drop(columns=[c for c in df.columns if str(c).strip() == REASON_COLUMN]) for k, df in book.items()}
+    # (only when it is the sheet's last column, as that download writes it: a mill's own Reason column elsewhere stays)
+    book = {k: (df.iloc[:, :-1] if len(df.columns) and str(df.columns[-1]).strip() == REASON_COLUMN else df) for k, df in book.items()}
     size = sum(int(df.memory_usage(deep=True).sum()) for df in book.values())
     if size <= BOOK_MEMO_MB * 1024 * 1024:
         with _book_lock:
@@ -1068,20 +1069,21 @@ def start_placing(source="start"):
 
 @upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who="", template_by="", only=None):
+def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
     A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
     under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it.
     only: the rows (their Excel row numbers) that passed Bulk upload's check (rules/quote_job.py, 10 Dec 2026): only those
-    are kept, and only when costed; every other row is not imported and is said in "not_imported"."""
+    are kept, and only when costed; every other row is not imported and is said in "not_imported" (its why from reasons,
+    {row: why}, when the caller knows it); "already_rows" names the rows kept already."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who, template_by, only)
+        return _accept(filename, data, payload, who, template_by, only, reasons)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who="", template_by="", only=None):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -1116,7 +1118,9 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None):  #
     out = {"kind": kind, "added": 0, "already": sum(1 for r in rows if r["status"] == "already"),
            "left_out": [{"n": r["n"], "code": r["code"] or "(no code)", "why": "; ".join(r["messages"])} for r in rows if r["status"] == "left out"],
            "not_costed": sum(1 for r in keep if r["status"] == "not costed"), "alerts": [], "upload_id": None,
-           "not_imported": [{"n": r["n"], "code": r["code"] or "(no code)", "why": "; ".join(r["problems"]) or "did not pass the check"} for r in not_imported]}
+           "not_imported": [{"n": r["n"], "code": r["code"] or "(no code)",
+                             "why": (reasons or {}).get(r["n"]) or "; ".join(r["problems"]) or "did not pass the check"} for r in not_imported],
+           "already_rows": [r["n"] for r in rows if r["status"] == "already"]}
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"

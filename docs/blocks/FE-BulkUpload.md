@@ -13,6 +13,9 @@ failed rows" (`GET /api/uploads/{batch}/failed-rows`: the file's own layout with
 Bulk upload sets the Reason column aside when it reads the file back). After Import the batch is read again, so the failed
 rows stay listed as "Not imported: why".
 
+The failed list's Line is the line's place in the file (1..N), as the Uploads side panel numbers it (the cold review; a check
+compares the two).
+
 Checked: check_browser uploads (`checks/all_uploads_browser.py`: the failed rows and the download, Import 10 rows, a file whose
 rows all fail) and 2-calc (`checks/calculator_browser.py`: Import 2 rows, B-3 not imported); node --check.
 

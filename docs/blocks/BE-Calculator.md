@@ -8,8 +8,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 `calculator.accept` takes `only` (the Excel row numbers that passed Bulk upload's check, BE-Uploads' rule): only those rows are
 kept, and only when costed; every other row is said in `not_imported` and never written to the fabric list. Without `only`
-(Right cost's address, the Fabric list's upload and its tool) nothing changes. `open_book` sets aside a column named
-`Reason` (`REASON_COLUMN`): the failed rows downloaded from Bulk upload carry it, and are read back as the template. The
+(Right cost's address, the Fabric list's upload and its tool) nothing changes. `reasons` ({row: why}) gives the why of a row
+not imported; `already_rows` names the rows kept already. `open_book` sets aside a column named `Reason` (`REASON_COLUMN`)
+when it is the sheet's last column (as the failed rows downloaded from Bulk upload carry it; a mill's own Reason column
+elsewhere stays), so they are read back as the template. The
 assistant's calculator_upload now keeps only the rows that pass, through `quote_job.keep_passed` (BE-Uploads), as Bulk
 upload's Import does; its address `POST /api/calculator/upload` is unchanged (no screen calls it).
 

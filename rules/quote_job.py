@@ -403,10 +403,19 @@ def failed_download(batch, headers=None):
     return common.Download(data, f"{uploads.batch_id(i)} failed rows.xlsx")
 
 
+@common.one_at_a_time          # the same lock as accept (re-entrant): the rows checked are the rows kept
 def keep_passed(filename, data, payload=None, who=""):
     """The assistant's calculator_upload (10 Dec 2026): the quote file kept as Bulk upload's Import keeps one, only the rows
     that pass the check (each line checked and costed as the background job does: _line_result); the rows that fail are not
-    kept, and are said with why in "not_imported" (and "left_out")."""
+    kept, and are said with why in "not_imported" (and "left_out"), as "Not imported: why" (as Bulk upload says them)."""
+    from rules import calculator
+    try:
+        return _keep_passed(filename, data, payload, who)
+    finally:
+        calculator.forget_book()
+
+
+def _keep_passed(filename, data, payload=None, who=""):
     from rules import calculator
     m = common.get_masters()
     p = dict(payload or {})
@@ -424,10 +433,11 @@ def keep_passed(filename, data, payload=None, who=""):
     calculator._check_rows(rows, m, calculator._known(), mill)
     verdict = {r["n"]: _line_result(r, m) for r in rows}
     passed = {n for n, v in verdict.items() if v[0] == "costed"}
-    out = calculator.accept(filename, data, p, who, only=passed)
+    out = calculator.accept(filename, data, p, who, only=passed, reasons={n: v[1] for n, v in verdict.items() if v[0] != "costed"})
     for x in out.get("not_imported") or []:
-        st, why, _ = verdict.get(x["n"], ("not_costed", x.get("why"), None))
-        x["why"] = uploads.line_words({"status": st, "why": why})
+        x["why"] = uploads.line_words({"status": "not_costed", "why": x.get("why")}, imported=True)
+    for x in out.get("left_out") or []:
+        x["why"] = uploads.line_words({"status": "left_out", "why": x.get("why")}, imported=True)
     return out
 
 
@@ -478,14 +488,32 @@ def import_batch(batch, headers=None, who=""):
             du.set(c, i, when={"status": "ready", "step": "Importing"}, step="")
         raise
     beat.stop.set()
+    # a line costed at the check that Import did not keep (kept already meanwhile, or no longer costed): never "Costed"
+    moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed}
+    moved.update({x["n"]: ("not_costed", x.get("why") or "") for x in out.get("not_imported") or [] if x["n"] in passed})
+    moved.update({x["n"]: ("left_out", x.get("why") or "") for x in out.get("left_out") or [] if x["n"] in passed})
+    book = None
+    if any(st != "already" for st, _ in moved.values()):
+        try:
+            book = failed_book(data, (r["summary"] or {}).get("sheet"), (r["summary"] or {}).get("kind"),
+                               [dict(x, status=moved[x["line"]][0], why=moved[x["line"]][1]) if x["line"] in moved else x
+                                for x in held if x["status"] in ("not_costed", "left_out") or x["line"] in moved and moved[x["line"]][0] != "already"])
+        except Exception as e:
+            uploads._note(e, uploads.batch_id(i))
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
+        for x in held:
+            if x["line"] in moved:
+                du.set_line(c, i, x["n"], status=moved[x["line"]][0], why=str(moved[x["line"]][1])[:2000], should=None)
+        n = du.line_counts(c, i)
         cur = du.one(c, i)
         summ = dict(cur["summary"] or {}, imported_added=out.get("added", 0), imported_already=out.get("already", 0),
                     imported_left_out=len(out.get("left_out") or []), not_imported=len(out.get("not_imported") or []),
-                    upload_id=out.get("upload_id"))
+                    upload_id=out.get("upload_id"), counts=n)
+        extra = {"failed_file": book} if book is not None else {}
         du.set(c, i, when={"status": "ready", "step": "Importing"}, status="completed", step="", imported_at=at, imported_by=by or who,
-               summary=summ, file=None)
+               summary=summ, file=None, failed=n.get("not_costed", 0) + n.get("left_out", 0),
+               passed=n.get("costed", 0) + n.get("already", 0), **extra)
     return dict(_shown(i), imported=out.get("added", 0), words=f"Imported: {out.get('added', 0):,} added", result=out)
 
 
@@ -525,6 +553,9 @@ def expire():
             c.run("UPDATE upload_log SET status = 'expired', file = NULL, failed_file = NULL, step = '', completed_at = %s WHERE status IN ('queued', 'working') "
                   "AND ref_kind IS NULL AND object = %s AND uploaded_at < %s AND (alive_at IS NULL OR alive_at < %s)",
                   (now, uploads.QUOTES, _ago(HOLD_DAYS * 86400), _ago(STALE)))
+            # the failed rows' Excel of a finished batch is kept HOLD_DAYS after it completed (or was imported), then let go
+            c.run("UPDATE upload_log SET failed_file = NULL WHERE failed_file IS NOT NULL AND status NOT IN ('queued', 'working', 'ready') "
+                  "AND coalesce(imported_at, completed_at, uploaded_at) < %s", (_ago(HOLD_DAYS * 86400),))
     except Exception:
         pass
 

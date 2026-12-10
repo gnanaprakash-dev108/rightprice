@@ -148,11 +148,11 @@
         const total = d.lines_total, done = d.lines_done || 0, pct = total ? Math.round(100 * done / total) : 0;
         const working = d.status === "queued" || d.status === "working";
         const open = (text, cls) => h("a", { class: cls, href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: e => { e.preventDefault(); leave(d.batch); } }, text);
-        // the rows that failed, under the result line: line (as the file has it), fabric code, why; the rest on Uploads
+        // the rows that failed, under the result line: line (its place in the file, as on Uploads), fabric code, why; the rest on Uploads
         const bad = !working && (d.failed_lines || []).length ? h("div", { class: "bulk-failed" },
           h("table", { class: "bulk-ftable", "aria-label": "The rows that failed" },
             h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, "Why"))),
-            h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, x.line === null || x.line === undefined ? "" : String(x.line)),
+            h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, String(x.n)),          // the line's place in the file, 1..N, as the Uploads panel numbers it
               h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, x.status_words))))),
           h("div", { class: "bulk-facts" },
             d.failed_more ? open(`and ${n0(d.failed_more)} more on Uploads`, "bulk-more") : null,

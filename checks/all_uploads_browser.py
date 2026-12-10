@@ -138,8 +138,8 @@ def bulk_upload(page, app, check, path):
     sent = list(pd.read_excel(path).columns)
     check("Bulk upload (10 Dec 2026): under the result line the rows that failed, each with its line as the file has it, its fabric code and why; "
           "\"Download the failed rows\" gives an Excel in the file's own template with a Reason column, the failed rows only",
-          len(failed) == 2 and failed[0][:2] == ["3", "MUBU002"] and failed[0][2].startswith("Not costed: ")
-          and failed[1] == ["6", "(no code)", "Left out: no fabric code"] and got.value.suggested_filename.endswith("failed rows.xlsx")
+          len(failed) == 2 and failed[0][:2] == ["2", "MUBU002"] and failed[0][2].startswith("Not costed: ")
+          and failed[1] == ["5", "(no code)", "Left out: no fabric code"] and got.value.suggested_filename.endswith("failed rows.xlsx")
           and list(sheet.columns) == sent + ["Reason"] and len(sheet) == 2 and sheet["Fabric code"].iloc[0] == "MUBU002"
           and sheet["Reason"].iloc[1] == "Left out: no fabric code", f"{failed} {list(sheet.columns)[-2:]} {len(sheet)}")
     kept_before = any(str((r.get("mill") or {}).get("Fab Code") or r.get("code") or "").startswith("MUBU") for r in app.api("/api/list", {}, who=ADMIN)["rows"])
@@ -155,6 +155,7 @@ def bulk_upload(page, app, check, path):
     toast = page.inner_text("#toast")
     page.wait_for_selector(".popup .bulk-ftable td:has-text('Not imported')")
     after = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => tr.cells[2].textContent.trim())")
+    page.popup_lines = {r[1]: r[0] for r in page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")}
     kept = sorted({str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"]} & {f"MUBU{k:03d}" for k in range(1, 13)})
     batches = sum(1 for r in app.api("/api/uploads?limit=50", who=ADMIN)["rows"] if r["filename"] == "MU bulk quotes.xlsx")
     check("Bulk upload: Check the file clicked twice made one batch; Import keeps only the 10 rows that passed (not the one not costed, not "
@@ -206,6 +207,10 @@ def side_panel(page, app, check, cb):
     page.click(".upl-side .upl-more")
     page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 12")
     after = page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => tr.cells[0].textContent.trim())")
+    pop = getattr(page, "popup_lines", {})
+    panel = {r[1] or "(no code)": r[0] for r in lines.values()} | {r[1]: r[0] for r in [lines.get(n_) for n_ in ("2", "5")] if r}
+    check("The same line number for a failed row in Bulk upload's pop-up and in the batch's side panel on Uploads (its place in the file, 1..N)",
+          pop and all(panel.get("" if f == "(no code)" else f, panel.get(f)) == ln for f, ln in pop.items()), f"{pop} {panel}")
     check("A batch's side panel (picture 07, GP's answer 48): \"<Batch ID> · line by line\", the count over a bar, one row per line (Line, "
           "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 177.16 on the fresh made-up master); "
           "after Import, Imported: 10 added, the failed lines \"Not imported: why\" (\"Not imported: no fabric code\") and Download the failed rows",

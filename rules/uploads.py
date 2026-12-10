@@ -475,14 +475,16 @@ def batch(log_id, headers=None, offset=0, limit=500):
         offset, limit = max(0, int(offset)), max(1, min(5000, int(limit)))
     except (TypeError, ValueError):
         raise common.Refused(400, "offset and limit are whole numbers.")
-    imported = bool(r.get("imported_at"))
+    summ = r.get("summary") or {}
+    job = r["object"] == QUOTES and isinstance(summ.get("counts"), dict)        # a quote batch Bulk upload's job costed
+    kept_at_once = "added" in summ and not job       # a quote file kept at once (calculator_upload, the Fabric list's upload)
+    imported = bool(r.get("imported_at")) or kept_at_once
     out_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "should": None if x["should"] is None else round(float(x["should"]), 2),
                   "status": x["status"], "status_words": line_words(x, x["n"] == current, imported)} for x in lines[offset:offset + limit]]
-    summ = r.get("summary") or {}
     bad = [x for x in lines if x["status"] in ("not_costed", "left_out")] if r["object"] == QUOTES and s["status"] != "working" else []
-    failed_lines = [{"line": x["line"], "fabric": x["fabric"], "status": x["status"], "why": x["why"],
+    failed_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "status": x["status"], "why": x["why"],
                      "status_words": line_words(x, imported=imported)} for x in bad[:FAILED_SHOWN]]
-    no_pass = r["object"] == QUOTES and s["status"] == "completed" and not imported and bool(lines) and not s["importable"]
+    no_pass = job and s["status"] == "completed" and not imported and bool(lines) and not s["importable"]
     return dict(s, words=" · ".join(words), counts={"done": done, "total": total, **{k: by.get(k, 0) for k in LINE_WORDS}},
                 lines=out_lines, lines_count=len(lines), offset=offset, limit=limit,
                 reading=summ.get("reading"), terms_words=summ.get("terms_words"),

@@ -153,8 +153,9 @@ def _run(c, check, server):
 
     # ---------------------------------------------------------------- the failed rows, before Import: listed, and an Excel to fix
     fl = b.get("failed_lines") or []
-    check(f"{k} the failed rows listed with the batch (line as the file has it, fabric code, why), the first {uploads.FAILED_SHOWN} at most",
-          [(x["line"], x["fabric"]) for x in fl] == [(3, "MUUP002"), (18, "")] and b.get("failed_count") == 2 and b.get("failed_more") == 0
+    check(f"{k} the failed rows listed with the batch (the line's place in the file, 1..N, as the side panel numbers it; fabric code; why), "
+          f"the first {uploads.FAILED_SHOWN} at most",
+          [(x["n"], x["fabric"]) for x in fl] == [(2, "MUUP002"), (17, "")] and all(lines[x["n"]]["fabric"] == x["fabric"] for x in fl) and b.get("failed_count") == 2 and b.get("failed_more") == 0
           and fl[0]["status_words"].startswith("Not costed: ") and fl[1]["status_words"] == "Left out: no fabric code"
           and b.get("has_failed_rows") and b.get("failed_rows_url") == f"/api/uploads/{bid}/failed-rows", str(fl)[:300])
     dl = c.get(f"/api/uploads/{bid}/failed-rows")
@@ -169,6 +170,19 @@ def _run(c, check, server):
           and str(got_x["Reason"].iloc[0]).startswith("Not costed: ") and got_x["Reason"].iloc[1] == "Left out: no fabric code"
           and again_x.get("kind") == "RightPrice template" and again_x.get("lines") == 2,
           f"{dl.status_code} {list(got_x.columns)[-3:]} {got_x.get('Reason', pd.Series(dtype=str)).tolist()} {again_x.get('kind')} {again_x.get('lines')}")
+
+    # ---------------------------------------------------------------- a ready batch with no costed line: Import refused (409)
+    rz = start(c, _book(quote_rows(n=2, prefix="MUZC", no_ppi=0)), name="MU zero costed.xlsx").json()
+    bz = wait(c, rz["batch"])
+    iz = uploads.id_of(rz["batch"])
+    with store.get().tx(write=du.WRITE) as cx:          # as if both lines had failed while the batch stayed Ready
+        for x in du.lines(cx, iz):
+            du.set_line(cx, iz, x["n"], status="not_costed", why="made up for the check", should=None)
+    zc = c.post(f"/api/uploads/{rz['batch']}/import")
+    check(f"{k} Import on a ready batch with no costed line is refused (409, 'no row passed the check'); nothing is kept",
+          bz.get("status") == "ready" and zc.status_code == 409 and "no row passed the check" in zc.text
+          and not any(str(x).startswith("MUZC") for x in common.read_log().get("Fabric code", [])), f"{bz.get('status')} {zc.status_code} {zc.text[:160]}")
+    c.post(f"/api/uploads/{rz['batch']}/discard")
 
     # ---------------------------------------------------------------- Import: only the rows that passed
     imp = c.post(f"/api/uploads/{bid}/import")
@@ -203,6 +217,12 @@ def _run(c, check, server):
     imp3 = c.post(f"/api/uploads/{r3['batch']}/import")
     with store.get().tx() as cx:
         gone = du.file(cx, uploads.id_of(r3["batch"])) is None
+    with store.get().tx(write=du.WRITE) as cx:          # the imported 120-line batch, completed long ago
+        du.set(cx, uploads.id_of(bid), completed_at="2026-01-01T00:00:00+00:00")
+        cx.run("UPDATE upload_log SET imported_at = %s WHERE id = %s", ("2026-01-01T00:00:00+00:00", uploads.id_of(bid)))
+    quote_job.expire()
+    old_dl = c.get(f"/api/uploads/{bid}/failed-rows").status_code
+    check(f"{k} the failed rows' Excel of a batch completed more than 30 days ago is let go (404)", old_dl == 404, str(old_dl))
     check(f"{k} answer 43: a batch not imported in 30 days is Expired: no Import, its file let go",
           b3.get("status") == "ready" and shown3.get("status") == "expired" and not shown3.get("can_import") and imp3.status_code == 409 and gone,
           str([b3.get("status"), shown3.get("status"), imp3.status_code, gone]))
@@ -398,6 +418,24 @@ def _run(c, check, server):
         rows_now = du.rows(cx)
     allr = {r["filename"]: r for r in rows_now}
     cl, tk = allr.get("MU claude.xlsx"), allr.get("MU token.xlsx")
+    mark = access.assistant_as(access.TOKEN_CALLER)
+    try:
+        calculator.accept("MU claude none.xlsx", _book(quote_rows(n=2, prefix="MUCZ", no_ppi=0, no_code=1)), {}, who="AI assistant")
+        quote_job.keep_passed("MU claude passed.xlsx", _book(quote_rows(n=2, prefix="MUCK", no_code=0)), {}, who="AI assistant")
+    finally:
+        access.assistant_reset(mark)
+    with store.get().tx() as cx:
+        rows_now = du.rows(cx)                          # (the H10 check below counts every row there is now)
+        logged = {r["filename"]: r for r in rows_now}
+    one_cl = uploads.batch(cl["id"]) if cl else {}
+    one_cz = uploads.batch(logged["MU claude none.xlsx"]["id"]) if "MU claude none.xlsx" in logged else {}
+    one_ck = uploads.batch(logged["MU claude passed.xlsx"]["id"]) if "MU claude passed.xlsx" in logged else {}
+    ck_words = [x["status_words"] for x in one_ck.get("lines") or []]
+    check(f"{k} a batch Claude's quote upload logged (kept at once) never says 'No row passed the check' or 'Nothing new to import'; a row it "
+          "did not keep reads 'Not imported: why', as Bulk upload's",
+          one_cl.get("no_import_words") is None and one_cz.get("no_import_words") is None and one_ck.get("no_import_words") is None
+          and [x["status_words"] for x in one_cz.get("lines") or []] == ["Not imported: no fabric code"]
+          and len(ck_words) == 1 and ck_words[0].startswith("Not imported: "), str([one_cl.get("no_import_words"), one_cz.get("lines"), ck_words])[:300])
     check(f"{k} answer 47: Claude's quote upload goes straight to Completed; through Claude's sign-in it is the person's, through the fixed key "
           "nobody's (admins only)", cl and cl["status"] == "completed" and cl["owner_email"] == "bea.upload@example.com"
           and cl["uploaded_by"] == "Bea Upload via Claude" and cl["passed"] == 2 and tk and tk["owner_email"] == "" and tk["uploaded_by"] == "AI assistant",
@@ -480,5 +518,18 @@ def assistant(call, check, tag):
     ni = cu.get("not_imported") or []
     check(tag + "calculator_upload keeps only the rows that pass, as Bulk upload's Import (10 Dec 2026): the row without PPI is not kept and "
                 "is named with why", cu.get("added") == 1 and "MUAIP001" in kept and "MUAIP002" not in kept
-          and [x.get("code") for x in ni] == ["MUAIP002"] and str(ni[0].get("why")).startswith("Not costed: "), str(cu)[:300])
+          and [x.get("code") for x in ni] == ["MUAIP002"] and str(ni[0].get("why")).startswith("Not imported: "), str(cu)[:300])
+    from rules import calculator
+    import pandas as pd
+    mill_reason = _book([dict(r, Reason="their own note") for r in quote_rows(n=1, prefix="MURS", no_code=0)],
+                        columns=["Reason"] + list(quote_rows(n=1)[0].keys()))
+    ours = _book([dict(r, Reason="Not costed: x") for r in quote_rows(n=1, prefix="MURO", no_code=0)])
+    calculator.forget_book()
+    kept_mill = list(calculator.open_book(mill_reason).values())[0].columns
+    calculator.forget_book()
+    kept_ours = list(calculator.open_book(ours).values())[0].columns
+    calculator.forget_book()
+    check(tag + "a Reason column is set aside on reading only when it is the sheet's last column (the failed rows' download); a mill's own "
+                "Reason column elsewhere stays", "Reason" in list(kept_mill) and "Reason" not in list(kept_ours) and isinstance(kept_ours, pd.Index),
+          f"{list(kept_mill)[:3]} {list(kept_ours)[-3:]}")
     return rows[0]["batch"] if rows else "U-0001"
