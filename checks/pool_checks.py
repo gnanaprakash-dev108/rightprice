@@ -47,8 +47,8 @@ def layer(check, url):
             got[v] = store.pool_size()
     finally:
         os.environ.pop(store.POOL_ENV, None) if was is None else os.environ.__setitem__(store.POOL_ENV, was)
-    check(tag + "the pages' connections: 5 unless the app setting RIGHTPRICE_DB_POOL says otherwise (1 to 20)",
-          got == {"": 5, "3": 3, "0": 1, "99": 20, "six": 5}, str(got))
+    check(tag + "the pages' connections: 4 unless the app setting RIGHTPRICE_DB_POOL says otherwise (1 to 20)",
+          got == {"": 4, "3": 3, "0": 1, "99": 20, "six": 4}, str(got))
 
     s = store.SqlStore(url, folder=tempfile.mkdtemp(prefix="rightprice-pool-"), size=4)
     check(tag + "a store of its own, started", s.started and s.error is None, str(s.error))
@@ -168,10 +168,126 @@ def layer(check, url):
             raise RuntimeError("stop")
     except RuntimeError:
         pass
+    refused = None
+    try:
+        with s.tx(write="seen") as c:
+            c.run("INSERT INTO alert_seen (quote_id, seen_at, seen_by) VALUES ('pool-n5', 'x', 'check')")
+            with s.tx(write="items"):
+                pass
+    except RuntimeError as e:
+        refused = str(e)
     seen = s.read_seen()
-    check(tag + "a transaction within another of the same thread is part of it: it sees it, commits with it, and is undone with it",
-          inside == 1 and marks.get("outside") is False and {"pool-n1", "pool-n2"} <= seen and not {"pool-n3", "pool-n4"} & seen
-          and s.version("seen") == v1 + 2, f"{inside} {marks.get('outside')} {sorted(seen)}")
+    check(tag + "a transaction within another of the same thread is part of it: it sees it, commits with it, and is undone with it; "
+                "a write of another kind within a write is refused, and the outer one undone",
+          inside == 1 and marks.get("outside") is False and {"pool-n1", "pool-n2"} <= seen and not {"pool-n3", "pool-n4", "pool-n5"} & seen
+          and s.version("seen") == v1 + 2 and refused and "another kind" in refused and s.pool()["in_use"] == 0,
+          f"{inside} {marks.get('outside')} {sorted(seen)} {refused}")
+
+    # 4b. every connection comes back: after an error in the body, a KeyboardInterrupt, and a writer told Busy in SLICE
+    back = {}
+    try:
+        with s.tx():
+            raise ValueError("body")
+    except ValueError:
+        back["error"] = s.pool()["in_use"]
+    try:
+        with s.tx(write="seen"):
+            raise KeyboardInterrupt
+    except KeyboardInterrupt:
+        back["interrupt"] = s.pool()["in_use"]
+    other = store.SqlStore(url, folder=s.folder, start=False, size=1)
+    held4, release4 = threading.Event(), threading.Event()
+
+    def hold_seen():
+        with other.tx(write="seen"):
+            held4.set()
+            release4.wait(10)
+    h = threading.Thread(target=hold_seen)
+    h.start()
+    held4.wait(5)
+    s.wait = 0.6
+    try:
+        with s.tx(write="seen"):
+            back["slice"] = "wrote"
+    except store.Busy:
+        back["slice"] = s.pool()["in_use"]
+    s.wait = None
+    # a writer waiting for its kind's lock while every connection of the pool is busy: it waits for a connection, then for
+    # the lock (giving the connection back between tries), and writes once the other writer is done
+    busy4, free4 = threading.Barrier(s.size + 1), threading.Event()
+
+    def busy_read():
+        with s.tx() as c:
+            c.one("SELECT 1")
+            busy4.wait(10)
+            free4.wait(10)
+    rs = [threading.Thread(target=busy_read) for _ in range(s.size)]
+    [r.start() for r in rs]
+    busy4.wait(10)
+    wrote = {}
+
+    def late_writer():
+        t0 = time.monotonic()
+        try:
+            with s.tx(write="seen") as c:
+                c.run("INSERT INTO alert_seen (quote_id, seen_at, seen_by) VALUES ('pool-late', 'x', 'check')")
+            wrote["ok"] = time.monotonic() - t0
+        except Exception as e:
+            wrote["ok"] = e
+    w = threading.Thread(target=late_writer)
+    w.start()
+    time.sleep(0.5)
+    free4.set()                 # the pool's connections free; the kind's lock still held elsewhere
+    [r.join(10) for r in rs]
+    time.sleep(0.8)
+    quick = s.version("rates") is not None      # a read is served meanwhile: the waiting writer holds no connection long
+    release4.set()
+    h.join(10)
+    w.join(15)
+    other._drop()
+    check(tag + "every connection comes back to the pool: after an error in a transaction, a KeyboardInterrupt, and a writer told Busy "
+                "while another holds its kind; a writer waiting for its kind while every connection is busy writes once both are free",
+          back == {"error": 0, "interrupt": 0, "slice": 0} and isinstance(wrote.get("ok"), float) and wrote["ok"] >= 1.2 and quick
+          and "pool-late" in s.read_seen() and s.pool()["in_use"] == 0, f"{back} {wrote} {s.pool()}")
+
+    # 4c. a deadlock between two writers of different kinds: one is told Busy, and no connection is let go for it
+    with s.tx(write="migrate") as c:
+        c.run("CREATE TABLE IF NOT EXISTS pool_check_rows (id int PRIMARY KEY, v int)")
+        c.run("INSERT INTO pool_check_rows VALUES (1, 0), (2, 0) ON CONFLICT DO NOTHING")
+    gen0, both, results = s._gen, threading.Barrier(2), {}
+
+    def crossing(name, kind, first, second):
+        try:
+            with s.tx(write=kind) as c:
+                c.run("UPDATE pool_check_rows SET v = v + 1 WHERE id = %s", (first,))
+                both.wait(10)
+                c.run("UPDATE pool_check_rows SET v = v + 1 WHERE id = %s", (second,))
+            results[name] = "wrote"
+        except Exception as e:
+            results[name] = type(e).__name__
+    xs = [threading.Thread(target=crossing, args=("a", "seen", 1, 2)), threading.Thread(target=crossing, args=("b", "items", 2, 1))]
+    [x.start() for x in xs]
+    [x.join(30) for x in xs]
+    check(tag + "two writers locking rows the other needs (a deadlock): the database stops one, it is told Busy (try again), "
+                "the other writes, and no connection is let go for it",
+          sorted(results.values()) == ["Busy", "wrote"] and s._gen == gen0 and s.pool()["in_use"] == 0, f"{results} gen {gen0}->{s._gen}")
+
+    # 4d. idle connections closed: the pages' pool keeps one open past idle_close; a worker's own store keeps none
+    _pids(s, s.size)
+    s.idle_close = 0.2
+    time.sleep(0.4)
+    closed, after_reap = s.reap(), s.pool()
+    s.idle_close = s.IDLE_CLOSE
+    own = store.SqlStore(url, folder=s.folder, start=False, size=1)
+    own.idle_close, own.keep_open = 0.2, 0
+    own.read_seen()
+    time.sleep(0.4)
+    own_closed, own_after = own.reap(), own.pool()
+    again = own.read_seen() is not None and own.pool()["open"] == 1
+    own._drop()
+    check(tag + "connections idle too long are closed: the pages' pool keeps one open, a worker's own store none, and opens one again at "
+                "its next use", closed == s.size - 1 and after_reap["open"] == 1 and own_closed == 1 and own_after["open"] == 0 and again
+          and store.SqlStore.IDLE_CLOSE == 60 and store.SqlStore.IDLE_CLOSE_OWN == 300, f"{closed} {after_reap} {own_closed} {own_after} {again}")
 
     # 5. connections the database dropped while idle: replaced before a save, not after (no failed attempt at all)
     pids = _pids(s, s.size)          # every connection of the pool
@@ -181,7 +297,7 @@ def layer(check, url):
         with psycopg.connect(url, autocommit=True) as conn:
             for pid in pids:
                 conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
-        time.sleep(0.3)
+        time.sleep(1.2)          # past PING_FRESH: a connection given back under a second ago is not checked again
         try:
             s.change_seen(["pool-after-drop"], who="check")
             saved = True
@@ -197,13 +313,13 @@ def layer(check, url):
     pids = _pids(s, 1)
     with psycopg.connect(url, autocommit=True) as conn:
         conn.execute("SELECT pg_terminate_backend(%s)", (pids[0],))
-    ping_was, s.PING = s.PING, 0.2
+    ping_was, s.PING, s.PING_FRESH = s.PING, 0.2, 0.1
     time.sleep(0.4)
     s._failed = lambda conn, e: (failed.append(type(e).__name__), real(conn, e))[1]
     try:
         ok_read = s.read_seen() and True
     finally:
-        s._failed, s.PING = real, ping_was
+        s._failed, s.PING, s.PING_FRESH = real, ping_was, store.SqlStore.PING_FRESH
     check(tag + "an idle connection killed: a read after a quiet spell is served on a new one, with no failed attempt", ok_read and not failed, str(failed))
 
     # 6. let go (as reset() does): idle connections closed now, one in use closed when it comes back
@@ -266,6 +382,11 @@ def people(check, c, H, gp, tag):
         changed = c.get("/api/me", headers=H("b@example.com")).json()["role"]
         c.post("/api/users/change", json={"email": "b@example.com", "role": "Buyer"}, headers=gp)
         back = c.get("/api/me", headers=H("b@example.com")).json()["role"]
+        c.get("/api/meta", headers=H("b@example.com"))          # kept now
+        c.post("/api/users/change", json={"email": "b@example.com", "active": False}, headers=gp)
+        off = c.get("/api/meta", headers=H("b@example.com")).status_code
+        c.post("/api/users/change", json={"email": "b@example.com", "active": True}, headers=gp)
+        on = c.get("/api/meta", headers=H("b@example.com")).status_code
         ttl, access.PEOPLE_TTL = access.PEOPLE_TTL, 0.2
         access.forget_people()          # the look-up kept 30 s before is not the one to time out
         try:
@@ -279,7 +400,7 @@ def people(check, c, H, gp, tag):
     finally:
         data_users.find = real
         access.forget_people()
-    check(tag + "Who may use RightPrice is read from the database once per person for 30 s, not on every request; a role changed on "
-                "Users and roles counts at the next request; read again once the 30 s are over",
-          first == ["Buyer"] * 5 and n_kept == 1 and changed == "Viewer" and back == "Buyer" and expired == 1,
-          f"{first} reads {n_kept} {changed} {back} expired {expired}")
+    check(tag + "Who may use RightPrice is read from the database once per person for 30 s, not on every request; a role changed, or "
+                "a person switched off, on Users and roles counts at the next request; read again once the 30 s are over",
+          first == ["Buyer"] * 5 and n_kept == 1 and changed == "Viewer" and back == "Buyer" and expired == 1 and off == 403 and on == 200,
+          f"{first} reads {n_kept} {changed} {back} expired {expired} off {off} on {on}")

@@ -258,14 +258,15 @@ def _in(n):
     return "(" + ", ".join(["%s"] * n) + ")"
 
 
-POOL_ENV, POOL_DEFAULT, POOL_MAX = "RIGHTPRICE_DB_POOL", 5, 20
+POOL_ENV, POOL_DEFAULT, POOL_MAX = "RIGHTPRICE_DB_POOL", 4, 20
 
 
 def pool_size():
-    """How many connections the pages share: the app setting RIGHTPRICE_DB_POOL (1 to 20), else 5. Five because the
+    """How many connections the pages share: the app setting RIGHTPRICE_DB_POOL (1 to 20), else 4. Four because the
     live site is one process on App Service B1 (one core) beside a Burstable B1ms database (50 connections, about 35 of
-    them for the app): the pages' five and a dozen background workers on connections of their own, twice over while a
-    deploy starts the new process beside the old one, stay inside it; more would not run faster on one core."""
+    them for the app): at most the pages' 4 and a dozen background workers' own (16), twice over while a deploy starts
+    the new process beside the old one (32), stay inside it; and idle connections are closed (IDLE_CLOSE, IDLE_CLOSE_OWN),
+    so the usual count is far lower. More would not run faster on one core."""
     raw = os.environ.get(POOL_ENV, "").strip()
     try:
         n = int(raw) if raw else POOL_DEFAULT
@@ -298,6 +299,10 @@ class SqlStore:
     WAIT_OWN = 600              # the same for a background worker on a connection of its own (own_connection): no page waits on it
     SLICE = 0.25                # seconds a writer waits in the database for its kind's lock before it gives the connection back a moment
     PING = 5                    # seconds a connection may sit idle before a read checks it first (a write always does)
+    PING_FRESH = 1.0            # ... except one given back from a transaction less than this long ago (a writer's SLICE retries)
+    PING_LIMIT = 3.0            # seconds the check waits for an answer before the connection is taken for dead
+    IDLE_CLOSE, KEEP_OPEN = 60, 1       # the pages' pool: a connection idle this long is closed, keeping at least this many open
+    IDLE_CLOSE_OWN = 300        # a background worker's own connection: closed after this long idle (made again at its next use)
 
     def __init__(self, url, folder=None, start=True, size=None):
         self.url, self.folder = url, folder or data_dir()
@@ -307,6 +312,7 @@ class SqlStore:
         # is closed when it comes back; _mine, this thread's transaction on this store (a tx() within it joins it)
         self._lock, self.imported, self._secret = threading.Condition(threading.RLock()), None, ""
         self._idle, self._out, self._gen, self._mine = [], 0, 0, threading.local()
+        self.idle_close, self.keep_open = self.IDLE_CLOSE, self.KEEP_OPEN
         self.error, self.refused, self._tried, self._starter, self._unreadable = None, False, time.monotonic(), None, False
         self.kind, self._pg = "postgres", {}
         self.started, self._wait = not start, None
@@ -409,22 +415,43 @@ class SqlStore:
             return False
 
     def _alive(self, conn):
-        """Whether the database still answers on this connection (one round trip, outside any transaction)."""
+        """Whether the database still answers on this connection: one SELECT 1 outside any transaction, waited for at most
+        PING_LIMIT seconds (sent and read without blocking, so a network that swallows it does not hold the page)."""
         if not self._idle_ok(conn):
             return False
+        import select
+        from psycopg import pq
+        pg, end = conn.pgconn, time.monotonic() + self.PING_LIMIT
+
+        def ready(read):
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            r, w, _ = select.select([pg.socket] if read else [], [] if read else [pg.socket], [], left)
+            return bool(r if read else w)
         try:
-            conn.autocommit = True
-            try:
-                conn.execute("SELECT 1")
-            finally:
-                conn.autocommit = False
-            return True
+            pg.send_query(b"SELECT 1")
+            while pg.flush():
+                if not ready(False):
+                    return False
+            good = True
+            while True:
+                pg.consume_input()
+                if pg.is_busy():
+                    if not ready(True):
+                        return False
+                    continue
+                res = pg.get_result()
+                if res is None:
+                    break
+                good = good and res.status == pq.ExecStatus.TUPLES_OK
+            return good and self._idle_ok(conn)
         except Exception:
             return False
 
     def _take(self, end, write):
         """A connection for one transaction, waiting until `end` at most for one to be free: (connection, generation).
-        One that sat idle (any, before a write; past PING, before a read) is checked first and, gone, replaced."""
+        One that sat idle (past PING_FRESH before a write; past PING before a read) is checked first and, gone, replaced."""
         if not self._lock.acquire(timeout=max(0.0, end - time.monotonic())):
             raise Busy("The database is busy with other requests; try again in a moment")
         try:
@@ -436,10 +463,14 @@ class SqlStore:
             self._out += 1
             conn, since = self._idle.pop() if self._idle else (None, 0.0)
             gen = self._gen
+            old = self._old_idle()
         finally:
             self._lock.release()
+        for c_ in old:
+            self._close(c_)
         try:
-            if conn is not None and (write or time.monotonic() - since >= self.PING) and not self._alive(conn):
+            quiet = time.monotonic() - since
+            if conn is not None and quiet >= self.PING_FRESH and (write or quiet >= self.PING) and not self._alive(conn):
                 self._close(conn)           # died while idle: replaced now, before the transaction
                 conn = None
             if conn is None:
@@ -460,6 +491,21 @@ class SqlStore:
         if conn is not None:
             self._close(conn)
 
+    def _old_idle(self):
+        """(under _lock) The idle connections past idle_close, taken off the pool to be closed, keeping keep_open open."""
+        cutoff, old = time.monotonic() - self.idle_close, []
+        while self._idle and self._idle[0][1] < cutoff and len(self._idle) + self._out > self.keep_open:
+            old.append(self._idle.pop(0)[0])
+        return old
+
+    def reap(self):
+        """Close the connections idle past idle_close (the reaper thread, every REAP seconds). How many."""
+        with self._lock:
+            old = self._old_idle()
+        for c_ in old:
+            self._close(c_)
+        return len(old)
+
     def _drop(self):
         """Let every connection go: the idle ones closed now, the ones in use when they come back."""
         with self._lock:
@@ -477,8 +523,8 @@ class SqlStore:
     def _broken(self, e):
         import psycopg
         from psycopg import errors
-        if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled)):
-            return False            # waited too long for another writer: the connection is fine
+        if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.TransactionRollback, errors.DeadlockDetected, errors.SerializationFailure)):
+            return False            # waited too long for another writer, or made to give way in a deadlock: the connection is fine
         return isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError))
 
     def _ready(self):
@@ -506,9 +552,10 @@ class SqlStore:
         self._wait = v
 
     def _waited(self, e):
-        """Whether this error is a wait for another writer that ran out (the connection is fine)."""
+        """Whether this error is a wait for another writer that ran out, or a transaction the database rolled back to end a
+        deadlock or a clash (DeadlockDetected, SerializationFailure, TransactionRollback): the connection is fine; Busy."""
         from psycopg import errors
-        return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled))
+        return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.TransactionRollback, errors.DeadlockDetected, errors.SerializationFailure))
 
     def _begin(self, conn, write, end):
         """Begin a transaction; for a writer, with its kind's lock. Waits in the database at most SLICE (and never past
@@ -518,7 +565,8 @@ class SqlStore:
         left = lambda: max(1, int((end - time.monotonic()) * 1000))
         cur = conn.cursor()
         if not write:
-            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            # and no wait for a table's lock longer than is left of the wait (another writer's lock: Busy, not 20 s)
+            cur.execute(f"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SET LOCAL lock_timeout = {min(left(), self.WAIT * 1000)}")
             return cur
         lock = LOCKS_WITH.get(write, write)
         if lock is not None:
@@ -576,7 +624,8 @@ class SqlStore:
             if time.monotonic() >= end:
                 raise Busy("The database is busy with another change; try again in a moment")
             time.sleep(0.005)
-        mine = self._mine.now = {"conn": conn, "wrote": {write} if write else set()}
+        mine = self._mine.now = {"conn": conn, "thread": threading.get_ident(), "store": self, "write": write,
+                                 "lock": self._lock_of(write), "wrote": {write} if write else set()}
         try:
             yield _Cursor(cur)
             if write and write in KINDS:
@@ -597,14 +646,28 @@ class SqlStore:
                 except Exception:
                     pass
 
+    def _lock_of(self, write):
+        """The advisory lock a writer of `write` takes (None: no lock of a kind; "" for a read)."""
+        if not write:
+            return ""
+        lock = LOCKS_WITH.get(write, write)
+        return None if lock is None else (self.LOCK_KEY + 1 + KINDS.index(lock) if lock in KINDS else self.LOCK_KEY)
+
     def _joined(self, mine, write):
-        """A tx() within this thread's transaction on this store: a cursor on the same connection, the kind's lock taken
-        there (held already, or waited for), the kind's version moved; committed with the transaction it is part of (one
-        connection served every transaction until 10 Dec 2026, and such a tx() committed the outer one early)."""
+        """A tx() within this thread's transaction on this store: a cursor on the same connection, committed with the
+        transaction it is part of (one connection served every transaction until 10 Dec 2026, and such a tx() committed
+        the outer one early). A read joins anything. A write joins only a write that holds its kind's lock already, or a
+        write when it takes no lock of a kind; a write needing another kind's lock is refused (waiting for it while
+        holding one could deadlock with a writer doing the reverse, and SLICE cannot give the connection back in the middle
+        of a transaction). No such nesting happens today: this is the guard."""
+        if mine.get("thread") != threading.get_ident() or mine.get("store") is not self or mine["conn"].closed:
+            raise RuntimeError("store.tx(): a transaction marker that is not this thread's on this store")
+        if write:
+            lock = self._lock_of(write)
+            if not mine["write"] or (lock is not None and lock != mine["lock"]):
+                raise RuntimeError(f"store.tx(write={write!r}) within tx(write={mine['write']!r}) of the same thread: a write of "
+                                   "another kind is made in a transaction of its own, after this one")
         cur = mine["conn"].cursor()
-        lock = LOCKS_WITH.get(write, write) if write else None
-        if lock is not None:
-            cur.execute("SELECT pg_advisory_xact_lock(%s)", (self.LOCK_KEY + 1 + KINDS.index(lock) if lock in KINDS else self.LOCK_KEY,))
         yield _Cursor(cur)
         if write:
             mine["wrote"].add(write)
@@ -1140,6 +1203,24 @@ _local = threading.local()      # per thread: a background worker's own store (o
 _own, _own_lock = {}, threading.Lock()
 
 
+REAP = 30          # seconds between the reaper's rounds
+_reaper = []
+
+
+def _reap_forever():
+    """Every REAP seconds: the connections idle too long closed, in the pages' pool and in every worker's own."""
+    while True:
+        time.sleep(REAP)
+        with _own_lock:
+            stores = [_store] + list(_own.values())
+        for s in stores:
+            try:
+                if s is not None:
+                    s.reap()
+            except Exception:
+                pass
+
+
 def get():
     """The store this process uses: the database DATABASE_URL names (in a background worker within own_connection(), the
     same database through a connection of its own). With no setting, a store that refuses every use with NEEDS_POSTGRES."""
@@ -1152,6 +1233,9 @@ def get():
             if _store is None:
                 url = os.environ.get("DATABASE_URL", "").strip()
                 _store = SqlStore(url)
+                if not _reaper:
+                    _reaper.append(threading.Thread(target=_reap_forever, daemon=True, name="rightprice-store-reaper"))
+                    _reaper[0].start()
     return _store
 
 
@@ -1184,6 +1268,7 @@ def own_connection(role):
                 s._drop()
             s = _own[role] = SqlStore(main.url, folder=main.folder, start=False, size=1)    # one connection of its own
             s.wait = SqlStore.WAIT_OWN      # a background job waits its turn (and then tries again) rather than fail
+            s.idle_close, s.keep_open = SqlStore.IDLE_CLOSE_OWN, 0      # closed after 5 minutes idle, made again at its next use
     _local.store = s
     try:
         yield s

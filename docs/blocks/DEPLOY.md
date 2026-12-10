@@ -6,8 +6,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## The app setting RIGHTPRICE_DB_POOL (10 Dec 2026, improvement round track 4; not merged)
 
-`docs/AZURE_DEPLOY.md`: the optional app setting `RIGHTPRICE_DB_POOL` (the pages' database connections, default 5, 1 to 20)
-and why five suits B1 with the B1ms database. Nothing to set on the live site.
+`docs/AZURE_DEPLOY.md`: the optional app setting `RIGHTPRICE_DB_POOL` (the pages' database connections, default 4, 1 to 20)
+and why four suits B1 with the B1ms database (16 at most per process, 32 during a deploy's overlap, of about 35; idle connections closed). Nothing to set on the live site.
 
 ## The faster deploy, the cold review's fixes (4 Dec 2026, PR 67)
 

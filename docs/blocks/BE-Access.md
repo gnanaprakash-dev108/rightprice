@@ -12,9 +12,12 @@ Every request from someone not named in `RIGHTPRICE_ADMINS` read the users table
 connection. Now `_looked_up(email)` keeps (the person's record, the roles' changed permissions) for `PEOPLE_TTL` = 30 s per
 address and store; a failure is never kept (the database away still refuses with 503, never a guess). Any committed write
 of kind "users" (`add_person`, `change_person`, `set_permissions`, or anything else writing it) forgets every look-up at once
-(`store.after_write`), and a look-up read while a change was made is not kept. Another process (a laptop's MCP) sees a change
-within 30 s. Checked: check_server access (`checks/pool_checks.py`: five requests, one read; a role changed counts at the next
-request; read again after the time is over; and the existing "A role changed takes effect at once", "switched off" checks);
+(`store.after_write`), and a look-up read while a change was made is not kept. **Only in this process:** a change made by
+another process (a laptop's MCP on stdio writing the same database, or a second web process) reaches this one's look-ups
+within 30 s, not at once; in that window someone switched off elsewhere can still use the live site, and a role changed
+elsewhere counts up to 30 s late. Live runs one web process, and Users and roles is changed on the site, so there it is at
+once. Checked: check_server access (`checks/pool_checks.py`: five requests, one read; a role changed counts at the next
+request; a person switched off is refused at the next request; read again after the time is over; and the existing "A role changed takes effect at once", "switched off" checks);
 the hung-database check forgets the look-ups first, so it still proves the refusal.
 
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
