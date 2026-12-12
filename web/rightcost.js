@@ -666,15 +666,22 @@ if (window.RP) {
   RP.beforeLeave = fn => { leaveGuards.add(fn); return () => leaveGuards.delete(fn); };
   RP.confirmLeave = () => { const list = unsavedNow(); return list.length ? askLeave(list) : Promise.resolve(true); };
 }
-let shownHash = location.hash, leaveAsking = false;
+// Stay puts the page's own history step back where it was (the Navigation API's index, where the browser has it): the
+// address picked was a new step (the side menu) or Back / Forward, so the same number of steps the other way, with no
+// redraw; without the API, the old address replaces the new one
+const navIndex = () => (window.navigation && navigation.currentEntry ? navigation.currentEntry.index : null);
+let shownHash = location.hash, shownIdx = navIndex(), leaveAsking = false, stepBack = false;
 function routeGuarded() {
+  if (stepBack) { stepBack = false; if (location.hash === shownHash) { shownIdx = navIndex(); return; } }
   if (leaveAsking) return;          // a box already asks: a second change waits for its answer
   const to = location.hash, list = to === shownHash ? [] : unsavedNow();
-  if (!list.length) { route(); shownHash = location.hash; return; }
+  if (!list.length) { route(); shownHash = location.hash; shownIdx = navIndex(); return; }
   leaveAsking = true;
   askLeave(list).then(go => {
     leaveAsking = false;
-    if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; }
+    if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; shownIdx = navIndex(); return; }
+    const now = navIndex(), d = shownIdx != null && now != null ? shownIdx - now : 0;
+    if (d === 1 || d === -1) { stepBack = true; history.go(d); }          // one step only: a popup's own step in between keeps the old way
     else history.replaceState(history.state, "", shownHash || location.pathname + location.search);
   });
 }
@@ -746,4 +753,4 @@ async function load(poll) {
   }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-applyTheme(); renderRail(); route(); shownHash = location.hash; load(); loadAlerts(); whoAmI(); loadItems();
+applyTheme(); renderRail(); route(); shownHash = location.hash; shownIdx = navIndex(); load(); loadAlerts(); whoAmI(); loadItems();

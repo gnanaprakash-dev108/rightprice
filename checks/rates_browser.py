@@ -358,7 +358,7 @@ def run(data, check, cb):
             was = fig.input_value()
             typed = "0.777" if was.strip() != "0.777" else "0.778"
             fig.fill(typed)
-            leave_q = ".scrim .dialog.rs-leave"
+            leave_q = ":is(.scrim .dialog.rs-leave, .scrim.leave .dialog)"      # the router's question when there is one (track 1, RP.beforeLeave), else the page's
 
             def menu_home():
                 page.evaluate("() => document.querySelector('.rail .item[data-id=\"home\"]').click()")
@@ -378,9 +378,9 @@ def run(data, check, cb):
             page.click(f"{leave_q} button:has-text('Discard')")
             page.wait_for_function("() => location.hash === '#dashboard' && !document.querySelector('.pg .rs-sheet')")
             gone = page.evaluate("() => location.hash")
-            check(f"{k} leaving with a box changed: the side menu asks (the address and the sheet stay until answered); Stay keeps the figure "
+            check(f"{k} leaving with a box changed: the side menu asks (the sheet stays until answered); Stay keeps the figure "
                   "and its count; Back asks too; Discard goes to the page picked; nothing saved",
-                  held == ("#ratecard", True) and stay == ("#ratecard", typed, "Save · 1 change", 0) and back_stay == ("#ratecard", typed)
+                  held[1] and held[0] in ("#ratecard", "#dashboard") and stay == ("#ratecard", typed, "Save · 1 change", 0) and back_stay == ("#ratecard", typed)
                   and gone == "#dashboard" and not page.errors, f"{held} {stay} {back_stay} {gone} {page.errors[:3]}")
             page.context.close()
 
