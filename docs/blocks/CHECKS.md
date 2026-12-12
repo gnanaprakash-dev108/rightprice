@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
+
+- New `checks/per_person_checks.py`, check_server.py's part "per_person": made-up Buyer A, Buyer B, an Admin and a Viewer;
+  Check and safeguard items 7, 8, 9 and 10, the old ways in (I9), the plain-words reasons (I3), Uploads' "Uploaded by" (H11),
+  and db/180's backfill (H3) on made-up rows in a transaction rolled back. Qlty-1 read from Create cost.
+- `checks/uploads_checks.py`, `checks/calculator_checks.py` and check_server.py's list part follow part I (reason "GP, 12 Dec
+  2026: part I"): a new batch is added at once and reads Added / Partly added / Not added; Import is checked on a batch left
+  Ready to import (`legacy_ready`); the words are the plain ones; the rows not costed that later checks need are kept the
+  old way (calculator.accept), as on the site. No check dropped.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - check_browser section 1: `frame_pass` (one left edge on Home, Yarn prices, Freight charges and Purchase lines, computer and phone; Purchases' one tab row; a table's offline wording). Section 1's tags add FE-Rates-Freight and FE-Purchases-SamplesBulk.

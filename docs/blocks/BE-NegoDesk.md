@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The desk, meeting sheets, club orders, walk-away and quote history per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+desk.sync and the nego_desk table unchanged. A person sees a desk row when they see everyone, or when every live line in it is
+theirs (`desk.sees`, `live_owners`); a row with no live line left shows only to whoever sees everyone; Update, Agree and the
+log of a row not seen are 404. Meeting sheets, Club orders and Plan purchases follow; `walkaway.rows(viewer)`, `latest`,
+`ladders`; `quote_history.history_view` and `requote_view` per viewer (the re-quote flags worked out over every owner's latest
+quote); kept snapshots carry their line's owner (Q12a: stored rows stay as written). Checks: per_person part (item 9).
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Tracker steps, the meeting sheet's date and the desk's times use the one clock; "their break-up of" says the day in India. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").

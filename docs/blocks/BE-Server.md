@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The viewer of each request (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+server.py's ViewerContext holds each screen request's sign-in headers for rightcost.viewer_now(); GET /api/costs keeps its
+JSON per viewer (`_costs_body` keyed by full, source and viewer); POST /api/list reads the person's lines.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `rules/common.py`: `get_masters_at()` gives the rate master with the rate_version id it was read at (both of one version: read again if a save came between). The re-read after a change is under a lock, so requests at the same moment wait for one read instead of each making its own. `get_masters()` is unchanged for its callers.

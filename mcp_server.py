@@ -1308,7 +1308,7 @@ def remove_fabric_list_rows(keys: list[str]) -> dict:
     v, own = s.rightcost.viewer_now(), s.rightcost.line_owners()       # H6/H9: only the lines the person sees
     on = {i: x for i, x in on.items() if v.sees(own.get(i, ""))}
     ids = [i for i in ids if i in on] + [i for i in ids if i not in on]
-    if not any(i in on for i in ids):
+    if ids and not any(i in on for i in ids):
         return {"removed": 0, "rows": [], "not_on_the_list": [f"Fabric list|{i}" for i in ids], "recorded_as": _recorded()}
     gone = [i for i in ids if i not in on]
     ids = [i for i in ids if i in on]

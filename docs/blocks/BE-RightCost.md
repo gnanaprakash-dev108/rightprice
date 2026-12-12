@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Right cost per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+GP: "Right cost per person". Each quote line has an owner (db/180, `calc_row.owner_email`); a line is seen by its owner and
+by whoever has the new permission do:see_everyone. One rule, after the cache, in `rules/rightcost.py`: `Viewer`,
+`viewer_now()` (Claude's caller first, else the screen request's sign-in, held by server.py's ViewerContext; no request:
+everyone's), `costs_for(viewer)` (the memo for whoever sees everyone; else copies of the viewer's rows with the repeat and
+replaced step run again on them, `restep`, from order keys kept beside the memo), `line_or_404`, `owned_or_404`, `keys_seen`,
+`line_owners`. Rows carry `owner_email` and `owner_name` to whoever sees everyone only. `fabric_list.list_view(options,
+viewer)` filters after its memo; list_add sets the owner (an Update keeps the line's owner, and another's line is 404);
+list_upload goes through `quote_job.keep_passed` (I9). `tracker`, `alerts`, `items` and `fabric_detail` read the viewer's lines;
+every action by key on another person's line answers 404. "Bring every alert back" brings back the person's own. Checks:
+checks/per_person_checks.py (items 7-10, H3).
+
 ## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
 
 The fabric list with yarn moves (`list_view` with `yarn_pct`: What-if's, the pack's, Claude's) was costed again for
