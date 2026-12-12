@@ -22,4 +22,5 @@
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .pg .st-cols > .rs-col { min-width: 0; }
   .pg .st-sheet .rs-wrap { overflow-x: auto; }
+  .pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: none; }
 }

@@ -113,17 +113,21 @@
   .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px 0 -12px -8px; }          /* (never past the right edge: the page has no side inset) */
   /* picture 07: one column; the sheet tabs scroll sideways; the buttons wrap under the line */
   .pg .rs-line { flex-direction: column; align-items: stretch; }
+  .pg .rs-line > .rs-bar { flex: 0 0 auto; }                 /* stacked: no 320px height from the desktop basis */
+  .pg table.rs-grid td.rs-word, .pg table.rs-grid .rs-cut { white-space: normal; max-width: none; }   /* long words wrap so a table fits the phone */
   .pg .rs-acts { margin-left: 0; }
   .pg .rs-acts .btn { min-height: 44px; }
   .pg .rs-cols { flex-direction: column; align-items: stretch; }
   .pg .rs-col { width: 100%; }
   .pg .rs-tabrow { overflow-x: auto; }
   .pg .rs-stab { padding: 10px 12px; min-height: 44px; }
-  .pg .rs-sheet .card.rs-table { padding: 12px; }
-  .pg .rs-wrap { width: auto; }
+  .pg .rs-sheet .card.rs-table { padding: 12px 8px; }
+  .pg table.rs-grid th, .pg table.rs-grid td { padding-left: 4px; padding-right: 4px; }
+  .pg .rs-wrap { width: auto; max-width: 100%; overflow-x: auto; }   /* a table wider than a phone scrolls inside its card, never the page */
   .pg table.rs-grid { width: 100%; }
   .pg .rs-sheet input.cell.rs-in { height: 36px; min-height: 36px; font-size: 16px; }
-  .pg .rs-del { min-width: 36px; min-height: 36px; }
+  .pg .rs-del { min-width: 28px; min-height: 36px; padding: 0 2px; }
+  .pg table.rs-grid td.rs-x { padding-left: 0; padding-right: 0; }
   .pg .rs-link { min-height: 44px; }
   .pg .rs-source { min-height: 44px; font-size: 16px; }
 }
