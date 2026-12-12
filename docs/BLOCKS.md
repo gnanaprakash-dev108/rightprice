@@ -1944,6 +1944,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `docs/HANDOVER.md` (the handover for the next build session: state, next work, how the tracks work, gotchas)
 - `docs/specs/ia-v3.md` (GP's IA v3 build spec and his answers before the build, 9 Dec 2026)
 - `docs/specs/ia-v3-questions.md` (the check round's questions for GP before the IA v3 build, with the recommended answers)
+- `docs/specs/dec11.md` (GP's build prompt of 11-12 Dec 2026: Web Awesome and AG Grid, the rate sheets, Right cost per person, Purchases menu, Yarn prices, no shrinkage on the warp)
 - `docs/PAGES.md` (GP's copy-ready list of the pages: each page's block, name, address and the logic blocks it uses)
 - `docs/blocks/` (one note per block: what changed and why, newest first)
 - `docs/HELD_BACK_SPLITS.md`
