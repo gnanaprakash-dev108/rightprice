@@ -27,8 +27,9 @@ table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.
 td.rc-should .rc-l2 { overflow: visible; text-overflow: clip; }
 td.rc-two > div:first-child { white-space: nowrap; }
 td.rc-two .rc-l2 .code.mill { font-size: 12px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }          /* the quote whole; a long mill name under it ends in "…" (its full name on hover) */
-table.grid.rc-v-costing td.rc-verdict .pill { max-width: none; }
-table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
+table.grid.rc-v-list td.rc-verdict { white-space: normal; }          /* the verdict on two lines in the List view too, as in the Costing view */
+table.grid:is(.rc-v-costing, .rc-v-list) td.rc-verdict .pill { max-width: none; }
+table.grid:is(.rc-v-costing, .rc-v-list) td.rc-verdict .pill .pt { white-space: normal; }
 .rc-up { color: var(--rp-above); font-weight: 600; }
 .rc-down { color: var(--rp-link); }
 .rc-soft { color: var(--rp-text2); }
