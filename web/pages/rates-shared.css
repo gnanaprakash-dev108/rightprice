@@ -60,7 +60,7 @@
 .pg .rs-table.rs-asked { box-shadow: 0 0 0 2px var(--rp-aqua); }
 .pg .rs-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
 .pg .rs-cardhead .rs-th { font-size: 15px; font-weight: 600; margin: 0; color: var(--rp-text); }
-.pg .rs-wrap { max-width: 100%; overflow-x: auto; width: fit-content; }
+.pg .rs-wrap { max-width: 100%; overflow-x: auto; width: fit-content; position: relative; }   /* holds its hidden headings too (they never widen the page) */
 .pg .rs-more { margin: 6px 0 0; }
 .pg .rs-more:empty { display: none; }
 

@@ -3401,7 +3401,7 @@ def main():
                 # cotton price added with Enter
                 page = tab()
                 open_at(page, "ratecard/Quantity_Terms")          # Dec 11 E8: the sheet scrolled to Order quantity
-                v_before = app.api("/api/rates/versions")["in_use"]["id"]
+                terms0 = app.api("/api/table/Quantity_Terms")          # as read: put back below, Basis too (no placeholder cleared)
                 qbox = page.locator(".pg .rs-table[data-table='Quantity_Terms'] tbody tr").first.locator("input.rs-in").first
                 q_col, q_was = qbox.get_attribute("data-col"), qbox.input_value()
                 qbox.fill(f"{float(q_was.replace(',', '')) + 1:g}")
@@ -3414,10 +3414,11 @@ def main():
                 page.wait_for_function("() => /one rate version/.test((document.querySelector('#toast') || {}).textContent || '')")
                 terms = app.api("/api/table/Quantity_Terms")
                 saved_q = terms["rows"][0][terms["columns"].index(q_col)]
-                app.api("/api/rates/restore", {"version_id": v_before, "in_use_id": app.api("/api/rates/versions")["in_use"]["id"]})       # as it was
-                check("Rate tables: a figure typed on the sheet is saved to the rate master (one rate version); going back puts it as it was",
+                app.api("/api/table/Quantity_Terms", {"columns": terms0["columns"], "rows": terms0["rows"],          # as it was (going back to a
+                                                      "base_version": app.api("/api/table/Quantity_Terms")["rate_version"]}, method="PUT")   # version needs roles on)
+                check("Rate tables: a figure typed on the sheet is saved to the rate master (one rate version); the table put back as it was",
                       abs(float(saved_q) - float(q_was.replace(",", "")) - 1) < 1e-9 and "Saved: 1 table, one rate version" in page.inner_text("#toast")
-                      and app.api("/api/table/Quantity_Terms")["rows"][0][terms["columns"].index(q_col)] == float(q_was.replace(",", "")) and not page.errors,
+                      and app.api("/api/table/Quantity_Terms")["rows"] == terms0["rows"] and not page.errors,
                       f"{q_col} {q_was} {saved_q} {page.errors[:3]}")
                 page.context.close()
 
