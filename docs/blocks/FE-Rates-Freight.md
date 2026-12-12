@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Dec 11 review fixes: factory locations (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
+
+A lane with no supplier code has no location box. A location typed on one lane fills its code's other lanes as one change (they follow it, not counted again); Esc on that lane puts them all back. A rate such as "3,25" is marked and refused naming the lane.
+
+## Dec 11 part F: Freight charges as one sheet for every mill (12 Dec 2026, branch dec11-t3-sheets; GP's spec docs/specs/dec11.md part F, picture 08, answer 3a; not merged)
+
+No Mill picker. Left: the lanes (Mill, Supplier code, Factory location, Plant, Rs/kg, From) with a search box; Factory location, Rs/kg and From are boxes (From blank: today; a rate typed with From untouched holds from today). A lane on the Default shows an empty box and "Default" in grey. A factory location typed on one lane fills every lane of that supplier code before Save (answer 3a). Right: Default Rs/kg, Excel template (Download, Bring in), History (Lane, Rs/kg, From, By; newest first). One Save: POST /api/freight-rates/batch (the changed lanes, the locations, the Default), first sent as a check; no source line, no Versions. The per-lane Edit pop-up and the Found by, Lines, Metres and Last ordered columns go. On a phone each lane is a short card.
+
+Checked: blocks_check ALL OK, node --check, ruff; check_browser with RIGHTPRICE_CHECK_BLOCKS=FE-Rates-RateCard,FE-Rates-Shared,FE-Rates-Freight,FE-Rates-Settings (three shards), its sections "rates" (checks/rates_browser.py, rewritten for the sheets: items 2, 5, 6, check 17's column fit at 1366 x 900, the old addresses, an iPhone 13; checks/rate_conflict_browser.py: two tables typed, someone saving meanwhile, neither saved, both kept) and "millcards" (checks/millcards_browser.py, rewritten: items 3 and 4); Qlty-1 177.16 before and after on the made-up rates.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - No change to the page: section 1 of check_browser now checks its one left edge (Check tags: 1 added).

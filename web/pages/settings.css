@@ -1,31 +1,26 @@
-/* Rates and settings > Calculation settings (FE-Rates-Settings, web/pages/settings.js): its own look. The Tool unsure chip's
-   thresholds: each box a fixed width with its unit beside it (never over the next column), inside the chip's card. */
-.pg #trust-settings { padding: 0; }
-.pg #trust-settings .card-head { margin: 0 0 10px; }
-.pg #trust-settings td:nth-child(2) { white-space: nowrap; }
-.pg #trust-settings td:nth-child(2) .cell { width: 96px; min-width: 96px; }
-.pg #trust-settings td:first-child .sub { white-space: normal; margin: 2px 0 0; }
+/* Rates and settings > Calculation settings (FE-Rates-Settings, web/pages/settings.js; Dec 11 part G, picture 09): its own
+   look. One sheet in 3 columns (General, Tool unsure and Create cost checks; Weave list; Content groups), Supplier cost
+   ratios across the full width below. The boxes and cards are FE-Rates-Shared's (web/pages/rates-shared.css). */
+.pg .st-cols { gap: 10px; }
+.pg .st-cols > .rs-col { flex: 1 1 auto; min-width: min-content; gap: 10px; }
+.pg .st-sheet .card.rs-table { padding: 12px 10px; }
+.pg .st-full { margin-top: 12px; }
+.pg .st-full > .card.rs-table { width: 100%; }
+.pg .st-lead { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pg .st-one { color: var(--rp-text2); }
+.pg .st-one::before { content: "· "; }
+.pg .st-sheet .rs-unit { color: var(--rp-text2); white-space: normal; font-size: 13px; min-width: 5em; max-width: 8.5em; line-height: 1.25; }
+.pg .st-sheet td.rs-word .rs-infow { margin-left: 2px; }
+/* a setting's name and its ⓘ together within the 240 px cap of a words column (C24) */
+.pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: 208px; }
+.pg .st-ccline { margin: 0; color: var(--rp-text2); }
+.pg .st-ccline b { color: var(--rp-text); }
+.pg .st-ccline a { color: var(--rp-link); font-weight: 600; }
+.pg .st-sheet .rs-admin { margin-top: 10px; }
+.pg .st-sheet .card.rs-table[data-sheet="Content_Groups"] .table-wrap { max-height: none; border: 0; }
 
-/* readable text kept to about 960 px on a wide screen (the cold UI review of 10 Dec 2026): the page's line, the General
-   chip's settings and their notes, Tool unsure's thresholds (the wide tables of the other chips keep the card's width) */
-.pgbox[data-page="settings"] .rs-bar,
-.pgbox[data-page="settings"] .rs-table[data-sheet="Settings"],
-.pgbox[data-page="settings"] #trust-settings { max-width: 960px; }
-
-/* a phone: the General chip's settings as stacked cards: the setting's name above its value, the note as a caption */
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap { overflow: visible; border: 0; border-radius: 0; max-height: none; height: auto; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table { display: block; min-width: 0; width: 100%; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table > thead { display: none; }
-  /* (each setting a block with a line under it, not a boxed card: the chip's card already frames them; no card in a card) */
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table > tbody { display: block; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table > tbody > tr {
-    display: block; padding: 12px 0; border-bottom: 1px solid var(--rp-line); }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table > tbody > tr:last-child { border-bottom: 0; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table td {
-    display: block; border: 0; padding: 0; text-align: left; white-space: normal; min-width: 0; max-width: none; overflow: visible; text-overflow: clip; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table td .cut { max-width: none; white-space: normal; overflow: visible; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table td:nth-child(1) { color: var(--rp-text2); font-size: 12px; font-weight: 500; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table td:nth-child(2) { font-weight: 600; margin: 2px 0 4px; }
-  .pgbox[data-page="settings"] .rs-table[data-sheet="Settings"] > .table-wrap > table td:nth-child(3) { color: var(--rp-text2); font-size: 12px; }
+  .pg .st-cols > .rs-col { min-width: 0; }
+  .pg .st-sheet .rs-wrap { overflow-x: auto; }
+  .pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: none; }
 }

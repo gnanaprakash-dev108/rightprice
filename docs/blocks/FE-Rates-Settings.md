@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Dec 11 review fixes: after "Rates saved. Tool unsure not saved" (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
+
+The page is read again (the rate tables' figures and version as saved), and only Tool unsure's boxes come back as typed, with the message: the next Save sends Tool unsure alone, no conflict, no saved rate undone. Tool unsure sends only its changed values, as numbers by the one number rule. Confirm review: the kept Tool unsure boxes and message are taken and cleared at the top of the next draw, and used only on the same view, so a failed read or the checks view never brings back stale ones.
+
+## Dec 11 part G: Calculation settings as one sheet (12 Dec 2026, branch dec11-t3-sheets; GP's spec docs/specs/dec11.md part G, picture 09, answer 5a; not merged)
+
+The chips go. Three columns: General (a number a box, a choice a drop-down, each Note behind its row's ⓘ, every digit as stored; the two placeholder switches under "Details for an admin") and Tool unsure (all 7, each with its unit and ⓘ), then the Create cost checks line ("Weave merge suggestions: N to decide · Open", do:edit_rates only); Weave list (Weave group a drop-down, the first 16 then "Show all N", + Row); Content groups (read only, every column but "Costed in this version"). Supplier cost ratios across the full width below (figures as boxes, + Row, keyed Supplier + Year, Source off the screen and written by the Save's source line). One Save: PUT /api/tables for the rate tables, then Tool unsure through POST /api/app-settings; if that is refused: "Rates saved. Tool unsure not saved: <why>", its boxes kept. `#settings/checks` still draws the Create cost checks page.
+
+Checked: blocks_check ALL OK, node --check, ruff; check_browser with RIGHTPRICE_CHECK_BLOCKS=FE-Rates-RateCard,FE-Rates-Shared,FE-Rates-Freight,FE-Rates-Settings (three shards), its sections "rates" (checks/rates_browser.py, rewritten for the sheets: items 2, 5, 6, check 17's column fit at 1366 x 900, the old addresses, an iPhone 13; checks/rate_conflict_browser.py: two tables typed, someone saving meanwhile, neither saved, both kept) and "millcards" (checks/millcards_browser.py, rewritten: items 3 and 4); Qlty-1 177.16 before and after on the made-up rates.
+
 ## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
 
 Readable text kept to about 960 px on a wide screen (the page's line, the General chip's settings and notes, Tool unsure's thresholds; the other chips' wide tables keep the card's width). On a phone the General chip's settings are stacked: the setting's name above its value, the note as a caption, a line between them (no card in the chip's card). The table headers' own text-transform override was dropped (in FE-Rates-Shared): the header style is step 1's shared rule. Screens only: no request, rate, rule or figure changes. Checked: blocks_check, ruff, node --check, check_browser for the Rates blocks; screenshots before and after at 1280, 1440, 1920 and on an iPhone 13 on a throwaway app with made-up data.

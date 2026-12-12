@@ -141,6 +141,7 @@ CHECK_TAGS = {
     # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
+    "sheets": ["BE-Rates", "DB-Rates"],     # Dec 11 part D (checks/sheets_save_checks.py): the three sheets' one Save each
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
@@ -179,6 +180,7 @@ CHECK_NEEDS = {
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2"],  # part P1: F2.5's made-up sheets beside the made-up purchases
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
+    "sheets": ["stage2"],               # Dec 11 part D: the made-up purchases' lanes (freight) and mills (a card's supplier list)
     "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
@@ -1118,6 +1120,9 @@ def main():
             import millcards_checks
             millcards_checks.run(c, check, server, _ready_costs)
             lap = _lap("millcards_checks", lap)
+        if TAGS.unit("sheets"):         # Dec 11 part D (12 Dec 2026): PUT /api/tables, a mill's sheet's Save, copy_from, the freight batch
+            __import__("checks.sheets_save_checks").sheets_save_checks.run(c, check)
+            lap = _lap("sheets_save_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
