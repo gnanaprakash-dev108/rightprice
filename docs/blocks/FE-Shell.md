@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Ask before leaving: Stay steps back (12 Dec 2026, branch dec11-integration, after merging stage 1; not merged)
+
+- web/rightcost.js: on Stay the router goes back to the page's own step (a new step taken back, Back or Forward undone, by
+  the Navigation API where the browser has it; else the address put back in place as before), so the history holds no
+  second copy of the page and the next Back asks again (stage 1's check in checks/rates_browser.py). With RP.beforeLeave
+  there, RP.holdRoute and holdFor do nothing.
+
 ## The Supplier list on AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15, track 1's second step; not merged)
 
 - rightcost.css: the supplier's name and the band's words wrap in their cell on AG Grid's table, as on today's (never cut).

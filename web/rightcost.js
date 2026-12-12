@@ -666,15 +666,27 @@ if (window.RP) {
   RP.beforeLeave = fn => { leaveGuards.add(fn); return () => leaveGuards.delete(fn); };
   RP.confirmLeave = () => { const list = unsavedNow(); return list.length ? askLeave(list) : Promise.resolve(true); };
 }
-let shownHash = location.hash, leaveAsking = false;
+let shownHash = location.hash, leaveAsking = false, skipHash = null, lastNav = null;
+// how the address changed (the Navigation API, where the browser has it): a new step ("push") or Back / Forward
+// ("traverse", with how many steps), so Stay can step back to the page's own entry and the next Back asks again
+if (window.navigation && navigation.addEventListener) navigation.addEventListener("navigate", e => {
+  const from = navigation.currentEntry, d = e.destination;
+  lastNav = { type: e.navigationType, steps: from && d && typeof d.index === "number" && d.index >= 0 ? d.index - from.index : 0 };
+});
 function routeGuarded() {
+  if (skipHash !== null && location.hash === skipHash) { skipHash = null; return; }          // Stay's own step back: nothing to draw
   if (leaveAsking) return;          // a box already asks: a second change waits for its answer
   const to = location.hash, list = to === shownHash ? [] : unsavedNow();
+  const nav = lastNav; lastNav = null;
   if (!list.length) { route(); shownHash = location.hash; return; }
   leaveAsking = true;
   askLeave(list).then(go => {
     leaveAsking = false;
     if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; }
+    // Stay: back to the page's own step in the history (a new step taken back, Back or Forward undone), so the history holds
+    // no second copy of the page and the next Back asks again; without the Navigation API the address is put back in place
+    else if (nav && nav.type === "push") { skipHash = shownHash; history.back(); }
+    else if (nav && nav.type === "traverse" && nav.steps) { skipHash = shownHash; history.go(-nav.steps); }
     else history.replaceState(history.state, "", shownHash || location.pathname + location.search);
   });
 }

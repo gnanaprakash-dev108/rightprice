@@ -229,6 +229,12 @@ Rs 300, a 2/60 line stays on Cotton 60/2 at the same figure, on both paths.
   as close to the limit as today's table, a thin margin on a slow machine.
 - Right cost's Items at 1366: the Fabric column gives way to 160 px only there (C26); Suppliers' "Gap against its own
   band" is uncapped (a verdict's words are never cut).
+- Re-measured after merging stage 1 (12 Dec 2026, 17:00, side by side on the same busy machine, 4 runs each): AG Grid's
+  table 3.5-4.3 s, today's table 2.9-3.8 s (about 0.2-0.4 s more after the list's answer). check_browser shard 4: 5.9 s
+  once at load 8 on 4 cores (failed), 4.2 s on the re-run (passed); limit 4.5 s unchanged.
+- Merged with stage 1: with the router's own question (RP.beforeLeave) the router asks, holdRoute does nothing; the
+  address asked for shows while the router asks and the sheet's is put back on Stay (stage 1's holdRoute kept the sheet's
+  address while asking). checks/rates_browser.py's new leave check expects whichever of the two is in place.
 
 ## Stage 1 review fixes (12 Dec 2026)
 - Freight: a supplier code with rates kept under its factory location keeps that location. Changing or clearing it on the

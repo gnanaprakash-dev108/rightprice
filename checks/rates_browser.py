@@ -358,7 +358,10 @@ def run(data, check, cb):
             was = fig.input_value()
             typed = "0.777" if was.strip() != "0.777" else "0.778"
             fig.fill(typed)
-            leave_q = ":is(.scrim .dialog.rs-leave, .scrim.leave .dialog)"          # the page's question, or the router's (RP.beforeLeave)
+            leave_q = ":is(.scrim .dialog.rs-leave, .scrim.leave)"          # the page's question, or the router's (RP.beforeLeave, its scrim)
+            # with the router's RP.beforeLeave (FE-Shell, dec11 E15) the address asked for shows while it asks, and the sheet's
+            # address is put back on Stay; with RP.holdRoute (FE-Rates-Shared) the sheet's address stays while it asks
+            asked_at = "#dashboard" if page.evaluate("() => !!RP.beforeLeave") else "#ratecard"
 
             def menu_home():
                 page.evaluate("() => document.querySelector('.rail .item[data-id=\"home\"]').click()")
@@ -380,7 +383,7 @@ def run(data, check, cb):
             gone = page.evaluate("() => location.hash")
             check(f"{k} leaving with a box changed: the side menu asks (the address and the sheet stay until answered); Stay keeps the figure "
                   "and its count; Back asks too; Discard goes to the page picked; nothing saved",
-                  held == ("#ratecard", True) and stay == ("#ratecard", typed, "Save · 1 change", 0) and back_stay == ("#ratecard", typed)
+                  held == (asked_at, True) and stay == ("#ratecard", typed, "Save · 1 change", 0) and back_stay == ("#ratecard", typed)
                   and gone == "#dashboard" and not page.errors, f"{held} {stay} {back_stay} {gone} {page.errors[:3]}")
             page.context.close()
 

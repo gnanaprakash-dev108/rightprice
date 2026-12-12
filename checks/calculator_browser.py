@@ -234,7 +234,9 @@ def section(ns):
     page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)          # dec11 part I: added when the check ends, no Import
     page.keyboard.press("Escape")
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
-    page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=should]')", timeout=60000)
+    # AG Grid's heading is drawn again a moment after the list (dec11 C15): waited for until it carries the basis, or 60 s
+    page.wait_for_function("() => { const g = document.querySelector('.grid :is(th, .ag-header-cell)[data-col=should]'); "
+                           "return CALC.data && CALC.data.basis && !!g && /Price basis/.test(g.getAttribute('aria-label') || ''); }", timeout=60000)
     basis_txt = page.get_attribute(".grid :is(th, .ag-header-cell)[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
     cols = page.evaluate("() => rcColumns('list').map(c => c.id)")          # IA v3 (part G9): List view's columns
     check("Right cost: the price basis behind the Should-cost header's ⓘ; the C2FO price and the mill sheet's notes are columns of their own",
