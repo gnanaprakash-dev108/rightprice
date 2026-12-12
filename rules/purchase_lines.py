@@ -17,7 +17,7 @@ import store
 
 PAGE, MAX_PAGE = 100, 500
 EXCEL_MAX = 1048575                 # rows an Excel sheet holds, below its headings
-FILTERS = ("order_type", "sourcing", "unit", "currency", "mill", "month", "group", "code", "counts", "q", "match")
+FILTERS = ("order_type", "sourcing", "unit", "currency", "mill", "month", "group", "code", "po", "counts", "q", "match")
 
 
 def _where(f, types):
@@ -76,14 +76,21 @@ def _where(f, types):
     if code:
         sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE code = %s OR code = %s)")
         args += [code, code.upper()]
+    # Dec 11 J11 (GP, 12 Dec 2026): one order's lines, exactly (Order group's row opens Order › Order on it); not the search,
+    # which finds every order holding the words typed
+    pos = [v.strip() for v in many(f.get("po")) if v.strip()]
+    if pos:
+        sql.append("l.po_number IN " + store._in(len(pos)))
+        args += pos
     # part F3-C (GP, 7 Dec 2026): the search, as Right cost's: "like" finds the lines whose fabric code, mill or order
-    # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly
+    # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly, or (Dec 11,
+    # 12 Dec 2026: Order group's search carried to Order) of the order numbers typed, exactly
     q = str(f.get("q") or "").strip()[:table_tool.Q_MAX]
     if q:
         ts = search_terms(q, f)[0]
         if table_tool.match_of(f) == "exact":
-            sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ")")
-            args += ts
+            sql.append("(l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ") OR lower(l.po_number) IN " + store._in(len(ts)) + ")")
+            args += ts + ts
         else:
             one = ("(lower(l.po_number) LIKE %s ESCAPE '\\' OR l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) LIKE %s ESCAPE '\\') "
                    "OR l.mill_id IN (SELECT id FROM mill WHERE lower(name) LIKE %s ESCAPE '\\'))")
@@ -124,6 +131,12 @@ def _search_note(p):
     from rules import table_tool
     q = str(p.get("q") or "").strip()[:table_tool.Q_MAX]
     return search_terms(q, p)[1] if q else None
+
+
+def exact_found(c, where, args):
+    """Inside a transaction: what an exact search found lines by, the filters applied: their fabric codes and order numbers."""
+    return [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where} "
+                                f"UNION SELECT DISTINCT l.po_number FROM purchase_line l WHERE {where}", list(args) + list(args))]
 
 
 def _exact_missing(p, found):
@@ -187,24 +200,32 @@ def _shape(rows, fabs, mills, types, rates, groups):
     out = []
     for r in rows:
         f = fabs.get(r["fabric_id"]) or {}
-        cur = (r["currency"] or "").upper()
-        price_po = r["price_po"] if r["price_po"] is not None else (r["price"] if cur in ("", "INR") else None)
-        qty_po = r["qty_po"] if r["qty_po"] is not None else r["qty_m"]
-        rate, why = fx.rate_for(cur or "INR", r["doc_date"], rates) if price_po else (None, "no price on the line")
-        rs = None if rate is None or price_po is None else round(float(price_po) * rate, 4)
+        cur, price_po, qty_po, rate, why, rs, value = rupees(r, rates)
         g = groups.get(fab_groups.final(groups, f.get("fab_group_id"))) if f.get("fab_group_id") is not None else None
         spec = lib.get(f.get("code")) or f.get("spec")
         out.append({"po": r["po_number"], "item": r["item"], "date": r["doc_date"], "code": f.get("code"), "mill": mills.get(r["mill_id"]),
                     "sap_type": r["doc_type"] or "", "order_type": types.get(r["doc_type"] or "", "Other"), "sourcing": "Domestic" if cur in ("", "INR") else "Import",
                     "qty": None if qty_po is None else round(float(qty_po), 3), "unit": r["unit"] or "", "price": None if price_po is None else round(float(price_po), 4),
                     "currency": cur or "", "rate": None if cur in ("", "INR") else rate, "rate_why": None if rate is not None or cur in ("", "INR") else why,
-                    "price_rs": rs, "value_rs": None if rs is None or qty_po is None else round(rs * float(qty_po), 2),
+                    "price_rs": rs, "value_rs": value,
                     "counts": r["removed_upload_id"] is None and not r["zloi"] and not r["held"],
                     "why": (r["not_counted"] or (r["removed_why"] or "").split(": ", 1)[-1]) if r["removed_upload_id"] is not None
                     else "letter of intent (ZLOI): kept apart" if r["zloi"] else "price held apart to check (far from the code's other prices)" if r["held"] else None,
                     "deletion": r["deletion"] or "", "group": g["code"] if g else None,
                     "construction": purchases_construction(spec)})
     return out
+
+
+def rupees(r, rates):
+    """A stored line's price and value in rupees, as Order › Order shows them (one rule: Order group adds these up):
+    (currency, price in the PO's currency, quantity in its unit, exchange rate, why no rate, price Rs, value Rs). A line
+    with no price, or no exchange rate for its month, has no rupees (None, with why)."""
+    cur = (r["currency"] or "").upper()
+    price_po = r["price_po"] if r["price_po"] is not None else (r["price"] if cur in ("", "INR") else None)
+    qty_po = r["qty_po"] if r["qty_po"] is not None else r["qty_m"]
+    rate, why = fx.rate_for(cur or "INR", r["doc_date"], rates) if price_po else (None, "no price on the line")
+    rs = None if rate is None or price_po is None else round(float(price_po) * rate, 4)
+    return cur, price_po, qty_po, rate, why, rs, None if rs is None or qty_po is None else round(rs * float(qty_po), 2)
 
 
 def purchases_construction(spec):
@@ -274,7 +295,7 @@ def listing(params):
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
         exact = table_tool.match_of(p) == "exact"
         # an exact search's codes that found lines (the filters applied), for its exact_missing
-        found = [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where}", args)] if exact and str(p.get("q") or "").strip() else []
+        found = exact_found(c, where, args) if exact and str(p.get("q") or "").strip() else []
         rows = _rows(c, where, args, limit=size, offset=offset, order=order)
         groups = dp.groups(c)
         fabs, mills = _gather(c, rows)

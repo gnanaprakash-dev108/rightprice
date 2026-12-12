@@ -8,6 +8,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 `rules/access.py` ROUTES: `PUT /api/tables` is do:edit_rates, as `PUT /api/table/{sheet}`. `POST /api/mill-cards/{key}/save` and `POST /api/freight-rates/batch` take do:edit_rates from their own Router (`rules/mill_card_routes.py`). Checked by check_server's part "sheets" and the access part.
 
+## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
+
+- rules/access.py: GET /api/purchases/orders and /download under page:purchase_lines (ROUTES and PAGE_USES).
+
+Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 `GET /api/costs/status` on page:rightcost (ROUTES), and in PAGE_USES for page:rightcost (web/rightcost.js asks it).

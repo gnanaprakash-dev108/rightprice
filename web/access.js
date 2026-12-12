@@ -24,6 +24,7 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   // mills' prices, part D8; the first named is the one check_server reads its calls under)
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
+  "order-groups": "page:purchase_lines",          // Purchases › Order › Order group (web/pages/purchases-order-groups.js)
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Market prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",

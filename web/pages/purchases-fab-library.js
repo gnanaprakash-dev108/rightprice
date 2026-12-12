@@ -115,7 +115,8 @@
     $("#selbar").hidden = true;
     if (state.page.arg) return renderCode(main);
     // the one line under the title; the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
-    const top = crumbs("Fab library"), title = window.RP_PUR.head("Fab library", "Every PLM fabric code: what the cloth is made of and what was bought of it.",
+    const top = crumbs("Fabric list"), title = window.RP_PUR.head("Purchases",          // Purchases › Fabric › Fabric list (Dec 11 J4)
+      "Every PLM fabric code: what the cloth is made of and what was bought of it.",
       "Every fabric code of the PLM, with what the cloth is made of and what was bought of it.",
       "The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the list that came with RightPrice), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.");
     if (lib.error) return fillP(main, top, title, h("p", { class: needsDb(lib.error) ? "note" : "err" }, lib.error));
@@ -197,14 +198,14 @@
     if (state.page && state.page.id === "fab-library" && state.page.arg === code) render();
   }
   function renderCode(main) {
-    const top = crumbs(["Fab library", "#fab-library"], one.code || state.page.arg);
+    const top = crumbs(["Fabric list", "#fab-library"], one.code || state.page.arg);
     if (one.error) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, one.error));
     const d = one.data;
     if (!d || d.code.toLowerCase() !== String(state.page.arg).toLowerCase()) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
     const g = d.group, b = d.bought, up = x => x ? `upload #${x.id} (${x.filename}), ${day(x.at)}${x.by ? " by " + x.by : ""}` : "";
     fillP(main, top,
-      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Fab library · PLM fabric code" + (d.product ? " · " + d.product : "")), h("h1", {}, d.code), h("div", { class: "gname" }, d.construction || "Its construction is blank in the PLM")),
+      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Fabric list · PLM fabric code" + (d.product ? " · " + d.product : "")), h("h1", {}, d.code), h("div", { class: "gname" }, d.construction || "Its construction is blank in the PLM")),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()))),
       purchTabs(),
       h("div", { class: "stiles" },
@@ -224,6 +225,6 @@
 
   // ---------------------------------------------------------------- what the shell sees
   window.RP_PAGES = Object.assign(window.RP_PAGES || {}, {
-    "fab-library": { enter: enterLibrary, render: renderLibrary, title: p => p.arg || "Fab library", rail: "purchases" },
+    "fab-library": { enter: enterLibrary, render: renderLibrary, title: p => p.arg || "Fabric list · Purchases", rail: "purchases" },
   });
 })();

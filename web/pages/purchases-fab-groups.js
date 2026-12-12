@@ -56,11 +56,11 @@
   };
   function renderGroups(main) {
     tip.hidden = true;
-    const top = crumbs("Fab groups");
+    const top = crumbs("Fabric group");          // Purchases › Fabric › Fabric group (Dec 11 J4)
     $("#selbar").hidden = true;
     const g = groupsTable(), d = g.data;
-    if (g.error && !d && needsDb(g.error)) return fillP(main, top, head("Fab groups"), h("p", { class: "note" }, g.error));
-    if (!list.ready) return fillP(main, top, head("Fab groups"), h("div", { class: "empty" }, "Loading…"));
+    if (g.error && !d && needsDb(g.error)) return fillP(main, top, head("Purchases"), h("p", { class: "note" }, g.error));
+    if (!list.ready) return fillP(main, top, head("Purchases"), h("div", { class: "empty" }, "Loading…"));
     list.noted = !!d;
     const a = h("input", { type: "text", placeholder: "F0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "F0003", "aria-label": "The group to merge it into" });
     const merge = async () => {
@@ -90,9 +90,9 @@
     };
     const c = d ? d.counts : null;
     // the one line under the title (the counts); the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
-    fillP(main, top, c ? head("Fab groups", `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`, "Each Fab group is one cloth: the same construction in any colour, from any mill.",
+    fillP(main, top, c ? head("Purchases", `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`, "Each Fab group is one cloth: the same construction in any colour, from any mill.",
         h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
-          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)) : head("Fab groups"),
+          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)) : head("Purchases"),
       window.RP_PUR.ticks(g),
       may("do:merge_groups") ? h("section", { class: "sec noprint" }, secHead("h2", "Admin: merge two Fab groups",
         "When two groups are really one cloth (a finish or a count written two ways), merge one into the other. When they differ in more than width or finish you are asked twice."),
@@ -103,6 +103,6 @@
 
   // ---------------------------------------------------------------- what the shell sees
   window.RP_PAGES = Object.assign(window.RP_PAGES || {}, {
-    groups: { enter: () => enterGroups(), render: renderGroups, title: () => "Fab groups", rail: "purchases" },
+    groups: { enter: () => enterGroups(), render: renderGroups, title: () => "Fabric group · Purchases", rail: "purchases" },
   });
 })();

@@ -135,6 +135,8 @@ CHECK_TAGS = {
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
+    # Dec 11 J9-J12 (checks/ordergroups_checks.py): Order › Order group against the purchase lines, Order › Order's order filter
+    "ordergroups": ["BE-Purchases", "FE-Purchases-OrderGroups", "FE-Purchases-Lines"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
@@ -155,7 +157,7 @@ CHECK_TAGS = {
                "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads", "FE-Purchases-OrderGroups"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
@@ -184,6 +186,7 @@ CHECK_NEEDS = {
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
     "sheets": ["stage2"],               # Dec 11 part D: the made-up purchases' lanes (freight) and mills (a card's supplier list)
     "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
+    "ordergroups": ["stage2"],      # Dec 11 J9-J12: the made-up purchases stage 2 loads
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1112,6 +1115,11 @@ def main():
             import f3b_checks
             f3b_checks.run(c, check, server)
             lap = _lap("f3b_checks", lap)
+        if TAGS.unit("ordergroups"):    # Dec 11 J9-J12 (12 Dec 2026): Order › Order group, against the purchase lines
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import ordergroups_checks
+            ordergroups_checks.run(c, check, server)
+            lap = _lap("ordergroups_checks", lap)
         if TAGS.unit("notifications"):  # IA v3 part I (9 Dec 2026): the yarn prices at 7 AM by Web Push, on a made-up clock and a fake push service
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import notify_checks
@@ -4442,6 +4450,7 @@ def front_end_calls(routes):
     per.setdefault("page:groups", set()).update(popup | calls(read("pages/purchases-fab-group.js")) | calls(read("pages/purchases-fab-groups.js")))
     per.setdefault("page:purchase_files", set()).update(calls(read("pages/purchases-files.js")))
     per.setdefault("page:purchase_lines", set()).update(calls(read("pages/purchases-lines.js")))      # every purchase line (GP, 28 Nov 2026)
+    per["page:purchase_lines"].update(calls(read("pages/purchases-order-groups.js")))      # Order › Order group (Dec 11 J12, 12 Dec 2026)
     per["page:groups"].update(calls(read("pages/purchases-samples.js")))     # part F1
     # the Fab library: its page (the price popup it opens is purchases-price-popup.js's, which needs page:groups or page:rightcost)
     per.setdefault("page:fab_library", set()).update(calls(read("pages/purchases-fab-library.js")))
