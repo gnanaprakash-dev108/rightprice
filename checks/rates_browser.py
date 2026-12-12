@@ -383,6 +383,26 @@ def run(data, check, cb):
                   and gone == "#dashboard" and not page.errors, f"{held} {stay} {back_stay} {gone} {page.errors[:3]}")
             page.context.close()
 
+            # the page already open picked again in the side menu (confirm review, 12 Dec 2026): the shell keeps that page as it is,
+            # so nothing is asked (asking there looped) and nothing is lost: the figure typed, its count, the same page box
+            page = person()
+            at(page, "ratecard")
+            fig = page.locator(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in").first
+            was = fig.input_value()
+            typed = "0.777" if was.strip() != "0.777" else "0.778"
+            fig.fill(typed)
+            page.evaluate("() => { document.querySelector('.pg .rs-sheet').dataset.old = '1'; }")
+            page.click('.rail .item[data-id="rates"]')
+            page.wait_for_selector("#flyout:not([hidden]) .lnk")
+            page.click("#flyout .lnk >> text=Mill rate card")
+            page.wait_for_timeout(1500)
+            same = (page.locator(leave_q).count(), page.evaluate("() => location.hash"), page.locator(".pg .rs-sheet[data-old]").count(),
+                    fig.input_value(), page.inner_text(".pg [data-act=save]").strip())
+            check(f"{k} the page already open picked again in the side menu with a box changed: no question (none comes back), the page "
+                  "kept as it was with the figure typed and its count",
+                  same == (0, "#ratecard", 1, typed, "Save · 1 change") and not page.errors, f"{same} {page.errors[:3]}")
+            page.context.close()
+
             # ------------------------------------------------------------ item 6 and the roles
             def status(path, who):
                 req = urllib.request.Request(app.base + path, headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

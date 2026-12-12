@@ -110,7 +110,9 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
   sheet is refused, naming the code and the location ("put it back on its lanes"); otherwise those rates would silently stop
   counting. Only the sheet's Save (the batch) refuses; the template upload and the assistant's set_supplier_location are as before.
 - Leaving a sheet with unsaved boxes by an address change asks Stay / Discard / Save (until the router's own question
-  arrives with track 1). A tap beside the question is Stay. Clicking the page already open in the side menu asks too (it would draw the
-  page again). The sheet's address comes back as a step of its own (pushState, not replaceState), so after Stay the
+  arrives with track 1). A tap beside the question is Stay. Clicking the page already open in the side menu does not ask: the shell keeps
+  that page as it is (boxes and figures), so nothing is lost (confirm review: asking there looped). The sheet's address comes back as a step of its own (pushState, not replaceState), so after Stay the
   next Back asks again instead of doing nothing.
 - A mill's sheet refuses its Save (409) when Standard rates were saved after the sheet was read: reload, then type again.
+- After the confirm review: a question raised by Back goes Back again on Discard (where the browser has the Navigation
+  API; elsewhere it goes on as a new step). From the phone's menu sheet the page takes the sheet's step on Discard, as before.

@@ -391,23 +391,38 @@
   // typed; Discard, or a Save that went through, goes on to the address asked for. With RP.beforeLeave there, nothing here.
   const pageOf = a => decodeURIComponent(String(a || "").replace(/^#/, "")).split("?")[0];
   const onlyPopup = (a, b) => pageOf(a) === pageOf(b) && /[?&]new=/.test(decodeURIComponent(b));          // ?new=: a popup over the same page
-  RP.holdRoute = () => {
-    if (RP.beforeLeave || guardHash === null || !guardFn) return false;
-    const to = location.hash;
-    if (passHash !== null && decodeURIComponent(to) === decodeURIComponent(passHash)) { passHash = null; return false; }
-    if (onlyPopup(guardHash, to) || !guardFn()) return false;          // the same address too: a click on the page already open draws it again
+  // how the address changed (the Navigation API, where the browser has it): "traverse" is Back or Forward
+  let lastNav = null;
+  if (window.navigation && navigation.addEventListener) navigation.addEventListener("navigate", e => { lastNav = { type: e.navigationType, url: e.destination && e.destination.url }; });
+  const unsaved = to => !RP.beforeLeave && guardHash !== null && !!guardFn && !onlyPopup(guardHash, to) && !!guardFn();
+  // to: the address asked for (default: the address now); replace: the phone's open menu sheet asks (its step closed
+  // first; on Discard the page takes the sheet's step, as without the question)
+  RP.holdRoute = (to, replace) => {
+    if (RP.beforeLeave) return false;
+    to = to || location.hash;
+    if (passHash !== null && decodeURIComponent(to) === decodeURIComponent(passHash)) { passHash = null; return false; }          // the question answered: used up
+    // the same address (the page already open picked again in the menu): the shell keeps the page as it is (renderPage
+    // keeps a page box of the same address), so nothing is lost and nothing is asked
+    if (decodeURIComponent(to) === decodeURIComponent(guardHash) || !unsaved(to)) return false;
+    const back = !replace && lastNav && lastNav.type === "traverse" && lastNav.url && lastNav.url.endsWith(to);
+    lastNav = null;
     // the sheet's address back as a step of its own, nothing drawn: after Back it is the step Back left, so Back asks again
     // (a replaced step would leave two of the sheet's steps, and the next Back would do nothing)
-    if (to !== guardHash) history.pushState(null, "", guardHash || location.pathname + location.search);
+    if (location.hash !== guardHash) history.pushState(null, "", guardHash || location.pathname + location.search);
     if (asking && document.querySelector(".dialog.rs-leave")) return true;          // the question is already up
     asking = true;
-    confirmLeave().then(ok => { asking = false; if (ok) go(to); }, () => { asking = false; });
+    confirmLeave().then(ok => { asking = false; if (ok) go(to, back ? "back" : replace ? "replace" : null); }, () => { asking = false; });
     return true;
   };
-  // on to an address, the question already answered (an in-page link or tab): the router is not held for it again
-  function go(to) {
+  RP.holdRoute.wants = to => decodeURIComponent(to) !== decodeURIComponent(guardHash) && unsaved(to);
+  // on to an address, the question already answered: the router is not held for it again (the pass is used up there).
+  // how: "back" (it was Back: Back again, so the sheet's step is left behind, not added), "replace" (the phone's menu
+  // sheet: the page takes the sheet's step), else a new step (the same address: drawn again)
+  function go(to, how) {
     passHash = to;
-    if (location.hash === to) { passHash = null; if (typeof route === "function") route(); }
+    if (how === "back") history.back();
+    else if (how === "replace") { history.replaceState(null, "", to); if (typeof route === "function") route(); }
+    else if (location.hash === to) { if (typeof route === "function") route(); }
     else location.hash = to;
   }
   // an in-page link or a sheet tab: the question (when something is unsaved), then the address
@@ -493,5 +508,5 @@
   // a sheet's tab row (Standard, each mill ...): buttons that change the address, asking first when something is unsaved
   async function leaveOk() { return confirmLeave(); }
 
-  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, leaveTo, numText, pctText, isPh, PH_WORDS, words };
+  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, leaveTo, go, numText, pctText, isPh, PH_WORDS, words };
 })();

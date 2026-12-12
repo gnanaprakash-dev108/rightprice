@@ -85,6 +85,7 @@ function renderRail() {
       onclick: e => {
         if (railTapOpens(e)) return;
         if (it.hash && onPhone() && sheetStep()) {
+          if (holdFor("#" + it.hash)) return;
           // the page picked takes the open sheet's step in the history, so Back returns to the page before it
           closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
         }
@@ -221,8 +222,15 @@ addEventListener("popstate", e => {
   if (liveSheet) return shutSheet(false);          // Back: the sheet closes, the page stays
   if (!$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); }
 });
+// a sheet with unsaved boxes asks before a page picked in the phone's menu sheet (web/pages/rates-shared.js): the menu sheet
+// closed (its step given back), the address left as it is, so no page not yet visited lands in the history
+function holdFor(href) {
+  if (RP.beforeLeave || typeof RP.holdRoute !== "function" || !RP.holdRoute.wants || !RP.holdRoute.wants(href)) return false;
+  closeLayers(); RP.holdRoute(href, true); return true;
+}
 function go(href) {
   const sheet = !$("#flyout").hidden && sheetStep();
+  if (href.startsWith("#") && sheet && holdFor(href)) return;
   closeLayers(true); railFold();
   if (href === "theme:toggle") { if (sheet) history.back(); return toggleTheme(); }
   // from a phone's sheet the page picked takes the sheet's step, so Back returns to the page before it

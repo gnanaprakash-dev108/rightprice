@@ -6,6 +6,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
+Confirm review: + Create new asks about unsaved boxes when Create is pressed, before the card is made (Stay: nothing made), and then goes to the new card without asking again.
+
 A mill's sheet's Save sends only the rows with a changed figure, and the rate version it read Standard at (base_version, GET's rates_version): Standard saved meanwhile is refused (409, "Standard rates were saved meanwhile"), nothing saved. The sheet tabs ask through RPRates.leaveTo. Checked: check_server part "sheets"; check_browser sections "rates" and "millcards".
 
 ## Dec 11 part E: Mill rate card as one sheet, a sheet tab per mill (12 Dec 2026, branch dec11-t3-sheets; GP's spec docs/specs/dec11.md part E, pictures 03-07, answers 2a and 4a; not merged)

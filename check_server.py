@@ -1772,7 +1772,7 @@ def brain_checks(c, check):
           z_.status_code == 200 and zr is not None and zr["rs_per_kg"] == 0.0 and zk == 0.0 and zold == "2026-01-01"
           and zl is not None and zl["amount"] == 0.0 and "Rs 0.00/kg" in zl["text"]
           and ol["text"].endswith("(rate from 01 Jan 25, used for older invoices)") and app_settings.freight_line(0.15, None) is None
-          and 'type: "date"' in fjs and "valid_from: from.value" in fjs and "Valid from (YYYY-MM-DD)" in freight.TEMPLATE_COLUMNS,
+          and "from: fromOf(" in fjs and "blank: today" in fjs and "Valid from (YYYY-MM-DD)" in freight.TEMPLATE_COLUMNS,
           str((z_.status_code, zr, zk, zold, zl, ol)))
     t2 = time.time()
     while time.time() - t2 < 300 and (brain.busy() or brain.version() == v0):
