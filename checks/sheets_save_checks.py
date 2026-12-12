@@ -88,8 +88,8 @@ def run(c, check):
     for name, val in ((masters.PPI_SETTING, "Finished"), (masters.OVERHEAD_SETTING, "Base")):
         if name not in have:
             s2.append([name, val, "Check"])
-    reed = next(i for i, r in enumerate(s2) if r[0] == "Reed space factor")
-    s2[reed][1] = str(s2[reed][1])           # sent back as typed: no figure change
+    tol = next(i for i, r in enumerate(s2) if r[0] == "Blend yarn count tolerance")      # blends only: Qlty-1 is cotton
+    s2[tol][1] = f"{float(s2[tol][1]) + 0.01:g}"
     groups = sorted({r[1] for r in vr})
     vi = next(i for i, r in enumerate(vr) if r[0] not in ("Dobby",) and r[1] != "Dobby")
     v2 = copy.deepcopy(vr)
@@ -106,7 +106,8 @@ def run(c, check):
     bc, br, _ = table("Supplier_Benchmarks")
     bi = {n: i for i, n in enumerate(bc)}
     nxt = copy.deepcopy(br[0])
-    nxt[bi["Year"]] = int(float(br[0][bi["Year"]])) + 1
+    y = str(br[0][bi["Year"]])
+    nxt[bi["Year"]] = f"{int(y[:4]) + 1}-{(int(y[:4]) + 2) % 100:02d}" if "-" in y else int(float(y)) + 1
     nxt[bi["Sales Rs cr"]] = "1,23,456.50"
     b2 = copy.deepcopy(br) + [nxt]
     sb = c.put("/api/tables", json={"tables": {"Supplier_Benchmarks": {"columns": bc, "rows": b2}}, "base_version": v2_, "source": "Made-up annual report"})

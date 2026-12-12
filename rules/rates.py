@@ -201,13 +201,13 @@ def _checked(sheet, t, m, label=""):
         return f"row {i + 1}" + (f" ({words})" if words and sheet != "Market_Yarn" else "")
 
     for col in old.columns:
-        text = df[col].map(lambda v: None if v is None or str(v).strip() == "" else v)
+        text = df[col].map(lambda v: None if v is None or (isinstance(v, float) and v != v) or str(v).strip() == "" else v)
         if sheet == "Settings" and col == "Value":      # numbers stay numbers, words stay words
             df[col] = [_setting(v) for v in text]
         elif pd.api.types.is_numeric_dtype(old[col]):
             num = pd.Series([_figure(v) for v in text], index=df.index, dtype=object)
-            blank = [i for i in df.index if text[i] is None]
-            bad = [i for i in df.index if text[i] is not None and num[i] is None]
+            blank = [i for i in df.index if pd.isna(text[i])]
+            bad = [i for i in df.index if not pd.isna(text[i]) and num[i] is None]
             if blank:
                 raise common.Refused(400, f"{pre}'{col}' is blank in {row(blank[0])}: it needs a number")
             if bad:
@@ -219,12 +219,12 @@ def _checked(sheet, t, m, label=""):
         if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
             below = df.index[df[col] < 0].tolist()
             if below:
-                raise common.Refused(400, f"{pre}'{col}' cannot be below zero ({row(below[0])})")
+                raise common.Refused(400, f"{pre}'{col}' cannot be below zero in {row(below[0])}")
     for col in ABOVE_ZERO.get(sheet, ()):
         if col in df.columns:
             zero = df.index[df[col] <= 0].tolist()
             if zero:
-                raise common.Refused(400, f"{pre}'{col}' must be above zero ({row(zero[0])}): a rate of 0 cannot be right")
+                raise common.Refused(400, f"{pre}'{col}' must be above zero in {row(zero[0])}: a rate of 0 cannot be right")
     key = old.columns[0]
     if sheet != "Market_Yarn":
         if df[key].isna().any():
@@ -284,8 +284,8 @@ def _held_by_cards(sheet, old, removed):
     if not hit:
         return None
     row, names = next(iter(hit.items()))
-    who = ", ".join(names)
-    return (f"'{row}' cannot be removed: {who}'s card{'s hold' if len(names) > 1 else ' holds'} figures for it. "
+    who = f"{names[0]}'s card holds" if len(names) == 1 else f"the cards of {', '.join(names[:-1])} and {names[-1]} hold"
+    return (f"'{row}' cannot be removed: {who} figures for it. "
             f"Take them off {'those cards' if len(names) > 1 else 'that card'} first (type Standard's figures back), then remove the row.")
 
 

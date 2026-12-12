@@ -75,3 +75,14 @@ Every check whose figure or words move with L is changed with the reason "GP, 12
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden
 should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move to 139.92, 163.34, 170.77, 194.84,
 315.37, 222.25, 225.28; checks/fast_resolve.py passes as it is.
+
+## Track 2's choices (part D, 12 Dec 2026)
+- The × guard (answer 4a) and Supplier + Year (5a) and Indian commas hold on PUT /api/table/{sheet} too (one rule, one place).
+- A Placeholder row changed with a source that itself starts "Placeholder" stays a Placeholder (not listed as cleared).
+- A mill's sheet's Save: a row the card already holds with the same figures keeps its source; a changed one takes the new
+  source (a Basis typed on the row, other than Standard's and the card's, is its own source). Settings rows other than
+  Finishing shrinkage are refused on a card.
+- Copy from a mill whose card was saved between the read and the write: 409. Copying a card onto itself: refused.
+- Freight batch: a lane with Rs/kg blank is refused; the Default with Rs/kg blank is no new Default. A lane's rate is kept
+  under its supplier code's location (the one given in this Save, else the one stored).
+- A pure reorder of rows is saved (no source needed). check: true on every Save returns 200 with the refusals listed.
