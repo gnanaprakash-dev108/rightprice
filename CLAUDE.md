@@ -66,6 +66,20 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   palette, one red and one green.
 - **Look (GP, 9 Dec 2026):** Poppins; page #f2f0eb (Cloud Dancer), accent aqua #2bb9bd (Aqua Splash), ink navy #0f172a;
   every colour a CSS variable in FE-Kit.
+- **Look (GP, 11 Dec 2026):** Web Awesome (MIT, copied into the repo, no CDN) for the whole look and the side panel,
+  ink navy kept; AG Grid Community (MIT) draws the list tables; the table toolbar stays as it is. Cards: a border and a
+  soft shadow (in place of Look v2's 'no shadow'). Tab rows: underline tabs, the picked one with #0a777b words and an
+  aqua line under it. Primary buttons: aqua with navy words.
+- **Rates and settings (GP, 11 Dec 2026):** each page is one sheet, no chips. Every figure is a box for whoever may edit
+  rates; one Save writes one version. Mill rate card: a sheet tab per mill, Standard first.
+- **Purchases menu (GP, 11 Dec 2026):** Order (Order, Order group), Fabric (Fabric list, Fabric group), Supplier
+  (Suppliers).
+- **Yarn prices (GP, 12 Dec 2026):** the table shows Composition · Count · Resultant count in Ne · Rs/kg, in that order,
+  as GP's yarn list; the other columns stay in Columns. A yarn with no price yet is a row with Rs/kg blank, never costed
+  on a guessed figure.
+- **Tables (GP, 12 Dec 2026):** every table's columns fit their content: no column wider than its widest cell or
+  heading, no figure cut, headings on two lines at most, a long words column capped with '…' and the whole text on
+  hover; a table narrower than its card hugs its columns.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
 - **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
 - **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.
@@ -109,7 +123,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 | Split work late | Plan the parallel split at the start of every job. |
 | Long, technical reports | Five lines by default; detail only when asked (rule 6). |
 | Agents choosing on their own | Any choice an agent made goes to GP as a question before merge. |
-| Questions in the middle of a build (GP, 9 Dec 2026) | Before asking "can the build start?", one more full check round of the spec against the code: find every open question and ask them all up front, so the build runs without interrupting GP. |
+| Questions in the middle of a build (GP, 9 Dec 2026) | Before asking "can the build start?", one more full check round of the spec against the code: find every open question and ask them all up front, so the build runs without interrupting GP. (GP, 11 Dec 2026) What GP's prompt settles (its answers D1..., its 'Settled' lines) is not asked again. Ask only what changes a should-cost or a rate, who may see or do something, or deletes or rewrites data, or a rule the code shows cannot work. Anything else: the prompt's default, or today's behaviour, listed once with the plan. |
 
 ## 9. Threats, and what to do
 
@@ -140,14 +154,24 @@ GP asked for this: say it at once, kindly and in one line, when:
 
 ## 12. Costing method (GP, 8 Dec 2026)
 
-- **EPI and PPI are finished counts.** Finishing shrinkage divides the warp kg only (each end runs the greige length);
-  weft, weft dyeing and weaving are not divided by it. Process wastage and overhead are % of base; margin is % of
-  (base + wastage + overhead). Qlty-1 = Rs 177.43/m. Two settings stay: "PPI is" (Finished, default / Greige) and
-  "Overhead on" (Base, default / Base + wastage).
+- **EPI and PPI are finished counts. No finishing shrinkage on the warp (GP, 12 Dec 2026):** the warp kg is EPI x
+  finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
+  shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
+  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 174.36/m on GP's
+  rates (Rs 177.66 with the warp divided by (1 - shrinkage), 11-12 Dec 2026; Rs 177.43 before K 0.000591); Rs 173.30 on
+  the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  wastage).
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
-  8 tiles (value and name only); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
+  tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
   share strip always above the cost lines; "with chart" and "with paid for similar" tick boxes for those two sections.
 - **Refining phase:** no method versions and no before/after files. A recalculated figure simply updates everywhere;
   a download gives the latest. GP will build a download centre later.
+
+## 13. Right cost is per person (GP, 11 Dec 2026)
+
+- Purchases and the PLM list (base data) and Market prices and Rates and settings (the method) are shared. Right cost's
+  lines are per person: each person sees only their own lines and uploads; Admin, or a role given "See everyone's Right
+  cost", sees everyone's. A bulk upload adds a line only when it has every input; any other line is never added and says
+  why in plain words ("PPI missing").
 
 More detail on how sessions have worked: docs/HANDOVER.md, PROGRESS.md and docs/BLOCKS.md.
