@@ -156,6 +156,10 @@ def _word(v):
     return str(v).strip()
 
 
+def _blank(v):
+    return v is None or (isinstance(v, float) and v != v) or str(v).strip() == ""
+
+
 def _setting(v):
     """A Settings value as typed: a figure as a number (Indian commas allowed), words as words."""
     if v is None or isinstance(v, (int, float)):
@@ -191,7 +195,7 @@ def _checked(sheet, t, m, label=""):
     if [str(c) for c in (t or {}).get("columns", [])] != [str(c) for c in old.columns]:
         raise common.Refused(400, f"{pre}The columns do not match the table; reload the page and try again")
     df = pd.DataFrame((t or {}).get("rows") or [], columns=old.columns)
-    df = df[~df.apply(lambda r: all(v is None or str(v).strip() == "" for v in r), axis=1)].reset_index(drop=True)
+    df = df[~df.apply(lambda r: all(_blank(v) for v in r), axis=1)].reset_index(drop=True)
     if df.empty:
         raise common.Refused(400, f"{pre}A table cannot be saved empty")
     keys = key_columns(sheet, old.columns)
@@ -201,7 +205,7 @@ def _checked(sheet, t, m, label=""):
         return f"row {i + 1}" + (f" ({words})" if words and sheet != "Market_Yarn" else "")
 
     for col in old.columns:
-        text = df[col].map(lambda v: None if v is None or (isinstance(v, float) and v != v) or str(v).strip() == "" else v)
+        text = df[col].map(lambda v: None if _blank(v) else v)
         if sheet == "Settings" and col == "Value":      # numbers stay numbers, words stay words
             df[col] = [_setting(v) for v in text]
         elif pd.api.types.is_numeric_dtype(old[col]):
