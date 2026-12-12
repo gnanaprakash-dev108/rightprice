@@ -1,32 +1,66 @@
-"""IA v3 part E (Rates and settings, track 3; GP, 9 Dec 2026) in a browser, called from check_browser.py's section "rates"
-with one line: Mill rate card's Rate card (the 14 tables of E2 each once, in costing order, several to a chip with a small
-heading, one Edit a chip), Calculation settings (its 4 tables and the Create cost checks and Tool unsure chips; no Mill
-picker), Freight charges, the Mill picker ("Standard rates" only until the mill cards), the old table addresses opening
-the chip that holds the table (GP's answer 16), no New cost button, the roles (Admin and Rates editor see Edit, a Buyer
-the pages without Edit, a Viewer no Rates and settings menu and 403 from an address only page:rates opens), the 22 sheets
-of the rate master each shown once (4 on Market prices, 18 here), a chip's one Save keeping one version for the one table
-changed, an iPhone 13, and the example fabric (Qlty-1 on the made-up master) 177.16 before and after. An app of its own
-with user roles on, on the made-up data the run's setup loaded. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
+"""Dec 11 parts E and G (Rates and settings as editable sheets, track 3; GP, 11 Dec 2026) in a browser, called from
+check_browser.py's section "rates" with one line. Mill rate card's Standard sheet: the 14 tables in 3 columns in the order of
+E2 (Class_Defaults as its three cards), every figure a box for whoever may edit rates, no chips, no Edit button, no Mill
+picker, the sheet tabs (Standard first); Calculation settings in its 3 columns and Supplier cost ratios below; the rate
+master's 22 sheets each shown once (4 on Market prices); the ⓘ; the old addresses (E8); check and safeguard items 2
+(two tables, one Save, one version, the source as Basis; Undo; 409 keeping the boxes; a blank new row refused), 5 (one
+General figure, one weave's group and one Tool unsure figure in one Save; K's every digit; Tool unsure refused after the
+rates were saved) and 6 (a Buyer sees text only, a Viewer no Rates and settings); check 17's column fit for the three
+sheets at 1366 x 900; an iPhone 13; and the example fabric (Qlty-1 on the made-up master) the same before and after. An app
+of its own with user roles on, on the made-up data the run's setup loaded; every figure changed here is put back. `cb` is
+check_browser itself (App, DESK, INIT, IGNORE)."""
+import json
 import time
 import urllib.error
 import urllib.request
 
 ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
-RATE_CARD = [("Yarn dyeing", ["Yarn_Dyeing"]), ("Sizing", ["Sizing_Rates"]),
-             ("Weaving", ["Weaving_Rates", "Weaving_Uplifts", "Dobby_Charges", "Weft_Options"]),
-             ("Dyeing and printing", ["Piece_Dyeing", "Print_Methods"]), ("Finishing", ["Finishing_Rates"]),
-             ("Wastage, overhead and margin", ["Class_Defaults", "Mill_Tier"]), ("Order quantity", ["Quantity_Terms", "Order_Slab"]),
-             ("Mill sheet terms", ["Mill_Sheet_Terms"])]
-CALC = [("General", ["Settings"]), ("Supplier cost ratios", ["Supplier_Benchmarks"]), ("Weave list", ["Weaves"]),
-        ("Content groups", ["Content_Groups"]), ("Create cost checks", []), ("Tool unsure", [])]
-MARKET = ["Yarn_Rates", "Market_Yarn", "Cotton_Prices", "Fibre_Factors"]          # Market prices' (track 2): Fibre_Factors in the blend Edit
+# E2: the cards column by column ([table, view]); Class_Defaults is three views of one table
+COLUMNS = [[("Yarn_Dyeing", "Yarn_Dyeing"), ("Sizing_Rates", "Sizing_Rates"), ("Weaving_Rates", "Weaving_Rates"), ("Weaving_Uplifts", "Weaving_Uplifts")],
+           [("Dobby_Charges", "Dobby_Charges"), ("Weft_Options", "Weft_Options"), ("Piece_Dyeing", "Piece_Dyeing"), ("Print_Methods", "Print_Methods"),
+            ("Finishing_Rates", "Finishing_Rates")],
+           [("Class_Defaults", "crimp"), ("Class_Defaults", "overhead"), ("Class_Defaults", "wastage"), ("Mill_Tier", "Mill_Tier"),
+            ("Quantity_Terms", "Quantity_Terms"), ("Order_Slab", "Order_Slab"), ("Mill_Sheet_Terms", "Mill_Sheet_Terms")]]
+CALC = [[("Settings", "general"), ("Tool_unsure", "unsure")], [("Weaves", "Weaves")], [("Content_Groups", "Content_Groups")]]
+MARKET = ["Yarn_Rates", "Market_Yarn", "Cotton_Prices", "Fibre_Factors"]          # Market prices' tables
+
+# check 17 at 1366 x 900: what on the page is cut, scrolls sideways or is wider than it needs
+FIT = """() => {
+  const out = [], px = v => parseFloat(v) || 0;
+  if (document.documentElement.scrollWidth - innerWidth > 1) out.push('the page scrolls sideways');
+  for (const w of document.querySelectorAll('.pg .rs-wrap')) {
+    const t = w.querySelector('table'), name = (w.closest('section') || {}).id || (w.closest('section') || {dataset: {}}).dataset.table;
+    if (w.scrollWidth > w.clientWidth + 1) out.push(name + ': scrolls sideways inside its card');
+    const card = w.closest('section');
+    if (card && card.scrollWidth > card.clientWidth + 1) out.push(name + ': wider than its card');
+    if (t && w.getBoundingClientRect().width > t.getBoundingClientRect().width + 2) out.push(name + ': the box wider than its table');
+    if (!t) continue;
+    const cols = [];
+    for (const tr of t.rows) [...tr.cells].forEach((c, i) => {
+      const hid = c.querySelector('.visually-hidden');
+      if (c.colSpan > 1 || (hid && hid.textContent.trim() === c.textContent.trim())) return;          // a heading for screen readers only
+      const r = document.createRange(); r.selectNodeContents(c);
+      let need = r.getBoundingClientRect().width;
+      for (const el of c.querySelectorAll('input, select')) need = Math.max(need, el.getBoundingClientRect().width);
+      const pad = px(getComputedStyle(c).paddingLeft) + px(getComputedStyle(c).paddingRight);
+      cols[i] = cols[i] || {w: 0, need: 0}; cols[i].w = Math.max(cols[i].w, c.getBoundingClientRect().width); cols[i].need = Math.max(cols[i].need, need + pad);
+      if (c.scrollWidth > c.clientWidth + 1) out.push(name + ': a cell cut: ' + c.textContent.trim().slice(0, 30));
+      for (const cut of c.querySelectorAll('.rs-cut')) if (cut.scrollWidth > cut.clientWidth + 1 && cut.title !== cut.textContent) out.push(name + ': capped words without their hover: ' + cut.textContent.slice(0, 30));
+      for (const b of c.querySelectorAll('input.rs-in')) if (b.scrollWidth > b.clientWidth + 1) out.push(name + ': a box cuts its figure: ' + b.value);
+      if (c.tagName === 'TH') { const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top))); if (tops.size > 2) out.push(name + ': a heading on ' + tops.size + ' lines: ' + c.textContent.trim()); }
+    });
+    cols.forEach((c, i) => { if (c && c.w > c.need + 8 + 2) out.push(name + ': column ' + (i + 1) + ' ' + Math.round(c.w) + ' px for ' + Math.round(c.need) + ' px'); });
+  }
+  return out;
+}"""
 
 
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     App, DESK, INIT, IGNORE = cb.App, cb.DESK, cb.INIT, cb.IGNORE
     app = App(data, {"RIGHTPRICE_ADMINS": ADMIN})
+    k = "Dec 11 E, G:"
     try:
         api = lambda path, body=None, who=ADMIN, method=None: app.api(path, body, who=who, method=method)
         # the same store as the sections before (section 3 adds these people too): each added, or set to this role and on
@@ -46,67 +80,83 @@ def run(data, check, cb):
                 ctx.add_init_script(INIT)
                 page = ctx.new_page()
                 page.set_default_timeout(60000)
-                page.errors, page.refused = [], []
+                page.errors = []
                 page.on("pageerror", lambda e: page.errors.append(str(e)))
                 page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
-                page.on("response", lambda r: page.refused.append(f"{r.status} {r.url.split(app.base)[-1]}") if r.status in (401, 403) else None)
                 return page
 
-            def at(page, address, wait=".pg .rs-chips .chip, .pg .rs-bar, .main .ua-nopage"):
+            def at(page, address, wait=".pg .rs-sheet, .pg .rs-bar, .main .ua-nopage"):
                 page.goto(f"{app.base}/?at={time.time()}#{address}")
                 page.wait_for_selector(wait)
                 page.wait_for_function("() => !document.querySelector('.pg .skel, .pg .skelpage')")
                 page.wait_for_timeout(300)
 
-            def chip_tables(page, label):
-                """A chip clicked: its tables (headings' sheets), and the Edit buttons shown."""
-                page.locator(".pg .rs-chips .chip", has_text=label).first.click()
-                page.wait_for_function("l => { const c = [...document.querySelectorAll('.pg .rs-chips .chip')].find(b => b.textContent.trim() === l); "
-                                       "return c && c.getAttribute('aria-selected') === 'true' && !document.querySelector('.pg .rs-chipbody .skel, .pg .rs-chipbody .skelpage') "
-                                       "&& document.querySelector('.pg .rs-chipbody').children.length > 0 && !/Loading/.test(document.querySelector('.pg .rs-chipbody').textContent.slice(0, 20)); }", arg=label)
-                page.wait_for_timeout(250)
-                return (page.evaluate("() => [...document.querySelectorAll('.pg .rs-chipbody > .rs-table')].map(s => s.dataset.sheet)"),
-                        page.locator(".pg .rs-chiphead button:has-text('Edit'):visible").count())
+            def cards(page):
+                return page.evaluate("() => [...document.querySelectorAll('.pg .rs-sheet .rs-cols > .rs-col')].map(c => "
+                                     "[...c.querySelectorAll(':scope > section.rs-table')].map(s => [s.dataset.table, s.dataset.view]))")
 
-            # ------------------------------------------------------------ an admin, on a computer
+            def saved(page):
+                """Save clicked; a placeholder warning answered "Save anyway"; the page drawn again."""
+                page.click(".pg [data-act=save]")
+                page.wait_for_function("() => document.querySelector('.scrim.confirm') || !document.querySelector('.pg [data-act=save]') "
+                                       "|| document.querySelector('.pg [data-act=save]').disabled || document.querySelector('.pg .rs-msg .notice')")
+                if page.locator(".scrim.confirm").count():
+                    page.click(".scrim.confirm button.fill")
+                page.wait_for_function("() => { const b = document.querySelector('.pg [data-act=save]'); return (b && b.disabled) || document.querySelector('.pg .rs-msg .notice'); }")
+                page.wait_for_timeout(400)
+
+            def box(page, sheet, row_words, col=None, kind="input"):
+                tr = page.locator(f".pg .rs-table[data-table='{sheet}'] tbody tr").filter(has_text=row_words).first
+                return tr.locator(f"{kind}.rs-in" + (f"[data-col='{col}']" if col else "")).first
+
+            # ------------------------------------------------------------ an admin, on a computer: the three sheets' layout
             page = person()
             at(page, "ratecard")
-            labels = [x.strip() for x in page.locator(".pg .rs-chips .chip").all_inner_texts()]
-            seen_card, edits, heads = {}, {}, {}
-            for label, _ in RATE_CARD:
-                seen_card[label], edits[label] = chip_tables(page, label)
-                heads[label] = page.locator(".pg .rs-chipbody > .rs-table > h3.rs-th").count()
-            check("IA v3 E2: Rate card's chips in costing order, each of the 14 tables once, several to a chip one under the other with a "
-                  "small heading each, and one Edit a chip for an admin",
-                  labels == [x for x, _ in RATE_CARD] and seen_card == dict(RATE_CARD) and all(n == 1 for n in edits.values())
-                  and all(heads[k] == len(v) for k, v in RATE_CARD) and not page.errors, f"{labels} {seen_card} {edits} {page.errors[:3]}")
-            pick = (page.locator(".pg .rs-right .rs-pick").count(), page.inner_text(".pg .rs-pick"))
-            page.click(".pg .rs-pick")
-            items = [x.strip() for x in page.locator(".pg .rs-pmenu .rs-pitem").all_inner_texts()]
-            page.keyboard.press("Escape")
-            info = page.locator(".pg .rs-bar .rs-info").count()
+            std = cards(page)
+            tabs = [x.strip() for x in page.locator(".pg .rs-sheettabs .rs-stab").all_inner_texts()]
+            on = page.inner_text(".pg .rs-stab.on").strip()
+            n_boxes = page.locator(".pg .rs-sheet input.rs-in, .pg .rs-sheet select.rs-in").count()
+            old = (page.locator(".pg .rs-chips, .pg .rs-pick").count(), page.locator(".pg .rs-sheet button:has-text('Edit')").count())
+            create = page.locator(".pg .rs-create").count()
             new_cost = page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            at(page, "freight", ".pg .rs-bar")
-            pick_fr = page.locator(".pg .rs-right .rs-pick").count()
-            new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
+            fit = {"ratecard": page.evaluate(FIT)}
+            check(f"{k} Mill rate card's Standard sheet: the 14 tables in 3 columns in E2's order, Class_Defaults as its three cards "
+                  "(Crimp & wastage, Overhead and margin, Process wastage); every figure a box, no chips, no Edit button, no Mill picker; "
+                  "the sheet tabs with Standard first and on, + Create new; no New cost button",
+                  std == [[list(x) for x in c] for c in COLUMNS] and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
+                  and old == (0, 0) and create == 1 and new_cost == 0 and not page.errors, f"{std} {tabs} {on} {n_boxes} {old} {create} {new_cost} {page.errors[:3]}")
             at(page, "settings")
-            calc_labels = [x.strip() for x in page.locator(".pg .rs-chips .chip").all_inner_texts()]
-            seen_calc = {label: chip_tables(page, label)[0] for label, sheets in CALC if sheets}
-            pick_set = page.locator(".pg .rs-pick").count()
+            calc = cards(page)
+            full = page.evaluate("() => [...document.querySelectorAll('.pg .st-full section.rs-table')].map(s => s.dataset.table)")
+            unsure = page.locator("#trust-settings input[data-name]").count()
+            cc_line = page.inner_text("#st-checks") if page.locator("#st-checks").count() else ""
+            k_shown = box(page, "Settings", "Yarn weight constant K").input_value()
+            k_held = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
+            picks = page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
             new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            at(page, "costsheets", ".pg .rs-bar")
-            pick_cs = page.locator(".pg .rs-pick").count()
-            check("IA v3 E5, E6, E8: Calculation settings' chips General · Supplier cost ratios · Weave list · Content groups · Create cost checks · "
-                  "Tool unsure (its 4 tables; Mill tiers and Order size slabs not here); a Mill picker at the top right of Rate card and Freight "
-                  "charges holding \"Standard rates\" only, none on Calculation settings or Mill cost sheets; the page's line with its ⓘ; no New cost button",
-                  calc_labels == [x for x, _ in CALC] and seen_calc == {k: v for k, v in CALC if v} and pick == (1, "Mill: Standard rates ▾")
-                  and len(items) == 1 and items[0].startswith("Standard rates") and pick_fr == 1 and pick_set == 0 and pick_cs == 0 and info == 1
-                  and new_cost == 0 and not page.errors, f"{calc_labels} {seen_calc} {pick} {items} {pick_fr} {pick_set} {pick_cs} {info} {new_cost} {page.errors[:3]}")
+            fit["settings"] = page.evaluate(FIT)
+            at(page, "freight")
+            fr = page.evaluate("() => [...document.querySelectorAll('.pg .rs-cols > .rs-col')].map(c => [...c.querySelectorAll(':scope > section')].map(s => s.dataset.table || s.className))")
+            fr_boxes = page.locator(".pg table.freight-lanes input.rs-in").count()
+            picks += page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
+            new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
+            fit["freight"] = page.evaluate(FIT)
+            check(f"{k} Calculation settings in 3 columns (General and Tool unsure with its 7 boxes, then the Create cost checks line; Weave list; "
+                  "Content groups) and Supplier cost ratios below; K shows every digit as held; Freight charges' lanes (boxes) on the left, "
+                  "the Default, Excel template and History on the right; neither has a Mill picker or sheet tabs; no New cost button",
+                  [[list(x) for x in c] for c in calc] == [[["Settings", "general"], ["Tool_unsure", "unsure"], [None, None]], [["Weaves", "Weaves"]], [["Content_Groups", "Content_Groups"]]]
+                  and full == ["Supplier_Benchmarks"] and unsure == 7 and cc_line.startswith("Create cost checks") and "Weave merge suggestions:" in cc_line
+                  and float(k_shown) == float(k_held) and k_shown == f"{k_held}" and fr[0] == ["Lanes"] and fr[1][0] == "Default" and len(fr[1]) == 3
+                  and fr_boxes > 0 and picks == 0 and new_cost == 0 and not page.errors,
+                  f"{calc} {full} {unsure} {cc_line!r} {k_shown} {k_held} {fr} {fr_boxes} {picks} {new_cost} {page.errors[:3]}")
+            check(f"{k} check 17 at 1366 x 900: on the three sheets no cell or box is cut (a capped words column ends in … with the whole "
+                  "text in the hover), no card scrolls sideways, no column wider than its widest cell or heading line plus padding and 8 px, "
+                  "headings on two lines at most, each table's box no wider than the table", not any(fit.values()), str(fit)[:900])
             # E9: the rate master's 22 sheets each shown once: 18 here, 4 on Market prices
-            here = [s for _, v in RATE_CARD for s in v] + [s for _, v in CALC for s in v]
-            check("IA v3 E9: the rate master's 22 sheets each shown once: 14 on the Rate card, 4 on Calculation settings, the 4 others Market prices'",
-                  len(here) == len(set(here)) == 18 and set(here) | set(MARKET) == set(meta["tables"]) and len(meta["tables"]) == 22 and not set(here) & set(MARKET),
-                  f"{len(here)} {sorted(set(meta['tables']) - set(here) - set(MARKET))}")
+            here = sorted({t for c in COLUMNS for t, _ in c} | {"Settings", "Weaves", "Content_Groups", "Supplier_Benchmarks"})
+            check(f"{k} E9: the rate master's 22 sheets each shown once: 14 on the Rate card, 4 on Calculation settings, the 4 others Market prices'",
+                  len(here) == 18 and set(here) | set(MARKET) == set(meta["tables"]) and len(meta["tables"]) == 22,
+                  f"{here} {sorted(set(meta['tables']) - set(here) - set(MARKET))}")
 
             # the ⓘ: the explanation behind it, opened by a click, closed by Escape
             at(page, "ratecard")
@@ -114,57 +164,150 @@ def run(data, check, cb):
             shown = page.locator(".pg .rs-bar .rs-infop").is_visible() and "rate master" in page.inner_text(".pg .rs-bar .rs-infop")
             page.keyboard.press("Escape")
             page.wait_for_timeout(100)
-            check("IA v3 (CLAUDE.md rule 5): no explanation on the page beyond one line; the rest opens from the ⓘ beside it and Escape closes it",
+            check(f"{k} no explanation on the page beyond one line; the rest opens from the ⓘ beside it and Escape closes it",
                   shown and not page.locator(".pg .rs-bar .rs-infop").is_visible() and not page.errors, page.errors[:3])
 
-            # GP's answer 16: an old address of a table opens the chip that now holds it, at that table
-            old = {}
-            for addr in ("rates", "rates/Dobby_Charges", "ratecard/Print_Methods", "settings/Mill_Tier", "settings/Order_Slab", "rates/Weaves",
-                         "rates/Content_Groups", "rates/Settings", "cost-checks"):
+            # E8: the old addresses, through shell-base.js "moved": the sheet scrolled to that table
+            moved = {}
+            want = {"rates": ("ratecard", ""), "rates/Dobby_Charges": ("ratecard/Dobby_Charges", "Dobby_Charges"),
+                    "ratecard/Print_Methods": ("ratecard/Print_Methods", "Print_Methods"), "ratecard/weaving": ("ratecard/weaving", "Weaving_Rates"),
+                    "ratecard/wastage": ("ratecard/wastage", "Class_Defaults"), "settings/Mill_Tier": ("ratecard/Mill_Tier", "Mill_Tier"),
+                    "settings/Order_Slab": ("ratecard/Order_Slab", "Order_Slab"), "rates/Weaves": ("settings/Weaves", "Weaves"),
+                    "rates/Content_Groups": ("settings/Content_Groups", "Content_Groups"), "rates/Settings": ("settings/Settings", "Settings"),
+                    "settings/general": ("settings/general", "Settings"), "settings/supplier-ratios": ("settings/supplier-ratios", "Supplier_Benchmarks"),
+                    "settings/unsure": ("settings/unsure", "trust-settings")}
+            for addr in want:
                 page.goto(f"{app.base}/?at={time.time()}#{addr}")
-                page.wait_for_selector(".pg .rs-chips .chip[aria-selected='true']")
-                page.wait_for_timeout(600)
-                old[addr] = (page.url.split("#", 1)[1], page.inner_text(".pg .rs-chips .chip[aria-selected='true']").strip(),
-                             page.evaluate("() => (document.querySelector('.pg .rs-table.rs-asked') || {dataset: {}}).dataset.sheet || ''"))
-            want = {"rates": ("ratecard", "Yarn dyeing", ""), "rates/Dobby_Charges": ("ratecard/weaving", "Weaving", "Dobby_Charges"),
-                    "ratecard/Print_Methods": ("ratecard/dyeing-printing", "Dyeing and printing", "Print_Methods"),
-                    "settings/Mill_Tier": ("ratecard/wastage", "Wastage, overhead and margin", "Mill_Tier"),
-                    "settings/Order_Slab": ("ratecard/quantity", "Order quantity", "Order_Slab"), "rates/Weaves": ("settings/weaves", "Weave list", ""),
-                    "rates/Content_Groups": ("settings/content-groups", "Content groups", ""), "rates/Settings": ("settings/general", "General", ""),
-                    "cost-checks": ("settings/checks", "Create cost checks", "")}
-            page.wait_for_selector(".pg .cc-limits")
-            cc = page.locator(".pg .cc-limits tbody tr").count() > 0
-            check("IA v3 (GP's answer 16): every old address of a table (#rates/<table>, #ratecard/<table>, #settings/Mill_Tier, "
-                  "#settings/Order_Slab, #rates/Weaves, #rates/Content_Groups) and #cost-checks opens the chip that now holds it, at that table",
-                  old == want and cc and not page.errors, f"{ {k: v for k, v in old.items() if want.get(k) != v} } {cc} {page.errors[:3]}")
+                page.wait_for_selector(".pg .rs-sheet")
+                page.wait_for_timeout(500)
+                moved[addr] = (page.url.split("#", 1)[1], page.evaluate("() => { const s = document.querySelector('.pg .rs-asked'); return s ? (s.id === 'trust-settings' ? s.id : s.dataset.table) : ''; }"))
+            for addr in ("cost-checks", "settings/checks"):
+                page.goto(f"{app.base}/?at={time.time()}#{addr}")
+                page.wait_for_selector(".pg .cc-limits")
+                moved[addr] = (page.url.split("#", 1)[1], page.locator(".pg .cc-limits tbody tr").count() > 0)
+            want.update({"cost-checks": ("settings/checks", True), "settings/checks": ("settings/checks", True)})
+            check(f"{k} E8: every old address (#rates/<table>, #settings/<rate card table>, an old chip) opens the sheet scrolled to that "
+                  "table; #cost-checks and #settings/checks open the Create cost checks page",
+                  moved == want and not page.errors, f"{ {a: v for a, v in moved.items() if want.get(a) != v} } {page.errors[:3]}")
 
-            # one Edit a chip: its tables as inputs, one Save; a table not changed is not saved (one version for the one table changed)
-            at(page, "ratecard/weaving")
+            # ------------------------------------------------------------ item 2: two tables, one Save, one version
+            at(page, "ratecard")
             v0 = api("/api/rates/versions")["in_use"]["id"]
-            page.click(".pg .rs-chiphead button:has-text('Edit')")
-            page.wait_for_selector(".pg .rs-chipbody table.edit")
-            tables = page.locator(".pg .rs-chipbody table.edit").count()
-            dc = page.locator(".pg .rs-table[data-sheet='Dobby_Charges'] table.edit tbody tr").first.locator("input[type=number]").first
-            was = dc.input_value()
-            dc.fill(str(round(float(was) + 1, 2)))
-            page.click(".pg .rs-chipbody button:has-text('Save')")
-            page.wait_for_selector(".pg .rs-chiphead button:has-text('Edit')")
-            v1 = api("/api/rates/versions")
-            page.click(".pg .rs-chiphead button:has-text('Edit')")
-            page.wait_for_selector(".pg .rs-chipbody table.edit")
-            page.locator(".pg .rs-table[data-sheet='Dobby_Charges'] table.edit tbody tr").first.locator("input[type=number]").first.fill(was)
-            page.click(".pg .rs-chipbody button:has-text('Save')")
-            page.wait_for_selector(".pg .rs-chiphead button:has-text('Edit')")
-            v2 = api("/api/rates/versions")["in_use"]["id"]
-            t1 = api("/api/cost", meta["example"])["total_per_m"]
-            check("IA v3 E2: the Weaving chip's one Edit shows its 4 tables as inputs with one Save; saving one changed figure keeps one version "
-                  "(that table's), putting it back another, and the example fabric costs what it did",
-                  tables == 4 and v1["in_use"]["id"] == v0 + 1 and "Dobby" in (v1["in_use"]["reason"] or "") + str(v1["in_use"].get("reason_words", ""))
-                  and v2 == v0 + 2 and abs(t1 - t0) < 0.005 and not page.errors, f"{tables} {v0} {v1['in_use']} {v2} {t0} {t1} {page.errors[:3]}")
-            __import__("checks.rate_conflict_browser").rate_conflict_browser.run(page, api, at, check)     # someone saved meanwhile: 409, typing kept
+            yd0 = api("/api/table/Yarn_Dyeing")
+            y_box, c_box = box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults tbody tr").first.locator("input.rs-in").first
+            y_was, c_was = y_box.input_value(), c_box.input_value()
+            yv = float(y_was.replace(",", "")) + 1000
+            y_new, c_new, c_col = f"{yv:g}", f"{float(c_was) + 0.5:g}", c_box.get_attribute("data-col")
+            y_typed = f"{yv:,.0f}" if yv.is_integer() else y_new          # 1,142: Indian commas (the same as Western below a lakh)
+            y_box.fill(y_new)
+            c_box.fill(c_new)
+            page.keyboard.press("Tab")
+            yellow = page.evaluate("() => document.querySelectorAll('.pg .rs-box.rs-edited').length")
+            label = page.inner_text(".pg [data-act=save]").strip()
+            # Undo changes: every box back, nothing saved
+            page.click(".pg [data-act=undo]")
+            undone = (y_box.input_value(), c_box.input_value(), page.inner_text(".pg [data-act=save]").strip(), page.locator(".pg .rs-box.rs-edited").count())
+            # typed again, with Indian commas; Save without a source asks for it
+            y_box.fill(y_typed)
+            c_box.fill(c_new)
+            page.click(".pg [data-act=save]")
+            page.wait_for_selector(".pg .rs-msg .notice")
+            ask_source = page.inner_text(".pg .rs-msg").strip()
+            page.fill(".pg .rs-source", "Made-up rate letter")
+            saved(page)
+            v1 = api("/api/rates/versions")["in_use"]
+            yd1, cd1 = api("/api/table/Yarn_Dyeing"), api("/api/table/Class_Defaults")
+            b_y, b_c = yd1["columns"].index("Basis"), cd1["columns"].index("Basis")
+            med = next(r for r in yd1["rows"] if r[0] == "Medium")
+            first_pct = cd1["rows"][0][cd1["columns"].index(c_col)]
+            others_kept = [r[b_y] for r in yd1["rows"] if r[0] != "Medium"] == [r[b_y] for r in yd0["rows"] if r[0] != "Medium"]
+            check(f"{k} item 2: two figures in two Standard tables turn yellow and read \"Save · 2 changes\"; Undo changes puts both back "
+                  "(nothing saved); typed again (Indian commas) Save asks for the source first, then keeps one rate version holding both "
+                  "(Class_Defaults' % stored as a fraction), the source as the changed rows' Basis only",
+                  yellow == 2 and label == "Save · 2 changes" and undone == (y_was, c_was, "Save", 0) and "source" in ask_source.lower()
+                  and v1["id"] == v0 + 1 and "Yarn_Dyeing" in (v1["reason"] or "") and "Class_Defaults" in (v1["reason"] or "")
+                  and abs(float(med[1]) - float(y_new)) < 1e-9 and med[b_y] == "Made-up rate letter" and cd1["rows"][0][b_c] == "Made-up rate letter"
+                  and abs(float(first_pct) - round(float(c_new) / 100, 6)) < 1e-9 and others_kept and not page.errors,
+                  f"{yellow} {label!r} {undone} {ask_source!r} {v0} {v1} {med} {cd1['rows'][0]} {first_pct} {others_kept} {page.errors[:3]}")
+            # a save from an older version: 409, the boxes kept; nothing of theirs saved (checks/rate_conflict_browser.py)
+            __import__("checks.rate_conflict_browser").rate_conflict_browser.run(page, api, at, check)
+            # + Row on Class_Defaults with a blank figure: refused, naming the card and the row
+            at(page, "ratecard")
+            page.click(".pg #rc-Class_Defaults .rs-add")
+            new_row = page.locator(".pg #rc-Class_Defaults tbody tr").last
+            if new_row.locator("select.rs-in").count():
+                new_row.locator("select.rs-in").first.select_option(index=1)
+            ins = new_row.locator("input.rs-in")
+            for i in range(ins.count() - 1):
+                ins.nth(i).fill("Made-up route" if ins.nth(i).get_attribute("data-col") == "Route" else "5")
+            vb = api("/api/rates/versions")["in_use"]["id"]
+            page.click(".pg [data-act=save]")
+            page.wait_for_selector(".pg .rs-msg .notice")
+            blank = page.inner_text(".pg .rs-msg").strip()
+            page.click(".pg [data-act=undo]")
+            check(f"{k} item 2: + Row on Class_Defaults with a blank figure is refused before saving, naming the card and the row",
+                  "Crimp & wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
+                  and api("/api/rates/versions")["in_use"]["id"] == vb and not page.errors, f"{blank!r} {page.errors[:3]}")
+            # put the rates back as found (a new version holding v0's figures)
+            back = api("/api/rates/restore", {"version_id": v0, "in_use_id": api("/api/rates/versions")["in_use"]["id"]})
             page.context.close()
 
-            # ------------------------------------------------------------ the roles
+            # ------------------------------------------------------------ item 5: Calculation settings' one Save
+            page = person()
+            at(page, "settings")
+            v0 = api("/api/rates/versions")["in_use"]["id"]
+
+            kb = box(page, "Settings", "Yarn weight constant K")
+            k_was = kb.input_value()
+            kb.fill("0.000597")
+            weave = page.locator(".pg .rs-table[data-table='Weaves'] tbody tr").nth(1)
+            w_name, w_sel = weave.locator("td").first.inner_text().strip(), weave.locator("select.rs-in")
+            w_was = w_sel.input_value()
+            w_to = next(o for o in w_sel.locator("option").all_inner_texts() if o and o != w_was)
+            w_sel.select_option(w_to)
+            tu = page.locator("#trust-settings input[data-name]").first
+            tu_name, tu_was = tu.get_attribute("data-name"), tu.input_value()
+            tu_new = float(tu_was) + 1
+            tu.fill(f"{tu_new:g}")
+            count = page.inner_text(".pg [data-act=save]").strip()
+            source_line = page.locator(".pg .rs-source").is_visible()
+            saved(page)
+            v1 = api("/api/rates/versions")["in_use"]
+            st = api("/api/app-settings")
+            held_k = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
+            held_w = next(r for r in api("/api/table/Weaves")["rows"] if r[0] == w_name)[1]
+            k_after = box(page, "Settings", "Yarn weight constant K").input_value()
+            check(f"{k} item 5: one General figure (K), one weave's group ({w_name}: {w_was} to {w_to}) and one Tool unsure figure read "
+                  "\"Save · 3 changes\" with no source line (Settings and Weaves have none); one Save keeps one rate version and the Tool unsure "
+                  "change; K shows every digit after the Save",
+                  count == "Save · 3 changes" and not source_line and v1["id"] == v0 + 1 and abs(float(held_k) - 0.000597) < 1e-12
+                  and held_w == w_to and next(x["value"] for x in st["settings"] if x["name"] == tu_name) == tu_new
+                  and any(x["name"] == tu_name and x["new"] == tu_new for x in st["log"]) and k_after == "0.000597" and not page.errors,
+                  f"{count!r} {source_line} {v0} {v1} {held_k} {held_w} {st['log'][:3]} {k_after} {page.errors[:3]}")
+            # Tool unsure refused after the rates were saved: "Rates saved. Tool unsure not saved: ...", its boxes kept
+            at(page, "settings")
+            box(page, "Settings", "Yarn weight constant K").fill(k_was)
+            page.locator(".pg .rs-table[data-table='Weaves'] tbody tr").nth(1).locator("select.rs-in").select_option(w_was)
+            page.locator(f"#trust-settings input[data-name='{tu_name}']").fill("99999")
+            page.route("**/api/app-settings", lambda r: r.fulfill(status=400, content_type="application/json",
+                                                                 body=json.dumps({"detail": "Made-up refusal: out of range."}))
+                       if r.request.method == "POST" else r.continue_())
+            page.click(".pg [data-act=save]")
+            page.wait_for_selector(".pg .rs-msg .notice")
+            page.unroute("**/api/app-settings")
+            page.errors[:] = [e for e in page.errors if "status of 400" not in e]
+            words = page.inner_text(".pg .rs-msg").strip()
+            kept = page.locator(f"#trust-settings input[data-name='{tu_name}']").input_value()
+            v2 = api("/api/rates/versions")["in_use"]["id"]
+            held_k = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
+            check(f"{k} item 5: Tool unsure refused after the rates were saved says \"Rates saved. Tool unsure not saved: ...\"; the rates "
+                  "are saved (K and the weave's group back), the Tool unsure box keeps what was typed",
+                  words.startswith("Rates saved. Tool unsure not saved: Made-up refusal") and kept == "99999" and v2 == v0 + 2
+                  and abs(float(held_k) - float(k_was)) < 1e-12 and not page.errors, f"{words!r} {kept} {v2} {held_k} {page.errors[:3]}")
+            api("/api/app-settings", {"values": {s["name"]: s["value"] for s in st["settings"]} | {tu_name: float(tu_was)}})          # as found
+            page.context.close()
+
+            # ------------------------------------------------------------ item 6 and the roles
             def status(path, who):
                 req = urllib.request.Request(app.base + path, headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
                 try:
@@ -172,6 +315,7 @@ def run(data, check, cb):
                         return r.status
                 except urllib.error.HTTPError as e:
                     return e.code
+
             def role_view(who):
                 page = person(who)
                 page.goto(f"{app.base}/?at={time.time()}#dashboard")
@@ -180,46 +324,50 @@ def run(data, check, cb):
                 menu = page.evaluate("() => { const b = document.querySelector('.rail .item[data-id=\"rates\"]'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; }")
                 got = {"menu": menu}
                 for addr in ("ratecard", "freight", "settings", "costsheets"):
-                    at(page, addr, ".pg .rs-bar, .main .ua-nopage")
+                    at(page, addr)
                     if page.locator(".main .ua-nopage").count():
                         got[addr] = "not open"
-                    elif addr in ("ratecard", "settings"):
-                        got[addr] = "edit" if page.locator(".pg .rs-chiphead button:has-text('Edit'):visible").count() else "view"
-                    else:
+                    elif addr == "costsheets":
                         got[addr] = "open"
+                    else:
+                        boxes = page.locator(".pg input.rs-in, .pg select.rs-in, .pg [data-act=save], .pg .rs-add, .pg .rs-del, .pg .rs-create").count()
+                        got[addr] = "edit" if boxes else "text"
+                        if addr == "settings":
+                            got["weave merge line"] = page.locator("#st-checks").count() > 0
                 codes = {a: status(a, who) for a in ("/api/freight-rates", "/api/app-settings", "/api/rates/versions", "/api/table/Yarn_Rates")}
                 errs = page.errors
                 page.context.close()
                 return got, codes, errs
             roles = {role: role_view(email) for email, role in PEOPLE}
-            want_roles = {"Rates editor": ({"menu": True, "ratecard": "edit", "freight": "open", "settings": "edit", "costsheets": "open"}, {"/api/freight-rates": 200, "/api/app-settings": 200, "/api/rates/versions": 200, "/api/table/Yarn_Rates": 200}),
-                          "Buyer": ({"menu": True, "ratecard": "view", "freight": "open", "settings": "view", "costsheets": "open"}, {"/api/freight-rates": 200, "/api/app-settings": 200, "/api/rates/versions": 200, "/api/table/Yarn_Rates": 200}),
-                          "Viewer": ({"menu": False, "ratecard": "not open", "freight": "not open", "settings": "not open", "costsheets": "not open"}, {"/api/freight-rates": 403, "/api/app-settings": 403, "/api/rates/versions": 403, "/api/table/Yarn_Rates": 200})}
-            check("IA v3 E7, E9: Admin and Rates editor see Edit; a Buyer sees Rates and settings without Edit; a Viewer has no Rates and settings "
-                  "menu (nor Mill cost sheets, GP's answer 34), each page says it is not open, an address only page:rates opens answers 403, "
-                  "Market prices' tables still open",
-                  {k: v[:2] for k, v in roles.items()} == want_roles and not any(v[2] for v in roles.values()),
-                  str({k: v for k, v in roles.items() if v[:2] != want_roles[k] or v[2]})[:600])
+            ok200 = {"/api/freight-rates": 200, "/api/app-settings": 200, "/api/rates/versions": 200, "/api/table/Yarn_Rates": 200}
+            want_roles = {"Rates editor": ({"menu": True, "ratecard": "edit", "freight": "edit", "settings": "edit", "weave merge line": True, "costsheets": "open"}, ok200),
+                          "Buyer": ({"menu": True, "ratecard": "text", "freight": "text", "settings": "text", "weave merge line": False, "costsheets": "open"}, ok200),
+                          "Viewer": ({"menu": False, "ratecard": "not open", "freight": "not open", "settings": "not open", "costsheets": "not open"},
+                                     {"/api/freight-rates": 403, "/api/app-settings": 403, "/api/rates/versions": 403, "/api/table/Yarn_Rates": 200})}
+            check(f"{k} item 6: a Rates editor gets the boxes; a Buyer sees the three sheets as text (no box, Save, + Row, ×, Create new or "
+                  "Weave merge line); a Viewer has no Rates and settings menu, each page says it is not open, an address only page:rates "
+                  "opens answers 403, Market prices' tables still open",
+                  {k_: v[:2] for k_, v in roles.items()} == want_roles and not any(v[2] for v in roles.values()),
+                  str({k_: v for k_, v in roles.items() if v[:2] != want_roles[k_] or v[2]})[:600])
 
-            # ------------------------------------------------------------ an iPhone 13
+            # ------------------------------------------------------------ an iPhone 13 (picture 07)
             page = person(size=p.devices["iPhone 13"])
-            wide = {}
-            for addr in ("ratecard/weaving", "freight", "settings/general", "costsheets"):
-                at(page, addr, ".pg .rs-bar")
+            wide, tab_h = {}, None
+            for addr in ("ratecard", "freight", "settings", "costsheets"):
+                at(page, addr)
                 wide[addr] = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-            at(page, "ratecard")
-            page.click(".pg .rs-pick")
-            menu_box = page.locator(".pg .rs-pmenu").bounding_box()
-            pick_box = page.locator(".pg .rs-pick").bounding_box()
-            check("IA v3 on an iPhone 13: Rate card, Freight charges, Calculation settings and Mill cost sheets fit the width; the Mill picker a "
-                  "finger high, its menu inside the screen",
-                  max(wide.values()) <= 1 and pick_box["height"] >= 43 and menu_box["x"] >= 0 and menu_box["x"] + menu_box["width"] <= 391 and not page.errors,
-                  f"{wide} {pick_box} {menu_box} {page.errors[:3]}")
+                if addr == "ratecard":
+                    tab_h = page.locator(".pg .rs-stab").first.bounding_box()["height"]
+                    one_col = page.evaluate("() => new Set([...document.querySelectorAll('.pg .rs-sheet .rs-col')].map(c => Math.round(c.getBoundingClientRect().left))).size")
+                    under = page.evaluate("() => document.querySelector('.pg .rs-acts').getBoundingClientRect().top >= document.querySelector('.pg .rs-bar').getBoundingClientRect().bottom - 1")
+            check(f"{k} on an iPhone 13 (picture 07): Mill rate card, Freight charges, Calculation settings and Mill cost sheets fit the "
+                  "width; the sheet in one column, the sheet tabs a finger high, the buttons under the \"Last saved\" line",
+                  max(wide.values()) <= 1 and tab_h >= 43 and one_col == 1 and under and not page.errors, f"{wide} {tab_h} {one_col} {under} {page.errors[:3]}")
             page.context.close()
             browser.close()
         t2 = api("/api/cost", meta["example"])["total_per_m"]
         # the same before and after this section, as /api/cost gives it (the shard's database: never a fixed figure)
-        check(f"IA v3 E9: the example fabric (Qlty-1, Rs {t0:.2f}) costs the same ± 0.01 before and after (screens only, no rate changes)",
+        check(f"{k} the example fabric (Qlty-1, Rs {t0:.2f}) costs the same ± 0.01 before and after (every figure changed here put back: {back.get('words', '')[:60]})",
               abs(t0 - t2) <= 0.01, f"{t0} {t2}")
     finally:
         app.stop()
