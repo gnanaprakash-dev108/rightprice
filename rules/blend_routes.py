@@ -4,7 +4,7 @@ permission (read with Prices; changed by an admin or a rates editor). The permis
 sign-in are the app's own. The assistant's tools for them are in mcp_blends.py."""
 import asyncio
 
-from fastapi import Body, File, Request, UploadFile
+from fastapi import Body, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from foundation.parts import Router
@@ -34,6 +34,16 @@ def blend_yarn_set(payload: dict = Body(...), request: Request = None):
 def blend_yarns_template():
     d = blend_rates.template()
     return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+
+
+@router.post("/api/yarn-list/upload", "do:edit_rates")
+async def yarn_list_upload(request: Request, file: UploadFile = File(...), source: str = Form("")):
+    """GP's yarn list (12 Dec 2026, K16-K17; rules/yarn_list.py): the yarns the yarn master has not got, added in one rate version."""
+    from rules import yarn_list
+    data = await file.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        return JSONResponse({"detail": "A yarn list is a small file: this one is over 5 MB."}, status_code=413)
+    return await asyncio.to_thread(yarn_list.upload, file.filename, data, _who(request), source)
 
 
 @router.post("/api/blend-yarns/upload", "do:edit_rates")

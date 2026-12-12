@@ -95,7 +95,7 @@ window.RPDated = (() => {
       const charts = d.series.length ? el("div", { class: "dr-multiples" }, d.series.map(s => yarnChart(s, d.months)))
         : el("p", { class: "dr-empty" }, "No dated yarn rates yet. Type one below, bring prices in (Bring in prices, then Add as dated yarn rates), or load the market history in hand.");
       // the form: one yarn, one month, a rate (or a low and a high, counted as their midpoint)
-      const yarn = el("select", { id: "dr-yarn" }, el("option", { value: "" }, "Choose a yarn"), d.yarns.map(y => el("option", { value: y.key }, `${y.key} · today Rs ${money(y.rate)}${String(y.basis).startsWith("Placeholder") ? " · placeholder" : ""}`)));
+      const yarn = el("select", { id: "dr-yarn" }, el("option", { value: "" }, "Choose a yarn"), d.yarns.filter(y => y.rate !== null && y.rate !== undefined).map(y => el("option", { value: y.key }, `${y.key} · today Rs ${money(y.rate)}${String(y.basis).startsWith("Placeholder") ? " · placeholder" : ""}`)));
       const month = el("input", { id: "dr-month", type: "month", min: d.first_month, max: d.this_month, value: d.this_month, required: true });
       const rate = el("input", { id: "dr-rate", type: "number", step: "0.01", min: String(d.limits[0]), max: String(d.limits[1]), inputmode: "decimal", placeholder: "Rs a kilo" });
       const low = el("input", { id: "dr-low", type: "number", step: "0.01", inputmode: "decimal", placeholder: "optional" });
@@ -225,7 +225,7 @@ window.RPDated = (() => {
         if (p.need_month.length && !undated.value) { say(msg, `Row${p.need_month.length > 1 ? "s" : ""} ${p.need_month.map(x => x.row).join(", ")}: no date of the document's. Choose the month for the rows without a date, then add.`, "err"); undated.focus(); return; }
         try {
           const r = await postJSON("/api/intake/add-dated", payload());
-          say(msg, `${r.added} dated ${r.added === 1 ? "rate" : "rates"} added from ${r.rows} rows` + (r.left_out ? `; ${r.left_out} rows left out (no yarn given)` : "") + (r.rates.length ? ": " + r.rates.map(x => `${x.yarn_key} ${label(x.month)} Rs ${money(x.rate, 2)}`).join("; ") : "")
+          say(msg, `${r.added} dated ${r.added === 1 ? "rate" : "rates"} added from ${r.rows} rows` + (r.left_out ? `; ${r.left_out} rows left out (no yarn given)` : "") + ((r.no_price || []).length ? "; left out: " + r.no_price.map(x => `row ${x.row}, ${x.why}`).join("; ") : "") + (r.rates.length ? ": " + r.rates.map(x => `${x.yarn_key} ${label(x.month)} Rs ${money(x.rate, 2)}`).join("; ") : "")
             + (r.kept.length ? `. Not added: ${r.kept.map(x => `${x.yarn_key} ${label(x.month)} (${x.why})`).join("; ")}` : "") + ". They are on the Yarn prices page.");
         } catch (err) { say(msg, err.message, "err"); }
       } }, "Add the dated rates"), el("a", { class: "btn", href: "#yarn" }, "Yarn prices"))));

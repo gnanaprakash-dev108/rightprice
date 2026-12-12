@@ -2,7 +2,7 @@
    table of the Rate card in its own small card, in 3 columns at 1366 px (E2), with a sheet tab per mill above it: Standard
    first, then each mill with a card (A to Z, "N differ"), then "+ Create new" (E17). A mill's sheet is the same sheet: a
    figure that differs from Standard is shaded aqua with "Std <figure>" under it (E18); its Finishing card also holds the
-   mill's Finishing shrinkage (E19). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
+   mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
    one Save is one rate version (Standard: PUT /api/tables) or one card version (a mill: POST /api/mill-cards/<key>/save).
    Crimp & wastage, Overhead and margin and Process wastage are three views of the one table Class_Defaults, its fractions
    shown as % (E3, E4). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the

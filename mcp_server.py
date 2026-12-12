@@ -99,6 +99,8 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # the addresses that need an action permission (do:...) and have no tool of their own here, and why. check_server.py
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
+    "POST /api/yarn-list/upload": "a yarn list file GP brings in on the screen (Market prices > Yarn prices > Edit, Bring in a yarn list; 12 Dec 2026)",
+    "POST /api/lists/yarn-prices/download": "Yarn prices as the screen shows it, sent by the page and given back as a CSV or Excel file; yarn_master gives the yarns",
     "GET /api/meeting/download": "a mill's meeting sheet as an Excel file, to download on the screen; meeting_sheet gives the same figures",
     "GET /api/calculator/clear/backups": "the backups of uploads cleared, for an admin to download on the screen; calculator_clear says the backup it kept",
     "GET /api/calculator/clear/backups/{backup_id}": "a backup (a .zip of CSV files) of the rows cleared, a file for an admin to download",

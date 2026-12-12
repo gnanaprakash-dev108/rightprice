@@ -7,6 +7,9 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## PUT /api/tables (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `server.py`: the route `PUT /api/tables` beside `PUT /api/table/{sheet}` (its rule is BE-Rates' `rules/rates.py` save_tables): several Standard tables in one rate version. Checked by check_server's part "sheets".
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: Yarn prices' Export as shown, `POST /api/lists/yarn-prices/download` (page:prices), in `rules/table_tool.py` SHOWN_LISTS and READS.
 
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 

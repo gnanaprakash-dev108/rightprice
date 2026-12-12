@@ -14,6 +14,13 @@ rules/order_groups.py: one rule for an order's number (`coalesce(po_number, '')`
 - Review fixes: exact search (match=exact) matches an order number as well as a fabric code, on Order and Order group (purchase_lines.exact_found says which were found); Order group's rows carry mill_words (the page's and the download's Mill) and no_qty (metre lines with no quantity).
 
 Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
+## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
+
+`pilot.yarn_lookup`: a two-ply count maps to the plain priced row (Cotton 60/2) before a Siro row of the same count, priced or not; a Siro row only where no plain priced row is (today's Cotton 82/2 Siro). Same yarn for every count as before on data/Rate_Master.xlsx.
+
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+`pilot.yarn_lookup` (a PLM or purchase count to its cotton yarn) skips a yarn with no price yet: a yarn list that adds "Cotton 60/2 Siro" with no price no longer takes 2/60 away from the priced Cotton 60/2 (it was the last match). Among priced yarns the choice is as before. Checked: checks/yarn_list_checks.py (a 2/60 line maps to Cotton 60/2 and costs as before).
 
 ## The brain's watch on its own connection (10 Dec 2026, improvement round track 4; not merged)
 

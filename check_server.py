@@ -148,6 +148,8 @@ CHECK_TAGS = {
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
     "sheets": ["BE-Rates", "DB-Rates"],     # Dec 11 part D (checks/sheets_save_checks.py): the three sheets' one Save each
+    # part K (12 Dec 2026, checks/yarn_list_checks.py): a yarn with no price yet, bringing in a yarn list in GP's format
+    "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
@@ -447,7 +449,8 @@ def main():
                   and old["already"] == 3, str({x: old.get(x) for x in ("added", "not_costed", "already")}))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 168.46) < 0.01 and abs(by["T-1"]["gap"] - 16.54) < 0.01,
+            # 164.67 and a gap of 20.33 (168.46 and 16.54 until GP, 12 Dec 2026: no finishing shrinkage on the warp)
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 164.67) < 0.01 and abs(by["T-1"]["gap"] - 20.33) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])
@@ -758,7 +761,8 @@ def main():
             ev(dict(k_s1, kind="Agreed", price=230, date="2026-11-21"))
             k_s2 = {"key": f"Fabric list|{next(r['id'] for r in s_rows if r['code'] == 'S-2')}", "code": "S-2", "supplier": s_rows[0]["supplier"], "metres": 4100, "should": s1["should"]}
             ev(dict(k_s2, kind="Mill's quote", price=205, date="2026-11-20"))
-            ev(dict(k_s2, kind="Our counter", price=175, date="2026-11-21"))     # inside the range (should-cost 168.46 since 8 Dec 2026)
+            # inside the range (should-cost 164.67, top of the range 172.90): Rs 170 (Rs 175 on 168.46 until GP, 12 Dec 2026: no finishing shrinkage on the warp)
+            ev(dict(k_s2, kind="Our counter", price=170, date="2026-11-21"))
             sp2 = c.get("/api/supplier", params={"mill": mill}).json()
             check("Supplier page: an agreed fabric has no question left, and its gain is in the mill's tracker figures",
                   not any(q["code"] == "S-1" for q in sp2["questions"]["quoted"]) and any(t["code"] == "S-1" and t["won"] == 50000 for t in sp2["tracker"]["items"]))
@@ -775,7 +779,7 @@ def main():
             r2 = next(r for r in sp2["quoted"]["rows"] if r["code"] == "S-2")
             check("Supplier page: a fabric the mill has moved on is judged and asked about at the price it is at now, holding our counter",
                   r2["price"] == 205 and r2["sheet_price"] == 185 and r2["band"] == "Push" and r2["above_range"] == round((205 - upper) * 4100)
-                  and q2 and "now at Rs 205.00" in q2[0] and "hold our counter of rs 175.00" in q2[0].lower() and not any("ask for Rs" in q for q in q2), str(q2))
+                  and q2 and "now at Rs 205.00" in q2[0] and "hold our counter of rs 170.00" in q2[0].lower() and not any("ask for Rs" in q for q in q2), str(q2))
             check("Supplier page: the mill's own build-up is set against the price it asks now",
                   any(x["code"] == "S-2" and x["quote"] == 205 and x["own_gap"] == 20 for x in sp2["sums"]), str(sp2["sums"]))
             check("Supplier page: an unknown mill is refused", c.get("/api/supplier", params={"mill": "No Such Mill"}).status_code == 404)
@@ -791,7 +795,7 @@ def main():
                   and "Mr Shah" in d0["email"] and "GP" in d0["email"] and "S-1" not in d0["email"] and "a revised price" in d0["subject"], str(d0)[:400])
             mill_text = d0["email"] + d0["whatsapp"] + d0["subject"]
             check("Draft: what is for the mill names our counter and never the top of our range; the buyer's notes are apart",
-                  "Our counter of Rs 175.00 stands" in d0["email"] and "Your own sheet adds up to Rs 185.00" in d0["email"] and f"{upper:.2f}" not in mill_text and "supports Rs" not in mill_text and "should-cost" not in mill_text and "usual range" not in mill_text
+                  "Our counter of Rs 170.00 stands" in d0["email"] and "Your own sheet adds up to Rs 185.00" in d0["email"] and f"{upper:.2f}" not in mill_text and "supports Rs" not in mill_text and "should-cost" not in mill_text and "usual range" not in mill_text
                   and "NOTES" not in mill_text and any("counter" in pt for pt in d0["notes"]), mill_text[:300])
             two = c.post("/api/draft", json={"scope": {"type": "rows", "keys": [k_d2, k_s1["key"]]}}).json()
             check("Draft: a ticked fabric left out is named with the reason", two["fabrics"] == ["S-2"] and two["skipped"] == [{"code": "S-1", "why": "its price is already agreed"}], str(two.get("skipped")))
@@ -803,13 +807,13 @@ def main():
             facts = {k: v for k, v in rules_drafts._draft_facts({"scope": {"type": "fabric", "key": k_d2}, "ask": "breakup"}).items() if k not in ("skipped", "left_out", "adjusted")}
             check("Draft: what goes to the API is this fabric's figures and nothing else",
                   [i["code"] for i in facts["items"]] == ["S-2"] and set(facts) == {"writer", "contact", "mill", "ask", "wants", "items"}
-                  and facts["writer"] == "[Your name]" and facts["items"][0]["price"] == 205 and facts["items"][0]["price_to_name"] == 175 and facts["items"][0]["purpose"] == "revise")
+                  and facts["writer"] == "[Your name]" and facts["items"][0]["price"] == 205 and facts["items"][0]["price_to_name"] == 170 and facts["items"][0]["purpose"] == "revise")
             t_low = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="confirm_price", price=70.0, price_to_name=None)]))
             t_unsure = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="breakup_only", price_to_name=None)]))
             t_bought = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="next_order", already_bought=True, our_counter=None, price_to_name=190.0)]))
             check("Draft: a price too low to be right is asked to be confirmed, not revised; an unsure fabric gets only the break-up; a past purchase is for the next order",
                   "confirm" in t_low["email"] and "revised price" not in t_low["email"] + t_low["subject"] and "revised price" not in t_unsure["email"] + t_unsure["subject"]
-                  and "Rs 175" not in t_unsure["email"] and "next order" in t_bought["email"] and "before we can take it further" not in t_bought["email"])
+                  and "Rs 170" not in t_unsure["email"] and "next order" in t_bought["email"] and "before we can take it further" not in t_bought["email"])
             t_fair = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], purpose="correct_sheet", price=171.0, price_to_name=None, our_counter=None)]))
             t_below = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], purpose="confirm_spec", price=140.0, price_to_name=None, our_counter=None)]))
             t_plain = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], our_counter=None, price_to_name=None, mills_own_build_up=None)]))
@@ -850,8 +854,9 @@ def main():
             buf = io.BytesIO()
             pd.DataFrame([dict(hi, **{"Fab Code": "Q-1"}), dict(hi, **{"Fab Code": "Q-2"}),                        # above range, sums off; Q-2 repeats Q-1
                           dict(base_row, **{"Fab Code": "Q-3", "Price": 70, "Ex mill price": 70, "Total price with qnty disc/upcharge": 70, "Total order qnty": 3300}),
-                          dict(base_row, **{"Fab Code": "Q-4", "Total order qnty": 3700, "Base Price": 154, "Price": 175, "Ex mill price": 175,       # at should-cost, its sums right
-                                            "Total price with qnty disc/upcharge": 175, "C2FO @2.84%": round(175 * 1.0284, 3)})], columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
+                          # inside the range, its sums right: Rs 170 on a base of 149 (175 on 154 until GP, 12 Dec 2026: no finishing shrinkage on the warp)
+                          dict(base_row, **{"Fab Code": "Q-4", "Total order qnty": 3700, "Base Price": 149, "Price": 170, "Ex mill price": 170,
+                                            "Total price with qnty disc/upcharge": 170, "C2FO @2.84%": round(170 * 1.0284, 3)})], columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             before = c.get("/api/alerts").json()["count"]
             upq = c.post("/api/list/upload", files={"file": ("quotes.xlsx", io.BytesIO(buf.getvalue()))}).json()
             got = {a["code"]: a["kinds"] for a in upq["alerts"]}
@@ -925,7 +930,7 @@ def main():
             ok_ = call("record_tracker_step", key=qk, kind="Mill's quote", price_per_m=185, date="2026-11-20", note="by phone " + "x" * 600)
             twice = call("record_tracker_step", key=qk, kind="Mill's quote", price_per_m=185, date="2026-11-20")
             check("MCP: recording a step keeps the tracker's refusals, asks for the first quote first, refuses a repeat, and marks the step as the assistant's",
-                  "error" in bad and "Mill's quote" in wrong.get("error", "") and "first quote" in no_first.get("error", "") and "175.00" in no_first["error"]
+                  "error" in bad and "Mill's quote" in wrong.get("error", "") and "first quote" in no_first.get("error", "") and "170.00" in no_first["error"]
                   and "already recorded" in twice.get("error", "") and ok_.get("recorded") is True and ok_["now"]["steps"][0]["by"] == "AI assistant"
                   and ok_["now"]["steps"][0]["note"].endswith("(recorded through the AI assistant)") and ok_["warnings_on_this_step"] == [], str(ok_)[:300])
             slip = call("record_tracker_step", key=qk, kind="Our counter", price_per_m=199, date="2026-11-21")
@@ -1158,6 +1163,9 @@ def main():
         if TAGS.unit("sheets"):         # Dec 11 part D (12 Dec 2026): PUT /api/tables, a mill's sheet's Save, copy_from, the freight batch
             __import__("checks.sheets_save_checks").sheets_save_checks.run(c, check)
             lap = _lap("sheets_save_checks", lap)
+        if TAGS.unit("yarnlist"):       # part K (12 Dec 2026): a yarn with no price yet, a yarn list brought in (checks/yarn_list_checks.py)
+            __import__("checks.yarn_list_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("yarn_list_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)

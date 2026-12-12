@@ -8,6 +8,17 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 - README.md "Third-party code": Web Awesome 3.15.0 (MIT), AG Grid Community 36.3.0 (MIT) under web/vendor/, Font Awesome Free's
   system icons (CC BY 4.0) under web/icons/wa/system/, the app's own icons; how web/vendor/ is served, versioned and kept offline.
+## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
+
+docs/specs/dec11-decisions.md: the plain-before-Siro rule.
+
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+docs/specs/dec11-decisions.md: part L as built (the checks changed, the made-up purchase price cut and the figures it moved, Q11a's side effects with the golden set's figures).
+
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. README's formula and Qlty-1 (Rs 174.36 on GP's rates, Rs 173.30 made-up); HANDOVER's note on shrinkage.
 
 ## The checks' isolation and speed (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
 

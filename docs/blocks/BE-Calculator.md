@@ -25,6 +25,13 @@ are over the owner's lines. One helper for why a line is not added (I3): `missin
 ("PPI missing", "EPI is not a number: abc", "Weave 'X' is not on the list", "<yarn> has no market price", "Same as line N",
 else today's words without "kept, not costed:"). POST /api/calculator/upload goes through `quote_job.keep_passed`.
 `quote_totals.view(viewer)` and `whatif.breakup_view` (404 for another's line) follow. Checks: per_person part.
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: a yarn rate read as NaN (a yarn with no price yet) no longer passes `if v` in `rules/calculator.py`.
+
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. `rules/calculator.py`: the note on a line's carry no longer says the shrinkage is in the warp kg. Checked: checks/calculator_v2_checks.py figures moved with the reason.
 
 ## accept(only=...): Bulk upload keeps only the rows that passed (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
