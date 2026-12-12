@@ -283,7 +283,7 @@ AG_REDRAW = """async () => {
     cell.querySelector('.rpag-in').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     const was = cell.title;
     render(); await drawn();
-    tip = [!!was, cell.isConnected ? (cell.dataset.cutTip ? 'stale' : 'cleared') : 'gone'];
+    tip = [!!was, !cell.getAttribute('title')];          // a cut cell had its hover text, and none is left after the drawing
   }
   // each heading keeps its own name; its help is its description
   const heads = [...document.querySelectorAll('.rpag .ag-header-cell[data-col]')];
@@ -2849,9 +2849,9 @@ def main():
                 page.evaluate("document.querySelector(':is(.gridscroll, .ag-grid-viewport)').scrollLeft = 0")
                 again["list"] = page.evaluate(AG_REDRAW)
                 check("Right cost's table drawn again in place (Costing view and List view, 1366 x 900): a row ticked then unticked loses \"picked\"; "
-                      "no verdict cut (\"Ask break-up, above range\" whole, on two lines); a cut cell's hover text worked out afresh after a "
+                      "no verdict cut (\"Ask break-up, above range\" whole, on two lines); a cut cell found, its hover text gone after a "
                       "drawing; each heading with help keeps its own name, the help its description",
-                      all(a["picked"] == [1, 0] and not a["cut"] and "Ask break-up, above range" in a["words"] and a["tip"] in (None, [True, "cleared"])
+                      all(a["picked"] == [1, 0] and not a["cut"] and "Ask break-up, above range" in a["words"] and a["tip"] == [True, True]
                           and a["help"] > 0 and a["labelled"] == 0 and a["helpless"] == 0 for a in again.values()) and not page.errors,
                       f"{again} {page.errors[:3]}")
                 # each view its own column choices: Description unticked in List view stays unticked there (and after a reload), the
