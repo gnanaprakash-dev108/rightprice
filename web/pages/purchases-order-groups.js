@@ -13,18 +13,19 @@
   const plural = (n, one, many) => `${n0(n)} ${n === 1 ? one : many}`;
   // a cell's ⓘ: what is left out of its figure, said on hover (and to a screen reader)
   const note = words => h("span", { class: "og-i", title: words, "aria-label": words, role: "img" }, "ⓘ");
-  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : `${n0(r.metres)} m`,
-    r.no_metres ? note(`${plural(r.no_metres, "line", "lines")} of this order not in metres (kg or pieces): left out of Metres and Avg Rs/m`) : null);
+  const noMetresWords = r => [r.no_metres - (r.no_qty || 0) ? `${plural(r.no_metres - (r.no_qty || 0), "line", "lines")} not in metres (kg or pieces)` : "",
+    r.no_qty ? `${plural(r.no_qty, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ") + ": left out of Metres and Avg Rs/m";
+  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : `${n0(r.metres)} m`, r.no_metres ? note(noMetresWords(r)) : null);
   const noValueWords = r => [r.no_rate ? `${plural(r.no_rate, "line", "lines")} with no exchange rate for its month` : "",
     r.no_price ? `${plural(r.no_price, "line", "lines")} with no price` : "",
     r.no_value - r.no_rate - r.no_price > 0 ? `${plural(r.no_value - r.no_rate - r.no_price, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ")
     + ": left out of Value Rs and Avg Rs/m";
   const valueCell = r => h("span", { class: "og-fig" }, r.value_rs === null ? "" : n0(r.value_rs), r.no_value ? note(noValueWords(r)) : null);
-  const millWords = r => (r.mill ? millName(r.mill) : "") + (r.mills_more ? ` +${r.mills_more}` : "");
+  const millWords = r => r.mill_words || "";          // the server's words, as the download writes them (one rule)
   const codesWords = r => !r.codes.length ? "" : r.codes[0] + (r.codes.length > 1 ? ` +${r.codes.length - 1}` : "");
   const codesCell = r => h("span", { title: r.codes.length > 1 ? r.codes.join(", ") : null }, codesWords(r));
   // a row's click: Order › Order on that order's lines only, with this page's filters (Dec 11 J11)
-  const openOrder = (L, r) => { if (may("page:purchase_lines")) leave(linesAddress(Object.assign({}, L.filters, { po: r.po }))); };
+  const openOrder = (L, r) => { if (may("page:purchase_lines")) leave(linesAddress(Object.assign({}, L.filters, { po: r.po }), L.search.active)); };
   const groupsTable = () => og.table || (og.table = (() => {
     const L = RP.table({
       id: "order-groups", label: "Order groups", code: "order",
@@ -46,7 +47,7 @@
       download: p => "/api/purchases/orders/download?" + p,
       exportShown: { url: "/api/lists/purchase-lines/download", method: "POST" },          // the ticked orders (Order › Order's own address: the same permission)
       search: { placeholder: "Order number, fabric code or mill", label: "Search the orders",
-        like: "Search: the order number, a fabric code or the mill contains", exact: "Exact search: a fabric code of the order matches exactly", exactWord: "Exact code" },
+        like: "Search: the order number, a fabric code or the mill contains", exact: "Exact search: the order number or a fabric code of the order matches exactly", exactWord: "Exact" },
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(),

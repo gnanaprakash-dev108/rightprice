@@ -14,7 +14,7 @@
   // panel; "Lines that count" (the default) and "All lines" are its saved views.
   const pl = { types: null, ready: false, table: null, skip: null, noted: false };
   // the filters, their address and the words above the table: what Order and Order group share (purchases-shared.js)
-  const { linesDefault: plIsDefault, linesAddress: plAddress, linesParse: plParse, lineFilters, lineViews, linesShown } = window.RP_PUR;
+  const { linesDefault: plIsDefault, linesAddress: plAddress, linesSearch: plSearch, linesParse: plParse, lineFilters, lineViews, linesShown } = window.RP_PUR;
   // the filters are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them, and in the
   // table's view in this browser, so the page opens again on the filters last used;
   // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
@@ -66,22 +66,29 @@
       download: p => "/api/purchases/lines/download?" + p,
       exportShown: { url: "/api/lists/purchase-lines/download", method: "POST" },          // the ticked lines (RP.table POSTs them; the method named for check_server's reading of the calls)
       search: { placeholder: "Fabric code, mill or order number", label: "Search the purchase lines",
-        like: "Search: the fabric code, the mill or the order (PO) number contains", exact: "Exact search: the fabric code matches exactly", exactWord: "Exact code" },
+        like: "Search: the fabric code, the mill or the order (PO) number contains", exact: "Exact search: the fabric code or the order (PO) number matches exactly", exactWord: "Exact" },
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(),
       card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
         figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],
         lines: [h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
-      onLoad: () => plRefresh(),
-      // the address follows the filters (a reload, a bookmark or Back keeps them); the page's own words above the table too
-      onFilters: L => { const to = plAddress(L.filters); if (location.hash !== to && state.page && state.page.id === "purchase-lines") { pl.skip = to; location.hash = to; } else plRefresh(); },
+      onLoad: () => { unkeepOrder(); plRefresh(); },
+      // the address follows the filters (a reload, a bookmark or Back keeps them), and with an order's filter the search too;
+      // the page's own words above the table too
+      onFilters: L => { unkeepOrder(); const to = plAddress(L.filters, L.search.active); if (location.hash !== to && state.page && state.page.id === "purchase-lines") { pl.skip = to; location.hash = to; } else plRefresh(); },
       empty: () => "No purchase line yet.",
     });
     // a browser that never chose (or whose kept view was damaged, or emptied by hand): the lines that count
     if (wasAll) { L.filters = {}; L.saved = "All lines"; L.keep(); }
     else if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
     return L;
+  }
+  // an order's filter (po, from Order group) lives in the address only, never in the view kept in this browser (rightcost-table.js
+  // writes the filters it holds): taken out of the kept copy after each change
+  function unkeepOrder() {
+    try { const k = "rp-table:purchase-lines:v1", v = JSON.parse(localStorage.getItem(k) || "null");
+      if (v && v.filters && "po" in v.filters) { delete v.filters.po; localStorage.setItem(k, JSON.stringify(v)); } } catch (e) { /* a private window: nothing kept */ }
   }
   // what the table's answer or filters change on the page (the words above it), without drawing the table again (its scroll kept)
   function plRefresh() {
@@ -97,9 +104,14 @@
     pl.ready = true;
     if (pl.skip && location.hash === pl.skip) { pl.skip = null; if (!L.el.isConnected) render(); return; }     // the table changed the address itself: it has asked already
     pl.skip = null;
+    // opened without an address of filters (the tab row): the kept view, without an order opened earlier and its search
+    if (!arg && L.filters.po) { const f = Object.assign({}, L.filters); delete f.po; L.filters = f; L.search.active = null; L.search.text = ""; if (L.input) L.input.value = ""; L.keep(); }
     if (!arg && !plIsDefault(L.filters)) { location.hash = plAddress(L.filters); return; }      // the filters last used, in the address
     api("/api/purchases/order-types").then(t => { pl.types = t; if (state.page && state.page.id === "purchase-lines") render(); }).catch(() => { /* the table says */ });
     const f = arg ? plParse(arg) : L.filters;
+    // an order opened (po in the address): the search is the one its address carries, or none; Order's own earlier search
+    // never narrows an order's lines
+    if (f.po) { const sch = plSearch(arg); L.search.active = sch; L.search.text = sch ? sch.text : ""; if (sch) L.search.mode = sch.mode; if (L.input) L.input.value = L.search.text; }
     if (!sameF(f, L.filters)) L.setFilters(f); else L.reload();
     if (!L.el.isConnected) render();
   }

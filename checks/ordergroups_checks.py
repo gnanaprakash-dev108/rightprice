@@ -117,6 +117,18 @@ def _checks(c, check, k, a, b):
           and ob.get("avg_rs_m") is not None and near(ob["avg_rs_m"], round(ob["value_rs"] / sum(r["qty"] for r in lines_b if r["value_rs"] is not None), 2)),
           f"{oa} {ob}")
 
+    # a's Avg Rs/m: the value of its metre lines over their metres (the kg line left out of both); its Mill words, the page's
+    # and the download's, are the top mill with +1; an exact search on its order number finds that order alone
+    lines_a = c.get(LINES, params={"po": a, "limit": 500}).json()["rows"]
+    m_a = [r for r in lines_a if (r["unit"] or "").upper() in TO_M and r["qty"] is not None and r["value_rs"] is not None]
+    want = round(sum(r["value_rs"] for r in m_a) / sum(r["qty"] * TO_M[(r["unit"] or "").upper()] for r in m_a), 2) if m_a else None
+    exact = c.get(ORDERS, params={"q": a, "match": "exact", "limit": 50}).json()
+    check(f"{k} the order with the kg line: Avg Rs/m is its metre lines' value over their metres ({want}), the kg line in neither; "
+          "no line without a quantity; the Mill words are the top mill and +1; an exact search on the order number finds that order alone",
+          len(m_a) == 1 and want is not None and near(oa.get("avg_rs_m"), want) and oa.get("no_qty") == 0
+          and (oa.get("mill_words") or "").endswith(" +1") and [o["po"] for o in exact["orders"]] == [a] and not exact.get("exact_missing"),
+          f"{oa.get('avg_rs_m')} want {want} ({len(m_a)} metre lines) {oa.get('mill_words')!r} {[o['po'] for o in exact['orders']]} {exact.get('exact_missing')}")
+
     # Order › Order's exact order filter: that order's lines only (not the search: "331" finds every order holding it)
     only = c.get(LINES, params={"po": a, "limit": 500}).json()
     many = c.get(LINES, params={"q": a[:3], "limit": 1}).json()["total"]

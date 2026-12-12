@@ -7,6 +7,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - Purchases › Order › Order: the title Purchases, the crumb "Purchases › Order", the browser tab "Order · Purchases" (the code, address and table id keep their names). A new exact filter "Order" (po=<order>, in the address and the Filters panel: the chip "Order: <number>"): an Order group row opens this page on that order's lines only, with the group's other filters. The filters, views and the words above the table now come from purchases-shared.js (one copy with Order group).
+- Review fixes: the order (po) lives in the address only, never in the view kept in this browser (the tab row's Order opens the kept view without it); an order opened from Order group takes the search it carries, or none, in place of Order's own earlier search. Exact search matches an order number too ("Exact").
 
 Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
 

@@ -71,10 +71,12 @@ def _shape(g, lines, rates):
     """One order as the page shows it."""
     codes = list(dict.fromkeys(x["code"] for x in lines if x["code"]))
     value = vm = mm = 0.0
-    no_rate = no_price = no_metres = no_value = 0
+    no_rate = no_price = no_metres = no_qty = no_value = 0
     for x in lines:
         if not x["metre"]:
             no_metres += 1
+            if x["qty_m"] is None and (x["unit"] or "M").upper() in METRE_UNITS:
+                no_qty += 1          # in metres, but no quantity on the line
         _, price_po, _, rate, _, _, v = purchase_lines.rupees(x, rates)
         if v is None:
             no_value += 1
@@ -87,8 +89,11 @@ def _shape(g, lines, rates):
         if x["metre"]:
             vm += v
             mm += float(x["qty_m"])
-    return {"po": g["po"], "date": g["date"], "mill": g["mill"], "mills_more": max(0, g["mills"] - 1), "lines": g["lines"], "codes": codes,
-            "metres": None if g["metres"] is None else round(g["metres"], 3), "no_metres": no_metres,
+    more = max(0, g["mills"] - 1)
+    return {"po": g["po"], "date": g["date"], "mill": g["mill"], "mills_more": more,
+            # the Mill cell, on the page and in the download (one rule)
+            "mill_words": (g["mill"] or "") + (f" +{more}" if more else ""), "lines": g["lines"], "codes": codes,
+            "metres": None if g["metres"] is None else round(g["metres"], 3), "no_metres": no_metres, "no_qty": no_qty,
             "value_rs": round(value, 2) if no_value < len(lines) else None, "no_value": no_value, "no_rate": no_rate, "no_price": no_price,
             "avg_rs_m": round(vm / mm, 2) if mm else None}
 
@@ -115,7 +120,7 @@ def listing(params):
         where, args = purchase_lines._where(p, purchases.order_types(c))
         total = c.one(f"SELECT count(DISTINCT l.po_number) FROM purchase_line l WHERE {where}", args)[0]
         exact = table_tool.match_of(p) == "exact"
-        found = [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where}", args)] if exact and str(p.get("q") or "").strip() else []
+        found = purchase_lines.exact_found(c, where, args) if exact and str(p.get("q") or "").strip() else []
         groups = _groups(c, where, args, order, limit=size, offset=offset)
         lines = _details(c, where, args, groups)
     return {"orders": [_shape(g, lines.get(g["po"], []), rates) for g in groups], "total": total, "offset": offset, "size": size,
@@ -129,7 +134,7 @@ def _cols():
     Col = tt.Col
     return {c.id: c for c in [
         Col("order", "Order", lambda r: r["po"]), Col("date", "Date", lambda r: r["date"]),
-        Col("mill", "Mill", lambda r: (r["mill"] or "") + (f" +{r['mills_more']}" if r["mills_more"] else "")),
+        Col("mill", "Mill", lambda r: r["mill_words"]),
         Col("lines", "Lines", lambda r: r["lines"]), Col("codes", "Fabric codes", lambda r: ", ".join(r["codes"])),
         Col("metres", "Metres", lambda r: r["metres"]), Col("value_rs", "Value Rs", lambda r: r["value_rs"]),
         Col("avg_rs_m", "Avg Rs/m", lambda r: r["avg_rs_m"])]}

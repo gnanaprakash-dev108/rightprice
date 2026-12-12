@@ -16,5 +16,9 @@ Write a new entry at the top when a change is made in this block: the date, the 
   other filters.
 - Its own style file (purchases-order-groups.css). The tab row and its "Order group" chip are FE-Shell's (track 1).
 
+Review fixes (11 Dec 2026): a row's click carries the search too; exact search matches the order number or a fabric code;
+the Mill words come from the server (as the download writes them); the Metres ⓘ counts lines not in metres apart from
+lines with no quantity.
+
 Checked: check_server ordergroups (checks/ordergroups_checks.py), check_browser ordergroups (checks/ordergroups_browser.py),
 blocks_check, ruff, node --check.

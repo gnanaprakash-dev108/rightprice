@@ -115,6 +115,40 @@ def run(data, check, cb):
                       and f"Order: {po}" in chips and ("1 record" in count2 if want["total"] == 1 else f"of {want['total']} records" in count2)
                       and page.title() == "Order · Purchases - RightPrice" and not page.errors,
                       f"{po!r} {hash_!r} {want['total']} {shown[:3]} {chips} {count2!r} {page.title()!r} {page.errors[:3]}")
+                if not phone:
+                    # the order lives in the address only: the tab row's Order opens the kept view, without the order
+                    page.goto(f"{app.base}/?at={time.time()}#purchase-lines")
+                    _drawn(page, TL, phone)
+                    page.wait_for_timeout(500)
+                    hash3 = urllib.parse.unquote(urllib.parse.unquote(page.evaluate("location.hash")))
+                    chips3 = page.evaluate("t => [...document.querySelectorAll(t + ' .chips .chip')].map(e => e.textContent)", TL)
+                    kept = page.evaluate("() => localStorage.getItem('rp-table:purchase-lines:v1') || ''")
+                    check("Order › Order opened from the tab row after an order: the kept view without the order (no po in the address, "
+                          "the Filters panel or the view kept in this browser)",
+                          "po=" not in hash3 and not any(c.startswith("Order:") for c in chips3) and '"po"' not in kept and not page.errors,
+                          f"{hash3!r} {chips3} {kept[:160]!r} {page.errors[:3]}")
+                    # a search on Order › Order left from before never narrows an order; Order group's search is carried
+                    page.fill(f"{TL} input.search", "zz-nothing")
+                    page.press(f"{TL} input.search", "Enter")
+                    page.wait_for_timeout(1500)
+                    page.goto(f"{app.base}/?at={time.time()}#order-groups")
+                    _drawn(page, T, phone)
+                    page.fill(f"{T} input.search", po)
+                    page.click(f"{T} .rctool button[aria-label^='Exact search']")
+                    page.wait_for_function("([t, po]) => { const c = document.querySelectorAll(t + ' table.grid tbody td[data-col=order]'); "
+                                           "return c.length === 1 && c[0].textContent.trim() === po; }", arg=[T, po], timeout=30000)
+                    page.click(f"{T} table.grid tbody tr:first-child td[data-col='date']")
+                    page.wait_for_function("() => location.hash.startsWith('#purchase-lines/')", timeout=30000)
+                    _drawn(page, TL, phone)
+                    page.wait_for_timeout(800)
+                    hash4 = urllib.parse.unquote(urllib.parse.unquote(page.evaluate("location.hash")))
+                    box = page.input_value(f"{TL} input.search")
+                    shown4 = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=\"order\"]')].map(e => e.textContent.trim())", TL)
+                    check("Order group's exact search on an order number finds that order; its row opens Order › Order with that search carried "
+                          "(the address and the search box) in place of Order's own earlier search, on the same lines as the row",
+                          f"q={po}" in hash4 and "match=exact" in hash4 and box == po and len(shown4) == want["total"]
+                          and all(x.split("/")[0] == po for x in shown4) and not page.errors,
+                          f"{hash4!r} box {box!r} {len(shown4)} of {want['total']} {page.errors[:3]}")
                 ctx.close()
             browser.close()
     finally:

@@ -344,7 +344,15 @@ function returnedSection(x, whose) {
   const linesDefault = f => JSON.stringify(f || {}) === JSON.stringify(LINE_DEFAULT);
   const linesQuery = f => Object.entries(f).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map(x => `${k}=${encodeURIComponent(x)}`)).join("&");
   // Order › Order's address for these filters ("all": none; the lines that count: the page's own)
-  const linesAddress = f => linesDefault(f) ? "#purchase-lines" : "#purchase-lines/" + (Object.keys(f).length ? encodeURIComponent(linesQuery(f)) : "all");
+  // with an order's filter (po) the address also carries the search that went with it (q, and match=exact), so Order shows
+  // exactly the lines that made that Order group row's figures; the search is never kept with the order otherwise
+  const linesAddress = (f, search) => {
+    const s = f.po && search && search.text ? `&q=${encodeURIComponent(search.text)}` + (search.mode === "exact" ? "&match=exact" : "") : "";
+    return linesDefault(f) ? "#purchase-lines" : "#purchase-lines/" + (Object.keys(f).length ? encodeURIComponent(linesQuery(f) + s) : "all");
+  };
+  // the search an order's address carries: { text, mode } or null (none: Order's own search is cleared)
+  const linesSearch = arg => { const p = new URLSearchParams(arg), q = (p.get("q") || "").trim().slice(0, 2000);
+    return q ? { text: q, mode: p.get("match") === "exact" ? "exact" : "like" } : null; };
   const linesParse = arg => {          // an address's filters (the route has decoded it once: what is left is the query; "all": none)
     const f = {};
     for (const [k, v] of new URLSearchParams(arg)) {
@@ -384,6 +392,6 @@ function returnedSection(x, whose) {
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
     periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,
-    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, linesDefault, linesQuery, linesAddress, linesParse, lineFilters, lineViews, linesShown
+    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesShown
   };
 })();

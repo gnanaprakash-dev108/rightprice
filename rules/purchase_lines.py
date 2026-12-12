@@ -83,13 +83,14 @@ def _where(f, types):
         sql.append("l.po_number IN " + store._in(len(pos)))
         args += pos
     # part F3-C (GP, 7 Dec 2026): the search, as Right cost's: "like" finds the lines whose fabric code, mill or order
-    # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly
+    # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly, or (Dec 11,
+    # 12 Dec 2026: Order group's search carried to Order) of the order numbers typed, exactly
     q = str(f.get("q") or "").strip()[:table_tool.Q_MAX]
     if q:
         ts = search_terms(q, f)[0]
         if table_tool.match_of(f) == "exact":
-            sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ")")
-            args += ts
+            sql.append("(l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ") OR lower(l.po_number) IN " + store._in(len(ts)) + ")")
+            args += ts + ts
         else:
             one = ("(lower(l.po_number) LIKE %s ESCAPE '\\' OR l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) LIKE %s ESCAPE '\\') "
                    "OR l.mill_id IN (SELECT id FROM mill WHERE lower(name) LIKE %s ESCAPE '\\'))")
@@ -130,6 +131,12 @@ def _search_note(p):
     from rules import table_tool
     q = str(p.get("q") or "").strip()[:table_tool.Q_MAX]
     return search_terms(q, p)[1] if q else None
+
+
+def exact_found(c, where, args):
+    """Inside a transaction: what an exact search found lines by, the filters applied: their fabric codes and order numbers."""
+    return [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where} "
+                                f"UNION SELECT DISTINCT l.po_number FROM purchase_line l WHERE {where}", list(args) + list(args))]
 
 
 def _exact_missing(p, found):
@@ -288,7 +295,7 @@ def listing(params):
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
         exact = table_tool.match_of(p) == "exact"
         # an exact search's codes that found lines (the filters applied), for its exact_missing
-        found = [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where}", args)] if exact and str(p.get("q") or "").strip() else []
+        found = exact_found(c, where, args) if exact and str(p.get("q") or "").strip() else []
         rows = _rows(c, where, args, limit=size, offset=offset, order=order)
         groups = dp.groups(c)
         fabs, mills = _gather(c, rows)

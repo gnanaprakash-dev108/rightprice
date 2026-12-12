@@ -447,7 +447,7 @@ def on_phone(page, app, check):
     check("Purchase lines on an iPhone 13: the phone's toolbar (the search, Sort and filter, ⋮), the rows as compact rows inside the screen, the count under "
           "the toolbar, nothing sideways; Sort and filter offers the search's kind, the saved views, the sort and the filters",
           kids == ["search", "Sort and filter", "More"] and len(rows) == PAGE and all(rows) and sideways and re.fullmatch(r"\d+ of [\d,]+ records", count) is not None
-          and all(w in sheet for w in ("Contains", "Exact code", "Saved search", "Sort by", "Filters")) and len(page.errors) == errors0,
+          and all(w in sheet for w in ("Contains", "Exact", "Saved search", "Sort by", "Filters")) and len(page.errors) == errors0,
           f"{kids} {len(rows)} rows inside {all(rows)} sideways ok {sideways} {count!r} {sheet[:120]!r} {page.errors[errors0:][:3]}")
 
 
