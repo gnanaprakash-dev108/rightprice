@@ -8,6 +8,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 `server.py`: the route `PUT /api/tables` beside `PUT /api/table/{sheet}` (its rule is BE-Rates' `rules/rates.py` save_tables): several Standard tables in one rate version. Checked by check_server's part "sheets".
 
+## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
+
+- server.py: the two Order group addresses (GET /api/purchases/orders, /download), beside the purchase lines'.
+
+Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `rules/common.py`: `get_masters_at()` gives the rate master with the rate_version id it was read at (both of one version: read again if a save came between). The re-read after a change is under a lock, so requests at the same moment wait for one read instead of each making its own. `get_masters()` is unchanged for its callers.

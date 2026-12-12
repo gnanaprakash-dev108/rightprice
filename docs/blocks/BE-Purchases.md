@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
+
+- rules/order_groups.py (new): GET /api/purchases/orders and its download, one row per purchase order over purchase_lines._where's filters (Order group, J9-J12). rules/purchase_lines.py: the exact order filter po (l.po_number IN ...) and rupees(), the one rule for a line's price and value in rupees, now used by Order › Order and Order group alike (no figure changed).
+- Review fixes: exact search (match=exact) matches an order number as well as a fabric code, on Order and Order group (purchase_lines.exact_found says which were found); Order group's rows carry mill_words (the page's and the download's Mill) and no_qty (metre lines with no quantity).
+
+Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
+
 ## The brain's watch on its own connection (10 Dec 2026, improvement round track 4; not merged)
 
 `rules/brain.py` `watch()`: the look every 20 s at whether the costings' inputs moved ran on the pages' connection; it now

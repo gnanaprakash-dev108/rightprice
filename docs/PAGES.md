@@ -53,15 +53,19 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Purchases
 
-- `FE-Purchases-Lines` · Purchase lines · `#purchase-lines` · Uses: BE-Purchases
-- `FE-Purchases-Files` · Purchase files · `#purchase-files` · Uses: BE-Purchases
-- `FE-Purchases-FabLibrary` · Fab library · `#fab-library` · Uses: BE-FabLibrary
-- `FE-Purchases-FabGroups` · Fab groups · `#groups` · Uses: BE-FabGroups
-- `FE-Purchases-FabGroup` · A Fab group's page · `#group/<a Fab group>` · Uses: BE-FabGroups
-- `FE-Purchases-SamplesBulk` · Samples vs bulk · `#samples` · Uses: BE-Purchases, BE-FabGroups
-- `FE-Suppliers` · Supplier list · `#suppliers` · Uses: BE-Suppliers, BE-RightCost
-- `FE-Supplier-Page` · A supplier's page · `#supplier/<a mill>` · Uses: BE-Suppliers, BE-RightCost
-- `FE-Purchases-Plan` · Plan purchases · `#plan` · Uses: BE-NegoDesk
+Purchases › Order, Fabric, Supplier (GP, 11-12 Dec 2026): each page is titled Purchases, with the tab row and its chips; the
+crumb reads "Purchases › <chip>".
+
+- `FE-Purchases-Lines` · Purchases › Order › Order · `#purchase-lines`, `#purchase-lines/<filters>` (an order's own lines: `po=<order>`) · Uses: BE-Purchases
+- `FE-Purchases-OrderGroups` · Purchases › Order › Order group · `#order-groups` · Uses: BE-Purchases (the purchase lines' filters, one row per order)
+- `FE-Purchases-FabLibrary` · Purchases › Fabric › Fabric list, a code's page · `#fab-library`, `#fab-library/<a code>` · Uses: BE-FabLibrary
+- `FE-Purchases-FabGroups` · Purchases › Fabric › Fabric group · `#groups` · Uses: BE-FabGroups
+- `FE-Purchases-FabGroup` · A Fab group's page (under Fabric › Fabric group) · `#group/<a Fab group>` · Uses: BE-FabGroups
+- `FE-Suppliers` · Purchases › Supplier › Suppliers · `#suppliers` · Uses: BE-Suppliers, BE-RightCost
+- `FE-Supplier-Page` · A supplier's page (under Supplier › Suppliers) · `#supplier/<a mill>` · Uses: BE-Suppliers, BE-RightCost
+- `FE-Purchases-Files` · Purchase files (by address, and Order › Order's "Upload purchase file") · `#purchase-files` · Uses: BE-Purchases
+- `FE-Purchases-SamplesBulk` · Samples vs bulk (by address) · `#samples` · Uses: BE-Purchases, BE-FabGroups
+- `FE-Purchases-Plan` · Plan purchases (by address) · `#plan` · Uses: BE-NegoDesk
 
 ## The side panel's foot
 

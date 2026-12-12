@@ -278,6 +278,8 @@ ROUTES = {
     "GET /api/purchases/lines": "page:purchase_lines",
     "GET /api/purchases/lines/download": "page:purchase_lines",
     "GET /api/purchases/order-types": "page:purchase_lines",
+    "GET /api/purchases/orders": "page:purchase_lines",            # Order › Order group (Dec 11 J12)
+    "GET /api/purchases/orders/download": "page:purchase_lines",
     "POST /api/purchases/order-types": "do:edit_rates",
     "GET /api/fx-rates": "page:prices",
     "POST /api/fx-rates": "do:edit_rates",
@@ -375,7 +377,8 @@ PAGE_USES = {
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}",
                          "GET /api/purchases/plm-missing"],
     # every purchase line (web/purchases.js); the exchange rates on Prices (web/pages/fx.js)
-    "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types"],
+    "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types",
+                            "GET /api/purchases/orders", "GET /api/purchases/orders/download"],          # Order group (Dec 11 J12)
     # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the
     # backtest report, the settings) and Budget
     "page:forecast": ["GET /api/meta", "GET /api/forecast", "GET /api/forecast/status", "GET /api/forecast/series", "GET /api/forecast/report",

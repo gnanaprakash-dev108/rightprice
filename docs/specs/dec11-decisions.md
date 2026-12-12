@@ -116,3 +116,20 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
 - A mill's sheet refuses its Save (409) when Standard rates were saved after the sheet was read: reload, then type again.
 - After the confirm review: a question raised by Back goes Back again on Discard (where the browser has the Navigation
   API; elsewhere it goes on as a new step). From the phone's menu sheet the page takes the sheet's step on Discard, as before.
+
+## Track 5 (Order group, the order filter, the Purchases words), choices while building
+- Order group keeps its own view in this browser (rp-table:order-groups:v1) with the same filters and saved views as Order;
+  its address is #order-groups alone (the filters are not in its address).
+- The Order filter's chip reads "Order: <number> ×", as every other filter chip of the table ("<label>: <value>").
+- The ticked orders' export goes through Order's own address (POST /api/lists/purchase-lines/download, page:purchase_lines):
+  no new address. Export as shown writes every fabric code of an order (the cell shows the first and "+N").
+- Exact search on Order group matches the order number or a fabric code (review fix). Order's exact search matches an
+  order number too now (one shared rule in BE-Purchases), and both say "Exact".
+- A row's click carries Order group's search into Order's address with the order; an order opened without one clears
+  Order's own earlier search. The order (po) lives in the address only, never in Order's kept view: the tab row's
+  Order opens the kept view without it (review fix).
+- The Mill words ("<mill> +N") come from the server, the same for the page and the download (review fix).
+- Metres: a line counts as metres when its unit is M, YD or CM (rules/purchases.py TO_METRES) and it has a quantity; the
+  ⓘ counts lines not in metres (kg or pieces) apart from lines with no quantity. Value Rs's ⓘ also counts lines with no price, apart from those with no exchange rate.
+- The Mill column's "+N" counts every other mill with a line on the order (the prompt's "+1" for one).
+- The filters, views and the words above the table moved to purchases-shared.js, one copy for Order and Order group.
