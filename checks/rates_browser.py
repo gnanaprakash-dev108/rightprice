@@ -256,7 +256,6 @@ def run(data, check, cb):
             page = person()
             at(page, "settings")
             v0 = api("/api/rates/versions")["in_use"]["id"]
-
             kb = box(page, "Settings", "Yarn weight constant K")
             k_was = kb.input_value()
             kb.fill("0.000597")

@@ -1189,7 +1189,7 @@ def package_d(browser, p, app, check):
     # the cold review of f733785: wording left on four screens, dates, the tab strip, the account's entry, Pilot results
     texts = {}
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
-        # IA v3: #rates opens the Rate card; its Weaving chip holds the weaving rates (a Basis "Set from past purchases")
+        # IA v3: #rates opens the Rate card; Dec 11 E5: its Weaving card shows the weaving rates, their Basis off the screen
         page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
         texts[addr] = page.evaluate("document.querySelector('.main').innerText")
     page.goto(f"{app.base}/#ratecard"); ready(page)
@@ -1220,12 +1220,12 @@ def package_d(browser, p, app, check):
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
     bad_words = {k: [l[:90] for l in v.splitlines() if re.search(r"V1|Pilot calibration|Pilot-checked|Blend yarn placeholders added|inputs/|came with the code|Held-back|calibration draft|What the pilot", l)] for k, v in texts.items()}
     bad_fc = [l[:90] for l in fc.splitlines() if re.search(r"\bGP\b|Inteli|\d{4}-\d{2}-\d{2}|MAPE|baseline", l)]
-    check("Package D, the review of f733785: no process words left on Rate tables (Basis in words), Calculation settings (no \"V1\", the app's switch "
+    check("Package D, the review of f733785: no process words left on Rate tables (the Weaving card, its Basis off the screen since Dec 11 E5), Calculation settings (no \"V1\", the app's switch "
           "row only under Details), the Mill rate card, Purchase files (letters of intent; the bundled file not offered once the history holds one), Freight rates, "
           "Pilot results' old address opening the Dashboard (part F1) and the Yarn forecast's tabs (no initials, file names or ISO dates; MAPE in a tooltip only); Purchase lines "
           "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
           "a date typed dd/mm/yyyy",
-          not any(bad_words.values()) and not bad_fc and "Set from past purchases" in texts["rates"] and "letters of intent" in texts["purchase-files"]
+          not any(bad_words.values()) and not bad_fc and "Rs/pick" in texts["rates"] and "Set from past purchases" not in texts["rates"] and "letters of intent" in texts["purchase-files"]
           and crumb_pilot == "› Dashboard" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
@@ -3397,16 +3397,28 @@ def main():
                 page.context.close()
 
             if run_section("2-prices"):
-                # a rate table saved (a note, so no rate changes), prices brought in, a cotton price added with Enter
+                # a rate table saved (Dec 11 E: a figure on the one sheet, then the rates put back as they were), prices brought in, a
+                # cotton price added with Enter
                 page = tab()
-                open_at(page, "ratecard/Quantity_Terms")          # IA v3: the Order quantity chip, one Edit for its two tables
-                page.click(".pg .rs-chiphead button:has-text('Edit')")
-                page.locator(".pg .rs-table[data-sheet='Quantity_Terms'] table.edit input[aria-label='Note']").first.fill("Checked in the browser")
-                page.click(".pg .rs-chipbody .btn.primary:has-text('Save')")
-                page.wait_for_selector(".pg .rs-chiphead button:has-text('Edit')")
+                open_at(page, "ratecard/Quantity_Terms")          # Dec 11 E8: the sheet scrolled to Order quantity
+                v_before = app.api("/api/rates/versions")["in_use"]["id"]
+                qbox = page.locator(".pg .rs-table[data-table='Quantity_Terms'] tbody tr").first.locator("input.rs-in").first
+                q_col, q_was = qbox.get_attribute("data-col"), qbox.input_value()
+                qbox.fill(f"{float(q_was.replace(',', '')) + 1:g}")
+                if page.locator(".pg .rs-source").is_visible():
+                    page.fill(".pg .rs-source", "Checked in the browser")
+                page.click(".pg [data-act=save]")
+                page.wait_for_function("() => document.querySelector('.scrim.confirm') || /one rate version/.test((document.querySelector('#toast') || {}).textContent || '')")
+                if page.locator(".scrim.confirm").count():
+                    page.click(".scrim.confirm button.fill")
+                page.wait_for_function("() => /one rate version/.test((document.querySelector('#toast') || {}).textContent || '')")
                 terms = app.api("/api/table/Quantity_Terms")
-                check("Rate tables: an edited table is saved to the rate master", "Saved to the rate master" in page.inner_text("#toast")
-                      and terms["rows"][0][terms["columns"].index("Note")] == "Checked in the browser" and not page.errors, str(page.errors[:3]))
+                saved_q = terms["rows"][0][terms["columns"].index(q_col)]
+                app.api("/api/rates/restore", {"version_id": v_before, "in_use_id": app.api("/api/rates/versions")["in_use"]["id"]})       # as it was
+                check("Rate tables: a figure typed on the sheet is saved to the rate master (one rate version); going back puts it as it was",
+                      abs(float(saved_q) - float(q_was.replace(",", "")) - 1) < 1e-9 and "Saved: 1 table, one rate version" in page.inner_text("#toast")
+                      and app.api("/api/table/Quantity_Terms")["rows"][0][terms["columns"].index(q_col)] == float(q_was.replace(",", "")) and not page.errors,
+                      f"{q_col} {q_was} {saved_q} {page.errors[:3]}")
                 page.context.close()
 
                 def bring_in(page):
@@ -3803,13 +3815,13 @@ def main():
                 item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
                 item_closed = page.locator("#f-status[disabled]").count() == 1
                 page.context.set_offline(False)
-                open_at(page, "settings/unsure")          # IA v3: the Tool unsure chip
+                open_at(page, "settings/unsure")          # Dec 11 G: the sheet scrolled to Tool unsure
                 page.wait_for_selector("#trust-settings input[data-name]")
                 before_s = app.api("/api/app-settings")["log"]
                 page.context.set_offline(True)
                 page.evaluate("() => dispatchEvent(new Event('offline'))")
                 page.fill("#trust-settings input[data-name=trust_gap_pct]", "45")
-                page.click("#trust-settings button:has-text('Save')")
+                page.click(".pg [data-act=save]")          # Dec 11 G11: the sheet's one Save
                 page.wait_for_timeout(500)
                 set_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
                 page.context.set_offline(False)
@@ -3824,7 +3836,7 @@ def main():
                 vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
                 check("Package B: Rates and settings > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
                       vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3, "above_min_pct": 1, "above_min_rs": 1, "outlier_far": 3}
-                      and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
+                      and page.locator(".pg [data-act=save]").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
                 page.context.close()
 
             if run_section("2-forecast"):
@@ -4163,7 +4175,7 @@ def main():
                     page.wait_for_selector(".pg .dr-card h3:has-text('In force')", timeout=120000)
                     seen["edit rates"] = box.locator("button:has-text('Edit'):visible").count() > 0
                     seen["dated rate entry"] = box.locator("#dr-yarn").count() > 0
-                    seen["rate tables edit"] = at("ratecard").locator(".rs-chiphead button:has-text('Edit')").is_visible()          # IA v3: one Edit a chip
+                    seen["rate tables edit"] = at("ratecard").locator(".rs-sheet input.rs-in").first.is_visible()          # Dec 11 E9: every figure a box
                     page.goto(f"{app.base}/?at={time.time()}#cotton-in")          # IA v3 D5: Cotton prices > Bring in prices
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["add cotton"] = page.locator(".pg #cot-price").count() > 0
