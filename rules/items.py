@@ -12,9 +12,13 @@ KEY = re.compile(r"^(Purchase orders|Fabric list)\|.{1,200}$")
 HOW = {"typed": "typed", "browser": "moved from a browser"}
 
 
-def items():
-    """Every fabric's status and remarks as they are now: {"items": {key: {"status", "remarks", "at", "by"}}}."""
-    return {"items": store.get().read_items()}
+def items(viewer=None):
+    """Every fabric's status and remarks as they are now, of the fabrics the viewer sees (H6; None: viewer_now()):
+    {"items": {key: {"status", "remarks", "at", "by"}}}."""
+    from rules import rightcost
+    got = store.get().read_items()
+    seen = set(rightcost.keys_seen(got, viewer))
+    return {"items": {k: v for k, v in got.items() if k in seen}}
 
 
 def item_log(key: str):
@@ -22,6 +26,8 @@ def item_log(key: str):
     key = str(key or "")
     if not KEY.match(key):
         raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
+    from rules import rightcost
+    rightcost.owned_or_404([key])           # H9
     return {"key": key, "log": store.get().read_item_log(key)}
 
 
@@ -35,6 +41,11 @@ def change(payload: dict, who: str = ""):
     if len(changes) > 5000:
         raise common.Refused(400, "At most 5,000 fabrics at a time")
     browser = bool(payload.get("from_browser"))
+    from rules import rightcost
+    if browser:                 # a browser's own values for lines the person no longer sees are let go (H6)
+        changes = {k: changes[k] for k in rightcost.keys_seen(changes)}
+    else:
+        rightcost.owned_or_404(changes)     # H9: another person's line is not found
     held = store.get().read_items()
     whole = {}
     for key, v in changes.items():

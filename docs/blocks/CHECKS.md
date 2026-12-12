@@ -24,6 +24,30 @@ Part K: `checks/yarn_list_checks.py` (check_server's part "yarnlist", check 16: 
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. Every check figure that moved carries that reason, with the old figure beside it: check_engine.py, the golden set (`python checks/golden_costing.py --update --reason ...`), `checks/fixtures/made_up.py` (QLTY1 173.30 and its groups; the made-up purchases' base prices about 2.2% lower, as the should-costs went, so the fit and the verdicts on them stay as they were), check_server.py (Mill row T-1 164.67; S-2's counter Rs 170 and Q-4's sheet Rs 170, inside the range now), checks/negotiate_checks.py, checks/calculator_v2_checks.py, checks/millcards_checks.py (the shrinkage card moves nothing with PPI Finished; a Finishing rate card moves Mill A's codes up), check_browser.py and checks/p2_browser.py (words, 7 tiles).
 
+## Parts H and I, the screens (12 Dec 2026, dec11-t4-screens)
+
+- checks/all_uploads_browser.py (section "uploads") follows part I (reason "GP, 12 Dec 2026: part I"): the lines that pass are
+  added when the check ends (no Import); new checks for I5 (picture 10's result, Open Right cost, the pop-up closed while the
+  check runs), I6 (Partly added, the Status filter's words, the side panel's Added / Not added: reason), I8 (a batch set back to
+  Ready to import in the run's database keeps Import and Discard), H11 (an admin's "Uploaded by" column and filter on Uploads
+  and Right cost; a Buyer has neither), H12 (a Viewer's "No lines of yours yet", no upload button), H13 (a Buyer's own lines).
+- checks/calculator_browser.py (section 2-calc): Bulk upload's result instead of Import (the same two rows added, B-3 not).
+- check_browser.py: Right cost's empty state now reads "No lines of yours yet" (H12).
+- After the cold review: the file closed early has 40 lines and the check asserts it is still Queued or In Progress when the
+  pop-up closes; a second Buyer named "Bea Bulk" proves Right cost's filter keeps two people of one name apart; the phone pass
+  checks the result (picture 10) for sideways scrolling and 44 px controls; the own-layout upload checks its line is added
+  (in /api/list), the phone's sheet with a heading of its own so the column form is asked again.
+
+## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
+
+- New `checks/per_person_checks.py`, check_server.py's part "per_person": made-up Buyer A, Buyer B, an Admin and a Viewer;
+  Check and safeguard items 7, 8, 9 and 10, the old ways in (I9), the plain-words reasons (I3), Uploads' "Uploaded by" (H11),
+  and db/180's backfill (H3) on made-up rows in a transaction rolled back. Qlty-1 read from Create cost.
+- `checks/uploads_checks.py`, `checks/calculator_checks.py` and check_server.py's list part follow part I (reason "GP, 12 Dec
+  2026: part I"): a new batch is added at once and reads Added / Partly added / Not added; Import is checked on a batch left
+  Ready to import (`legacy_ready`); the words are the plain ones; the rows not costed that later checks need are kept the
+  old way (calculator.accept), as on the site. No check dropped.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - check_browser section 1: `frame_pass` (one left edge on Home, Yarn prices, Freight charges and Purchase lines, computer and phone; Purchases' one tab row; a table's offline wording). Section 1's tags add FE-Rates-Freight and FE-Purchases-SamplesBulk.

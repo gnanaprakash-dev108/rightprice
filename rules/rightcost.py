@@ -2,6 +2,7 @@
 decision of 1 Dec 2026: costed by the brain, rules/brain.py; before, the 1,696 fabrics of the first test) and the fabric
 list (quotes, on today's rates). Right cost's own page shows the fabric list (part F2 rebuilds it); the purchases' rows
 are read by the supplier pages, Purchases > Supplier, the Dashboard and a purchase's own page."""
+import contextvars
 import io
 import hashlib
 import json
@@ -11,6 +12,7 @@ import sys
 import threading
 import time
 import traceback
+from typing import NamedTuple
 import pandas as pd
 from rules import common, costing, dashboard, dated, fabric_list, mills, quote_totals
 import data_dated
@@ -21,6 +23,114 @@ import yarn_seed
 
 
 _costs_memo = {"key": None, "val": None, "ask": None}
+
+
+# ------------------------------------------------------------------ Right cost per person (part H, GP 12 Dec 2026)
+# Purchases, the PLM list, Market prices and Rates and settings stay shared. Right cost's quote lines (rows of source
+# "Fabric list") are per person: a line is seen by its owner (calc_row.owner_email, db/180) and by whoever sees everyone
+# (do:see_everyone; with permissions off, everyone; through Claude's fixed key, everyone). costs() and its memo stay one for
+# everyone (the brain, the desk's sync, the quote history, the quote job and Clear read it whole); every screen address and
+# Claude tool that shows quote lines, or figures made from them, reads through costs_for(viewer), which copies the viewer's
+# rows and works out again the repeats and replaced quotes among them (H7), never touching the memo's shared rows.
+class Viewer(NamedTuple):
+    """Who is looking: their e-mail (lower case, '' none) and whether they see everyone's lines."""
+    email: str
+    all: bool
+
+    def sees(self, owner):
+        """Whether a line with this owner ('' nobody's) is shown to this viewer."""
+        return self.all or (bool(self.email) and str(owner or "").lower() == self.email)
+
+    def sees_row(self, r):
+        """A Right cost row: a purchase's always; a quote line by its owner (sees)."""
+        return r.get("source", "Fabric list") != "Fabric list" or self.sees(r.get("owner_email"))
+
+
+EVERYONE = Viewer("", True)         # whoever sees everyone, the fixed key, permissions off, and every background path
+NOBODY = Viewer("", False)          # someone not let in: no quote line
+_request_headers = contextvars.ContextVar("rightprice_viewer_headers", default=None)
+SEE_ALL = "do:see_everyone"
+
+
+def set_request(headers):
+    """The request's sign-in headers (lower-case names), for viewer_now(); set by server.py's ViewerContext on each request.
+    Returns the mark for reset_request."""
+    return _request_headers.set(headers)
+
+
+def reset_request(mark):
+    _request_headers.reset(mark)
+
+
+def viewer_of(headers):
+    """The viewer a screen request's sign-in names (rules/access.py person): permissions off, everyone's."""
+    from rules import access
+    p = access.person(headers or {})
+    if not p["on"]:
+        return EVERYONE
+    if not p["let_in"]:
+        return NOBODY
+    return Viewer(str(p.get("email") or "").lower(), SEE_ALL in (p.get("allowed") or []))
+
+
+def viewer_of_caller(c):
+    """The viewer of a Claude call: the signed-in person's own lines (or everyone's with do:see_everyone); the fixed key
+    everyone's (it holds Admin's permissions); None when no caller is named."""
+    if c["kind"] == "person":
+        return Viewer(str(c.get("email") or "").lower(), SEE_ALL in c["allowed"])
+    if c["kind"] == "token":
+        return EVERYONE
+    return None
+
+
+def viewer_now():
+    """Who is looking in this request: Claude's caller when one is named, else the screen request's sign-in; with no request
+    at all (a background job, the start-up) everyone's. Each screen address and tool that shows quote lines asks this once
+    and hands it on (costs_for, fabric_list.list_view, calculator._rows, ...)."""
+    from rules import access
+    v = viewer_of_caller(access.assistant_caller())
+    if v is not None:
+        return v
+    h = _request_headers.get()
+    if h is None:
+        return EVERYONE
+    return viewer_of(h)
+
+
+def owner_of(who=""):
+    """The owner of a line added now (H2): the signed-in person; through Claude's sign-in that person; through the fixed key
+    nobody ('' ), as rules/uploads.py uploader does for a batch."""
+    from rules import uploads
+    return uploads.uploader(who)[1]
+
+
+_names = {"key": None, "val": {}}
+
+
+def people_names():
+    """{e-mail: name} of the people on Users and roles (an owner's name; else the e-mail is shown)."""
+    try:
+        st = store.get()
+        key = (id(st), st.version("users"))
+        if _names["key"] == key:
+            return _names["val"]
+        import data_users
+        val = {p["email"]: (p.get("name") or "") for p in st._read(data_users.people)}
+        _names.update(key=key, val=val)
+        return val
+    except Exception:
+        return {}
+
+
+def owner_name(email, names=None):
+    """The owner as the "Uploaded by" column shows it: the name Users and roles has, else the e-mail, else "Nobody's"."""
+    if not email:
+        return "Nobody's"
+    names = people_names() if names is None else names
+    return names.get(email) or email
+
+
+OWNER_FIELDS = ("owner_email", "owner_name")         # sent only to whoever sees everyone (GP's answer 9a)
 
 
 def _pilot_choices(r, patterns, contents):
@@ -215,11 +325,13 @@ def _costs():
     bkey, codes, costs_ = brain.held()
     busy = brain.busy()
     from rules import calculator as _calc               # part F2: the price basis (a setting) moves every gap
-    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy, _calc.settings_key())
+    names = people_names()          # an owner's name on Users and roles (H11): a change there makes the answer again
+    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy, _calc.settings_key(),
+            _names["key"])
     if _costs_memo["key"] == memo:
         return _costs_memo["val"]
     out = po_rows(codes, costs_, m, L)
-    listed = fabric_list.list_view({})["rows"]
+    listed = fabric_list.list_view({})["rows"]          # everyone's lines (the memo is one for everyone: costs_for filters)
     for i in listed:
         b, inp = i["brief"], i["inputs"] or {}
         st = None if b is None else ("Check quote" if b["implausible"] else STANCE_BAND[b["stance"]])
@@ -237,7 +349,9 @@ def _costs():
             "range": None if b is None else [b["band"]["lo"] * 100, b["band"]["hi"] * 100], "buckets": None,
             "problems": i["problems"], "added": i["added"], "choices": inp, "why_unsure": None if b is None else b["weak"],
             "ask_first": bool(b and b.get("ask_first")),
-            "rates": dated.today_rates()})
+            "rates": dated.today_rates(),
+            # whose line it is (H2, db/180): only whoever sees everyone is sent these (costs_for, GP's answer 9a)
+            "owner_email": i.get("owner") or "", "owner_name": owner_name(i.get("owner") or "", names)})
         # part F2 (rules/calculator.py): the brain's costing, the quote on GP's terms (delivered, ex-GST), the lane's freight,
         # the Items group, the upload it came in with
         calc = i.get("calc") or {}
@@ -304,6 +418,8 @@ def _costs():
         if r["metres"] is None:
             q = mill_sheet._num(i["mill"].get("Total order qnty")) if i["mill"] else None
             r["metres"] = q if q and q > 0 else None
+    # each line's order keys and rank as the repeat test used them: costs_for works the step out again on a viewer's rows (H7)
+    order = {str(r["id"]): (rank[id(r)], keys_of[id(r)]) for r, _ in pairs}
     replaced(out)
     for r in out:           # stage 5: which rates each costing is on, in a few words, for the list and the spreadsheet
         r["rates_of"] = "Working it out" if r["band"] == "Working it out" else dated.rates_label(r.get("rates"))
@@ -322,11 +438,113 @@ def _costs():
         r["tally"] = quote_totals.tally(r)      # part P1: where the row stands in the totals (the list's filter "In the totals")
         if r["source"] == "Fabric list":         # part P1: its Rs above the top of the range, as every total counts it
             r["above_range_rs"] = round(quote_totals.above_range_rs(r)) or None
-    val = {"rows": out, "ready": not busy, "updating": busy,
-           "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
-                      "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
+    val = _Answer({"rows": out, "ready": not busy, "updating": busy,
+                   "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
+                              "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}})
+    val.order = order
     _costs_memo.update(key=memo, val=val)
     return val
+
+
+NOT_FOUND = "Not found: that line is not in your Right cost."
+
+
+def line_owners():
+    """{quote id: owner e-mail} of every line placed (db/180); {} on a store with no database (nobody's lines)."""
+    st = store.get()
+    if not hasattr(st, "tx"):
+        return {}
+    import data_calculator as dc
+    with st.tx() as c:
+        return dc.owners(c)
+
+
+def line_or_404(key, viewer=None):
+    """A quote line by its key ("Fabric list|<id>", or the bare id) for this viewer (H9): its row (everyone's memo row), or
+    None when there is no such line now; 404 "not found" when there is one the viewer may not see (never its figures). A
+    purchase's key is everyone's: its row or None."""
+    viewer = viewer_now() if viewer is None else viewer
+    key = str(key or "")
+    if not key.startswith(("Fabric list|", "Purchase orders|")):
+        key = f"Fabric list|{key}"
+    r = next((x for x in costs()["rows"] if key_of(x) == key), None)
+    if r is not None and not viewer.sees_row(r):
+        raise common.Refused(404, NOT_FOUND)
+    return r
+
+
+def owned_or_404(quote_ids, viewer=None):
+    """Quote line ids a viewer acts on by key (Update, Remove, tracker steps, status and remarks, mark seen: H9): refused 404
+    when any one is a line they may not see. Ids with no line now are let through (the action says what it says today)."""
+    viewer = viewer_now() if viewer is None else viewer
+    if viewer.all:
+        return
+    want = {str(q).split("|", 1)[1] if str(q).startswith("Fabric list|") else str(q) for q in quote_ids
+            if not str(q).startswith("Purchase orders|")}
+    if not want:
+        return
+    own = line_owners()
+    if any(q in own and not viewer.sees(own[q]) for q in want):
+        raise common.Refused(404, NOT_FOUND)
+
+
+def keys_seen(keys, viewer=None):
+    """The keys of keys ("Fabric list|<id>" or "Purchase orders|<code>") the viewer sees (H6): a purchase's are everyone's;
+    a quote line's its owner's (and whoever sees everyone's); a line gone is nobody's."""
+    viewer = viewer_now() if viewer is None else viewer
+    keys = list(keys)
+    if viewer.all:
+        return keys
+    own = line_owners()
+    return [k for k in keys if not str(k).startswith("Fabric list|") or viewer.sees(own.get(str(k).split("|", 1)[1], ""))]
+
+
+class _Answer(dict):
+    """costs()'s answer: a dict (as before), with the repeat test's order keys kept beside it (never sent: not a key)."""
+    order = None
+
+
+def costs_for(viewer):
+    """Right cost as this viewer sees it (H5-H7, H13): every purchase's row, and the quote lines they see (their own; everyone's
+    for whoever sees everyone). For a viewer who sees everyone, costs() itself (its rows with each line's owner). For anyone
+    else, copies of their lines without the owner fields, the repeats and replaced quotes judged again among them only (a
+    Buyer's own quote never drops out of their totals because of another person's newer one), with what follows from it
+    (tally, above_range_rs) and the counts. The memo's rows are never changed."""
+    d = costs()
+    if viewer is None or viewer.all:
+        return d
+    po, mine = [], []
+    for r in d["rows"]:
+        if r["source"] != "Fabric list":
+            po.append(r)
+        elif viewer.sees(r.get("owner_email")):
+            mine.append({k: v for k, v in r.items() if k not in OWNER_FIELDS})
+    restep(mine, d.order or {})
+    rows = po + mine
+    out = _Answer(d, rows=rows, counts={"Purchase orders": len(po), "Fabric list": len(mine)})
+    out.order = d.order
+    return out
+
+
+def restep(rows, order):
+    """The repeats and replaced quotes (_costs' step and replaced()) worked out again among these quote lines (copies), from
+    the order keys and ranks _costs kept: duplicate_of, replaced_by, replaced_words, then tally and above_range_rs."""
+    from rules.calculator import id_order
+    rank = lambda r: (order.get(str(r["id"])) or ((id_order(r), 0), []))[0]
+    keys = lambda r: (order.get(str(r["id"])) or ((0, 0), []))[1]
+    newest = {}
+    for r in rows:
+        for k in keys(r):
+            if k not in newest or rank(r) > rank(newest[k]):
+                newest[k] = r
+    for r in rows:
+        newer = next((newest[k] for k in keys(r) if newest[k] is not r and rank(newest[k]) > rank(r)), None)
+        r["duplicate_of"] = newer["code"] if newer is not None else None
+        r["replaced_by"] = newer
+    replaced(rows)
+    for r in rows:
+        r["tally"] = quote_totals.tally(r)
+        r["above_range_rs"] = round(quote_totals.above_range_rs(r)) or None
 
 
 def one_name(rows):
@@ -395,13 +613,17 @@ def key_of(r):
     return f"{r['source']}|{r.get('id') or r['code']}"
 
 
-def costs_view(source=None, key=None):
+def costs_view(source=None, key=None, viewer=None):
     """/api/costs. Right cost's own page reads the fabric list (part F1: the purchases are read on Purchases and the
     supplier pages; part F2 rebuilds this page); source "*": every row; "Purchase orders": the purchases; key: one row
-    (a purchase's own page, #item/Purchase orders|<code>)."""
-    d = costs()
+    (a purchase's own page, #item/Purchase orders|<code>). viewer: whose lines (H6; None: viewer_now()); a line the viewer
+    may not see is not found (404, H9)."""
+    viewer = viewer_now() if viewer is None else viewer
+    d = costs_for(viewer)
     if key:
         rows = [r for r in d["rows"] if key_of(r) == key]
+        if not rows and str(key).startswith("Fabric list|"):
+            line_or_404(key, viewer)
     elif source in ("*", "all"):
         rows = d["rows"]
     else:
@@ -502,15 +724,16 @@ def po_rows(codes, costs_, m, L):
     return out
 
 
-def costs_download(payload: dict = None):
+def costs_download(payload: dict = None, viewer=None):
     """The Right cost rows asked for (codes), or all of one source, as Excel. Part F3 (GP, 4 Dec 2026): `shown`, the list as
     the page shows it (its headings and rows, every row the search and filters keep, in its order; rules/table_tool.py
-    shown_file), as CSV or Excel."""
+    shown_file), as CSV or Excel. viewer: whose lines (H6; None: viewer_now())."""
     payload = payload or {}
     if "shown" in payload:
         from rules import table_tool
         return table_tool.shown_file(payload["shown"], "RightCost")
-    rows = [dict(r) for r in costs()["rows"]]
+    viewer = viewer_now() if viewer is None else viewer
+    rows = [dict(r) for r in costs_for(viewer)["rows"]]
     src, order, extra = payload.get("source"), payload.get("keys") or [], payload.get("extra") or {}
     key = lambda r: f"{r['source']}|{r.get('id') or r['code']}"
     if "keys" in payload:           # the rows asked for, in the order the page shows them (none asked: none, not every purchase)

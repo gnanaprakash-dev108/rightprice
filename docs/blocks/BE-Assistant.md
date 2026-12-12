@@ -12,6 +12,15 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Part K: `POST /api/yarn-list/upload` and `POST /api/lists/yarn-prices/download` are named in NOT_MIRRORED (a file GP brings in on the screen; a list as the screen shows it).
 
+## Claude's quote tools per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+find_fabrics, fabric_brief, negotiation_pack, fabric_list, tracker_steps and the tools by key read the caller's lines
+(the fixed key: everyone's); add_fabric_to_list refuses a replaces_key of another's line; remove_fabric_list_rows removes only
+lines the caller sees; remove_tracker_step and remove_my_tracker_step 404 on another's line. Descriptions: "THIS ADDS ROWS TO
+THE PERSON'S OWN RIGHT COST (with the fixed key: rows only admins see)", "THIS REMOVES THE PERSON'S OWN ROWS (whoever sees
+everyone: anyone's)"; upload_to_fabric_list and calculator_upload say only complete, costed lines are added. uploads_log takes
+uploaded_by.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 rate_table gives `rate_version`; edit_rate_table, add_cotton_price, intake_add_rows and apply_cost_sheet_drafts take an optional `base_version` (refused with 409 if anyone saved the rates since). Without it they work as before: the tool reads and writes at once, and edit_rate_table's save is tied to the version its own read checked the old figures on.

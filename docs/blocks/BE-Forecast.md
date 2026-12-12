@@ -8,6 +8,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Part K: a yarn with no price yet is left out of today's computed yarn prices and the forecast (`rules/yarn_data.py`, `rules/forecast.py`); its rate goes out as null.
 
+## Quote rows per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+The budget view's `_fabrics` and `budget_choices` read only the quote lines the person sees (purchases are everyone's).
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").

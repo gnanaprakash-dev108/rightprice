@@ -11,7 +11,15 @@
    and Validation Failed (with why) are said there.
    The Uploads icon's ring (RP.shell.uploadsBusy): GET /api/uploads/working once the page loads, again on coming back to the
    tab, and every 10 s while one of this person's uploads is Queued or In Progress; never while none is, and never for someone
-   not let in or who may not see the page. New cost > Bulk upload calls RP_UPLOADS.ring() when it starts a batch. */
+   not let in or who may not see the page. New cost > Bulk upload calls RP_UPLOADS.ring() when it starts a batch.
+   dec11 part I (GP, 12 Dec 2026; picture 11): a quote batch's lines are added when its check ends. A finished batch reads
+   Added, Partly added or Not added (the server's status_words; the Status filter offers them), its side panel "9 of 9 lines ·
+   7 added · 2 not added" and each line "Added", "Already in your Right cost" or "Not added: <reason>"; the Summary stays
+   "2 failed · 7 passed". A batch left Ready to import from before keeps Import and Discard (I8).
+   dec11 H11 (GP's answers 9a, D4): for whoever sees everyone's Right cost (do:see_everyone) only, the "Uploaded by" column
+   (the same id, uploaded_by, so saved views keep it; hidden at first) shows the owner's name (owner_name), and the Filters
+   panel has "Uploaded by": Mine, each person, Nobody's, each with its count (GET /api/uploads?uploaded_by=, the server's
+   own filter and counts). Anyone else has neither. */
 (function () {
   "use strict";
   const { h, fill, fmt, getJSON, api, toast, can, download } = RP.kit;
@@ -77,20 +85,34 @@
       { id: "completed_on", header: "Completed On", width: 140, sort: true, firstDir: "desc", cell: r => r.completed_on_shown || "—", value: r => r.completed_on_shown || null },
       { id: "records", header: "Records Processed", width: 136, num: true, sort: true, cell: records, value: r => r.records_shown },
       { id: "summary", header: "Summary", width: 150, num: true, sort: false, cell: summary, value: r => r.summary_shown || null },
-      { id: "uploaded_by", header: "Uploaded by", width: 160, sort: true, firstDir: "asc", hidden: true, value: r => r.uploaded_by || null },
+      // H11: the owner, only for whoever sees everyone (the server sends owner_name to them alone)
+      { id: "uploaded_by", header: "Uploaded by", width: 160, sort: true, firstDir: "asc", hidden: true, can: seesAll, cell: r => r.owner_name || "", value: r => r.owner_name || null },
     ],
     source: RP.grid.server("/api/uploads"),
     search: { placeholder: "Search by ID or Name", label: "Search the uploads", like: "Search: the batch ID or the file name contains the words",
       exact: "Exact search: the batch ID (U-0042 or 42) or the whole file name", exactWord: "Exact ID or name" },
     sort: { field: "imported_on", dir: "desc" },
-    filters: [{ id: "object", label: "Object", values: L => ((L.data || {}).objects || []).map(o => [o, o, null]) },
-      { id: "status", label: "Status", values: L => ((L.data || {}).statuses || []).map(s => [s, s, null]) }],
+    get filters() {
+      return [{ id: "object", label: "Object", values: L => ((L.data || {}).objects || []).map(o => [o, o, null]) },
+        { id: "status", label: "Status", values: L => ((L.data || {}).statuses || []).map(s => [s, s, null]) },
+        // H11: Mine, each person, Nobody's, with the server's counts (of the rows the other filters keep)
+        ...(seesAll() ? [{ id: "uploaded_by", label: "Uploaded by", values: L => ((L.data || {}).uploaded_by || []).filter(o => !isMe(o.value)).map(o => [o.value, o.label, o.count]) }] : [])];
+    },
     rowClass: r => "upl-r upl-r-" + r.id + (P.batch === r.batch ? " upl-open" : ""),
     card: r => ({ code: r.batch, side: r.status_words, icon: "upload", lines: [h("span", { class: "upl-cfile" }, r.filename)],
       figs: [["Records", r.records_shown], ["Summary", r.summary_shown || "—"], ["Imported On", r.imported_on_shown || "—"], ["Object", r.object]] }),
-    onLoad: L => { watchRows(L); },
+    onLoad: L => { dropOwner(L); watchRows(L); },
     empty: () => "No upload yet. Every file brought in from now on is listed here.",
   }));
+  // H11: whoever sees everyone's Right cost (their role's do:see_everyone; the server's answer says so too)
+  function seesAll() { return can("do:see_everyone") && !(T.L && T.L.data && T.L.data.uploaded_by === null); }
+  // the viewer's own e-mail among the people: they are "Mine" (picture 12), not listed a second time by name
+  const isMe = v => { const me = typeof RPA === "object" && RPA && RPA.me && RPA.me.email; return !!me && String(v).toLowerCase() === String(me).toLowerCase(); };
+  // an "Uploaded by" filter kept in this browser by someone who no longer sees everyone: dropped without a word
+  function dropOwner(L) {
+    if (!L.data || L.data.uploaded_by !== null || !L.filters.uploaded_by) return;
+    delete L.filters.uploaded_by; if (L.keep) L.keep(); L.reload();
+  }
   // a row of the table clicked (not its tick box): its batch's side panel
   function rowClicks(L) {
     if (L.el.dataset.clicks) return;
@@ -169,6 +191,13 @@
   const lineClass = st => st === "costed" || st === "already" ? "upl-pass" : st === "not_costed" || st === "left_out" ? "upl-fail" : "upl-quiet";
   function counts(d) {
     const c = d.counts || {};
+    // part I: a batch whose lines were added: "9 of 9 lines · 7 added · 2 not added" (· N already in your Right cost)
+    if (d.result) {
+      return h("p", { class: "upl-count" }, h("b", {}, `${n0(c.done)} of ${n0(c.total ?? d.lines_count)} lines`),
+        d.result.added || !d.result.already ? h("span", { class: "upl-pass" }, `${n0(d.result.added)} added`) : null,
+        d.result.already ? h("span", { class: "upl-pass" }, `${n0(d.result.already)} already in your Right cost`) : null,
+        h("span", { class: "upl-fail" + (d.result.not_added ? "" : " upl-zero") }, `${n0(d.result.not_added)} not added`));
+    }
     if (d.object === "Right cost quotes" && d.lines_count) {
       return h("p", { class: "upl-count" }, h("b", {}, c.total !== null && c.total !== undefined ? `${n0(c.done)} of ${n0(c.total)} lines` : `${n0(c.done)} lines`),
         h("span", { class: "upl-pass" }, `${n0(c.costed)} costed`), h("span", { class: "upl-fail" }, `${n0(c.not_costed)} not costed`),
@@ -185,7 +214,7 @@
       : ["expired", "discarded"].includes(d.status) ? h("p", { class: "upl-state upl-quiet" }, d.status === "expired" ? `Expired: not imported in 30 days${d.held_until_shown ? ` (held until ${d.held_until_shown})` : ""}. Nothing was kept.` : "Discarded. Nothing was kept.")
       : d.imported_words ? h("p", { class: "upl-state upl-pass" }, d.imported_words + (d.imported_at_shown ? ` · ${d.imported_at_shown}` : ""))
       : d.no_import_words ? h("p", { class: "upl-state upl-fail" }, d.no_import_words)
-      : d.status === "completed" && d.object === "Right cost quotes" && d.importable === 0 ? h("p", { class: "upl-state upl-quiet" }, "Nothing to import.") : null;
+      : d.status === "completed" && d.object === "Right cost quotes" && d.importable === 0 && !d.result ? h("p", { class: "upl-state upl-quiet" }, "Nothing to import.") : null;
     const bar = total ? h("div", { class: "upl-bar upl-bar-big", role: "progressbar", "aria-label": "Lines done", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done || 0) }, h("i", { style: `width:${pctOf(done, total)}%` })) : null;
     const rows = P.lines.map(x => h("tr", { "data-n": String(x.n) }, h("td", { class: "n" }, String(x.n)), h("td", {}, x.fabric || ""),
       h("td", { class: "n" }, x.should === null || x.should === undefined ? "—" : fmt(x.should, 2)), h("td", { class: lineClass(x.status) }, x.status_words)));

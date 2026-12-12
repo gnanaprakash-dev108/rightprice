@@ -8,6 +8,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Part K: a yarn with no price yet is left out of the master-against-market rows (`rules/dashboard.py`), never NaN.
 
+## Saved costings per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+`dashboard.dashboard(viewer)`: saved, saved_items and the average gap over the person's own lines. Home's money tiles stay on
+the purchases (shared); a mill's name read from the rows the person sees. `_judged_memo` is on purchases only: shared.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `table(sheet)` (GET /api/table/{sheet}) also gives `rate_version`, the rate version the table was read at, which the pages send back with a save (BE-Rates).

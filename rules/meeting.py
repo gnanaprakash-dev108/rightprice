@@ -81,13 +81,16 @@ def _stamp(c, desk_ids, tracker_keys):
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def _pre(mill):
+def _pre(mill, viewer=None):
     """What the sheet rests on that is not the desk or the tracker (Right cost's rows, the ladders, the settings), read before
-    the sheet's transaction opens (a transaction is never opened inside another)."""
+    the sheet's transaction opens (a transaction is never opened inside another). viewer (H6): the person's own lines; the
+    desk rows shown beside them only those the person sees (H10)."""
+    from rules import rightcost
+    viewer = rightcost.viewer_now() if viewer is None else viewer
     mk = _mill_key(mill)
     if not mk:
         raise common.Refused(400, "Choose the mill")
-    rows_ = walkaway.rows()
+    rows_ = walkaway.rows(viewer)
     lt = walkaway.latest(rows_)
     mine = [r for r in lt if walkaway.mill_of(r) == mk]
     if not mine:
@@ -96,7 +99,7 @@ def _pre(mill):
     from rules import mill_cards
     # the mill's own card when it has one (IA v3 F5): the break-up's lines are on the rates its should-cost is on
     return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": mill_cards.masters_for(mill),
-            "basis": calculator.basis()}
+            "basis": calculator.basis(), "viewer": viewer, "owners": None if viewer.all else desk.live_owners()}
 
 
 def _sheet(mill, c=None, pre=None):
@@ -110,7 +113,8 @@ def _sheet(mill, c=None, pre=None):
     saved = {}
     for b in dy.breakups(c):
         saved[b["row_key"]] = b                             # the latest of each row (in id order)
-    desks = {(d["items_group"], d["mill_key"]): d for d in dc.desk(c) if d["mill_key"] == mk}
+    desks = {(d["items_group"], d["mill_key"]): d for d in dc.desk(c) if d["mill_key"] == mk
+             and (pre["owners"] is None or desk.sees(pre["viewer"], d, pre["owners"]))}
     negos = store.get()._negos(c)
     out = []
     for r, lad in zip(pre["mine"], pre["ladders"]):
@@ -145,10 +149,10 @@ def _sheet(mill, c=None, pre=None):
             "rates_card": getattr(m, "card_label", masters.STANDARD_RATES)}         # IA v3 F5: the rates its break-up lines are on
 
 
-def sheet(mill):
+def sheet(mill, viewer=None):
     """GET /api/meeting?mill=: the mill's sheet, with its stamp (sent back with the agreed prices): the desk, the tracker and
     the stamp read in one transaction."""
-    pre = _pre(mill)
+    pre = _pre(mill, viewer)
     with store.get().tx() as c:
         s = _sheet(mill, c, pre)
         s["stamp"] = _stamp(c, s["desk_ids"], s["tracker_keys"])
@@ -156,9 +160,9 @@ def sheet(mill):
 
 
 
-def mills_view():
-    """The mills with a quote in Right cost, for the sheet's chooser: {mill_key, mill, fabrics}."""
-    lt = walkaway.latest()
+def mills_view(viewer=None):
+    """The mills with a quote in Right cost (the viewer's lines), for the sheet's chooser: {mill_key, mill, fabrics}."""
+    lt = walkaway.latest(viewer=viewer)
     by = {}
     for r in lt:
         k = walkaway.mill_of(r)
@@ -188,7 +192,7 @@ def _date(v):
     return day_.isoformat()
 
 
-def agreed(payload, who=""):
+def agreed(payload, who="", viewer=None):
     """POST /api/meeting/agreed {mill, stamp, date?, prices: {row key: Rs a metre}, note?}: the prices agreed in the meeting,
     each an Agreed step in the tracker and a line on the desk row's history, in one transaction (see the module's words)."""
     from rules import whatif
@@ -203,7 +207,7 @@ def agreed(payload, who=""):
     at = clock.stamp()
     st = store.get()
     with desk._sync_lock:                       # the figures read under the desk's lock: no sync between them and the write
-        s = _sheet(p["mill"])
+        s = _sheet(p["mill"], pre=_pre(p["mill"], viewer))       # the person's own lines only: another's key is not on it
         by = {x["key"]: x for x in s["rows"]}
         clean = {}
         for k, v in prices.items():
@@ -271,7 +275,7 @@ def agreed(payload, who=""):
                     c.run("UPDATE nego_desk SET updated_at = %s, updated_by = %s WHERE id = %s", (at, who or "", did))
                 calculator.record("desk_row", did, "agreed at the meeting", before=before, after={"step": "Confirm" if d["status"] != desk.AGREED else d["step"], "meeting": line}, who=who, c=c)
             c.run("UPDATE store_state SET version = version + 1 WHERE kind = %s", ("negotiations",))
-    out = sheet(p["mill"])
+    out = sheet(p["mill"], viewer)
     return dict(out, saved=done)
 
 

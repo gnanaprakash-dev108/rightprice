@@ -4,7 +4,8 @@ with store.get().tx()."""
 import json
 
 KIND = "desk"               # store.KINDS: written with the Negotiation desk (its sync), under the desk's lock
-COLS = "id, quote_id, code, mill_key, mill, items_group, quoted_on, price, price_written, metres, upload, facts, recorded_at, recorded_by"
+COLS = ("id, quote_id, code, mill_key, mill, items_group, quoted_on, price, price_written, metres, upload, facts, recorded_at, recorded_by, "
+        "owner_email")
 
 
 def _dicts(c, sql, params=()):
@@ -18,11 +19,12 @@ def kept_ids(c):
 
 
 def add(c, q, who, at):
-    """One quote, once (a quote_id already kept is left as it was)."""
+    """One quote, once (a quote_id already kept is left as it was), with its line's owner (db/180: '' nobody's)."""
     c.run("INSERT INTO quote_history (quote_id, code, mill_key, mill, items_group, quoted_on, price, price_written, metres, upload, facts, "
-          "recorded_at, recorded_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (quote_id) DO NOTHING",
+          "recorded_at, recorded_by, owner_email) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (quote_id) DO NOTHING",
           (str(q["quote_id"]), q["code"], q.get("mill_key") or "", q.get("mill") or "", q.get("items_group") or "", q.get("quoted_on") or "",
-           q.get("price"), q.get("price_written"), q.get("metres"), q.get("upload") or "", json.dumps(q.get("facts") or {}, default=str), at, who or ""))
+           q.get("price"), q.get("price_written"), q.get("metres"), q.get("upload") or "", json.dumps(q.get("facts") or {}, default=str), at, who or "",
+           str(q.get("owner_email") or "").strip().lower()))
 
 
 def of_code(c, code):

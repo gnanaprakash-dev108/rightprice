@@ -58,6 +58,7 @@ def snapshot(r):
     return {"quote_id": str(r["id"]), "code": str(r.get("code")), "mill_key": walkaway.mill_of(r), "mill": r.get("supplier") or "",
             "items_group": r.get("items_group") or "", "quoted_on": str(r.get("added") or "")[:10], "price": r.get("price"),
             "price_written": r.get("quote_written"), "metres": r.get("metres"), "upload": r.get("upload") or "",
+            "owner_email": r.get("owner_email") or "",          # H2: the line's owner, kept with it (db/180)
             "facts": {"terms_words": r.get("terms_words"), "should_delivered": None if nr else r.get("should_delivered"),
                       "sure": calculator.sure(r) and not nr, "left_out": nr}}
 
@@ -196,9 +197,22 @@ def _reasons(rows_, cfg, today):
     return out
 
 
+def _current_for_anyone():
+    """Every quote line that is a mill's latest quote of its code for anyone (H8): the latest among everyone's lines, and the
+    latest among each owner's own lines (a Buyer's line replaced by another person's newer quote is still theirs to re-quote)."""
+    from rules import rightcost
+    every = walkaway.rows(rightcost.EVERYONE)
+    out = {walkaway.key(r): r for r in walkaway.latest(every)}
+    for o in sorted({r.get("owner_email") or "" for r in every} - {""}):
+        for r in walkaway.latest(viewer=rightcost.Viewer(o, False)):
+            out.setdefault(walkaway.key(r), r)
+    return list(out.values())
+
+
 def flags(rows_=None):
     """{key: {age, reasons, requote}} for every mill's latest quote of each code (or of these rows), kept while nothing it
-    rests on changes (Right cost's figures, the settings, today, the indexes, the dated yarn rates)."""
+    rests on changes (Right cost's figures, the settings, today, the indexes, the dated yarn rates). Worked out over every line
+    that is current for anyone, once for everyone; each reader looks up only the keys of its own rows (H8)."""
     from rules import rightcost
     cfg, today = settings(), fab_groups.today()
     st = store.get()
@@ -208,7 +222,7 @@ def flags(rows_=None):
         with _memo_lock:
             if _memo["key"] == memo and memo[0] is not None:
                 return _memo["val"]
-        rows_ = [r for r in walkaway.latest() if r.get("price") is not None]
+        rows_ = [r for r in _current_for_anyone() if r.get("price") is not None]
     got = _reasons(rows_, cfg, today)
     for v in got.values():
         v["requote"] = bool(v["reasons"])
@@ -218,10 +232,11 @@ def flags(rows_=None):
     return got
 
 
-def requote_view(mill=""):
-    """GET /api/quotes/requote: each mill's latest quote of each code, the ones to re-quote first, each reason in words."""
+def requote_view(mill="", viewer=None):
+    """GET /api/quotes/requote: each mill's latest quote of each code (the viewer's lines, H6), the ones to re-quote first, each
+    reason in words."""
     cfg = settings()
-    lt = [r for r in walkaway.latest() if r.get("price") is not None]
+    lt = [r for r in walkaway.latest(viewer=viewer) if r.get("price") is not None]
     if mill:
         from rules import mills
         mk = mills.mill_key(mill) or mill
@@ -241,15 +256,18 @@ def requote_view(mill=""):
 
 
 # ------------------------------------------------------------------ a fabric's history
-def history_view(code):
+def history_view(code, viewer=None):
     """GET /api/quotes/history?code=: every quote of a code, every mill, the newest first; each mill's latest marked, with its
-    re-quote flag. A quote cleared from Right cost is still here, as it came in (its figures then)."""
+    re-quote flag. A quote cleared from Right cost is still here, as it came in (its figures then). Only the viewer's lines and
+    kept quotes (H6: each kept with its line's owner)."""
+    from rules import rightcost
+    viewer = rightcost.viewer_now() if viewer is None else viewer
     code = str(code or "").strip()
     if not code:
         raise common.Refused(400, "Give the fabric code")
-    live = [r for r in walkaway.rows() if str(r.get("code")) == code]
+    live = [r for r in walkaway.rows(viewer) if str(r.get("code")) == code]
     with store.get().tx() as c:
-        kept = dqh.of_code(c, code)
+        kept = [k for k in dqh.of_code(c, code) if viewer.sees(k.get("owner_email"))]
     if not live and not kept:
         raise common.Refused(404, f"No quote of {code[:40]} is kept")
     out, seen = [], set()

@@ -2210,7 +2210,7 @@ CHECK_TAGS = {
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
     # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
-    "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "BE-Uploads"],
+    "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "FE-RightCost-List", "BE-Uploads"],          # dec11 H11-H13: Right cost per person too
     # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
     "rates": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Rates-Freight", "FE-Rates-CostSheets",
               "FE-Rates-CostChecks", "BE-Access", "BE-Rates"],
@@ -3100,7 +3100,7 @@ def main():
                 check("Cold review, Right cost at a realistic size: 6,000 fabric-list rows draw their first rows within 2 s of the answer (the list pages them), "
                       "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
                       "loaded shows the error with Try again",
-                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No quotes yet" in empty_words and skel == 0
+                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No lines of yours yet" in empty_words and skel == 0          # dec11 H12 (GP, 12 Dec 2026): the empty state's words
                       and "Bulk upload" in empty_words and "Try again" in failed_words,
                       f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
                 sm = app.api("/api/purchases/samples")

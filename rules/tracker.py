@@ -9,8 +9,18 @@ from foundation import clock
 NEGO_KINDS = ["Mill's quote", "Our counter", "Mill's revised quote", "Agreed"]
 
 
-def _negos():
-    return store.get().read_negotiations()
+def _negos(viewer=None):
+    """Every fabric's negotiation record ({key: record}); with a viewer (H6), only those of the lines they see (a purchase's
+    are everyone's; a quote line's its owner's, and whoever sees everyone's; a line gone is nobody's)."""
+    got = store.get().read_negotiations()
+    if viewer is None or viewer.all:
+        return got
+    own = rightcost.line_owners()
+    return {k: v for k, v in got.items() if not k.startswith("Fabric list|") or viewer.sees(own.get(k.split("|", 1)[1], ""))}
+
+
+def _viewer(viewer):
+    return rightcost.viewer_now() if viewer is None else viewer
 
 
 def _nego_order(events):
@@ -76,15 +86,16 @@ def _nego_view(rec):
     return dict(rec, events=_nego_order(rec.get("events", [])), summary=nego_summary(rec))
 
 
-def _list_duplicates(blocking=False):
+def _list_duplicates(blocking=False, viewer=None):
     """Fabric-list rows that repeat an order already on the list, as Right cost and the pack decide it: {key: code it repeats}.
     blocking: only those whose negotiation must be left out of what was won, because the row they repeat has a
     negotiation of its own (the same order would be counted twice). A row agreed before a re-quote arrived keeps its gain."""
-    rows = [r for r in rightcost.costs()["rows"] if r["source"] == "Fabric list"]
+    viewer = _viewer(viewer)            # H6: the repeats among the person's own lines
+    rows = [r for r in rightcost.costs_for(viewer)["rows"] if r["source"] == "Fabric list"]
     out = {f"Fabric list|{r['id']}": r["duplicate_of"] for r in rows if r.get("duplicate_of")}
     if not blocking:
         return out
-    tracked = {k for k, v in _negos().items() if v.get("events")}
+    tracked = {k for k, v in _negos(viewer).items() if v.get("events")}
     live = {}
     for r in rows:
         if not r.get("duplicate_of"):
@@ -92,9 +103,9 @@ def _list_duplicates(blocking=False):
     return {k: code for k, code in out.items() if any(o in tracked for o in live.get(code, []))}
 
 
-def negotiations():
-    """Every fabric's negotiation: its steps (and the steps removed, for the log) and where it stands."""
-    return {"kinds": NEGO_KINDS, "items": {k: _nego_view(v) for k, v in _negos().items()}}
+def negotiations(viewer=None):
+    """Every fabric's negotiation the viewer sees (H6): its steps (and the steps removed, for the log) and where it stands."""
+    return {"kinds": NEGO_KINDS, "items": {k: _nego_view(v) for k, v in _negos(_viewer(viewer)).items()}}
 
 
 def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
@@ -117,6 +128,7 @@ def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
         raise common.Refused(400, "The date is in the future")
     if day_ < clock.today_india() - dt.timedelta(days=730):
         raise common.Refused(400, f"The date is {common._day(day_.isoformat())}, more than two years ago: check the year")
+    rightcost.owned_or_404([key])           # H9: a step on another person's line is refused as not found
     if key.startswith("Fabric list|") and not _negos().get(key, {}).get("events"):
         dup = _list_duplicates().get(key)           # a row with steps already (agreed before a re-quote came in) keeps its negotiation
         if dup:
@@ -143,16 +155,19 @@ def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
 def negotiation_remove(payload: dict, who: str = ""):
     """Take a step out. It is kept, marked removed, so the fabric's log still shows it was there."""
     key, eid = str(payload.get("key") or ""), str(payload.get("id") or "")
+    rightcost.owned_or_404([key])           # H9
     if not store.get().remove_step(key, eid, clock.stamp(), who):
         raise common.Refused(404, "That step is no longer there: someone has already removed it")
     return {"removed": True}
 
 
-def negotiations_summary():
+def negotiations_summary(viewer=None):
     """What negotiation has won, overall and by mill: against the first quote. A mill written two ways is one mill.
-    Counted: agreed, with a mill quote and metres, no step to check, and not a row that repeats another order."""
-    dups = _list_duplicates(blocking=True)
-    items = [_nego_view(v) for v in _negos().values() if v.get("events")]
+    Counted: agreed, with a mill quote and metres, no step to check, and not a row that repeats another order. Of the
+    negotiations the viewer sees (H6)."""
+    viewer = _viewer(viewer)
+    dups = _list_duplicates(blocking=True, viewer=viewer)
+    items = [_nego_view(v) for v in _negos(viewer).values() if v.get("events")]
     by, check, total, lost, lost_n = {}, [], 0, 0, 0
     count = {"no_quantity": 0, "no_quote": 0, "duplicates": 0}
     for it in items:

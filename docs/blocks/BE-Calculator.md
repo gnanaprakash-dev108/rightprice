@@ -12,6 +12,16 @@ Part K: a yarn rate read as NaN (a yarn with no price yet) no longer passes `if 
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. `rules/calculator.py`: the note on a line's carry no longer says the shrinkage is in the warp kg. Checked: checks/calculator_v2_checks.py figures moved with the reason.
 
+## Right cost per person; one plain-words reason (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+`calculator._rows(viewer)`, `view`, `upload_file` (an upload holding one of the person's lines, else 404), `conversion`,
+`whatif` and `download` read the viewer's lines; `accept(owner=...)` writes each line's owner (the caller's, or the batch
+owner's for the job), its "already" test against the owner's own lines (`_known(owner)`, `_preview`); the alerts it returns
+are over the owner's lines. One helper for why a line is not added (I3): `missing_inputs`, `plain_reason`, `line_reason`
+("PPI missing", "EPI is not a number: abc", "Weave 'X' is not on the list", "<yarn> has no market price", "Same as line N",
+else today's words without "kept, not costed:"). POST /api/calculator/upload goes through `quote_job.keep_passed`.
+`quote_totals.view(viewer)` and `whatif.breakup_view` (404 for another's line) follow. Checks: per_person part.
+
 ## accept(only=...): Bulk upload keeps only the rows that passed (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
 `calculator.accept` takes `only` (the Excel row numbers that passed Bulk upload's check, BE-Uploads' rule): only those rows are
