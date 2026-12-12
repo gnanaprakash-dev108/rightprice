@@ -51,7 +51,7 @@ def register(ms):
         columns are all on the sheet) is used when none is given, and a mapping used is kept as a template. Only complete lines
         that cost are added, as Bulk upload adds them: a line with an input missing, that cannot be costed or has an error is
         not added, and is named with why in plain words (not_imported, left_out). THIS ADDS ROWS TO THE PERSON'S OWN RIGHT COST
-        (with the fixed key: rows only those who see everyone's see) (Right cost, the Negotiation desk, the pack, quote alerts);
+        (with the fixed key: rows only admins see) (Right cost, the Negotiation desk, the pack, quote alerts);
         the person must confirm the file, mill and terms first. Recorded as "AI assistant"."""
         data = ms._file_bytes(file_base64, file_name)
         terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct,

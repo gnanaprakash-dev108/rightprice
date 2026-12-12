@@ -1232,8 +1232,8 @@ def intake_add_dated_rates(rows: list, read_token: str = "", source: str = "", m
 @tool(mirrors="POST /api/list/upload", writes=True)
 def upload_to_fabric_list(file_base64: str, file_name: str) -> dict:
     """Upload a mill's price sheet as it comes, or a filled RightPrice template, to the fabric list (Bulk upload): an .xlsx
-    file sent as base64 with its name. THIS ADDS ROWS TO THE PERSON'S OWN RIGHT COST (with the fixed key: rows only those who
-    see everyone's see) (Right cost, the negotiation pack, quote alerts); the person must confirm the file and the mill
+    file sent as base64 with its name. THIS ADDS ROWS TO THE PERSON'S OWN RIGHT COST (with the fixed key: rows only admins
+    see) (Right cost, the negotiation pack, quote alerts); the person must confirm the file and the mill
     first. Only complete lines that cost are added; a line with an input missing or that could not be costed is not added,
     with the reason in plain words. A row already in the person's own Right cost is not added twice. Each row is costed on
     today's rates; the answer gives the rows added, those already there, those not added, and the quote alerts raised at
@@ -1273,8 +1273,8 @@ def _check_choices(choices, values=True):
 @tool(mirrors="POST /api/list/add", writes=True)
 def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
     """Add one fabric to the fabric list, as Cost a fabric's "Add to list" does: `choices` as for cost_fabric (with
-    "Fabric code", "Supplier", "Quoted price (Rs/m)" and "Order quantity (m)" for a quote). THIS ADDS A ROW TO THE PERSON'S
-    OWN RIGHT COST (with the fixed key: a row only those who see everyone's see); the person must confirm the fabric, the
+    "Fabric code", "Supplier", "Quoted price (Rs/m)" and "Order quantity (m)" for a quote). THIS ADDS ROWS TO THE PERSON'S
+    OWN RIGHT COST (with the fixed key: rows only admins see); the person must confirm the fabric, the
     mill and the price first. replaces_key: a fabric-list row's key, one of the person's own lines, to put this in its place
     (its mill columns stay), as editing a row on the screen does. The fabric must cost, or nothing is added
     (the costing's own refusal says why). Recorded as "AI assistant" on the database."""
@@ -1298,7 +1298,7 @@ def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
 @tool(mirrors="POST /api/list/remove", writes=True)
 def remove_fabric_list_rows(keys: list[str]) -> dict:
     """Remove rows from the fabric list, as Bulk upload and Right cost do. THIS REMOVES THE PERSON'S OWN ROWS (whoever sees
-    everyone's: anyone's), for everyone, with their quote alerts; the person must confirm which rows first (say each code
+    everyone: anyone's), for everyone, with their quote alerts; the person must confirm which rows first (say each code
     and mill). A key of a line the person may not see is not removed: it is listed as not on the list. keys: from find_fabrics, fabric_list or
     quote_alerts ("Fabric list|<id>"). A removed row is kept in the database, marked removed by "AI assistant"."""
     s = _s()

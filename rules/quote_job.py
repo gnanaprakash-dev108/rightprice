@@ -379,14 +379,21 @@ def _add_passed(r, data, held, who, template_by):
     return out, moved
 
 
-def _finish(i, data, sheet, kind):
+def _finish(i, data=None, sheet=None, kind=None):
     """Every line done (I1): the lines that passed are added to the batch owner's Right cost at once, as the owner (never as
     whoever's request is running); the batch is Completed (the page reads it Added, Partly added or Not added from its counts;
-    the stored status stays 'completed'). The lines that failed are kept as an Excel of their own to download."""
+    the stored status stays 'completed'). The lines that failed are kept as an Excel of their own to download. Only the runner
+    costing the batch finishes it (_Lost for a late one, before anything is added)."""
     with store.get().tx() as c:
         n = du.line_counts(c, i)
         r = du.one(c, i)
         held = du.lines(c, i)
+        if r is None or r.get("status") != "working" or r.get("runner") != RUNNER:
+            raise _Lost(i)
+        if data is None:
+            data = du.file(c, i)
+    summ0 = (r.get("summary") or {}) if r else {}
+    sheet, kind = sheet if sheet is not None else summ0.get("sheet"), kind if kind is not None else summ0.get("kind")
     out, moved = ({}, {})
     if n.get("costed", 0):
         out, moved = _add_passed(r, data, held, r["uploaded_by"] or "", (r["payload"] or {}).get("_who") or "")

@@ -1,0 +1,358 @@
+"""Parts H and I's server checks (GP, 12 Dec 2026): Right cost per person, and Bulk upload adding only complete lines, on made-up
+people (Buyer A, Buyer B, an Admin, a Viewer) and made-up files only. Check and safeguard items 7 (each person their own
+lines, and every figure made from them), 8 (the caches), 9 (the Negotiation desk) and 10 (a made-up 9-line file), the old
+ways in going through the same rule (I9), the "Uploaded by" filter (H11), and the migration's backfill (H3) on made-up rows.
+Called by check_server.py's part "per_person" with one line. Qlty-1 is read from Create cost, never typed."""
+import asyncio
+import io
+import os
+
+from checks.uploads_checks import _book, quote_rows, start, wait
+
+A, B, ADM, VIEW, GP = "ann.buyer@example.com", "ben.buyer@example.com", "ada.admin@example.com", "vic.viewer@example.com", "gp@example.com"
+MILL7, MILL9 = "MU Per Person Mill", "MU Nine Line Mill"        # made-up mills
+
+
+def h(email):
+    return {"X-MS-CLIENT-PRINCIPAL-NAME": email}
+
+
+def run(c, check, server):
+    """The checks act as the fixed key outside /mcp (check_server.py): here the screens are people's, as on the site, so the
+    caller is cleared for the part (as checks/uploads_checks.py does) and set only where Claude is meant."""
+    from rules import access
+    mark = access.assistant_as(None)
+    os.environ["RIGHTPRICE_ADMINS"] = GP
+    try:
+        _run(c, check, server)
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
+        access.assistant_reset(mark)
+
+
+def _fl(d, prefix):
+    """{code: row} of the quote lines of a /api/costs answer whose code starts with prefix (one row per code: the newest id)."""
+    out = {}
+    for r in d.get("rows") or []:
+        if r.get("source") == "Fabric list" and str(r.get("code") or "").startswith(prefix):
+            out.setdefault(r["code"], []).append(r)
+    return out
+
+
+def _ids(d, prefix):
+    return sorted(str(r["id"]) for rs in _fl(d, prefix).values() for r in rs)
+
+
+def _as_claude(email_or_token, f, *a, **kw):
+    """f(*a, **kw) as Claude's caller: a person's sign-in (an e-mail) or the fixed key (None)."""
+    from rules import access
+    caller = access.TOKEN_CALLER if email_or_token is None else access.person_caller(email_or_token)[0]
+    mark = access.assistant_as(caller)
+    try:
+        got = f(*a, **kw)
+        return asyncio.run(got) if asyncio.iscoroutine(got) else got
+    finally:
+        access.assistant_reset(mark)
+
+
+def _run(c, check, server):
+    import store
+    import masters
+    k = f"[{store.get().kind}] Parts H and I, per person:"
+    qlty = c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(GP)).json()["total_per_m"]
+    for email, name, role in ((A, "Ann Buyer", "Buyer"), (B, "Ben Buyer", "Buyer"), (ADM, "Ada Admin", "Admin"), (VIEW, "Vic Viewer", "Viewer")):
+        c.post("/api/users/add", json={"email": email, "name": name, "role": role}, headers=h(GP))
+    # the Calculator's pages (the desk, quote history, an upload's file) open to everyone for this part, as GP can set them
+    c.post("/api/calculator/settings", json={"values": {"calc_feature": "everyone"}}, headers=h(GP))
+    try:
+        _people(c, check, server, k, qlty)
+    finally:
+        c.post("/api/calculator/settings", json={"values": {"calc_feature": "admins"}}, headers=h(GP))
+
+
+def _people(c, check, server, k, qlty):  # noqa: C901
+    import masters
+    from rules import access, desk, rightcost
+    check(f"{k} H4: do:see_everyone is a permission of its own: Admin holds it, Rates editor, Buyer and Viewer do not; not fixed to Admin",
+          "do:see_everyone" in access.DEFAULTS[access.ADMIN] and not any("do:see_everyone" in access.DEFAULTS[r] for r in (access.RATES, access.BUYER, access.VIEWER))
+          and "do:see_everyone" not in access.FIXED, "")
+
+    # ---------------------------------------------------------------- item 7: A uploads 3 lines, B 2 (one the same code and mill as A's)
+    a_rows = quote_rows(n=3, prefix="MUP7A", no_ppi=0, no_code=0, supplier=MILL7)
+    a_rows[2].update({"EPI": 140, "PPI": 92})            # another construction: a desk row of A's lines only (item 9)
+    ra = start(c, _book(a_rows), name="MU A three.xlsx", headers=h(A))
+    ba = wait(c, ra.json().get("batch"), headers=h(A)) if ra.status_code == 200 else {}
+    b_rows = [dict(quote_rows(n=1, prefix="MUP7B", no_ppi=0, no_code=0, supplier=MILL7)[0], **{"Quoted price (Rs/m)": 199.5}),
+              dict(quote_rows(n=1, prefix="MUP7A", no_ppi=0, no_code=0, supplier=MILL7)[0], **{"Quoted price (Rs/m)": 175.25})]
+    rb = start(c, _book(b_rows), name="MU B two.xlsx", headers=h(B))
+    bb = wait(c, rb.json().get("batch"), headers=h(B)) if rb.status_code == 200 else {}
+    da = server._ready_costs(c, headers=h(A), until=lambda d: len(_ids(d, "MUP7")) >= 3)
+    db = server._ready_costs(c, headers=h(B), until=lambda d: len(_ids(d, "MUP7")) >= 2)
+    dad = server._ready_costs(c, headers=h(ADM), until=lambda d: len(_ids(d, "MUP7")) >= 5)
+    dv = c.get("/api/costs", params={"source": "*"}, headers=h(VIEW))
+    a_ids, b_ids, adm_ids = _ids(da, "MUP7"), _ids(db, "MUP7"), _ids(dad, "MUP7")
+    check(f"{k} item 7: A's 3 lines and B's 2 are added at once as their own (Bulk upload, I1); A sees 3, B 2, the Admin 5, the Viewer 0",
+          ba.get("status_words") == "Added" and bb.get("status_words") == "Added" and len(a_ids) == 3 and len(b_ids) == 2
+          and sorted(a_ids + b_ids) == adm_ids and dv.status_code == 200 and _ids(dv.json(), "MUP7") == [],
+          str([ba.get("status_words"), bb.get("status_words"), len(a_ids), len(b_ids), len(adm_ids), dv.status_code]))
+    own = rightcost.line_owners()
+    check(f"{k} H2: each line's owner is the person who uploaded it (lower case)", all(own.get(i) == A for i in a_ids) and all(own.get(i) == B for i in b_ids),
+          str({i: own.get(i) for i in a_ids + b_ids}))
+    tick = lambda on: c.post("/api/users/permissions", json={"changes": [{"role": "Viewer", "permission": "do:see_everyone", "allowed": on}]}, headers=h(GP))
+    t_on = tick(True)
+    dv5 = c.get("/api/costs", params={"source": "*"}, headers=h(VIEW)).json()
+    t_off = tick(False)
+    check(f"{k} item 7: the Viewer sees the 5 once the Viewer role is ticked 'See everyone's Right cost' (and 0 again once unticked)",
+          t_on.status_code == 200 and t_off.status_code == 200 and _ids(dv5, "MUP7") == adm_ids
+          and _ids(c.get("/api/costs", params={"source": "*"}, headers=h(VIEW)).json(), "MUP7") == [], str([t_on.status_code, len(_ids(dv5, "MUP7"))]))
+    from rules import fabric_list
+    claude_a = _as_claude(A, lambda: sorted(str(r["id"]) for r in fabric_list.list_view({}, rightcost.viewer_now())["rows"] if str(r["mill"].get("Fab Code") or (r["inputs"] or {}).get("Fabric code") or "").startswith("MUP7")))
+    claude_k = _as_claude(None, lambda: _ids(rightcost.costs_for(rightcost.viewer_now()), "MUP7"))
+    import mcp_server
+    found_a = _as_claude(A, mcp_server.find_fabrics, search="MUP7", source="Fabric list", limit=100)
+    found_k = _as_claude(None, mcp_server.find_fabrics, search="MUP7", source="Fabric list", limit=100)
+    check(f"{k} item 7: through Claude as A, 3 (the fabric list and find_fabrics); with the fixed key, 5",
+          claude_a == a_ids and claude_k == adm_ids and found_a.get("found") == 3 and found_k.get("found") == 5,
+          str([claude_a, claude_k, found_a.get("found"), found_k.get("found")]))
+
+    # B quoted A's first code from the same mill after A: for A, A's line stays in A's totals; for the Admin, A's is the older quote
+    a1 = next(r for r in _fl(da, "MUP7A001")["MUP7A001"])
+    adm_a1 = next(r for r in _fl(dad, "MUP7A001")["MUP7A001"] if str(r["id"]) == str(a1["id"]))
+    adm_b1 = next(r for r in _fl(dad, "MUP7A001")["MUP7A001"] if str(r["id"]) != str(a1["id"]))
+    check(f"{k} item 7 / H7: B quotes the same code from the same mill after A: A's line stays in A's totals (not an older quote); for the "
+          "Admin, A's is the older quote, replaced by B's, as today",
+          not a1.get("replaced_by") and a1.get("tally") != "Older quote (in no total)" and adm_a1.get("replaced_by") and not adm_b1.get("replaced_by"),
+          str([a1.get("replaced_by"), a1.get("tally"), adm_a1.get("replaced_by"), adm_a1.get("tally")]))
+    ka = da.get("counts") or {}
+    check(f"{k} H13: the counts are of the lines the person sees (A's Fabric list count holds only A's lines, the Admin's more)",
+          ka.get("Fabric list", 0) < (dad.get("counts") or {}).get("Fabric list", 0), str([ka, dad.get("counts")]))
+
+    # every figure made from them agrees
+    sup_a = next((x for x in c.get("/api/suppliers", headers=h(A)).json().get("suppliers", []) if x.get("name") == MILL7), {})
+    sup_adm = next((x for x in c.get("/api/suppliers", headers=h(ADM)).json().get("suppliers", []) if x.get("name") == MILL7), {})
+    one_a = c.get("/api/supplier", params={"mill": MILL7}, headers=h(A)).json()
+    pk_a = c.post("/api/pack", json={}, headers=h(A)).json()
+    al_a = c.get("/api/alerts", headers=h(A)).json()
+    every_line = set(rightcost.line_owners())
+    mine_a = {i for i, o in rightcost.line_owners().items() if o == A}
+    check(f"{k} item 7: Suppliers' quote figures, the supplier page, the negotiation pack and the quote alerts count A's own lines only",
+          sup_a.get("quoted") == 3 and sup_adm.get("quoted") == 4 and len((one_a.get("quoted") or {}).get("rows") or []) == 3
+          and {str(r["id"]) for r in pk_a.get("rows", []) + pk_a.get("not_costed", []) if r.get("id") is not None} <= mine_a
+          and all(str(i) in mine_a for i in (al_a.get("all") or {})) and len(every_line) > len(mine_a),
+          str([sup_a.get("quoted"), sup_adm.get("quoted"), len((one_a.get("quoted") or {}).get("rows") or [])]))
+    ka1, kb1 = f"Fabric list|{a_ids[0]}", f"Fabric list|{b_ids[0]}"
+    st_a = c.post("/api/item-status", json={"changes": {ka1: {"status": "To negotiate"}}}, headers=h(A))
+    is_a, is_b, is_adm = (c.get("/api/item-status", headers=h(x)).json()["items"] for x in (A, B, ADM))
+    check(f"{k} item 7: item status: A's own fabric's status shows to A and the Admin, not to B",
+          st_a.status_code == 200 and ka1 in is_a and ka1 not in is_b and ka1 in is_adm, str([st_a.status_code, ka1 in is_a, ka1 in is_b, ka1 in is_adm]))
+    hist_a = c.get("/api/quotes/history", params={"code": "MUP7A001"}, headers=h(A))
+    hist_adm = c.get("/api/quotes/history", params={"code": "MUP7A001"}, headers=h(ADM))
+    hist_b2 = c.get("/api/quotes/history", params={"code": "MUP7A002"}, headers=h(B))
+    q_ids = lambda r: {str(q.get("quote_id")) for q in (r.json().get("rows") or [])} if r.status_code == 200 else None
+    a1_ids = {str(x["id"]) for rs in _fl(dad, "MUP7A001").values() for x in rs}         # A's and B's quotes of MUP7A001
+    check(f"{k} item 7: quote history: A sees A's quote of MUP7A001 only, the Admin A's and B's; B is told no quote of A's MUP7A002 is kept (404)",
+          hist_a.status_code == 200 and hist_adm.status_code == 200 and q_ids(hist_a) == a1_ids & set(a_ids) and q_ids(hist_adm) == a1_ids
+          and len(a1_ids) == 2 and hist_b2.status_code == 404,
+          str([hist_a.status_code, q_ids(hist_a), q_ids(hist_adm), a1_ids, hist_b2.status_code]))
+    import pandas as pd
+    xa = c.post("/api/list/download", json={}, headers=h(A))
+    xb = c.post("/api/costs/download", json={"source": "Fabric list"}, headers=h(B))
+    codes_x = lambda r: {str(v) for df in pd.read_excel(io.BytesIO(r.content), sheet_name=None).values() for col in df.columns for v in df[col] if str(v).startswith("MUP7")} if r.status_code == 200 and r.content[:2] == b"PK" else None
+    check(f"{k} item 7: the downloads hold the person's own lines (A's list: A's 3 codes; B's Right cost: B's 2)",
+          codes_x(xa) == {"MUP7A001", "MUP7A002", "MUP7A003"} and codes_x(xb) == {"MUP7B001", "MUP7A001"}, str([xa.status_code, codes_x(xa), xb.status_code, codes_x(xb)]))
+    money = [c.get("/api/home/money", headers=h(x)) for x in (A, B, ADM)]
+    check(f"{k} item 7: Home's money tiles (purchases, shared) answer every person, the same figures",
+          all(m.status_code == 200 for m in money) and money[0].json().get("tiles") == money[1].json().get("tiles") == money[2].json().get("tiles"),
+          str([m.status_code for m in money]))
+
+    # every action by key refuses B's line to A (404 "not found"), never its figures
+    b_upload = next(r for rs in _fl(db, "MUP7B").values() for r in rs).get("upload_id")
+    refused = {
+        "page": c.get("/api/costs", params={"key": kb1}, headers=h(A)).status_code,
+        "lines": c.get("/api/costs/lines", params={"key": kb1}, headers=h(A)).status_code,
+        "quotes": c.get("/api/costs/quotes", params={"key": kb1}, headers=h(A)).status_code,
+        "brief": c.get("/api/costs/brief", params={"key": kb1}, headers=h(A)).status_code,
+        "update": c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MUP7X", "Supplier": MILL7, "_id": b_ids[0]}), headers=h(A)).status_code,
+        "remove": c.post("/api/list/remove", json={"ids": [b_ids[0]]}, headers=h(A)).status_code,
+        "step": c.post("/api/negotiations/event", json={"key": kb1, "kind": "Mill's quote", "price": 200}, headers=h(A)).status_code,
+        "step_remove": c.post("/api/negotiations/remove", json={"key": kb1, "id": "x"}, headers=h(A)).status_code,
+        "status": c.post("/api/item-status", json={"changes": {kb1: {"status": "Dropped"}}}, headers=h(A)).status_code,
+        "status_log": c.get("/api/item-status/log", params={"key": kb1}, headers=h(A)).status_code,
+        "seen": c.post("/api/alerts/seen", json={"ids": [b_ids[0]]}, headers=h(A)).status_code,
+        "file": c.get(f"/api/calculator/uploads/{b_upload}/file", headers=h(A)).status_code,
+    }
+    still = _ids(c.get("/api/costs", params={"source": "*"}, headers=h(B)).json(), "MUP7")
+    check(f"{k} item 7 / H9: A's fabric page and every action by key refuse B's line (404); B's lines are untouched",
+          set(refused.values()) == {404} and still == b_ids, str(refused))
+    kept_a = c.get("/api/costs", params={"key": ka1}, headers=h(A))
+    check(f"{k} H9: A's own line by key answers A", kept_a.status_code == 200 and kept_a.json().get("rows"), str(kept_a.status_code))
+    rem_k = _as_claude(A, mcp_server.remove_fabric_list_rows, keys=[kb1])
+    brief_k = _as_claude(A, mcp_server.fabric_brief, key=kb1)
+    check(f"{k} H6/H9: through Claude as A, B's line is not on A's list (remove_fabric_list_rows removes nothing) and has no brief",
+          rem_k.get("removed") == 0 and rem_k.get("not_on_the_list") == [kb1] and "error" in brief_k and still == _ids(c.get("/api/costs", params={"source": "*"}, headers=h(B)).json(), "MUP7"),
+          str([rem_k, str(brief_k)[:120]]))
+
+    # ---------------------------------------------------------------- item 8: the caches
+    seq = [_ids(c.get("/api/costs", headers=h(x)).json(), "MUP7") for x in (A, B, A)]
+    check(f"{k} item 8: A, then B, then A again each see only their own (GET /api/costs, its kept JSON included)",
+          seq[0] == a_ids and seq[1] == b_ids and seq[2] == a_ids, str(seq))
+    memo = _ids(rightcost.costs(), "MUP7")
+    groups = {(r.get("items_group"), r.get("mill")) for rs in _fl(dad, "MUP7").values() for r in rs if str(r["code"]) in ("MUP7A001", "MUP7B001")}
+    lo = desk.live_owners()
+    check(f"{k} item 8: the shared answer (the brain's, the memo) and desk.sync see all 5; the desk's group and mill of A's and B's lines holds both",
+          memo == adm_ids and any({A, B} <= lo.get(g, set()) for g in groups), str([len(memo), [lo.get(g) for g in groups]]))
+
+    # ---------------------------------------------------------------- item 9: the Negotiation desk
+    rows_adm = c.get("/api/desk", headers=h(ADM)).json().get("rows") or []
+    rows_a = c.get("/api/desk", headers=h(A)).json().get("rows") or []
+    rows_b = c.get("/api/desk", headers=h(B)).json().get("rows") or []
+    mixed = [x for x in rows_adm if "MUP7B001" in str(x.get("codes_text"))]
+    a_only = [x for x in rows_adm if "MUP7A003" in str(x.get("codes_text"))]
+    has = lambda rows, d: any(x["id"] == d["id"] for x in rows)
+    chg = c.post("/api/desk/change", json={"id": mixed[0]["id"], "remarks": "MU"}, headers=h(A)) if mixed else None
+    check(f"{k} item 9: the desk row holding A's and B's lines shows to the Admin only; the one holding A's lines only shows to A once the "
+          "desk is open to Buyers; A's Update of the mixed row is refused (404)",
+          mixed and a_only and not has(rows_a, mixed[0]) and not has(rows_b, mixed[0]) and has(rows_a, a_only[0]) and not has(rows_b, a_only[0])
+          and chg is not None and chg.status_code == 404, str([len(mixed), len(a_only), len(rows_a), len(rows_b), chg and chg.status_code]))
+    # a row with no live line left (its upload cleared) shows to the Admin only
+    solo = start(c, _book([dict(quote_rows(n=1, prefix="MUP7S", no_ppi=0, no_code=0, supplier=MILL7)[0], **{"EPI": 150, "PPI": 96})]),
+                 name="MU A solo.xlsx", headers=h(A))
+    wait(c, solo.json().get("batch"), headers=h(A))
+    ds = server._ready_costs(c, headers=h(A), until=lambda d: bool(_fl(d, "MUP7S")))
+    s_up = next(r for rs in _fl(ds, "MUP7S").values() for r in rs).get("upload_id")
+    before = [x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if "MUP7S001" in str(x.get("codes_text"))]
+    cl = c.post("/api/calculator/clear", json={"upload_id": s_up}, headers=h(GP))
+    after_a = [x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if "MUP7S001" in str(x.get("codes_text"))]
+    after_adm = [x for x in c.get("/api/desk", headers=h(ADM)).json().get("rows") or [] if "MUP7S001" in str(x.get("codes_text"))]
+    check(f"{k} item 9: a desk row with no live line left (after Clear) shows to the Admin only",
+          before and cl.status_code == 200 and not after_a and after_adm, str([len(before), cl.status_code, len(after_a), len(after_adm)]))
+
+    # ---------------------------------------------------------------- item 10: a made-up file of 9 lines
+    nine = quote_rows(n=9, prefix="MUP9", no_ppi=8, no_code=9, supplier=MILL9)
+    data9 = _book(nine)
+    r9 = start(c, data9, name="MU nine.xlsx", headers=h(A))
+    b9 = wait(c, r9.json().get("batch"), headers=h(A))
+    one9 = c.get(f"/api/uploads/{b9['batch']}", headers=h(A)).json()
+    reasons = sorted(x.get("reason") for x in one9.get("failed_lines") or [])
+    d9 = c.get("/api/costs", headers=h(A)).json()
+    fx = c.get(f"/api/uploads/{b9['batch']}/failed-rows", headers=h(A))
+    fdf = pd.read_excel(io.BytesIO(fx.content)) if fx.status_code == 200 else pd.DataFrame()
+    check(f"{k} item 10: 9 lines (7 complete, 1 with PPI blank, 1 with no fabric code): '7 added · 2 not added', 'PPI missing', 'Fabric code "
+          "missing'; Right cost shows the 7 at once; the failed rows file holds the 2 with their reasons",
+          one9.get("words") == "9 lines · 2 not added · 7 added to Right cost" and (one9.get("result") or {}).get("added") == 7
+          and (one9.get("result") or {}).get("not_added") == 2 and reasons == ["Fabric code missing", "PPI missing"]
+          and len(_fl(d9, "MUP9")) == 7 and len(fdf) == 2 and sorted(fdf["Reason"]) == ["Fabric code missing", "PPI missing"]
+          and one9.get("status_words") == "Partly added",
+          str([one9.get("words"), one9.get("result"), reasons, len(_fl(d9, "MUP9")), len(fdf)]))
+    again = wait(c, start(c, data9, name="MU nine again.xlsx", headers=h(A)).json().get("batch"), headers=h(A))
+    again1 = c.get(f"/api/uploads/{again['batch']}", headers=h(A)).json()
+    d9b = c.get("/api/costs", headers=h(A)).json()
+    check(f"{k} item 10 / I4: the same file again by A: '7 already in your Right cost', nothing added; each such line 'Already in your Right cost'",
+          (again1.get("result") or {}).get("added") == 0 and (again1.get("result") or {}).get("already") == 7
+          and "7 already in your Right cost" in str(again1.get("words")) and sum(len(v) for v in _fl(d9b, "MUP9").values()) == 7
+          and sum(1 for x in again1.get("lines") or [] if x["status_words"] == "Already in your Right cost") == 7 and again1.get("status_words") == "Partly added",
+          str([again1.get("words"), again1.get("result")]))
+    by_b = wait(c, start(c, data9, name="MU nine by B.xlsx", headers=h(B)).json().get("batch"), headers=h(B))
+    by_b1 = c.get(f"/api/uploads/{by_b['batch']}", headers=h(B)).json()
+    d9c = c.get("/api/costs", headers=h(B)).json()
+    check(f"{k} item 10 / I4: the same file by B: 7 added to B's Right cost (the same lines held by A do not count for B)",
+          (by_b1.get("result") or {}).get("added") == 7 and len(_fl(d9c, "MUP9")) == 7
+          and all(rightcost.line_owners().get(str(r["id"])) == B for rs in _fl(d9c, "MUP9").values() for r in rs), str(by_b1.get("result")))
+    from rules import quote_job
+    tk = _as_claude(None, quote_job.keep_passed, "MU nine by key.xlsx", _book(quote_rows(n=2, prefix="MUP9K", no_ppi=0, no_code=0, supplier=MILL9)), {}, who="AI assistant")
+    k_adm = _fl(c.get("/api/costs", headers=h(ADM)).json(), "MUP9K")
+    k_a = _fl(c.get("/api/costs", headers=h(A)).json(), "MUP9K")
+    check(f"{k} item 10: a file through the fixed key: its lines are nobody's, seen by the Admin only",
+          tk.get("added") == 2 and len(k_adm) == 2 and not k_a and all(rightcost.line_owners().get(str(r["id"])) == "" for rs in k_adm.values() for r in rs),
+          str([tk.get("added"), len(k_adm), len(k_a)]))
+
+    # ---------------------------------------------------------------- I9: the old ways in add only complete, costed lines, as the caller's own
+    i9 = quote_rows(n=2, prefix="MUP9L", no_ppi=2, no_code=0, supplier=MILL9)
+    lu = c.post("/api/list/upload", files={"file": ("MU i9 list.xlsx", _book(i9))}, headers=h(A)).json()
+    cu = c.post("/api/calculator/upload", files={"file": ("MU i9 calc.xlsx", _book(quote_rows(n=2, prefix="MUP9C", no_ppi=2, no_code=0, supplier=MILL9)))},
+                data={"mill": MILL9}, headers=h(B)).json()
+    lines_a = _fl(c.get("/api/costs", headers=h(A)).json(), "MUP9L")
+    lines_b = _fl(c.get("/api/costs", headers=h(B)).json(), "MUP9C")
+    check(f"{k} I9: POST /api/list/upload and POST /api/calculator/upload add only the complete, costed lines, as the caller's own; the line "
+          "with PPI blank is not added: 'Not added: PPI missing'",
+          lu.get("added") == 1 and cu.get("added") == 1 and list(lines_a) == ["MUP9L001"] and list(lines_b) == ["MUP9C001"]
+          and [x.get("why") for x in lu.get("not_imported") or []] == ["Not added: PPI missing"]
+          and [x.get("why") for x in cu.get("not_imported") or []] == ["Not added: PPI missing"], str([lu, cu])[:400])
+    from rules import calculator
+    pr = calculator.plain_reason
+    said = [pr("'EPI' must be a number above zero", {"EPI": "abc"}), pr("kept, not costed: 'EPI' must be a number above zero", {"EPI": 0}),
+            pr("'PPI' must be a number above zero", {"PPI": None}), pr("the same as row 4 of this sheet"),
+            pr("'Weave' value 'Zigzag' is not on the list", {"Weave": "Zigzag"}), pr("'Warp yarn' value 'MU Yarn 99S' is not on the list"),
+            pr("'Fabric code' is required; 'Supplier' is required")]
+    check(f"{k} I3: one plain-words reason helper: a figure not a number, not above zero, blank; a repeat; a word not on the list; a yarn with "
+          "no market price; several at once",
+          said == ["EPI is not a number: abc", "EPI must be above zero", "PPI missing", "Same as line 4", "Weave 'Zigzag' is not on the list",
+                   "MU Yarn 99S has no market price", "Fabric code missing; Supplier missing"], str(said))
+
+    # ---------------------------------------------------------------- H11: Uploads' "Uploaded by", for whoever sees everyone only
+    up_adm = c.get("/api/uploads", params={"limit": 500, "uploaded_by": A}, headers=h(ADM)).json()
+    up_gp_all = c.get("/api/uploads", params={"limit": 500}, headers=h(ADM)).json()
+    up_a = c.get("/api/uploads", params={"limit": 500, "uploaded_by": B}, headers=h(A)).json()
+    check(f"{k} H11: the Uploads page's 'Uploaded by' filter (server side) and owner fields go to whoever sees everyone only",
+          up_adm.get("rows") and all(x.get("owner_email") == A for x in up_adm["rows"]) and up_adm.get("uploaded_by")
+          and any(o.get("value") == A or o.get("email") == A for o in up_adm["uploaded_by"]) if isinstance(up_adm.get("uploaded_by"), list) else False,
+          str([len(up_adm.get("rows") or []), str(up_adm.get("uploaded_by"))[:200]]))
+    check(f"{k} H11: a Buyer gets no owner fields and no 'Uploaded by' choices; the filter is ignored for them (their own rows only)",
+          up_a.get("uploaded_by") is None and up_a.get("rows") and all("owner_email" not in x and "owner_name" not in x for x in up_a["rows"])
+          and len(up_gp_all.get("rows") or []) > len(up_a["rows"]), str([len(up_a.get("rows") or []), up_a.get("uploaded_by")]))
+    rc_adm = c.get("/api/costs", headers=h(ADM)).json()
+    rc_a = c.get("/api/costs", headers=h(A)).json()
+    a_row = next(r for rs in _fl(rc_adm, "MUP7A002").values() for r in rs)
+    check(f"{k} H11: Right cost's rows carry owner_email and owner_name (Users and roles' name) to whoever sees everyone only",
+          a_row.get("owner_email") == A and a_row.get("owner_name") == "Ann Buyer"
+          and all("owner_email" not in r and "owner_name" not in r for r in rc_a.get("rows") or []), str({x: a_row.get(x) for x in ("owner_email", "owner_name")}))
+
+    # ---------------------------------------------------------------- H3: the migration's backfill, on made-up rows (rolled back)
+    check(f"{k} H3: db/180's backfill gives each line its owner: its Uploads batch's, else its quote's added_by, else its upload's uploaded_by, "
+          "only when an e-mail; a quote history row takes its line's", *_backfill(a_ids, b_ids))
+    check(f"{k} no rate changed: Qlty-1 is still Rs {qlty:.2f}, as Create cost gave it before",
+          abs(c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(GP)).json()["total_per_m"] - qlty) < 0.001)
+
+
+class _Undo(Exception):
+    pass
+
+
+def _backfill(a_ids, b_ids):
+    """db/180_line_owner.sql's UPDATEs run again on made-up rows set back to nobody's, in a transaction rolled back after:
+    A's first line (its Uploads batch names its upload), A's second with its quote's added_by an e-mail and no batch, A's third
+    with neither but its upload's uploaded_by an e-mail, and B's first with only words ("AI assistant", "<name> via Claude").
+    Answers (ok, detail)."""
+    import store
+    st = store.get()
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "db", "180_line_owner.sql")
+    got = {}
+    try:
+        with st.tx(write="migrate") as c:
+            ids = a_ids[:3] + b_ids[:1]
+            ups = {q: u for q, u in c.all("SELECT quote_id, upload_id FROM calc_row WHERE quote_id = ANY(%s)", (ids,))}
+            # every line nobody's again, its quote history too
+            c.run("UPDATE calc_row SET owner_email = '' WHERE quote_id = ANY(%s)", (ids,))
+            c.run("UPDATE quote_history SET owner_email = '' WHERE quote_id = ANY(%s)", (ids,))
+            # A's 2nd and 3rd lines: moved to an upload of their own that no Uploads batch names
+            for q, by_quote, by_upload in ((ids[1], A.upper(), "Ann Buyer"), (ids[2], "Ann Buyer via Claude", A)):
+                uid = c.one("INSERT INTO calc_upload (label, filename, kind, mill, plant, uploaded_by, uploaded_at) "
+                            "VALUES (%s, 'mu.xlsx', 'RightPrice template', '', '', %s, '2026-12-12T00:00:00') RETURNING id", (f"MU backfill {q}", by_upload))[0]
+                c.run("UPDATE calc_row SET upload_id = %s WHERE quote_id = %s", (uid, q))
+                c.run("UPDATE quote SET added_by = %s WHERE legacy_id = %s", (by_quote, q))
+            # B's line: only words, nowhere an e-mail
+            uid = c.one("INSERT INTO calc_upload (label, filename, kind, mill, plant, uploaded_by, uploaded_at) "
+                        "VALUES ('MU backfill 2', 'mu2.xlsx', 'RightPrice template', '', '', 'AI assistant', '2026-12-12T00:00:00') RETURNING id")[0]
+            c.run("UPDATE calc_row SET upload_id = %s WHERE quote_id = %s", (uid, ids[3]))
+            c.run("UPDATE quote SET added_by = 'Ben Buyer via Claude' WHERE legacy_id = %s", (ids[3],))
+            for stmt in st._sql_file(path):
+                c.run(stmt)
+            got = dict(c.all("SELECT quote_id, owner_email FROM calc_row WHERE quote_id = ANY(%s)", (ids,)))
+            hist = dict(c.all("SELECT quote_id, max(owner_email) FROM quote_history WHERE quote_id = ANY(%s) GROUP BY quote_id", (ids,)))
+            got = {"lines": [got.get(q) for q in ids], "history": [hist.get(q) for q in ids], "batch_upload": ups.get(ids[0])}
+            raise _Undo()
+    except _Undo:
+        pass
+    want = [A, A, A, ""]
+    ok = got.get("lines") == want and all(h_ in (None, w) for h_, w in zip(got.get("history") or [], want)) and any(got.get("history") or [])
+    return ok, str(got)
