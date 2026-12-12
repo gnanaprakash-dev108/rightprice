@@ -121,6 +121,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 | Wrong counts and times | Count with a command before saying a number. Give a range, and say so as soon as an estimate slips. |
 | Worked on the full-size database | Few rows of made-up data only (rule 3). |
 | Split work late | Plan the parallel split at the start of every job. |
+| Split only at the start, then went serial (GP, 12 Dec 2026: "every time I am reminding this") | **Every time an agent finishes, and before every status reply:** list what can start now without clashing (reviews, docs, the next stage, other pages) and start it the same turn. Each status opens with "N agents working: …". One agent alone needs a stated reason. |
 | Long, technical reports | Five lines by default; detail only when asked (rule 6). |
 | Agents choosing on their own | Any choice an agent made goes to GP as a question before merge. |
 | Questions in the middle of a build (GP, 9 Dec 2026) | Before asking "can the build start?", one more full check round of the spec against the code: find every open question and ask them all up front, so the build runs without interrupting GP. (GP, 11 Dec 2026) What GP's prompt settles (its answers D1..., its 'Settled' lines) is not asked again. Ask only what changes a should-cost or a rate, who may see or do something, or deletes or rewrites data, or a rule the code shows cannot work. Anything else: the prompt's default, or today's behaviour, listed once with the plan. |
@@ -151,6 +152,9 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **Main is locked on GitHub:** a ruleset needs a pull request with the "checks" job green, and blocks force pushes and
   deletion. GP (repository admin) can bypass only in an emergency. History rewrites need GP to pause the ruleset first.
 - **One ranked to-do list in PROGRESS.md:** GP sets the order. Claude updates it at the end of every job.
+- **Staged merges (GP, 12 Dec 2026):** a big job goes live in stages. Claude suggests the stages and times; each stage
+  is merged only on GP's go-ahead for that stage, and GP is told when it is live with what to check (e.g. "edit and save
+  a rate"). GP decides the next stage from what is done.
 
 ## 12. Costing method (GP, 8 Dec 2026)
 

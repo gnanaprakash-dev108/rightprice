@@ -363,10 +363,12 @@
       const t = tables[k];
       return t.rows.filter(r => !r.removed).map(r => r.cells.map(c => r.isNew ? (fillNew && fillNew(t, r, c.ci) !== undefined ? fillNew(t, r, c.ci) : newValue(t, c)) : sendValue(t, c)));
     };
-    // a mill's sheet: a table's rows as {column: value}, keys and figures (the card keeps only those that differ from Standard)
+    // a mill's sheet: the rows with a changed figure, as {column: value}, keys and figures (the card keeps only those that
+    // differ from Standard). A row not touched is not sent: the server keeps what the card holds for it, so a row read as
+    // Standard's figures is never written onto the card as they were when the page was read
     s.cardRows = (k, figs) => {
       const t = tables[k];
-      return t.rows.map(r => Object.fromEntries([...t.keys, ...figs].map(col => { const c = r.cells[t.columns.indexOf(col)]; return [col, t.keys.includes(col) ? c.orig : sendValue(t, c)]; })));
+      return t.rows.filter(r => !r.removed && figs.some(col => { const c = r.cells[t.columns.indexOf(col)]; return c && cellChanged(t, c); })).map(r => Object.fromEntries([...t.keys, ...figs].map(col => { const c = r.cells[t.columns.indexOf(col)]; return [col, t.keys.includes(col) ? c.orig : sendValue(t, c)]; })));
     };
     return s;
   }
@@ -374,12 +376,67 @@
   // ------------------------------------------------------------------ leaving with changes (E15)
   // the router's hook (track 1: RP.beforeLeave(fn) -> unregister; fn() null when nothing is unsaved, else { label, save });
   // until it is there, the browser's own warning when the tab closes
-  let unguard = null, guardFn = null;
+  let unguard = null, guardFn = null, guardHash = null, passHash = null, asking = false;
   window.addEventListener("beforeunload", e => { if (!RP.beforeLeave && guardFn && guardFn()) { e.preventDefault(); e.returnValue = ""; } });
   function guard(fn) {
     if (unguard) { try { unguard(); } catch (e) { /* gone */ } unguard = null; }
     guardFn = fn;
+    guardHash = fn ? location.hash : null;
+    passHash = null;
     if (RP.beforeLeave) unguard = RP.beforeLeave(fn);
+  }
+  // Until the router has RP.beforeLeave (track 1): leaving by an address change (the side menu, the phone's bottom bar,
+  // Back, an in-page link) asks first. The router calls RP.holdRoute() before drawing a page (web/rightcost.js route);
+  // true: hold. The sheet's address is put back without drawing anything, then the question: Stay keeps every box as
+  // typed; Discard, or a Save that went through, goes on to the address asked for. With RP.beforeLeave there, nothing here.
+  const pageOf = a => decodeURIComponent(String(a || "").replace(/^#/, "")).split("?")[0];
+  const onlyPopup = (a, b) => pageOf(a) === pageOf(b) && /[?&]new=/.test(decodeURIComponent(b));          // ?new=: a popup over the same page
+  // how the address changed (the Navigation API, where the browser has it): "traverse" is Back or Forward
+  let lastNav = null;
+  if (window.navigation && navigation.addEventListener) navigation.addEventListener("navigate", e => { lastNav = { type: e.navigationType, url: e.destination && e.destination.url }; });
+  const unsaved = to => !RP.beforeLeave && guardHash !== null && !!guardFn && !onlyPopup(guardHash, to) && !!guardFn();
+  // to: the address asked for (default: the address now); replace: the phone's open menu sheet asks (its step closed
+  // first; on Discard the page takes the sheet's step, as without the question)
+  RP.holdRoute = (to, replace) => {
+    if (RP.beforeLeave) return false;
+    to = to || location.hash;
+    if (passHash !== null && decodeURIComponent(to) === decodeURIComponent(passHash)) { passHash = null; return false; }          // the question answered: used up
+    // the same address (the page already open picked again in the menu): the shell keeps the page as it is (renderPage
+    // keeps a page box of the same address), so nothing is lost and nothing is asked
+    if (decodeURIComponent(to) === decodeURIComponent(guardHash) || !unsaved(to)) return false;
+    const back = !replace && lastNav && lastNav.type === "traverse" && lastNav.url && lastNav.url.endsWith(to);
+    lastNav = null;
+    // the sheet's address back as a step of its own, nothing drawn: after Back it is the step Back left, so Back asks again
+    // (a replaced step would leave two of the sheet's steps, and the next Back would do nothing)
+    if (location.hash !== guardHash) history.pushState(null, "", guardHash || location.pathname + location.search);
+    if (asking && document.querySelector(".dialog.rs-leave")) return true;          // the question is already up
+    asking = true;
+    confirmLeave().then(ok => { asking = false; if (ok) go(to, back ? "back" : replace ? "replace" : null); }, () => { asking = false; });
+    return true;
+  };
+  RP.holdRoute.wants = to => decodeURIComponent(to) !== decodeURIComponent(guardHash) && unsaved(to);
+  // on to an address, the question already answered: the router is not held for it again (the pass is used up there).
+  // how: "back" (it was Back: Back again, so the sheet's step is left behind, not added), "replace" (the phone's menu
+  // sheet: the page takes the sheet's step), else a new step (the same address: drawn again)
+  function go(to, how) {
+    // the router's RP.beforeLeave there: the question already answered (Save went through, or Discard), so this sheet's
+    // guard is let go and the router does not ask again; holdRoute does nothing then
+    if (RP.beforeLeave) {
+      guard(null);
+      if (location.hash === to) { if (typeof route === "function") route(); } else location.hash = to;
+      return;
+    }
+    passHash = to;
+    if (how === "back") history.back();
+    else if (how === "replace") { history.replaceState(null, "", to); if (typeof route === "function") route(); }
+    else if (location.hash === to) { if (typeof route === "function") route(); }
+    else location.hash = to;
+  }
+  // an in-page link or a sheet tab: the question (when something is unsaved), then the address
+  async function leaveTo(to) {
+    if (!(await confirmLeave())) return false;
+    go(to.startsWith("#") ? to : "#" + to);
+    return true;
   }
   // an in-page switch (a sheet tab): the router's question when it has one; else asked here: Save, Discard or Stay
   async function confirmLeave() {
@@ -393,6 +450,7 @@
         [ui.button("Stay", { onclick: () => end(false) }), ui.button("Discard", { onclick: () => end(true) }),
           ui.button("Save", { primary: true, onclick: async () => { s.remove(); done(await g.save()); } })], "rs-leave");
       s.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); end(false); } });
+      s.addEventListener("mousedown", e => { if (e.target === s) end(false); });          // a tap beside it: Stay
     });
   }
 
@@ -457,5 +515,5 @@
   // a sheet's tab row (Standard, each mill ...): buttons that change the address, asking first when something is unsaved
   async function leaveOk() { return confirmLeave(); }
 
-  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, numText, pctText, isPh, PH_WORDS, words };
+  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, leaveTo, go, numText, pctText, isPh, PH_WORDS, words };
 })();

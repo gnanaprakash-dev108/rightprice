@@ -367,7 +367,8 @@ def batch(payload, who=""):
     (_check); From blank is today's India date. A rate is never written over: each is added beside the ones before. A rate
     equal to the one in force for that lane (the lane's own, not the Default) on its From date is not added again; the
     Default likewise. A factory location is kept per supplier code (GP's answer 3a): a location on a lane is its code's,
-    two different locations for one code in one Save are refused, and a lane's rate is kept under its code's location.
+    two different locations for one code in one Save are refused, and a lane's rate is kept under its code's location. A
+    code with rates kept under its location keeps that location: a change or a clear of it is refused, naming the code.
     check: true: everything checked, nothing written; the answer lists every refusal and what would be added."""
     p = payload or {}
     check = bool(p.get("check"))
@@ -379,6 +380,7 @@ def batch(payload, who=""):
     known, refusals = _known(), []
     with store.get().tx() as c:
         stored = {k: v["location"] for k, v in df_.locations(c).items()}
+        kept_under = {(str(r["supplier_code"] or ""), str(r["location"] or "")) for r in df_.rates(c) if r["supplier_code"] and r["location"]}
     # every location this Save gives a supplier code: from its locations list, and from its lanes
     want = {}
     for n, x in enumerate(locs_in, start=1):
@@ -400,6 +402,14 @@ def batch(payload, who=""):
         if len(got) == 1:
             loc_now[code] = next(iter(got))
     loc_changes = {code: loc for code, loc in loc_now.items() if code in want and loc != stored.get(code, "")}
+    # a code with rates kept under its factory location keeps that location (review, 12 Dec 2026): changed or cleared, the
+    # lookup would go past those rates without a word (docs/specs/dec11-decisions.md)
+    for code in sorted(loc_changes):
+        old = stored.get(code, "")
+        if old and (code, old) in kept_under:
+            refusals.append({"lane": code, "detail": f"Supplier code {code} has freight rates kept under its factory location "
+                                                     f"'{old}': its location cannot be changed or cleared, or those rates would stop "
+                                                     f"counting. Put '{old}' back on its lanes."})
     h = held()
     by = h[0]
     after = (by, {k: v for k, v in loc_now.items() if v}, h[2])     # the lookup as it will be once this Save's locations are in

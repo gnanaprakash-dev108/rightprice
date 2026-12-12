@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+Create cost checks' Open asks first when boxes are unsaved (RPRates.leaveTo).
+
 ## Dec 11 review fixes: after "Rates saved. Tool unsure not saved" (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 The page is read again (the rate tables' figures and version as saved), and only Tool unsure's boxes come back as typed, with the message: the next Save sends Tool unsure alone, no conflict, no saved rate undone. Tool unsure sends only its changed values, as numbers by the one number rule. Confirm review: the kept Tool unsure boxes and message are taken and cleared at the top of the next draw, and used only on the same view, so a failed read or the checks view never brings back stale ones.

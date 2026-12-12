@@ -116,11 +116,11 @@
       return h("section", { class: "card rs-table fr-template" }, h("div", { class: "rs-cardhead" }, h("h3", { class: "rs-th" }, "Excel template", RPRates.info("the template",
         "The template lists every lane seen in the bulk purchases, Rs per kg blank. Fill Rs per kg (0 or more; 0 is a rate) and the day it holds from (blank: today; a lane's first rate also covers the invoices before it); add a row for another factory location of a supplier code, or clear the code to give a whole mill group's rate. Each row is checked: a number of 0 or more, a lane of the purchases, a date; the others are listed."))),
         h("div", { class: "fr-tbtns" }, h("a", { class: "btn", href: "/api/freight-rates/template", download: "" }, "Download"),
-          edit ? RPRates.ui.button("Bring in", { onclick: () => input.click() }) : null, edit ? input : null), msg);
+          edit ? RPRates.ui.button("Bring in", { onclick: async () => { if (await RPRates.confirmLeave()) input.click(); } }) : null, edit ? input : null), msg);
     };
     // History: every rate entered, the lanes' and the Default's, newest first (F3)
     const laneName = r => { const x = d.lanes.find(l => (r.supplier_code ? l.supplier_code === r.supplier_code : l.mill_group === r.mill_group) && l.plant === r.plant);
-      return `${x ? x.mill : r.mill_group} to ${r.plant || "(not known)"}`; };
+      return `${x ? x.mill : r.mill_group}${r.location ? ` (${r.location})` : ""} to ${r.plant || "(not known)"}`; };          // the factory location in the lane's words (review, 12 Dec 2026)
     const hist = [...d.rates.map(r => ({ lane: laneName(r), rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, at: r.updated_at })),
       ...df.history.map(r => ({ lane: "Default", rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, at: r.updated_at }))]
       .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));

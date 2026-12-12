@@ -37,6 +37,12 @@ Checked: check_server ordergroups and access, check_browser ordergroups (and the
 - web/sw.js: /vendor/ saved first like the fonts and icons; a page's loaded /vendor/ and /icons/ files kept on its word ("keep").
 - Checked: node --check; the browser shards; the Purchases tab check rewritten for J (check_browser.py).
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+Confirm review: the phone's menu sheet (rail item and menu link) asks before it puts the page picked in the history (holdFor): with unsaved boxes the menu sheet closes, its step given back, the address left as it is.
+
+web/rightcost.js route(): one line first: when RP.beforeLeave is not there and RP.holdRoute() (FE-Rates-Shared) says hold, nothing is drawn (a sheet with unsaved boxes asks first). Track 1's RP.beforeLeave replaces it: with it there the line does nothing.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - **Purchases' one tab row** (`purchTabs`): the segmented Order/Fabric/Supplier/Plan bar and its row of pills are one tab row, a tab a

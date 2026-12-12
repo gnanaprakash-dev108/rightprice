@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 merged with track 1's router (12 Dec 2026, branch dec11-integration; not merged)
+
+With the router's RP.beforeLeave there (web/rightcost.js), RP.holdRoute and holdFor do nothing and the router asks. RPRates.go (after leaveTo's or + Create new's question was answered) lets the sheet's guard go first, so the router does not ask a second time. Checked: check_browser sections "rates" and "millcards".
+
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+Confirm review: the pass of an answered question is used up by the router (an in-page go to the same address no longer asks twice); the page already open picked again in the menu is not asked about at all: the shell keeps that page with its boxes. A question raised by Back goes Back again on Discard (the Navigation API's traverse), so the next Back does not return to the sheet. RP.holdRoute(to, replace) and RP.holdRoute.wants(to) for the phone's menu sheet; RPRates.go(address) goes on without asking again. Checked: check_browser section "rates" (same-page menu click, Discard and Save).
+
+Leaving with unsaved boxes by an address change (the side menu, the phone's bottom bar, Back, an in-page link) now asks first, until the router's own RP.beforeLeave (track 1) is there: RP.holdRoute, called by the router before it draws a page, puts the sheet's address back as a step of its own (so the next Back asks again) without drawing anything, then asks Stay / Discard / Save; Discard or a Save that went through goes on to the address asked for. With RP.beforeLeave there, holdRoute does nothing. RPRates.leaveTo(address): an in-page link or tab asks once, then goes. A tap beside the question is Stay. A mill's sheet sends only the rows with a changed figure (cardRows): a row not touched is never written onto the card as Standard's figures were when the page was read. Checked: check_browser section "rates" (the menu-leave question: Stay keeps the figure, Back asks too, Discard leaves).
+
 ## Dec 11 review fixes: one number rule, a figure that is not a number named (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 One number rule for a typed figure: RP.kit.typedNumber (FE-Kit), the twin of the server's rules/rates.py typed_number. A plain decimal, commas only as real grouping (Indian 1,23,456.50 or Western 123,456.50); never "1,45", "0x10", "1e2" or Infinity. A box holding such a figure is marked (red edge, aria-invalid) and Save refuses it, naming the card, the column and the row; nothing is sent. A mill sheet's % figure typed back to Standard's shown value counts as Standard's and sends Standard's exact stored figure. A % figure stored as text is read as a number before it shows. A column's readonly may be a function of the row.

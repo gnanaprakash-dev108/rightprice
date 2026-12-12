@@ -229,3 +229,15 @@ Rs 300, a 2/60 line stays on Cotton 60/2 at the same figure, on both paths.
   as close to the limit as today's table, a thin margin on a slow machine.
 - Right cost's Items at 1366: the Fabric column gives way to 160 px only there (C26); Suppliers' "Gap against its own
   band" is uncapped (a verdict's words are never cut).
+
+## Stage 1 review fixes (12 Dec 2026)
+- Freight: a supplier code with rates kept under its factory location keeps that location. Changing or clearing it on the
+  sheet is refused, naming the code and the location ("put it back on its lanes"); otherwise those rates would silently stop
+  counting. Only the sheet's Save (the batch) refuses; the template upload and the assistant's set_supplier_location are as before.
+- Leaving a sheet with unsaved boxes by an address change asks Stay / Discard / Save (until the router's own question
+  arrives with track 1). A tap beside the question is Stay. Clicking the page already open in the side menu does not ask: the shell keeps
+  that page as it is (boxes and figures), so nothing is lost (confirm review: asking there looped). The sheet's address comes back as a step of its own (pushState, not replaceState), so after Stay the
+  next Back asks again instead of doing nothing.
+- A mill's sheet refuses its Save (409) when Standard rates were saved after the sheet was read: reload, then type again.
+- After the confirm review: a question raised by Back goes Back again on Discard (where the browser has the Navigation
+  API; elsewhere it goes on as a new step). From the phone's menu sheet the page takes the sheet's step on Discard, as before.

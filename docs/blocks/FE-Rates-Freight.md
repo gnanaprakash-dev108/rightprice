@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+Bring in asks first when boxes are unsaved (its reload would drop them). History names a lane with its factory location: "<mill> (<location>) to <plant>". A location change refused by the server (a code with rates kept under its location) shows its words on Save.
+
 ## Dec 11 review fixes: factory locations (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 A lane with no supplier code has no location box. A location typed on one lane fills its code's other lanes as one change (they follow it, not counted again); Esc on that lane puts them all back. A rate such as "3,25" is marked and refused naming the lane.
