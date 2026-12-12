@@ -84,8 +84,9 @@
   // a number with every digit as stored (G3), Indian grouping from 1,000
   const numText = v => { const x = tidyNum(v); return Math.abs(x) >= 1000 ? x.toLocaleString("en-IN", { maximumFractionDigits: 12 }) : String(x); };
   const pctText = v => numText(tidyNum(Number(v) * 100));
-  const typed = t => String(t ?? "").trim().replace(/,/g, "");
-  const isNum = t => typed(t) !== "" && Number.isFinite(Number(typed(t)));
+  // a typed figure: FE-Kit's one rule, the server's too (a plain decimal, commas only as real Indian or Western grouping)
+  const numOf = t => RP.kit.typedNumber(t);
+  const isNum = t => numOf(t) !== null;
   const PH_WORDS = "Placeholder: no data behind it";
 
   /* sheet(opts): opts.edit (boxes; else plain figures), opts.card (a mill's sheet: Standard's figure beside each), opts.onCount(n)
@@ -99,6 +100,7 @@
     function cellShown(t, ci, v) {
       if (blank(v)) return "";
       if (typeof v === "number") return t.pct.has(t.columns[ci]) ? pctText(v) : numText(v);
+      if (t.pct.has(t.columns[ci]) && isNum(v)) return pctText(numOf(v));          // a % stored as text, read as its number
       return String(v);
     }
     function table(name, d) {
@@ -119,7 +121,7 @@
       });
       return r;
     }
-    const cellChanged = (t, c) => t.numeric.has(t.columns[c.ci]) || isNum(c.saved) ? !(isNum(c.text) && isNum(c.saved) ? Math.abs(Number(typed(c.text)) - Number(typed(c.saved))) < 1e-12 : c.text.trim() === c.saved.trim())
+    const cellChanged = (t, c) => t.numeric.has(t.columns[c.ci]) || isNum(c.saved) ? !(isNum(c.text) && isNum(c.saved) ? Math.abs(numOf(c.text) - numOf(c.saved)) < 1e-12 : c.text.trim() === c.saved.trim())
       : c.text.trim() !== c.saved.trim();
     s.cellChanged = cellChanged;
     // what a figure is sent as: as read when not changed; else Class_Defaults' % back to its fraction (6 decimals), a
@@ -127,11 +129,16 @@
     function newValue(t, c) {
       const col = t.columns[c.ci], tx = c.text.trim();
       if (tx === "") return null;
-      if (t.pct.has(col) && isNum(tx)) return Number((Number(typed(tx)) / 100).toFixed(6));
-      if ((t.numeric.has(col) || typeof c.orig === "number") && isNum(tx)) return Number(typed(tx));
+      if (t.pct.has(col) && isNum(tx)) return Number((numOf(tx) / 100).toFixed(6));
+      if (numCell(t, c) && isNum(tx)) return numOf(tx);
       return tx;
     }
-    const sendValue = (t, c) => cellChanged(t, c) ? newValue(t, c) : c.orig;
+    // a mill's sheet: a figure typed back to Standard's (as shown) sends Standard's figure exactly as stored
+    const sendValue = (t, c) => !cellChanged(t, c) ? c.orig : s.card && c.std !== undefined && sameAsStd(t, c) ? c.std : newValue(t, c);
+    // a cell that holds a number (its column's figures, a % column, or a figure read as a number)
+    function numCell(t, c) { const col = t.columns[c.ci]; return t.numeric.has(col) || t.pct.has(col) || typeof c.orig === "number"; }
+    // a figure typed that is not a number by the one rule ("1,45", "0x10", "1e2"): its box marked, Save refused naming it
+    const badNum = (t, c) => numCell(t, c) && c.text.trim() !== "" && !isNum(c.text) && (c.text !== c.saved);
     s.sendValue = sendValue;
     s.count = () => order.reduce((n, k) => { const t = tables[k];
       return n + t.removed.length + t.rows.reduce((m, r) => m + (r.isNew ? 1 : r.cells.filter(c => !c.auto && cellChanged(t, c)).length), 0); }, 0);
@@ -146,6 +153,9 @@
       const changed = r.isNew ? c.text.trim() !== "" : cellChanged(t, c);
       for (const b of c.boxes) {
         b.wrap.classList.toggle("rs-edited", !!changed);
+        const bad = badNum(t, c);
+        b.wrap.classList.toggle("rs-bad", bad);
+        if (bad) b.el.setAttribute("aria-invalid", "true"); else b.el.removeAttribute("aria-invalid");
         if (b.el.value !== c.text) b.el.value = c.text;
         if (s.card && c.std !== undefined) {
           const differs = !sameAsStd(t, c);
@@ -156,7 +166,7 @@
     }
     function sameAsStd(t, c) {
       const std = cellShown(t, c.ci, c.std);
-      return isNum(c.text) && isNum(std) ? Math.abs(Number(typed(c.text)) - Number(typed(std))) < 1e-12 : c.text.trim() === std.trim();
+      return isNum(c.text) && isNum(std) ? Math.abs(numOf(c.text) - numOf(std)) < 1e-12 : c.text.trim() === std.trim();          // at the shown precision
     }
     function setText(t, r, c, v, from, auto) {
       c.text = v; c.touched = true; c.auto = !!auto;
@@ -183,11 +193,10 @@
         el = ui.select(choices, c.text, { aria: label, cls: "rs-in", blank: r.isNew ? "Choose" : null });
         el.addEventListener("change", () => setText(t, r, c, el.value, el));
       } else {
-        const num = t.numeric.has(col) || (!r.isNew && typeof c.orig === "number");
+        const num = numCell(t, c);
         el = h("input", { type: "text", class: "cell rs-in" + (num ? " n" : ""), value: c.text, inputmode: num ? "decimal" : null, "aria-label": label,
           autocomplete: "off", spellcheck: "false", "data-col": col });
         el.addEventListener("input", () => setText(t, r, c, el.value, el));
-        el.addEventListener("change", () => { if (num && isNum(el.value) === false && el.value.trim() !== "") el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid"); });
       }
       el.dataset.col = col;
       el.addEventListener("keydown", e => keys(e, t, r, c, el));
@@ -235,7 +244,7 @@
         const cells = cols.map(x => {
           const c = r.cells[x.ci], fig = isFig(x);
           const td = h("td", { class: (fig && (t.numeric.has(x.col) || typeof c.orig === "number") ? "n" : "") + (fig ? " rs-fig" : " rs-word"), "data-col": x.col });
-          if (s.edit && (fig || r.isNew) && !x.o.readonly) {
+          if (s.edit && (fig || r.isNew) && !(typeof x.o.readonly === "function" ? x.o.readonly(r) : x.o.readonly)) {
             const b = box(t, r, c, `${x.head}, ${rowName(r)}`, { word: !fig });
             b.td = td;
             if (x.o.placeholder) b.el.placeholder = x.o.placeholder;
@@ -332,8 +341,18 @@
           if (r.removed || !r.isNew) return;
           for (const v of t.views) for (const x of v.cols) {
             const c = r.cells[x.ci];
-            if (c.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${x.head}`); return; }
-            for (const extra of (x.o.withNew || [])) { const ec = r.cells[t.columns.indexOf(extra[0])]; if (ec && ec.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${extra[1]}`); return; } }
+            if (c.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${x.head}: fill it in, or remove the row (×)`); return; }
+            for (const extra of (x.o.withNew || [])) { const ec = r.cells[t.columns.indexOf(extra[0])]; if (ec && ec.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${extra[1]}: fill it in, or remove the row (×)`); return; } }
+          }
+        });
+        // a figure that is not a number by the one rule, named with its card and row
+        t.rows.forEach((r, i) => {
+          if (r.removed) return;
+          for (const v of t.views) for (const x of v.cols) {
+            const c = r.cells[x.ci];
+            if (!badNum(t, c)) continue;
+            const words = t.keys.map(k => r.cells[t.columns.indexOf(k)].text).filter(Boolean).join(" / ");
+            out.push(`${v.spec.title}: ${x.head} in row ${i + 1}${words ? ` (${words})` : ""} is not a number: "${c.text.trim()}" (a plain figure; commas only as in 1,23,456.50)`);
           }
         });
       }
@@ -401,11 +420,11 @@
       fill(msg);
       if (!s.count()) return true;
       const blanks = s.blanks();
-      if (blanks.length) { say(blanks.join(". ") + ". Fill it in, or remove the row (×). Nothing was saved."); return false; }
+      if (blanks.length) { say(blanks.join(". ") + ". Nothing was saved."); return false; }
       const need = cfg.source && cfg.source();
       const source = src.value.trim();
       if (need && !source) { srcLine.hidden = false; say("Say where the new figures come from (the source line), then Save."); src.focus(); return false; }
-      busy = true; save.disabled = true;
+      busy = true; save.disabled = true; save.setAttribute("aria-busy", "true");
       try {
         const probe = await cfg.send(need ? source : "", true);
         if (probe && probe.ok === false) {
@@ -427,7 +446,7 @@
       } catch (e) {
         say(e.message, { stale: e.status === 409 });
         return false;
-      } finally { busy = false; count(s.count()); }
+      } finally { busy = false; save.removeAttribute("aria-busy"); count(s.count()); }
     }
     const node = h("div", { class: "rs-acts" }, cfg.before || null, s.edit ? [undo, save] : null);
     const line = h("div", { class: "rs-actline" }, s.edit ? srcLine : null, msg);

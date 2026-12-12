@@ -43,7 +43,7 @@
 
     // the search box: a mill, a supplier code or a plant (F2)
     let q = "";
-    const lanesCard = s.view("Lanes", { title: "Lanes of the bulk purchases", id: "lanes", cols: COLS.map(c => [c, c, c === "From" ? { placeholder: "today", min: 9 } : c === "Factory location" ? { min: 12 } : c === "Rs/kg" ? { min: 5 } : null]),
+    const lanesCard = s.view("Lanes", { title: "Lanes of the bulk purchases", id: "lanes", cols: COLS.map(c => [c, c, c === "From" ? { placeholder: "today", min: 9 } : c === "Factory location" ? { min: 12, readonly: r => !r.cells[I("Supplier code")].orig } : c === "Rs/kg" ? { min: 5 } : null]),
       hints: ["Mill factory to receiving plant; the rate in force today. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000).",
         "A factory location is kept per supplier code: typed on one lane, every lane of that code takes it.", "From blank: today. A lane's first rate also covers the invoices before it."],
       filter: r => !q || [0, 1, 3].some(i => String(r.cells[i].orig || "").toLowerCase().includes(q)) });
@@ -71,19 +71,29 @@
     defCard.dataset.default = dfHas ? String(df.rate) : "";
     // typing on a lane: its location fills every lane of the code (answer 3a); a new rate typed with From untouched holds from today
     const typedFrom = new Set();
+    // a factory location is kept per supplier code (answer 3a): the lane typed on counts as the one change, the other lanes of its
+    // code follow it on screen (not counted again)
+    const fillCode = (r, c) => {
+      const code = r.cells[I("Supplier code")].orig;
+      if (code) lanesT.rows.forEach(o => { if (o !== r && o.cells[I("Supplier code")].orig === code && o.cells[c.ci].text !== c.text) s.setCell(o, c.ci, c.text, true); });
+    };
     const onType = e => {
       const at = e.target.rsCell; if (!at) return;
       const { r, c } = at, col = at.t.columns[c.ci];
       if (col === "From") typedFrom.add(r);
       if (col === "Rs/kg" && !typedFrom.has(r)) { const f = r.cells[at.t.columns.indexOf("From")]; if (f.text !== "" && s.cellChanged(at.t, c)) s.setCell(r, f.ci, "", true); else if (!s.cellChanged(at.t, c)) s.setCell(r, f.ci, f.saved, true); }
       if (at.t === lanesT && col === "Factory location") {
-        const code = r.cells[I("Supplier code")].orig;
-        if (code) lanesT.rows.forEach(o => { if (o !== r && o.cells[I("Supplier code")].orig === code && o.cells[c.ci].text !== c.text) s.setCell(o, c.ci, c.text); });
+        fillCode(r, c);
       }
       dress();
     };
     lanesCard.addEventListener("input", onType); lanesCard.addEventListener("change", onType); defCard.addEventListener("input", onType);
-    lanesCard.addEventListener("keydown", e => { if (e.key === "Escape") setTimeout(dress, 0); });
+    // Esc on a lane's location puts back the other lanes of its code too
+    lanesCard.addEventListener("keydown", e => { if (e.key === "Escape") setTimeout(() => {
+      const at = e.target.rsCell;
+      if (at && at.t === lanesT && at.t.columns[at.c.ci] === "Factory location") fillCode(at.r, at.c);
+      dress();
+    }, 0); });
     lanesCard.append(h("p", { class: "fr-foot" }, d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "The last 12 months", " · a new rate never writes over an earlier one"));
     if (!d.lanes.length) fill(lanesCard.querySelector(".rs-wrap"), h("p", { class: "empty" }, "No bulk purchase is in the history yet: its lanes show here once a purchase file is read."));
 

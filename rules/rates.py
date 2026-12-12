@@ -165,23 +165,29 @@ def _setting(v):
     if v is None or isinstance(v, (int, float)):
         return v
     s = str(v).strip()
-    return _figure(s) if re.fullmatch(r"[+-]?[\d,]*\.?\d+", s.replace(" ", "")) else v
+    return _figure(s) if TYPED_NUMBER.fullmatch(s) else v
 
 
-def _figure(v):
-    """A typed figure as a number, or None: Indian (1,23,456.5) and western commas and spaces dropped first."""
+# a typed figure (Dec 11 review, 12 Dec 2026; the pages' twin is RP.kit.typedNumber in web/pages/common.js): a plain decimal,
+# with commas only as real grouping, Indian (1,23,456.50) or Western (123,456.50); never "1,45", "0x10", "1e2" or Infinity
+TYPED_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)")
+
+
+def typed_number(v):
+    """A typed figure as a finite number, or None (TYPED_NUMBER's rule; a number given as a number taken as it is)."""
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return None if v != v else v
-    s = str(v).strip().replace(",", "").replace(" ", "")
-    try:
-        x = float(s)
-    except ValueError:
+        return v if v == v and v not in (float("inf"), float("-inf")) else None
+    s = str(v).strip()
+    if not TYPED_NUMBER.fullmatch(s):
         return None
-    if x != x or x in (float("inf"), float("-inf")):
-        return None
+    s = s.replace(",", "")
+    x = float(s)
     return int(x) if x.is_integer() and re.fullmatch(r"[+-]?\d+", s) else x
+
+
+_figure = typed_number          # the tables' figures
 
 
 def _checked(sheet, t, m, label=""):

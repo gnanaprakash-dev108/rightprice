@@ -97,12 +97,15 @@ def run(data, check, cb):
 
             def saved(page):
                 """Save clicked; a placeholder warning answered "Save anyway"; the page drawn again."""
+                page.evaluate("() => document.querySelectorAll('.pg .rs-msg .notice').forEach(n => n.remove())")     # an earlier notice is not the answer
                 page.click(".pg [data-act=save]")
-                page.wait_for_function("() => document.querySelector('.scrim.confirm') || !document.querySelector('.pg [data-act=save]') "
-                                       "|| document.querySelector('.pg [data-act=save]').disabled || document.querySelector('.pg .rs-msg .notice')")
+                done = ("() => document.querySelector('.scrim.confirm') || (!document.querySelector('.pg [data-act=save][aria-busy]') && "
+                        "(!document.querySelector('.pg [data-act=save]') || document.querySelector('.pg [data-act=save]').disabled "
+                        "|| document.querySelector('.pg .rs-msg .notice')))")
+                page.wait_for_function(done)
                 if page.locator(".scrim.confirm").count():
                     page.click(".scrim.confirm button.fill")
-                page.wait_for_function("() => { const b = document.querySelector('.pg [data-act=save]'); return (b && b.disabled) || document.querySelector('.pg .rs-msg .notice'); }")
+                    page.wait_for_function(done)
                 page.wait_for_timeout(400)
 
             def box(page, sheet, row_words, col=None, kind="input"):
@@ -215,6 +218,7 @@ def run(data, check, cb):
             ask_source = page.inner_text(".pg .rs-msg").strip()
             page.fill(".pg .rs-source", "Made-up rate letter")
             saved(page)
+            after_msg = page.inner_text(".pg .rs-msg").strip() if page.locator(".pg .rs-msg").count() else ""
             v1 = api("/api/rates/versions")["in_use"]
             yd1, cd1 = api("/api/table/Yarn_Dyeing"), api("/api/table/Class_Defaults")
             b_y, b_c = yd1["columns"].index("Basis"), cd1["columns"].index("Basis")
@@ -228,7 +232,7 @@ def run(data, check, cb):
                   and v1["id"] == v0 + 1 and "Yarn_Dyeing" in (v1["reason"] or "") and "Class_Defaults" in (v1["reason"] or "")
                   and abs(float(med[1]) - float(y_new)) < 1e-9 and med[b_y] == "Made-up rate letter" and cd1["rows"][0][b_c] == "Made-up rate letter"
                   and abs(float(first_pct) - round(float(c_new) / 100, 6)) < 1e-9 and others_kept and not page.errors,
-                  f"{yellow} {label!r} {undone} {ask_source!r} {v0} {v1} {med} {cd1['rows'][0]} {first_pct} {others_kept} {page.errors[:3]}")
+                  f"{yellow} {label!r} {undone} {ask_source!r} {after_msg!r} {v0} {v1} {med} {cd1['rows'][0]} {first_pct} {others_kept} {page.errors[:3]}")
             # a save from an older version: 409, the boxes kept; nothing of theirs saved (checks/rate_conflict_browser.py)
             __import__("checks.rate_conflict_browser").rate_conflict_browser.run(page, api, at, check)
             # + Row on Class_Defaults with a blank figure: refused, naming the card and the row
@@ -248,6 +252,27 @@ def run(data, check, cb):
             check(f"{k} item 2: + Row on Class_Defaults with a blank figure is refused before saving, naming the card and the row",
                   "Crimp & wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
                   and api("/api/rates/versions")["in_use"]["id"] == vb and not page.errors, f"{blank!r} {page.errors[:3]}")
+            # a figure that is not a number by the one rule (review, serious 2): "1,45" (not real grouping), "0x10", "1e2" marked, Save
+            # refused naming the card and the row, nothing saved
+            vb = api("/api/rates/versions")["in_use"]["id"]
+            bad_boxes = [box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults tbody tr").first.locator("input.rs-in").first]
+            bad_boxes[0].fill("1,45")
+            bad_boxes[1].fill("0x10")
+            page.keyboard.press("Tab")
+            marked = [b.get_attribute("aria-invalid") for b in bad_boxes] + [page.locator(".pg .rs-box.rs-bad").count()]
+            page.click(".pg [data-act=save]")
+            page.wait_for_selector(".pg .rs-msg .notice")
+            refused = page.inner_text(".pg .rs-msg").strip()
+            bad_boxes[1].fill("1e2")
+            page.click(".pg [data-act=save]")
+            page.wait_for_function("() => (document.querySelector('.pg .rs-msg') || {}).innerText.includes('1e2')")
+            refused2 = page.inner_text(".pg .rs-msg").strip()
+            page.click(".pg [data-act=undo]")
+            check(f"{k} review: \"1,45\" and \"0x10\" / \"1e2\" typed as figures are marked (aria-invalid) and Save refuses them, naming the card "
+                  "and the row; nothing is saved",
+                  marked == ["true", "true", 2] and refused.count("is not a number") == 2 and "(Medium)" in refused and '"1,45"' in refused
+                  and '"0x10"' in refused and '"1e2"' in refused2 and "Nothing was saved" in refused
+                  and api("/api/rates/versions")["in_use"]["id"] == vb and not page.errors, f"{marked} {refused!r} {refused2!r} {page.errors[:3]}")
             # put the rates back as found (a new version holding v0's figures)
             back = api("/api/rates/restore", {"version_id": v0, "in_use_id": api("/api/rates/versions")["in_use"]["id"]})
             page.context.close()
@@ -303,6 +328,22 @@ def run(data, check, cb):
                   "are saved (K and the weave's group back), the Tool unsure box keeps what was typed",
                   words.startswith("Rates saved. Tool unsure not saved: Made-up refusal") and kept == "99999" and v2 == v0 + 2
                   and abs(float(held_k) - float(k_was)) < 1e-12 and not page.errors, f"{words!r} {kept} {v2} {held_k} {page.errors[:3]}")
+            # ... and the next Save (review, serious 1): the page was read again, so only Tool unsure is sent: no 409, K stays as saved
+            k_box = box(page, "Settings", "Yarn weight constant K").input_value()
+            count1 = page.inner_text(".pg [data-act=save]").strip()
+            page.locator(f"#trust-settings input[data-name='{tu_name}']").fill(f"{tu_new + 1:g}")
+            sent = []
+            page.on("request", lambda q: sent.append(f"{q.method} {q.url.split('/api/')[-1]}") if "/api/" in q.url and q.method != "GET" else None)
+            saved(page)
+            words2 = page.locator(".pg .rs-msg").inner_text().strip() if page.locator(".pg .rs-msg .notice").count() else ""
+            v3 = api("/api/rates/versions")["in_use"]["id"]
+            held_k2 = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
+            tu_held = next(x["value"] for x in api("/api/app-settings")["settings"] if x["name"] == tu_name)
+            check(f"{k} item 5: after \"Rates saved. Tool unsure not saved\" the rate boxes show the saved figures (K {k_was}) and only Tool "
+                  "unsure counts (\"Save · 1 change\"); the next Save sends Tool unsure alone: no conflict, K and the rate version as saved",
+                  k_box == k_was and count1 == "Save · 1 change" and not words2 and sent == ["POST app-settings"] and v3 == v2
+                  and abs(float(held_k2) - float(k_was)) < 1e-12 and tu_held == tu_new + 1 and not page.errors,
+                  f"{k_box!r} {count1!r} {words2!r} {sent} {v2} {v3} {held_k2} {tu_held} {page.errors[:3]}")
             api("/api/app-settings", {"values": {s["name"]: s["value"] for s in st["settings"]} | {tu_name: float(tu_was)}})          # as found
             page.context.close()
 

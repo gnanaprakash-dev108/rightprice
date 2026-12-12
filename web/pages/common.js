@@ -244,6 +244,14 @@ window.RP = (function () {
     const p = Number(x), q = Number(y);
     return Number.isFinite(p) && Number.isFinite(q) ? Math.abs(p - q) < 1e-9 : String(a).trim() === String(b).trim();
   }
+  /* a typed figure (Dec 11 review, 12 Dec 2026; the server's twin is rules/rates.py typed_number): a plain decimal, commas only
+     as real grouping, Indian (1,23,456.50) or Western (123,456.50); the number, or null ("1,45", "0x10", "1e2", Infinity) */
+  const TYPED_NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)$/;
+  const typedNumber = v => {
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    const t = String(v ?? "").trim();
+    return TYPED_NUMBER.test(t) ? Number(t.replace(/,/g, "")) : null;
+  };
   const signedFigure = (col, v) => (v > 0 ? "+" : "−") + cellText(col, Math.abs(Number(Number(v).toPrecision(10))));
   function plainBasis(text) {
     const t = words(String(text));
@@ -571,5 +579,5 @@ window.RP = (function () {
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
       crumb, titleRow, tabRow, CHART, chartColor,
-      paisa, isFirm, rsShort, lakh, sameFigure, signedFigure } };
+      paisa, isFirm, rsShort, lakh, sameFigure, signedFigure, typedNumber } };
 })();

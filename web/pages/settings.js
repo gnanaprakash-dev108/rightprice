@@ -23,6 +23,9 @@
   const ANCHOR = { general: "Settings", Settings: "Settings", "supplier-ratios": "Supplier_Benchmarks", Supplier_Benchmarks: "Supplier_Benchmarks", weaves: "Weaves", Weaves: "Weaves",
     "content-groups": "Content_Groups", Content_Groups: "Content_Groups", unsure: "Tool_unsure" };
 
+  // the rates saved but Tool unsure refused: the page is read again (the rate tables' figures and version as saved), and only
+  // Tool unsure's boxes come back as typed, with the message (Dec 11 review, 12 Dec 2026)
+  let keptTrust = null;
   RP.page("settings", { title: "Calculation settings", section: "Rates and settings", v3: true }, async (want, ctx) => {
     want = decodeURIComponent(want || "");
     // the Create cost checks page, as before (weave merge suggestions and Create cost's limits)
@@ -98,7 +101,9 @@
         }
         if (check) return rates;
         if (trustChanged) {
-          const values = Object.fromEntries(s.tables.Tool_unsure.rows.map(r => [r.cells[0].orig, r.cells[1].text.trim()]));
+          // only the values changed, as numbers (the page's and the server's one rule for a typed figure)
+          const values = Object.fromEntries(s.tables.Tool_unsure.rows.filter(r => s.cellChanged(s.tables.Tool_unsure, r.cells[1]))
+            .map(r => { const x = RP.kit.typedNumber(r.cells[1].text); return [r.cells[0].orig, x === null ? r.cells[1].text.trim() : x]; }));
           try { await postJSON("/api/app-settings", { values }); rates.trust = true; }
           catch (e) {
             if (!Object.keys(tables).length) throw e;
@@ -110,12 +115,10 @@
       after: async r => {
         if (r.tables && r.tables.length) { RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null; }
         if (r.trustError) {
-          // the rates are saved; Tool unsure's boxes keep what was typed (the rate tables' boxes take their saved figures)
-          for (const k of rateTables()) for (const row of s.tables[k].rows) for (const c of row.cells) c.saved = c.text;
-          for (const k of rateTables()) { const t = s.tables[k]; t.rows.forEach(x => { x.isNew = false; }); t.removed = []; }
-          acts.count(s.count());
-          acts.say(`Rates saved. Tool unsure not saved: ${r.trustError}`);
-          savedLine(saved, () => ctx.reload());
+          // the rates are saved: the page is read again (their figures and version as saved), Tool unsure's boxes as typed
+          keptTrust = { words: `Rates saved. Tool unsure not saved: ${r.trustError}`,
+            typed: Object.fromEntries(s.tables.Tool_unsure.rows.map(x => [x.cells[0].orig, x.cells[1].text])) };
+          ctx.reload();
           return;
         }
         toast(r.trust && !(r.tables || []).length ? "Saved: the verdicts follow these from now on (the purchases are costed again in the background)"
@@ -130,6 +133,11 @@
       h("div", { class: "rs-sheet st-sheet" },
         h("div", { class: "rs-cols st-cols" }, h("div", { class: "rs-col" }, general, unsure, cc), h("div", { class: "rs-col" }, weaves), h("div", { class: "rs-col" }, content)),
         h("div", { class: "st-full" }, ratios))];
+    if (keptTrust) {          // after "Rates saved. Tool unsure not saved": Tool unsure's boxes as typed, the message kept
+      const kept = keptTrust; keptTrust = null;
+      for (const row of s.tables.Tool_unsure.rows) { const v = kept.typed[row.cells[0].orig]; if (v !== undefined && v !== row.cells[1].text) s.setCell(row, 1, v); }
+      acts.say(kept.words);
+    }
     const anchor = ANCHOR[want];
     if (anchor) setTimeout(() => {
       const sec = anchor === "Tool_unsure" ? ctx.root.querySelector("#trust-settings") : ctx.root.querySelector(`.rs-table[data-sheet="${anchor}"]`);

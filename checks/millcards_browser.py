@@ -201,6 +201,36 @@ def run(data, check, cb):
             lanes_all = page.locator(".pg table.freight-lanes tbody tr").count()
             default0 = [page.locator(".pg .fr-default input.rs-in").nth(i).input_value() for i in range(page.locator(".pg .fr-default input.rs-in").count())]
             rows = page.locator(".pg table.freight-lanes tbody tr")
+            # review: "3,25" is not a number (the one rule): marked, Save refused naming the lane, nothing sent; a location typed counts
+            # as one change, fills its code's other lanes and Esc puts them all back; a lane with no supplier code has no location box
+            stray = []
+            page.route("**/api/freight-rates/batch", lambda r: (stray.append(r.request.post_data), r.abort()))
+            rows.nth(0).locator("input.rs-in[data-col='Rs/kg']").fill("3,25")
+            page.keyboard.press("Tab")
+            bad_mark = rows.nth(0).locator("input.rs-in[data-col='Rs/kg']").get_attribute("aria-invalid")
+            page.click(".pg [data-act=save]")
+            page.wait_for_selector(".pg .rs-msg .notice")
+            bad_words = page.inner_text(".pg .rs-msg").strip()
+            page.click(".pg [data-act=undo]")
+            page.unroute("**/api/freight-rates/batch")
+            code0 = rows.nth(0).locator("td").nth(1).inner_text().strip()
+            same_code = [i for i in range(lanes_all) if rows.nth(i).locator("td").nth(1).inner_text().strip() == code0]
+            loc0 = rows.nth(0).locator("input.rs-in[data-col='Factory location']")
+            loc_was = loc0.input_value()
+            loc0.fill("Made-up Village")
+            filled = [rows.nth(i).locator("input.rs-in[data-col='Factory location']").input_value() for i in same_code]
+            one = page.inner_text(".pg [data-act=save]").strip()
+            loc0.press("Escape")
+            page.wait_for_timeout(100)
+            put_back = [rows.nth(i).locator("input.rs-in[data-col='Factory location']").input_value() for i in same_code]
+            no_code = page.evaluate("() => [...document.querySelectorAll('.pg table.freight-lanes tbody tr')].filter(tr => !tr.cells[1].innerText.trim())"
+                                    ".map(tr => !!tr.querySelector(\"input.rs-in[data-col='Factory location']\"))")
+            check(f"{k} review: freight \"3,25\" is marked and refused naming the lane (nothing sent); a typed location fills its code's "
+                  f"{len(same_code)} lanes as one change and Esc puts them all back; the {len(no_code)} lanes with no supplier code have no location box",
+                  bad_mark == "true" and "is not a number" in bad_words and '"3,25"' in bad_words and "Nothing was saved" in bad_words and not stray
+                  and code0 and filled == ["Made-up Village"] * len(same_code) and one == "Save · 1 change"
+                  and put_back == [loc_was] * len(same_code) and not any(no_code) and not page.errors,
+                  f"{bad_mark} {bad_words!r} {stray} {code0!r} {filled} {one!r} {put_back} {no_code} {page.errors[:3]}")
             rows.nth(0).locator("input.rs-in[data-col='Rs/kg']").fill("4.25")
             rows.nth(1).locator("input.rs-in[data-col='Rs/kg']").fill("3.5")
             rows.nth(0).locator("input.rs-in[data-col='Factory location']").fill("Made-up Town")
@@ -222,7 +252,7 @@ def run(data, check, cb):
                                   default=ans.get("default"), locations=ans.get("locations", []), not_added_same=ans.get("not_added_same", []))))
             page.route("**/api/freight-rates/batch", as_check)
             page.click(".pg [data-act=save]")
-            page.wait_for_function("() => { const b = document.querySelector('.pg [data-act=save]'); return (b && b.disabled) || document.querySelector('.pg .rs-msg .notice'); }")
+            page.wait_for_function("() => { const b = document.querySelector('.pg [data-act=save]'); return !document.querySelector('.pg [data-act=save][aria-busy]') && ((b && b.disabled) || document.querySelector('.pg .rs-msg .notice')); }")
             page.wait_for_timeout(400)
             page.unroute("**/api/freight-rates/batch")
             real = sent[-1] if sent else {}

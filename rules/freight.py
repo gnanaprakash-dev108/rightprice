@@ -17,7 +17,6 @@ A rate is never overwritten: a new one is added with the day it holds from (Rate
 Excel and uploaded)."""
 import datetime as dt
 import io
-import math
 
 import pandas as pd
 
@@ -229,12 +228,11 @@ def add_default(payload, who=""):
 
 
 def rate_number(v):
-    """A typed Rs per kg as a finite number (commas allowed), or None: never NaN or infinity."""
-    try:
-        x = float(str(v).replace(",", "").strip())
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
+    """A typed Rs per kg as a finite number, or None: rules/rates.py typed_number's rule (commas only as real grouping, a
+    plain decimal; never NaN, infinity, "3,25", "0x10" or "1e2")."""
+    from rules.rates import typed_number
+    x = typed_number(v)
+    return None if x is None else float(x)
 
 
 def _check(row, known):

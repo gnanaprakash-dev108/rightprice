@@ -79,6 +79,30 @@ def run(c, check):
     tj = two.json()
     check(f"{k} check: true lists every refusal, each naming its table",
           two.status_code == 200 and not tj["ok"] and sorted(r["table"] for r in tj["refusals"]) == ["Class_Defaults", "Weaving_Rates"], two.text[:400])
+    # the one number rule (Dec 11 review): plain decimals, commas only as real grouping; the same rule as the pages' RP.kit.typedNumber
+    tn = rates.typed_number
+    good = {"1,23,456.50": 123456.5, "123,456.5": 123456.5, "1,000": 1000, "12,34,567": 1234567, ".5": 0.5, " 42 ": 42, "-3.25": -3.25, 7: 7}
+    worse = ["1,45", "3,25", "1,0000", "12,3456", "0x10", "1e2", "Infinity", "inf", "nan", "1 000", "", float("inf"), True]
+    check(f"{k} one number rule: real Indian / Western grouping read, \"1,45\", \"0x10\", \"1e2\", Infinity refused",
+          all(tn(x) == v for x, v in good.items()) and all(tn(x) is None for x in worse),
+          str({x: tn(x) for x in list(good) + worse}))
+    as0 = {x["name"]: x["value"] for x in c.get("/api/app-settings").json()["settings"]}
+    as_bad = [c.post("/api/app-settings", json={"values": {"trust_gap_pct": t}}) for t in ("1,45", "0x10", "1e2", "Infinity")]
+    as_now = {x["name"]: x["value"] for x in c.get("/api/app-settings").json()["settings"]}
+    check(f"{k} Tool unsure (POST /api/app-settings) refuses \"1,45\", \"0x10\", \"1e2\" and Infinity; nothing changed",
+          [x.status_code for x in as_bad] == [400] * 4 and as_now == as0, str([x.text[:80] for x in as_bad]))
+    sent_bad = []
+    for typed in ("1,45", "0x10", "1e2", "Infinity"):
+        wb = [list(r) for r in wr_now]
+        wb[w_pick][wi["Rs per pick"]] = typed
+        sent_bad.append(c.put("/api/tables", json={"tables": {"Weaving_Rates": {"columns": wc, "rows": wb}}, "base_version": v1, "source": "x"}))
+    wg = [list(r) for r in wr_now]
+    wg[w_pick][wi["Rs per pick"]] = "1,000"
+    grouped = c.put("/api/tables", json={"tables": {"Weaving_Rates": {"columns": wc, "rows": wg}}, "base_version": v1, "source": "x", "check": True})
+    check(f"{k} PUT /api/tables refuses \"1,45\", \"0x10\", \"1e2\" and Infinity as a figure, naming the table; \"1,000\" is a figure; nothing saved",
+          [x.status_code for x in sent_bad] == [400] * 4 and all("Weaving" in x.json().get("detail", "") for x in sent_bad)
+          and grouped.status_code == 200 and grouped.json()["ok"] and table("Weaving_Rates")[2] == v1,
+          str([x.text[:120] for x in sent_bad]) + grouped.text[:200])
 
     # ------------------------------------------------------------ Settings and Weaves in one version, no source asked
     sc, sr, _ = table("Settings")
@@ -243,6 +267,11 @@ def run(c, check):
     check(f"{k} freight: a rate that is not a finite number (NaN, inf) is refused on every address; nothing added",
           [x.status_code for x in (nan1, nan2, nan3, nan4)] == [400] * 4 and len(c.get("/api/freight-rates").json()["rates"]) == n_rates + 2,
           str([x.text[:80] for x in (nan1, nan2, nan3, nan4)]))
+    commas = [c.post("/api/freight-rates/batch", json={"lanes": [{"supplier_code": l1["supplier_code"], "plant": l1["plant"], "rate": r}]})
+              for r in ("3,25", "0x10", "1e2", "Infinity")] + [c.post("/api/freight-rates/batch", json={"default": {"rate": "3,25"}})]
+    check(f"{k} freight: \"3,25\", \"0x10\", \"1e2\" and Infinity are not rates (the one number rule), on a lane and on the Default; nothing added",
+          [x.status_code for x in commas] == [400] * 5 and len(c.get("/api/freight-rates").json()["rates"]) == n_rates + 2,
+          str([x.text[:80] for x in commas]))
     twice = c.post("/api/freight-rates/batch", json={"lanes": [dict(batch["lanes"][0], rate=5), dict(batch["lanes"][0], rate=6)]})
     check(f"{k} freight: the same lane twice in one Save is refused", twice.status_code == 400 and "same lane" in twice.json()["detail"], twice.text[:200])
     # a lane that gets a factory location: purchases dated before its first rate keep the code's own rate

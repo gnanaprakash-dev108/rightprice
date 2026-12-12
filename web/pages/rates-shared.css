@@ -93,6 +93,7 @@
 .pg .rs-box.rs-ph input.rs-in { border: 1.5px solid var(--rp-amber-line); padding-left: 20px; width: calc(var(--w, 4ch) + 30px); }
 .pg .rs-box.rs-ph .rs-phmark { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--rp-amber); pointer-events: none; }
 .pg .rs-box.rs-ph.rs-edited input.rs-in { border-color: var(--rp-amber-line); }
+.pg .rs-box.rs-bad input.rs-in { border-color: var(--rp-red); box-shadow: inset 0 0 0 1px var(--rp-red); }   /* not a number by the one rule: Save says which */
 .pg .rs-fixed { font-variant-numeric: tabular-nums; }
 .pg .rs-phfixed .rs-phmark { color: var(--rp-amber); font-size: 12px; }
 .pg .rs-also { margin-top: 4px; }
