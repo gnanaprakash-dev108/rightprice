@@ -424,9 +424,14 @@ def batch(payload, who=""):
             refusals.append({"lane": n, "detail": f"{name}: the same lane as lane {seen_lanes[which]}: give each lane once in a Save."})
             continue
         seen_lanes[which] = n
-        # equal to the rate a purchase of this lane on that day takes (the lane's own, as rate_for finds it; not the Default)
+        # not added again only when equal to the rate in force on its From day (as rate_for finds it) AND that rate is of this
+        # very lane (same supplier code and location, or same mill group): a rate equal to another lane's (the mill group's,
+        # the code's own under a location, the Default) is added, so it holds when that other lane changes (review, 12 Dec 2026)
         now = lane_rate(ok["supplier_code"], ok["mill_group"], ok["plant"], ok["valid_from"], after)
-        if now is not None and now.get("how") != DEFAULT_HOW and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
+        own = now is not None and now.get("how") != DEFAULT_HOW and str(now.get("plant") or "") == ok["plant"] and (
+            (str(now.get("supplier_code") or "") == ok["supplier_code"] and str(now.get("location") or "") == ok["location"])
+            if ok["supplier_code"] else (not now.get("supplier_code") and now.get("mill_group") == ok["mill_group"]))
+        if own and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
             same.append(dict(ok, lane=n))
             continue
         good.append(ok)
