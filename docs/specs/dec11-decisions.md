@@ -1,0 +1,77 @@
+# Dec 11 build: the choices taken without asking (check round, 12 Dec 2026)
+
+The prompt's default or today's behaviour, as CLAUDE.md rule 8 allows. GP sees this list once, with the plan.
+Builders add any later choice here, and in their PR.
+
+## Corrections to the prompt's references (main 4c9a145)
+- The mill sheet reader is mill_sheet.py at the repo root, not rules/mill_sheet.py (its blank Reference rule holds, :59).
+- Mill-card and freight addresses take their permission from their own Router (foundation/parts.py:50-55), not from
+  lines in rules/access.py ROUTES. The card save goes in rules/mill_card_routes.py. copy_from reuses POST
+  /api/mill-cards, which already has its NOT_MIRRORED line.
+- Weaving_Rates' first column is "Weave group" and Sizing's is "Route type": the sheet headings are the screen's own
+  words, as E2 lists them.
+- Right cost's own Items keeps its view under its rc-col* keys per view (rightcost-list.js:349), not rp-table: kept as is.
+- Fixed widths are also set in web/shell-base.js CONFIG.modules.costs columns and rightcost-list.js RC_GROUP_WIDTHS;
+  both give way to C20-C27 (track 1 asks track 4 for the second, which is track 4's file).
+- C15's list also covers the Negotiation desk table, Yarn prices and Quote uploads' "rate-cards" and "layouts" tables.
+- /icons/ is already kept saved-first by the service worker; only /vendor/ is new.
+- Web Awesome's LICENSE.md is at the package root, copied beside dist-cdn's files. The folder is 3.5 MB of bytes.
+- Home's money tiles are made only from purchase orders (home_money.py:165): they stay shared; check 7 does not test them.
+- rules/club.py _memo holds engine costings only: it stays shared; clubs()'s walkaway list is filtered per viewer.
+- Matching old lines to their Uploads batch uses the batch summary's upload_id, not sha256 (set only for job batches).
+- "kept, not costed:" is the check pop-up's words (calculator.py:928); the job's words come from uploads.line_words.
+- "Finishing shrinkage" also needs masters.py:408 (the source words) and :410 (in the rates used only with Greige).
+
+## Rules the code cannot do as written, and how they will be done
+- Indian commas in a typed figure: PUT /api/tables strips them before the number check (as the card save does).
+- A refused multi-table save names the table: each changed table's example costing is tried alone, then all together.
+- wa-dropdown has no anchor: menu() places a hidden trigger at the page's button. showTip(x, y) moves a hidden anchor.
+- AG Grid's autosize measures a heading on one line: columns autosize on their cells, with the heading's longest word
+  as the floor, so a long heading wraps instead of widening a figure column.
+- Autosize measures only drawn rows and columns: column virtualisation is off on these lists, and a column only
+  widens (the larger of its old and new width) as more rows arrive.
+- Per-viewer repeats: each row keeps the order keys its repeat test used, so the step runs again on the viewer's rows.
+- Re-quote flags are worked out over every line that is current for anyone, then filtered per viewer.
+- The bulk job runs with no signed-in person: the batch's owner is passed in to every step.
+- A no-price yarn row would read "Confirmed: Yes" (its Basis does not start "Placeholder"): it reads not confirmed.
+- check 16's "Create cost on Tencel 50S": Create cost lists only yarns of the chosen content (cotton, poly cotton,
+  linen), so the screen check uses "Cotton 40S Melange"; Tencel 50S is checked through a bulk line and the address.
+- Readers of a yarn's Rs/kg beyond K15 also skip or blank a no-price row: blends.py :287-301, :311-322, :344-347;
+  web/pages/cost.js:202, web/pages/dashboard.js:24, web/dated.js:98; calculator.py:1711 (NaN passes "if v").
+
+## More readers of quote lines (H6), filtered for the viewer
+- desk.py view, log, draft, plan_view, plan_download; Claude's plan_purchases.
+- calculator.py download, conversion (Claude's conversion_by_construction), check and _preview (the person's own).
+- walkaway.py view (Claude's walkaway_prices); quote_totals.view.
+- tracker.py _list_duplicates, negotiations, negotiations_summary (Claude's dashboard tool).
+- dashboard.py dashboard()'s saved and saved_items (GET /api/dashboard).
+- By key, 404 when not the person's: whatif breakup_view and breakup_save (Claude's mill_breakup, save_mill_breakup),
+  meeting agreed, tracker negotiation_event (record_tracker_step), items change and log (set_fabric_status),
+  tracker_steps.
+- Background or counts only, everyone's: store.describe, quote_history.backfill, mill_rekey.
+
+## Small defaults
+- Rate sheets: the page sends every column; the source is written as Basis only on rows that changed; a save that only
+  removes rows needs no source.
+- Card versions: chip "" and reason "Card saved for <mill>: <tables>"; the card save also takes Finishing shrinkage.
+- Copy from a mill: figures equal to Standard are not copied (the card rule); each copied row's source "Copied from <mill>".
+- Freight batch: one recost after the save; "equal to the rate in force" compares the lane's own rate, not the Default.
+- A lane with no own rate shows grey "Default" (the page already fills it with the Default's figure).
+- Weave merge count = pairs with no decision (GET /api/cost-checks costs each pair: the sheet loads a little slower).
+- "PPI is" and "Overhead on" are written into Settings on its first Save, with no figure change.
+- Weave group drop-down = the groups already in Weaves and Class_Defaults.
+- Migration 180: joins quote on legacy_id with removed_at IS NULL; no ";" or "--" inside its strings.
+- Fabric list counts in costs() worked out again per viewer. An upload's file is "own" when it holds a person's line.
+- A replaced line keeps its owner. The bulk add runs quietly, so no second Uploads row.
+- Web Awesome's base path set in wa-kit.js. A column with a width saved in the view is not autosized.
+- Leaving with changes, "Stay" puts the old address back. "Mine" is its own filter value.
+- Fabric pages opened from purchases (#item) show the Order tab picked, no chip. The flyout links follow permissions.
+- Tooltips stay off on touch screens, as today. The theme's own root styles give way to the app's CSS.
+- A resultant count given in the yarn-list file is taken as given (not checked against the count read).
+- Order group's "no metres" and "no exchange rate" notes: the check adds a kg line and a no-rate line itself.
+
+## Check reasons (part L)
+Every check whose figure or words move with L is changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on
+the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden
+should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move to 139.92, 163.34, 170.77, 194.84,
+315.37, 222.25, 225.28; checks/fast_resolve.py passes as it is.
