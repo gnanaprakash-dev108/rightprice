@@ -1,6 +1,6 @@
 # Handover for the next build session
 
-Written 4 December 2026, updated 9 December 2026 (`main` at fec5f30). Read [CLAUDE.md](../CLAUDE.md) first (GP's
+Written 4 December 2026, updated 10 December 2026 (`main` at f927ddb). Read [CLAUDE.md](../CLAUDE.md) first (GP's
 standing instructions), then this file, then
 [PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
 
@@ -21,6 +21,34 @@ standing instructions), then this file, then
 
 ## State: everything built is merged and live (7 Dec 2026)
 
+- **Look v2 live (10 Dec 2026, PR 86, build 4c9a145):**
+  - Background: GP asked for a UI/UX review, then approved all six packages.
+  - What changed:
+    - one type scale (title 24/600, body 14, 15 on a phone; no 800 weight; nothing under 12 px);
+    - the side panel flush at 48 px, opening after a 180 ms pause, with the page starting at 72 px;
+    - the phone bar's safe area and a 44 px centre;
+    - one line under each title, with the rest behind the ⓘ;
+    - one page frame and left edge, and no card inside a card;
+    - Purchases on one tab row;
+    - Freight as a read table with an Edit form per row.
+  - Each page with no style file of its own got one.
+  - How it was built: step 1 (shared files) and four page groups ran in parallel, then a frame pass.
+  - The cold code review found no figure changed.
+  - CI lesson: the 14 px body font cut two narrow columns on GitHub's runner (Gap % and Suppliers' Not costed), so they were widened.
+  - Left for later: small phone buttons 35-41 px wide; the rate card's "Last saved" line wraps; Create cost checks has some 13 px text; Fab group has no style file.
+- **Improvement round live (10 Dec 2026, PR 85, build ff0f357):** GP picked five areas from the 34-item improvement
+  list and waived further input. Seven tracks, each with a cold review:
+  - rate saves refuse a stale version (409);
+  - one India clock (foundation/clock.py; RP.kit.day/when);
+  - costing lookups kept (Qlty-1 10 ms to 0.2 ms);
+  - a DB connection pool (RIGHTPRICE_DB_POOL, default 4);
+  - lighter pages (gzip, content-stamped files);
+  - Bulk upload imports only passed rows (failed rows downloadable, migration 170);
+  - steadier checks (rate put-back guard, forecast server job, rebalanced shards, deploy cache).
+
+  Live check: deep health OK, 0 errors, brain 78 s. The builders' choices were reported to GP. Open question: refuse a
+  rate save only when the same table changed? Lesson: two CI failures were a What-if check racing a re-render, and a
+  client export text changed by the date work while the server file kept ISO.
 - PR 70 merged: Fab library, Purchase lines and Suppliers use Right cost's table (WFX toolbar, item column header,
   Columns panel), each page with its own data; per-page checks; CLAUDE.md.
 - PR 72 merged and live (7 Dec 2026): Fab groups, the Negotiation desk and Uploads on Right cost's table; the
@@ -57,6 +85,25 @@ standing instructions), then this file, then
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
   Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
+- **IA v3 merged and live (10 Dec 2026, PR 83; spec docs/specs/ia-v3.md, GP's Q1-Q53 answers in it):** the new side
+  panel (Home, Right cost, Market prices, Rates and settings, Purchases; Uploads, Downloads, Notifications at the foot),
+  Market prices and Rates and settings as their own areas (new permission `page:rates`; a role with no saved choice
+  follows `page:prices`, Viewer excluded), mill rate cards with the Mill picker, Right cost's Costing and List views and
+  phone cards, Bulk upload batches (U-0001...) and the Uploads page, the Notifications sheet and the 7 AM yarn-price Web
+  Push. Built as seven tracks (builder, cold review, fixes), then one whole-branch review (nothing serious). Live check 10
+  Dec: build header f927ddb, deep health OK, 29 migrations (newest 110_notifications.sql), 131 tools, the brain re-costed
+  in 57 s, no errors in 24 hours. **GP chose "merge, then look on live" (no preview site on B1).**
+- **Open after IA v3 (ask GP once GP has looked at the live site):**
+  - The 68 questions in the session's GP-choices list: 61 builder choices, 1 from the final fixes, 6 seen on the final
+    screenshots (Home still titled "Dashboard" with formula text; the phone's alert badge over the page above the bar;
+    UTC vs India time on a mill card's "last saved"; "with no one signed in" on Standard rates; Right cost's toolbar
+    wrapping and its phone tabs cut). GP's first pass (10 Dec) ticked whole groups without having seen the build; ask
+    again with the live site open. They are copied in docs/QUESTIONS_FOR_GP.md, "IA v3 builder choices".
+  - Azure "Always on" (the 7 AM message needs it) and GP's iPhone test (home-screen app > Notifications > Turn on > Send
+    a test).
+- **Check lessons from PR 83:** never compare with a fixed figure such as 177.16 in a check that shares its database
+  with others (an older check sets the made-up Overhead to 7 %): compare with the server's own live figure. Text widths
+  differ a point or two between GitHub's runner and this container: leave room or let the word show whole.
 - **Open for GP (ask one topic at a time):**
   1. A mill break-up saved before 9 Dec with a figure on the old "Finishing shrinkage" line no longer shows it: keep, or
      put it under "Process wastage"?

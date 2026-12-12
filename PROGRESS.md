@@ -1,6 +1,6 @@
 # RightPrice: status
 
-As of 9 December 2026 (`main` at fec5f30, all parts merged and live). Owner: GP. **The aim of the tool is a
+As of 10 December 2026 (`main` at f927ddb, all parts merged and live). Owner: GP. **The aim of the tool is a
 better negotiation with the vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a
 mill better prepared. **A new build session starts with [docs/HANDOVER.md](docs/HANDOVER.md).**
 
@@ -45,6 +45,10 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
   warp kg only; wastage and overhead % of base; Qlty-1 = Rs 177.43/m; settings "PPI is" and "Overhead on").
 - **Create cost Print / PDF (9 Dec 2026, PR 81):** laid out as GP's reference (docs/reference/create-cost-print.pdf);
   "with chart" and "with paid for similar" off by default, 2 A4 pages.
+- **IA v3 (10 Dec 2026, PR 83):** the new side panel and phone bar, Market prices and Rates and settings as their own
+  areas, mill rate cards with the Mill picker, Right cost's Costing / List views, Bulk upload batches and the Uploads page,
+  the Notifications sheet and the 7 AM yarn-price push. Live 10 Dec: 29 migrations, 131 tools. GP's 68 questions on it
+  wait until GP has looked at the live site (docs/HANDOVER.md).
 - **Empty until GP uses it:** no mill quotes are on the live site yet, so the desk, meeting sheets, walk-away, quote
   history and club orders show empty lists until quotes are uploaded (Right cost > Upload quotes).
 
@@ -52,6 +56,12 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
+0a. **IA v3 follow-up:** GP looks at the live site, answers the 68 questions, confirms Azure "Always on" and runs the
+   iPhone notification test; then the changes GP picks, as one track.
+0c. **Look v2 (10 Dec 2026, live):** GP looks at the live site and says what to change next. The leftovers are small phone buttons, the rate card's "Last saved" line, Create cost checks' 13 px text, and a style file for Fab group.
+0b. **Improvement round (10 Dec 2026, live):** rate edits, India date and time, speed, bulk upload and checks are done.
+   Still on the 34-item list: the meeting sheet (A1) and the rest, in GP's order. GP's question: refuse a rate save only
+   when the same table changed?
 0. **Page-by-page rebuild (GP, 7 Dec 2026; in progress):** look, ease of use and some logic, one page at a time, GP
    names the next page from docs/PAGES.md. Done and live: Fab groups, Negotiation desk, Uploads (PR 72).
 
