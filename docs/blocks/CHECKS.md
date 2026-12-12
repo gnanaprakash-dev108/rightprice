@@ -40,6 +40,10 @@ GP, 12 Dec 2026: no finishing shrinkage on the warp. Every check figure that mov
 
 ## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
 
+Cold review checks (12 Dec 2026, per_person part): a nobody's line by key is 404 for a Buyer; a desk row's history,
+remarks and Plan purchases once another person's line left it; who kept a shared upload; a batch finished again after a
+restart.
+
 - New `checks/per_person_checks.py`, check_server.py's part "per_person": made-up Buyer A, Buyer B, an Admin and a Viewer;
   Check and safeguard items 7, 8, 9 and 10, the old ways in (I9), the plain-words reasons (I3), Uploads' "Uploaded by" (H11),
   and db/180's backfill (H3) on made-up rows in a transaction rolled back. Qlty-1 read from Create cost.

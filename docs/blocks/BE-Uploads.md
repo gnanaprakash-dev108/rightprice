@@ -6,6 +6,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Bulk upload adds only complete lines, at once (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
+Screens fixes (12 Dec 2026): the result's link is `#all-uploads/<batch>`; the "Uploaded by" choices list the viewer once,
+as Mine; a file where nothing passed reads "Nothing added", never "0 added to Right cost".
+
+Cold review fix (12 Dec 2026): a batch that added its lines and stopped before it was marked done is finished again with
+those lines Added (told apart by the batch's own upload), not "Already in your Right cost".
+
 GP, part I: when the background check ends, every line that passed is added at once to the batch owner's Right cost
 (`quote_job._finish` → `_add_passed`, quietly, as the owner, never as whoever's request is running; a late runner is stopped
 before anything is added). No Import and no Ready to import for a new batch; a batch left Ready to import keeps Import and

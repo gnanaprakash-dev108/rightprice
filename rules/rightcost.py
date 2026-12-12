@@ -104,6 +104,26 @@ def owner_of(who=""):
     return uploads.uploader(who)[1]
 
 
+def said_by(text):
+    """The e-mail of the person a "who" text names (the review of 12 Dec 2026): an e-mail is itself; "<name> via Claude" is
+    the one person on Users and roles with that name (or e-mail); anything else (the Calculator, the fixed key, a name
+    shared by two people) is no one ('')."""
+    t = str(text or "").strip()
+    if "@" in t and " " not in t:
+        return t.lower()
+    tail = " via Claude"
+    if t.endswith(tail):
+        shown = t[:-len(tail)].strip().casefold()
+        hits = {e for e, n in people_names().items() if shown in (str(n or "").casefold(), str(e).casefold())}
+        return next(iter(hits)) if len(hits) == 1 else ""
+    return ""
+
+
+def by_viewer(text, viewer):
+    """Whether a "who" text is this viewer (by e-mail: said_by)."""
+    return bool(viewer.email) and said_by(text) == viewer.email
+
+
 _names = {"key": None, "val": {}}
 
 
@@ -475,7 +495,9 @@ def line_or_404(key, viewer=None):
 
 def owned_or_404(quote_ids, viewer=None):
     """Quote line ids a viewer acts on by key (Update, Remove, tracker steps, status and remarks, mark seen: H9): refused 404
-    when any one is a line they may not see. Ids with no line now are let through (the action says what it says today)."""
+    when any one is a line they may not see. For whoever does not see everyone, an id with no owned line (nobody's, or no
+    line now) is not theirs either: 404, as reads answer (the review of 12 Dec 2026); a line removed since counts as its
+    last known owner's (the quote history), so a person still acts on their own removed lines."""
     viewer = viewer_now() if viewer is None else viewer
     if viewer.all:
         return
@@ -484,7 +506,14 @@ def owned_or_404(quote_ids, viewer=None):
     if not want:
         return
     own = line_owners()
-    if any(q in own and not viewer.sees(own[q]) for q in want):
+    gone = [q for q in want if q not in own]
+    if gone:            # a line removed since: its last known owner (the quote history) may still act on it (its tracker, alerts)
+        st = store.get()
+        if hasattr(st, "tx"):
+            import data_quote_history as dqh
+            with st.tx() as c:
+                own = dict(dqh.owners_of(c, gone), **own)
+    if any(not viewer.sees(own.get(q, "")) for q in want):
         raise common.Refused(404, NOT_FOUND)
 
 

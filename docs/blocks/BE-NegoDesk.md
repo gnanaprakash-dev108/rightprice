@@ -6,6 +6,16 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## The desk, meeting sheets, club orders, walk-away and quote history per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
+Confirm review fixes (12 Dec 2026): for whoever does not see everyone, the desk's history also leaves out every change
+made by another person (only theirs and the app's: the Calculator, the move at start); "changed by" is blank unless it is
+them, in the list, in a change's answer and in a stale change's 409 ("Someone changed this row"); Plan purchases gives no
+price or history on a code another person also quoted at that mill, and no other person's name.
+
+Cold review fixes (12 Dec 2026): for whoever does not see everyone, a desk row's history leaves out every change made up to
+the last time another person's quote came into the row and every change naming another person's fabric code (quote_history's
+owners); remarks naming such a code are shown blank (the row's stamp stays the stored one); Plan purchases shows only the
+codes whose quotes were theirs.
+
 desk.sync and the nego_desk table unchanged. A person sees a desk row when they see everyone, or when every live line in it is
 theirs (`desk.sees`, `live_owners`); a row with no live line left shows only to whoever sees everyone; Update, Agree and the
 log of a row not seen are 404. Meeting sheets, Club orders and Plan purchases follow; `walkaway.rows(viewer)`, `latest`,

@@ -32,3 +32,32 @@ def of_code(c, code):
     for r in out:
         r["facts"] = json.loads(r["facts"] or "{}")
     return out
+
+
+def others_by_row(c, email):
+    """{(items group, mill key): (codes, the latest recorded_at)} of the quotes kept that are not this person's (H9: what a
+    desk row's history may not show them)."""
+    out = {}
+    for g, k, code, at in c.all("SELECT items_group, mill_key, code, recorded_at FROM quote_history WHERE owner_email <> %s",
+                                (str(email or "").strip().lower(),)):
+        codes, last = out.get((g, k), (set(), ""))
+        codes.add(str(code))
+        out[(g, k)] = (codes, max(last, at or ""))
+    return out
+
+
+def own_codes_by_row(c, email):
+    """{(items group, mill key): codes} of the quotes kept that are this person's (H9: the plan rows they may see)."""
+    out = {}
+    for g, k, code in c.all("SELECT items_group, mill_key, code FROM quote_history WHERE owner_email = %s", (str(email or "").strip().lower(),)):
+        out.setdefault((g, k), set()).add(str(code))
+    return out
+
+
+def owners_of(c, quote_ids):
+    """{quote id: owner e-mail} of these quote ids as the quote history last knew them (a line removed since)."""
+    ids = [str(q) for q in quote_ids]
+    if not ids:
+        return {}
+    marks = ", ".join(["%s"] * len(ids))
+    return {str(q): o or "" for q, o in c.all(f"SELECT quote_id, owner_email FROM quote_history WHERE quote_id IN ({marks})", tuple(ids))}
