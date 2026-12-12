@@ -5,6 +5,10 @@ locations in one transaction). Run inside check_server.py's suite (TAGS.unit("sh
 made-up rate master and the made-up purchases stage 2 loads (checks/fixtures/made_up.py); every figure is read from the
 server, never typed, and Qlty-1 from made_up.QLTY1. Leaves the rate master as it found it and removes its cards."""
 import copy
+import json
+import os
+import shutil
+import subprocess
 
 from checks.fixtures.made_up import QLTY1
 
@@ -86,6 +90,31 @@ def run(c, check):
     check(f"{k} one number rule: real Indian / Western grouping read, \"1,45\", \"0x10\", \"1e2\", Infinity refused",
           all(tn(x) == v for x, v in good.items()) and all(tn(x) is None for x in worse),
           str({x: tn(x) for x in list(good) + worse}))
+    # the page's rule and the server's on one table of inputs: they cannot drift apart (RP.kit.typedNumber run here by node)
+    if shutil.which("node"):
+        js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "pages", "common.js"), encoding="utf8").read()
+        fn = js[js.index("  const TYPED_NUMBER"):js.index("  const signedFigure")]
+        inputs = ["1,23,456.50", "123,456.5", "1,000", "12,34,567", "1,234,567", ".5", " 42 ", "-3.25", "+7", "0", "007", "1,45", "3,25",
+                  "1,0000", "12,3456", ",100", "1,", "5.", "1 000", "0x10", "1e2", "Infinity", "-Infinity", "NaN", "nan", "", " ",
+                  "١٢", "１２", "12\u00a0", "1.2.3", "--1", "1_000", 12, 1.5]
+        ran = subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify({json.dumps(inputs)}.map(typedNumber)))"], capture_output=True, text=True)
+        page_side = json.loads(ran.stdout) if ran.returncode == 0 else None
+        server_side = [tn(x) for x in inputs]
+        check(f"{k} one number rule: the page's typedNumber and the server's typed_number agree on {len(inputs)} inputs",
+              page_side is not None and len(page_side) == len(inputs)
+              and all((a is None and b is None) or (a is not None and b is not None and abs(a - b) < 1e-12) for a, b in zip(page_side, server_side)),
+              str([(x, a, b) for x, a, b in zip(inputs, page_side or [None] * len(inputs), server_side) if (a is None) != (b is None)]) + ran.stderr[-300:])
+    # a setting stored as a number (K) takes only a number through PUT /api/tables (the API and the assistant's path too)
+    sc0, sr0, sv0 = table("Settings")
+    k_row = next(i for i, r in enumerate(sr0) if r[0] == "Yarn weight constant K")
+    kref = []
+    for typed in ("1,45", "abc"):
+        sk = [list(r) for r in sr0]
+        sk[k_row][1] = typed
+        kref.append(c.put("/api/tables", json={"tables": {"Settings": {"columns": sc0, "rows": sk}}, "base_version": sv0}))
+    check(f"{k} a setting stored as a number (K) refuses \"1,45\" and \"abc\" as its value, naming the row; nothing saved",
+          [x.status_code for x in kref] == [400, 400] and all("Yarn weight constant K" in x.json().get("detail", "") for x in kref)
+          and table("Settings")[2] == sv0, str([x.text[:160] for x in kref]))
     as0 = {x["name"]: x["value"] for x in c.get("/api/app-settings").json()["settings"]}
     as_bad = [c.post("/api/app-settings", json={"values": {"trust_gap_pct": t}}) for t in ("1,45", "0x10", "1e2", "Infinity")]
     as_now = {x["name"]: x["value"] for x in c.get("/api/app-settings").json()["settings"]}
@@ -318,7 +347,6 @@ def run(c, check):
               and p5["how"] == "supplier code and location", f"{loc5.text[:160]} {p5}")
 
     # ------------------------------------------------------------ a restricted role (a made-up Buyer) is refused the three Saves
-    import os
     _, wv_rows, vb = table("Weaves")
     tb = {"tables": {"Weaves": {"columns": vc, "rows": wv_rows}}, "base_version": vb, "check": True}
     os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"

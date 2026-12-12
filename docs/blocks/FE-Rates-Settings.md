@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Dec 11 review fixes: after "Rates saved. Tool unsure not saved" (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
-The page is read again (the rate tables' figures and version as saved), and only Tool unsure's boxes come back as typed, with the message: the next Save sends Tool unsure alone, no conflict, no saved rate undone. Tool unsure sends only its changed values, as numbers by the one number rule.
+The page is read again (the rate tables' figures and version as saved), and only Tool unsure's boxes come back as typed, with the message: the next Save sends Tool unsure alone, no conflict, no saved rate undone. Tool unsure sends only its changed values, as numbers by the one number rule. Confirm review: the kept Tool unsure boxes and message are taken and cleared at the top of the next draw, and used only on the same view, so a failed read or the checks view never brings back stale ones.
 
 ## Dec 11 part G: Calculation settings as one sheet (12 Dec 2026, branch dec11-t3-sheets; GP's spec docs/specs/dec11.md part G, picture 09, answer 5a; not merged)
 

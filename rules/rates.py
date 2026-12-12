@@ -170,7 +170,7 @@ def _setting(v):
 
 # a typed figure (Dec 11 review, 12 Dec 2026; the pages' twin is RP.kit.typedNumber in web/pages/common.js): a plain decimal,
 # with commas only as real grouping, Indian (1,23,456.50) or Western (123,456.50); never "1,45", "0x10", "1e2" or Infinity
-TYPED_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)")
+TYPED_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)", re.ASCII)
 
 
 def typed_number(v):
@@ -214,6 +214,12 @@ def _checked(sheet, t, m, label=""):
         text = df[col].map(lambda v: None if _blank(v) else v)
         if sheet == "Settings" and col == "Value":      # numbers stay numbers, words stay words
             df[col] = [_setting(v) for v in text]
+            # a setting stored as a number (K, a tolerance) takes only a number: words there would break costing (review, 12 Dec 2026)
+            was = {str(k).strip(): v for k, v in zip(old[key_columns(sheet, old.columns)[0]], old[col])}
+            for i in df.index:
+                stored = was.get(str(df.at[i, keys[0]]).strip())
+                if typed_number(stored) is not None and not _blank(text[i]) and typed_number(df.at[i, col]) is None:
+                    raise common.Refused(400, f"{pre}'{col}' needs a number in {row(i)}: \"{str(text[i]).strip()[:40]}\" is not one")
         elif pd.api.types.is_numeric_dtype(old[col]):
             num = pd.Series([_figure(v) for v in text], index=df.index, dtype=object)
             blank = [i for i in df.index if pd.isna(text[i])]

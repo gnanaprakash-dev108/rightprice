@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Dec 11 review: one number rule for a typed figure (track 3, branch dec11-t3-sheets) (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
-rules/rates.py typed_number (TYPED_NUMBER): a plain decimal, commas only as real grouping (Indian or Western); "1,45", "0x10", "1e2", Infinity, NaN and spaced figures are refused. It reads every table figure of PUT /api/tables and a mill card's save, the freight rates (rules/freight.py rate_number: "3,25" is no longer Rs 325/kg) and Tool unsure (BE-Settings). Checks: checks/sheets_save_checks.py (part "sheets").
+rules/rates.py typed_number (TYPED_NUMBER): a plain decimal, commas only as real grouping (Indian or Western); "1,45", "0x10", "1e2", Infinity, NaN and spaced figures are refused. It reads every table figure of PUT /api/tables and a mill card's save, the freight rates (rules/freight.py rate_number: "3,25" is no longer Rs 325/kg) and Tool unsure (BE-Settings). Checks: checks/sheets_save_checks.py (part "sheets"). Confirm review: the pattern is ASCII-only (re.ASCII; no other script's digits, as on the page). A Settings row stored as a number (K, a tolerance) refuses words or "1,45" through PUT /api/tables (the API and the assistant's path too), naming the row. checks/sheets_save_checks.py runs the page's typedNumber (node) and typed_number on one table of inputs so the two rules cannot drift.
 
 ## One Save, one version: the three sheets' server side (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 

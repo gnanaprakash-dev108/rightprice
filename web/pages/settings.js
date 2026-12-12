@@ -28,6 +28,9 @@
   let keptTrust = null;
   RP.page("settings", { title: "Calculation settings", section: "Rates and settings", v3: true }, async (want, ctx) => {
     want = decodeURIComponent(want || "");
+    // taken (and cleared) at once: kept only for the reload of the same view, never for a failed read or another view
+    const kept = keptTrust && keptTrust.want === want ? keptTrust : null;
+    keptTrust = null;
     // the Create cost checks page, as before (weave merge suggestions and Create cost's limits)
     if (want === "checks") { const b = h("div", { class: "rs-sub" }); RP.show("cost-checks", "", b); return [b]; }
     const mayEdit = can("do:edit_rates") && RP.state.meta.editable.includes("Settings");
@@ -116,7 +119,7 @@
         if (r.tables && r.tables.length) { RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null; }
         if (r.trustError) {
           // the rates are saved: the page is read again (their figures and version as saved), Tool unsure's boxes as typed
-          keptTrust = { words: `Rates saved. Tool unsure not saved: ${r.trustError}`,
+          keptTrust = { want, words: `Rates saved. Tool unsure not saved: ${r.trustError}`,
             typed: Object.fromEntries(s.tables.Tool_unsure.rows.map(x => [x.cells[0].orig, x.cells[1].text])) };
           ctx.reload();
           return;
@@ -133,8 +136,7 @@
       h("div", { class: "rs-sheet st-sheet" },
         h("div", { class: "rs-cols st-cols" }, h("div", { class: "rs-col" }, general, unsure, cc), h("div", { class: "rs-col" }, weaves), h("div", { class: "rs-col" }, content)),
         h("div", { class: "st-full" }, ratios))];
-    if (keptTrust) {          // after "Rates saved. Tool unsure not saved": Tool unsure's boxes as typed, the message kept
-      const kept = keptTrust; keptTrust = null;
+    if (kept) {          // after "Rates saved. Tool unsure not saved": Tool unsure's boxes as typed, the message kept
       for (const row of s.tables.Tool_unsure.rows) { const v = kept.typed[row.cells[0].orig]; if (v !== undefined && v !== row.cells[1].text) s.setCell(row, 1, v); }
       acts.say(kept.words);
     }
