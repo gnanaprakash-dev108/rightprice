@@ -168,9 +168,9 @@ window.RP = (function () {
   function showTip(html, x, y) {
     if (tipEl && (tipEl.localName === "wa-tooltip") !== waOn()) { tipEl.remove(); tipEl = null; }
     if (!tipEl && waOn()) {
-      tipAt = h("span", { class: "pgtip-at", "aria-hidden": "true", style: "position:fixed;width:1px;height:1px;pointer-events:none;opacity:0" });
-      tipEl = h("wa-tooltip", { class: "pgtip", trigger: "manual", placement: "bottom-start", distance: "14", "without-arrow": true, hidden: true });
-      tipEl.anchor = tipAt;
+      // the anchor by its id (wa-tooltip finds it through `for` when it is connected; an .anchor set by hand is not drawn)
+      tipAt = h("span", { id: "pgtip-at", class: "pgtip-at", "aria-hidden": "true", style: "position:fixed;width:1px;height:1px;pointer-events:none;opacity:0" });
+      tipEl = h("wa-tooltip", { class: "pgtip", for: "pgtip-at", trigger: "manual", placement: "bottom-start", distance: "14", "without-arrow": true, hidden: true });
       document.body.append(tipAt, tipEl);
     }
     if (!tipEl) { tipEl = h("div", { class: "pgtip", role: "tooltip", hidden: true }); document.body.append(tipEl); }

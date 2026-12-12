@@ -319,6 +319,7 @@ select { appearance: none; -webkit-appearance: none; background: var(--panel2) u
   .printonly { display: block; }
   .main { margin-left: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; display: block !important; }
   body, .main, .sec, .stile { background: #fff !important; color: #000 !important; }
+  .sec table.grid td, .sec table.grid th { background: #fff !important; color: #000; }          /* a dark theme's table cells print on white too */
   .sec, .stile { border-color: #999; break-inside: auto; } .sec .qs li, .stile, tr { break-inside: avoid; }
   .gridscroll, .gridscroll.sup { max-height: none !important; overflow: visible !important; }
   table.grid { width: 100% !important; font-size: 10.5px; } table.grid td, table.grid th { white-space: normal !important; position: static !important; }
