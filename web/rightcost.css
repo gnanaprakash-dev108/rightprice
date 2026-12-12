@@ -455,6 +455,9 @@ table.grid.rc th .hl { display: -webkit-box; -webkit-box-orient: vertical; -webk
    lines; a mill's name and its letters-of-intent note wrap in their cell, and its band's words go under the bar (below) */
 table.grid.suptab td[data-col=name], table.grid.suptab td[data-col=band] { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
 table.grid.suptab td[data-col=name] .code { white-space: normal; overflow: visible; text-align: left; }
+/* the same on AG Grid's table (Dec 11 C15): the name and the band's words wrap in their cell, never cut */
+.rpag.suptab .ag-cell[col-id=name] .rpag-in, .rpag.suptab .ag-cell[col-id=band] .rpag-in { white-space: normal; overflow: visible; text-overflow: clip; }
+.rpag.suptab .ag-cell[col-id=name] .code { white-space: normal; overflow: visible; text-align: left; }
 .znote { font-size: 12px; white-space: normal; }
 .btn.inlist { height: 28px; font-size: 12px; flex: none; }
 /* a phone's Sort and filter sheet */

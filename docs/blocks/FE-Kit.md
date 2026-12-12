@@ -4,6 +4,34 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## AG Grid inside the one table, columns fitted to their content (12 Dec 2026, branch dec11-integration; GP's Dec 11 job, prompt part C15-C27, track 1's second step; not merged)
+
+- **web/pages/ag-table.js (new, RP.ag):** draws a list's table with AG Grid Community 36.3.0 on a computer (C16: a phone
+  keeps its cards). RP.table.grid (Right cost and every page on it: Suppliers, Purchase lines, Order group, Fab library,
+  Fab groups, Uploads, Yarn prices, the desk) and RP.grid (grid.js) hand it their columns, rows, heads and cells. A
+  page's own `<td>` (its classes, `data-col`, `button.code`, listeners, edit cells) is kept inside AG Grid's cell with
+  `display: contents`, so each column's `can` and `cell` and the page files stay as they were.
+- **Column fit (C20-C27):** each column measured with AG Grid's autosize (header and cells) every time the rows are
+  drawn, keeping the widest seen (a later page or late figure never narrows it); the floor is the heading's longest word
+  (headings on two lines at most); a words column capped at 240 px (a column's `cap` overrides; figures uncapped) with
+  "…" and the whole text on hover; on Right cost's Items, when the columns are wider than the card, the capped words columns give way first,
+  down to 160 px (C26). The box hugs its columns and its rows (up to the screen's foot). A width dragged by the reader
+  is kept; Reset to default forgets the measured and dragged widths. A column dragged to another place saves the order.
+- **Loading:** RP_WA.needGrid() loads AG Grid at once when a list asks (the grey outline meanwhile); if it cannot load
+  (offline before a first visit) the list draws today's table.
+- **Paging:** a further page's rows are added to the grid drawn (RP.ag.append), the rows shown and the scroll kept.
+- **Speed:** the grid is kept between drawings of the same columns (a tick, a sort, figures coming in): only its rows and
+  headings are brought up to date; in a new grid's first 1.5 s the page's own next drawings (not a click or a key) are
+  gathered into one (300 ms). A page of more than 34 rows shows its first 24 rows, measured, then adds the rest at those
+  widths ("drawn" once all are in). Columns are measured in one pass with the cells let out to their content (AG Grid's
+  own autosize clones every cell); only words columns measure their rows' height; a width already right is not set
+  again. check_browser 1c (6,000 rows): 4.0-4.5 s here on a busy machine, where today's table took 3.9-4.7 s; limit 4.5 s
+  unchanged.
+- **On paper:** every row printed, the box as tall as its rows, the pinned cells first.
+- grid.css: AG Grid's table in the theme's colours (light and dark), the same row heights (40 px, head 46 px).
+- Checks: checks/rp_ui.py reads both tables; check_browser.py and checks/*_browser.py read today's table and AG Grid's
+  (`:is(tbody tr, .ag-row)`, `:is(thead th, .ag-header-cell)`, the pinned columns by AG Grid's pinned part). No check dropped.
+
 ## Dec 11 review: RP.kit.typedNumber, the one number rule for a typed figure (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 A plain decimal, commas only as real grouping (Indian 1,23,456.50 or Western 123,456.50), else null: never "1,45", "0x10", "1e2" or Infinity. The server's twin is rules/rates.py typed_number. Used by the Rates and settings sheets (FE-Rates-Shared, FE-Rates-Settings).

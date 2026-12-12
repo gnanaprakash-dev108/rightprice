@@ -210,9 +210,9 @@ def old_addresses(browser, app, check, cb):
     page.context.close()
 
 
-HEADS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] table.grid thead th[data-col]")].map(t => [t.dataset.col,
-    t.textContent.replace(/[\u25b2\u25bc\u25be\u24d8]/g, '').trim(), t.classList.contains('pin')])"""
-ROWS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] table.grid tbody tr")].map(tr => Object.fromEntries(
+HEADS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].map(t => [t.dataset.col,
+    t.textContent.replace(/[\u25b2\u25bc\u25be\u24d8]/g, '').trim(), (t.classList.contains('pin') || !!t.closest('.ag-grid-pinned-left-cells'))])"""
+ROWS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(tr => Object.fromEntries(
     [...tr.querySelectorAll('td[data-col]')].map(td => [td.dataset.col, td.textContent.trim()]).concat([['ph', !!tr.querySelector('.yp-ph')]])))"""
 
 
@@ -248,6 +248,13 @@ def yarn_format(browser, app, check, cb):
           "resultant count is the yarn master's, a \u26a0 before a placeholder's rate and before no other",
           shown[:4] == ["Composition", "Count", "Resultant count in Ne", "Rs/kg"] and "fibre" in pinned and len(rows) >= 40 and not off and not page.errors,
           f"{shown} pinned {pinned} rows {len(rows)} off {off[:3]} {page.errors[:3]}")
+    # Dec 11 C20-C27 (GP's picture 21): each column as wide as its widest content (heading or cell) and no wider, no heading
+    # cut, the table narrower than its card hugging its columns
+    fit = page.evaluate(rp_ui.FIT, ".pg .rpt[data-table='yarn-prices']")
+    loose = [c for c in (fit or {}).get("cols", []) if c["slack"] > 24 or c["slack"] < -1 or c["cut"]]
+    check("Yarn prices (Dec 11 C20-C27): AG Grid's table, each column fitted to its widest heading or cell (no more than 24 px over, "
+          "nothing cut), the table narrower than its card",
+          bool(fit) and len(fit["cols"]) >= 4 and not loose and fit["box"] < fit["card"] - 100 and not page.errors, f"{fit} loose {loose}")
     page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
     with page.expect_download(timeout=120000) as dl:
         page.click(".menu :is(button, wa-dropdown-item):has-text('Export Excel, as shown')")          # dec11 C17: a desktop menu's rows are wa-dropdown-item
@@ -272,11 +279,11 @@ def yarn_format(browser, app, check, cb):
     page = tab(browser, cb)
     open_at(page, app, "yarn")
     page.click(".pg .yp-bar button:has-text('Edit')")
-    page.wait_for_selector(".pg .yp-edit[data-edit='master'] table.edit tbody tr")
-    first_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) input[aria-label='Yarn key']")
-    second_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Yarn key']")
-    page.fill(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Rate Rs/kg']", "")
-    page.click(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) button[aria-label='Remove this row']")
+    page.wait_for_selector(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row)")
+    first_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(1) input[aria-label='Yarn key']")
+    second_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(2) input[aria-label='Yarn key']")
+    page.fill(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(2) input[aria-label='Rate Rs/kg']", "")
+    page.click(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(1) button[aria-label='Remove this row']")
     puts = []
     page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
     page.click(".pg .yp-edit[data-edit='master'] button:has-text('Save')")
@@ -302,7 +309,7 @@ def yarn_format(browser, app, check, cb):
     done = page.inner_text(".pg .yp-done")
     open_at(page, app, "yarn")
     showing(page)
-    page.click(".pg .rpt[data-table='yarn-prices'] table.grid thead th[data-col='rate']")
+    page.click(".pg .rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='rate']")
     page.wait_for_timeout(400)
     after = page.evaluate(ROWS)
     blank = [r for r in after if r.get("rate") == ""]

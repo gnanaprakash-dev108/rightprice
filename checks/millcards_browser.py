@@ -79,7 +79,7 @@ def run(data, check, cb):
                 return offered, found
 
             def mill_box(page):
-                return (page.locator(".pg .rs-table[data-table='Weaving_Rates'] tbody tr").filter(has_text="Dobby/Matt").filter(has_text="Yarn Dyed")
+                return (page.locator(".pg .rs-table[data-table='Weaving_Rates'] :is(tbody tr, .ag-row)").filter(has_text="Dobby/Matt").filter(has_text="Yarn Dyed")
                         .first.locator("input.rs-in[data-col='Rs per pick']"))
 
             # ------------------------------------------------------------ an admin: + Create new, Mill A from Standard
@@ -200,9 +200,9 @@ def run(data, check, cb):
             # ------------------------------------------------------------ item 4: Freight charges, one Save (sent as a check)
             fr = api("/api/freight-rates")
             at(page, "freight", "table.freight-lanes")
-            lanes_all = page.locator(".pg table.freight-lanes tbody tr").count()
+            lanes_all = page.locator(".pg table.freight-lanes :is(tbody tr, .ag-row)").count()
             default0 = [page.locator(".pg .fr-default input.rs-in").nth(i).input_value() for i in range(page.locator(".pg .fr-default input.rs-in").count())]
-            rows = page.locator(".pg table.freight-lanes tbody tr")
+            rows = page.locator(".pg table.freight-lanes :is(tbody tr, .ag-row)")
             # review: "3,25" is not a number (the one rule): marked, Save refused naming the lane, nothing sent; a location typed counts
             # as one change, fills its code's other lanes and Esc puts them all back; a lane with no supplier code has no location box
             stray = []
@@ -225,7 +225,7 @@ def run(data, check, cb):
             loc0.press("Escape")
             page.wait_for_timeout(100)
             put_back = [rows.nth(i).locator("input.rs-in[data-col='Factory location']").input_value() for i in same_code]
-            no_code = page.evaluate("() => [...document.querySelectorAll('.pg table.freight-lanes tbody tr')].filter(tr => !tr.cells[1].innerText.trim())"
+            no_code = page.evaluate("() => [...document.querySelectorAll('.pg table.freight-lanes :is(tbody tr, .ag-row)')].filter(tr => !tr.cells[1].innerText.trim())"
                                     ".map(tr => !!tr.querySelector(\"input.rs-in[data-col='Factory location']\"))")
             check(f"{k} review: freight \"3,25\" is marked and refused naming the lane (nothing sent); a typed location fills its code's "
                   f"{len(same_code)} lanes as one change and Esc puts them all back; the {len(no_code)} lanes with no supplier code have no location box",

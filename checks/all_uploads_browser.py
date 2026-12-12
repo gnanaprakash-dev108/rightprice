@@ -115,7 +115,7 @@ def go(page, app, address):
 def drawn(page):
     page.wait_for_function("""t => { const e = document.querySelector(t); if (!e || e.querySelector('.skel')) return false;
         if (e.querySelector('.rpt-more button[disabled]')) return false;
-        return !!e.querySelector('table.grid tbody tr, .cards .card, .crows .crow, .empty'); }""", arg=T, timeout=60000)
+        return !!e.querySelector(':is(table, .rpag).grid :is(tbody tr, .ag-row), .cards .card, .crows .crow, .empty'); }""", arg=T, timeout=60000)
     page.wait_for_timeout(300)
 
 
@@ -144,8 +144,8 @@ def bulk_upload(page, app, check, path):
     # dec11 I5 (picture 10): no Import; when the check ends the lines that pass are added at once
     page.wait_for_selector(".popup .bulk-done", timeout=180000)
     batch_txt = page.inner_text(".popup .bulk-bline")
-    heads = page.locator(".popup .bulk-ftable thead th").all_inner_texts()
-    failed = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")
+    heads = page.locator(".popup .bulk-ftable :is(thead th, .ag-header-cell)").all_inner_texts()
+    failed = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable :is(tbody tr, .ag-row)')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")
     acts = [x.strip() for x in page.locator(".popup .bulk-done .bulk-acts > button, .popup .bulk-done .bulk-acts > a").all_inner_texts()]
     imp = page.locator(".popup .bulk-import").count()
     with page.expect_download() as got:
@@ -200,7 +200,7 @@ def closed_early(page, app, check, data):
     at_close = app.api(f"/api/uploads/{b['batch']}?limit=1", who=ADMIN).get("status")          # still being checked once closed
     ready(app, b["batch"], ADMIN)
     go(page, app, "all-uploads/" + b["batch"])
-    page.wait_for_selector(".upl-side .upl-table tbody tr")
+    page.wait_for_selector(".upl-side .upl-table :is(tbody tr, .ag-row)")
     count = page.inner_text(".upl-side .upl-count").replace("\n", " ")
     kept = sorted(str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"] if str((r.get("mill") or {}).get("Fab Code") or "").startswith("MUCE"))
     want = [f"MUCE{k:03d}" for k in range(1, CE_LINES + 1) if k != 3]
@@ -214,8 +214,8 @@ def closed_early(page, app, check, data):
 def uploads_page(page, app, check):
     go(page, app, "all-uploads")
     drawn(page)
-    heads = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid thead th')].filter(x => x.dataset.col).map(x => x.textContent.replace(/[▲▼▾]/g, '').trim())", T)
-    first = page.evaluate("t => { const tr = document.querySelector(t + ' table.grid tbody tr'); return tr ? Object.fromEntries([...tr.querySelectorAll('td[data-col]')].map(td => [td.dataset.col, td.textContent.trim()])) : {}; }", T)
+    heads = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(thead th, .ag-header-cell)')].filter(x => x.dataset.col).map(x => x.textContent.replace(/[▲▼▾]/g, '').trim())", T)
+    first = page.evaluate("t => { const tr = document.querySelector(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)'); return tr ? Object.fromEntries([...tr.querySelectorAll('td[data-col]')].map(td => [td.dataset.col, td.textContent.trim()])) : {}; }", T)
     api_first = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]
     crumb = page.inner_text(".main .title")
     check("The Uploads page: picture 07's columns in its order (the status icon, Batch ID, Status, File Name, Object, Imported On, Completed On, "
@@ -231,10 +231,10 @@ def uploads_page(page, app, check):
     words = [x.strip() for x in page.locator("#drawer .attr[data-attr=status] label").all_inner_texts()]
     page.check("#drawer .attr[data-attr='status'] input[value='Partly added']")
     page.click("#drawer .ft button:has-text('Apply')")
-    page.wait_for_function("t => { const r = [...document.querySelectorAll(t + ' table.grid tbody td[data-col=status]')]; return r.length && r.every(td => td.textContent.trim() === 'Partly added'); }", arg=T, timeout=30000)
+    page.wait_for_function("t => { const r = [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=status]')]; return r.length && r.every(td => td.textContent.trim() === 'Partly added'); }", arg=T, timeout=30000)
     # the server's own words, row by row (other sections may have left files of their own on a shared run)
     want_partly = sorted(r["filename"] for r in app.api("/api/uploads?limit=200", who=ADMIN)["rows"] if r.get("status_words") == "Partly added")
-    partly = sorted(page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=filename]')].map(td => td.textContent.trim())", T))
+    partly = sorted(page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=filename]')].map(td => td.textContent.trim())", T))
     asked_s = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)).get("status") for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
     check("The Uploads page, I6: the Status filter offers Added, Partly added and Not added; Partly added asks the server and keeps the files "
           "with lines not added (the two quote files among them), as the server words each row", all(w in words for w in ("Added", "Partly added", "Not added")) and "Partly added" in asked_s
@@ -245,7 +245,7 @@ def uploads_page(page, app, check):
     # an exact search by the batch ID
     page.fill(f"{T} .rctool input", api_first["batch"])
     page.click(f"{T} .rctool button[aria-label^='Exact search']")
-    page.wait_for_function("([t, b]) => { const r = [...document.querySelectorAll(t + ' table.grid tbody tr')]; return r.length === 1 && r[0].textContent.includes(b); }",
+    page.wait_for_function("([t, b]) => { const r = [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)')]; return r.length === 1 && r[0].textContent.includes(b); }",
                            arg=[T, api_first["batch"]], timeout=30000)
     asked = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)) for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
     check("The Uploads page: an exact search by the batch ID finds that batch alone (the server asked with match=exact)",
@@ -280,20 +280,20 @@ def side_panel(page, app, check, cb):
     ex = app.api("/api/meta", who=ADMIN)["example"]
     ex_cost = f"{app.api('/api/cost', ex, who=ADMIN)['total_per_m']:.2f}"
     go(page, app, "all-uploads/" + batch)          # its address opens its side panel (the list may still hold the exact search before)
-    page.wait_for_selector(".upl-side .upl-table tbody tr")
+    page.wait_for_selector(".upl-side .upl-table :is(tbody tr, .ag-row)")
     head = page.inner_text(".upl-side h2")
     count = page.inner_text(".upl-side .upl-count").replace("\n", " ")
-    cols = page.locator(".upl-side .upl-table thead th").all_inner_texts()
-    lines = {r[0]: r for r in page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")}
+    cols = page.locator(".upl-side .upl-table :is(thead th, .ag-header-cell)").all_inner_texts()
+    lines = {r[0]: r for r in page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table :is(tbody tr, .ag-row)')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")}
     state_ = page.locator(".upl-side .upl-state").count()
     more = page.inner_text(".upl-side .upl-more") if page.locator(".upl-side .upl-more").count() else ""
     dl_btn = page.locator(".upl-side .upl-foot .upl-fdl:has-text('Download the failed rows')").count()
     no_import = page.locator(".upl-side .upl-import, .upl-side .upl-discard").count()
     page.click(".upl-side .upl-more")
-    page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 10")
+    page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table :is(tbody tr, .ag-row)').length === 10")
     page.click(".upl-side .upl-more")
-    page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 12")
-    after = page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => tr.cells[0].textContent.trim())")
+    page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table :is(tbody tr, .ag-row)').length === 12")
+    after = page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table :is(tbody tr, .ag-row)')].map(tr => tr.cells[0].textContent.trim())")
     pop = getattr(page, "popup_lines", {})
     panel = {r[1] or "(no code)": r[0] for r in lines.values()} | {r[1]: r[0] for r in [lines.get(n_) for n_ in ("2", "5")] if r}
     check("The same line number for a failed row in Bulk upload's pop-up and in the batch's side panel on Uploads (its place in the file, 1..N)",
@@ -314,8 +314,9 @@ def side_panel(page, app, check, cb):
     go(page, app, "all-uploads/" + b["batch"])
     page.wait_for_selector(".upl-side .upl-import")
     foot = page.inner_text(".upl-side .upl-foot")
-    on_row = page.locator(f"{T} tr.upl-open").count()
-    status = page.inner_text(f"{T} tr.upl-open td[data-col=status]")
+    page.wait_for_selector(f"{T} :is(tr, .ag-row).upl-open")          # dec11 C15: AG Grid draws its rows a moment after the list
+    on_row = page.locator(f"{T} :is(tr, .ag-row).upl-open").count()
+    status = page.inner_text(f"{T} :is(tr, .ag-row).upl-open td[data-col=status]")
     page.click(".upl-side .upl-discard")
     page.click("[data-confirm] .dialog button.fill")
     page.wait_for_selector(".upl-side .upl-state:has-text('Discarded')")
@@ -342,12 +343,12 @@ def none_passed(page, app, check, data):
     page.wait_for_selector(".popup .bulk-done", timeout=180000)
     none = page.inner_text(".popup .bulk-bline")
     added = [r for r in app.api("/api/list", {}, who=ADMIN)["rows"] if str((r.get("mill") or {}).get("Fab Code") or "").startswith("MUNP")]
-    rows = page.locator(".popup .bulk-ftable tbody tr").count()
+    rows = page.locator(".popup .bulk-ftable :is(tbody tr, .ag-row)").count()
     more = page.inner_text(".popup .bulk-more")
     imp = page.locator(".popup .bulk-import").count()
     dl = page.locator(".popup .bulk-fdl").count()
     page.click(".popup .bulk-more")
-    page.wait_for_selector(".upl-side .upl-table tbody tr")
+    page.wait_for_selector(".upl-side .upl-table :is(tbody tr, .ag-row)")
     head = page.inner_text(".upl-side h2")
     batch = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]
     check("Bulk upload: a file whose rows all fail says \"12 lines · 12 not added\" and adds nothing (dec11 part I), no Import button; the "
@@ -368,12 +369,12 @@ def paging(page, app, check, cb):
     go(page, app, "all-uploads")
     drawn(page)
     page.wait_for_timeout(1500)
-    first = page.locator(f"{T} table.grid tbody tr").count()
+    first = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     n_first = len([u for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"])
     count1 = page.inner_text(f"{T} .rctool .count")
     page.click(f"{T} .rpt-more button")
-    page.wait_for_function(f"n => document.querySelectorAll(\"{T} table.grid tbody tr\").length > n", arg=first)
-    second = page.locator(f"{T} table.grid tbody tr").count()
+    page.wait_for_function(f"n => document.querySelectorAll(\"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)\").length > n", arg=first)
+    second = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     offsets = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)).get("offset") for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
     check(f"The Uploads page with a page of {PAGE}: the first {PAGE} asked once, \"Showing {PAGE} of {total} records\", the next {PAGE} only when asked",
           first == PAGE and n_first == 1 and count1 == f"Showing {PAGE} of {total} records" and second >= 2 * PAGE and offsets[:2] == ["0", str(PAGE)],
@@ -405,7 +406,7 @@ def buyer(page, app, check, cb):
     go(page, app, "all-uploads")
     drawn(page)
     page.wait_for_timeout(500)
-    ids = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=batch]')].map(td => td.textContent.trim())", T)
+    ids = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=batch]')].map(td => td.textContent.trim())", T)
     every = app.api("/api/uploads?limit=1", who=ADMIN)["total"]
     check("A Buyer sees only their own uploads on the Uploads page (an admin sees everyone's)", ids == [mine["batch"]] and every > 1
           and not page.errors, f"{ids} admin sees {every} {page.errors[:3]}")
@@ -425,18 +426,18 @@ def owners_uploads(page, app, check):
     page.evaluate("() => localStorage.removeItem('rp-table:all-uploads:v1')")
     go(page, app, "all-uploads")
     drawn(page)
-    shown0 = page.locator(f"{T} table.grid thead th[data-col=uploaded_by]").count()
+    shown0 = page.locator(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=uploaded_by]").count()
     cols = columns_offered(page, T)
     page.click(f"{T} .gridwrap > .colside button")
     page.check(".colpanel label[data-col='uploaded_by'] input")
-    page.wait_for_selector(f"{T} table.grid thead th[data-col=uploaded_by]")
+    page.wait_for_selector(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=uploaded_by]")
     page.evaluate("() => document.querySelectorAll('.colpanel').forEach(e => e.remove())")
-    bea = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody tr')].filter(tr => tr.querySelector('td[data-col=filename]').textContent.trim() === 'MU bea.xlsx').map(tr => tr.querySelector('td[data-col=uploaded_by]').textContent.trim())", T)
+    bea = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)')].filter(tr => tr.querySelector('td[data-col=filename]').textContent.trim() === 'MU bea.xlsx').map(tr => tr.querySelector('td[data-col=uploaded_by]').textContent.trim())", T)
     if not bea:          # Bea's batch is not on the first page: an exact search finds it
         page.fill(f"{T} .rctool input", "MU bea.xlsx")
         page.click(f"{T} .rctool button[aria-label^='Exact search']")
-        page.wait_for_function("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=filename]')].some(td => td.textContent.trim() === 'MU bea.xlsx')", arg=T)
-        bea = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody tr')].map(tr => tr.querySelector('td[data-col=uploaded_by]').textContent.trim())", T)
+        page.wait_for_function("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=filename]')].some(td => td.textContent.trim() === 'MU bea.xlsx')", arg=T)
+        bea = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)')].map(tr => tr.querySelector('td[data-col=uploaded_by]').textContent.trim())", T)
         page.evaluate("() => localStorage.removeItem('rp-table:all-uploads:v1')")
         go(page, app, "all-uploads")
         drawn(page)
@@ -450,7 +451,7 @@ def owners_uploads(page, app, check):
     vals = [x.strip() for x in page.locator("#drawer .attr[data-attr=uploaded_by] label").all_inner_texts()]
     page.check(f"#drawer .attr[data-attr='uploaded_by'] input[value='{BUYER}']")
     page.click("#drawer .ft button:has-text('Apply')")
-    page.wait_for_function("t => { const r = [...document.querySelectorAll(t + ' table.grid tbody td[data-col=filename]')]; return r.length === 1 && r[0].textContent.trim() === 'MU bea.xlsx'; }", arg=T, timeout=30000)
+    page.wait_for_function("t => { const r = [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=filename]')]; return r.length === 1 && r[0].textContent.trim() === 'MU bea.xlsx'; }", arg=T, timeout=30000)
     asked = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)).get("uploaded_by") for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
     chips = [x.strip() for x in page.locator(f"{T} .chips .chip").all_inner_texts()]
     check("H11 on the Uploads page (GP's answers 9a, D4): an admin has the \"Uploaded by\" column (hidden at first, offered in Columns: the owner's "
@@ -545,7 +546,7 @@ def phone(page, app, check, cb, data):
     drawn(page)
     wide_p = page.evaluate(cb.SIDEWAYS, ".main")
     page.locator(f"{T} .crows .crow .ctext, {T} .cards .card").first.click()
-    page.wait_for_selector(".upl-side .upl-table tbody tr")
+    page.wait_for_selector(".upl-side .upl-table :is(tbody tr, .ag-row)")
     try:          # once it has slid in
         page.wait_for_function("() => { const r = document.querySelector('.upl-side').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; }", timeout=5000)
         inside = True

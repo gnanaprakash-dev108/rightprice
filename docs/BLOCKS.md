@@ -159,6 +159,7 @@ requests to the server, the font.
 - `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
 - `web/pages/grid.css` (part F3: the table tool's look)
+- `web/pages/ag-table.js` (dec11 C15-C27: AG Grid Community draws RP.table and RP.grid tables on a computer, the columns fitted to their content, the box hugging them)
 - `web/fonts.css`
 - `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
 - `web/pages/wa-kit.js` (dec11 C4: loads Web Awesome with import(), registers its icon libraries against web/icons/wa/, then the components the app uses; hands the service worker the /vendor/ and /icons/ files a load used)

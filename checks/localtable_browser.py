@@ -54,8 +54,8 @@ WANT_SIG = ["button.ib", "button.ib", "span.vdiv", "input.search", "button.ib[Se
 SIG = """sel => { const t = document.querySelector(sel); return t ? [...t.children].map(e => e.tagName.toLowerCase() + '.' + [...e.classList].filter(c => c !== 'on').join('.')
   + (['Cards', 'List', 'Filters', 'More', 'Search'].includes(e.getAttribute('aria-label')) ? '[' + e.getAttribute('aria-label') + ']' : '')
   + (e.tagName === 'SPAN' && e.querySelector('button') ? '(' + [...e.querySelectorAll('button')].map(b => b.getAttribute('aria-haspopup') || 'flip').join(',') + ')' : '')) : null; }"""
-CODES = f"""() => [...document.querySelectorAll("{T} table.grid tbody td[data-col=code]")].map(t => t.textContent.trim())"""
-HEADS = f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].map(t => t.dataset.col)"""
+CODES = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=code]")].map(t => t.textContent.trim())"""
+HEADS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].map(t => t.dataset.col)"""
 
 
 def run(data, check, cb):
@@ -94,7 +94,7 @@ def open_list(page, app, fresh=False):
 
 def drawn(page):
     page.wait_for_function("""T => window.LT && LT.loaded && !LT.loading && !!document.querySelector(T) && !document.querySelector(T + ' .skel')
-        && !!document.querySelector(T + ' tbody tr, ' + T + ' .card, ' + T + ' .crow, ' + T + ' .estate')""", arg=T)
+        && !!document.querySelector(T + ' :is(tbody tr, .ag-row), ' + T + ' .card, ' + T + ' .crow, ' + T + ' .estate')""", arg=T)
     page.wait_for_timeout(200)
 
 
@@ -140,11 +140,11 @@ def desk(browser, app, check, cb):
 
     # ---- the structure: Right cost's toolbar, the tick box column, the Columns rail, the count, a live control, a row's class
     sig = page.evaluate(SIG, f"{T} .toolbar.rctool")
-    head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} table.grid.rc thead th.pin input.cb[aria-label='Select all loaded rows']"),
-        rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} table.grid thead th.pin")].map(t => t.dataset.col || 'select'),
-        boxes: document.querySelectorAll("{T} table.grid tbody td.pin input.cb").length, rows: document.querySelectorAll("{T} table.grid tbody tr").length,
-        selects: document.querySelectorAll("{T} table.grid tbody td[data-col=status] select.lt-st").length, done: document.querySelectorAll("{T} table.grid tbody tr.lt-done").length,
-        count: (document.querySelector("{T} .rctool .count") || {{}}).textContent, heads: [...document.querySelectorAll("{T} table.grid thead th[data-col]")].map(t => t.dataset.col) }})""")
+    head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} :is(table, .rpag).grid.rc :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell) input.cb[aria-label='Select all loaded rows']"),
+        rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell)")].map(t => t.dataset.col || 'select'),
+        boxes: document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody, .ag-row) td.pin input.cb").length, rows: document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length,
+        selects: document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=status] select.lt-st").length, done: document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row).lt-done").length,
+        count: (document.querySelector("{T} .rctool .count") || {{}}).textContent, heads: [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].map(t => t.dataset.col) }})""")
     first5 = [r["code"] for r in ROWS[:5]]
     check("Local table at 1280 px: a list held in the browser gets Right cost's toolbar, its pieces in the same order; the tick box column pinned "
           "with the code; the Columns rail; \"Showing 5 of 12 records\" (pages of 5); a cell's live control and a row's own class kept; the hidden "
@@ -156,36 +156,36 @@ def desk(browser, app, check, cb):
 
     # ---- the next page: never by itself; the reader's own scroll to the end, one page each time
     page.wait_for_timeout(1500)
-    alone = page.locator(f"{T} table.grid tbody tr").count()
+    alone = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     tail = page.inner_text(f"{T} .rpt-more")
     got = []
     for n in (10, 12):
-        page.hover(f"{T} .gridscroll")
+        page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)", position={"x": 60, "y": 10})          # on the header's code, not a cell's live control (the wheel over a select is the select's)
         page.mouse.wheel(0, 5000)
         try:
-            page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} table.grid tbody tr", n], timeout=15000)
+            page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)", n], timeout=15000)
         except Exception:  # noqa: BLE001 - said by the check
             pass
         page.wait_for_timeout(500)
-        got.append([page.locator(f"{T} table.grid tbody tr").count(), page.inner_text(f"{T} .rctool .count")])
+        got.append([page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count(), page.inner_text(f"{T} .rctool .count")])
     check("Local table: pages of 5 (window.RP_TABLE_PAGE_SIZE): left alone only the first 5 are drawn, \"Scroll for the next 5…\" under them; "
           "the reader's own scroll to the end adds the next page (10, then 12 of 12, the line gone)",
           alone == 5 and tail.strip() == "Scroll for the next 5…" and got == [[10, "Showing 10 of 12 records"], [12, "Showing 12 of 12 records"]]
           and page.locator(f"{T} .rpt-more").count() == 0 and len(page.errors) == errors0, f"{alone} {tail!r} {got} {page.errors[errors0:][:3]}")
 
     # ---- the sort: a header (a figure: largest first), again the other way, a blank last both ways; the sort menu's name
-    page.click(f"{T} table.grid thead th[data-col=price]")
+    page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=price]")
     drawn(page)
-    down = [page.evaluate(CODES), page.get_attribute(f"{T} th[data-col=price]", "aria-sort")]
-    page.click(f"{T} table.grid thead th[data-col=price]")
+    down = [page.evaluate(CODES), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col=price]", "aria-sort")]
+    page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=price]")
     drawn(page)
-    up = [page.evaluate(CODES), page.get_attribute(f"{T} th[data-col=price]", "aria-sort"), page.inner_text(f"{T} .rctool .selbtn[aria-label^='Sort by']")]
+    up = [page.evaluate(CODES), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col=price]", "aria-sort"), page.inner_text(f"{T} .rctool .selbtn[aria-label^='Sort by']")]
     want_d, want_u = [r["code"] for r in order(ROWS, "price", True)][:5], [r["code"] for r in order(ROWS, "price", False)]
-    page.hover(f"{T} .gridscroll")
+    page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
     page.mouse.wheel(0, 5000)
-    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} table.grid tbody tr", 10], timeout=15000)
+    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)", 10], timeout=15000)
     page.mouse.wheel(0, 5000)
-    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} table.grid tbody tr", 12], timeout=15000)
+    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)", 12], timeout=15000)
     up_all = page.evaluate(CODES)
     check("Local table: a click on Price sorts largest first, again smallest first, the row with no price last both ways (in the browser, by the "
           "column's value); the sort menu names Price",
@@ -199,11 +199,11 @@ def desk(browser, app, check, cb):
     search(page, "LT-003, lt-007", "like")
     pasted = page.evaluate(CODES)
     search(page, "agree", "like")
-    agree = page.locator(f"{T} .estate, {T} .empty").count() > 0 and page.locator(f"{T} table.grid tbody tr").count() == 0
+    agree = page.locator(f"{T} .estate, {T} .empty").count() > 0 and page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count() == 0
     search(page, "lt-003 LT-011 LT-099", "exact")
     exact = [sorted(page.evaluate(CODES)), page.inner_text(f"{T} .chips")]
     search(page, "LT-00", "exact")
-    exact_none = page.locator(f"{T} table.grid tbody tr").count()
+    exact_none = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     page.fill(f"{T} input.search", "")
     page.click(f"{T} .rctool button[aria-label='Search']")
     drawn(page)
@@ -219,19 +219,19 @@ def desk(browser, app, check, cb):
     drawn(page)
     page.click(f"{T} input.search")
     page.keyboard.type("gamma", delay=40)
-    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 4", arg=T, timeout=10000)
+    page.wait_for_function("T => document.querySelectorAll(T + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)').length === 4", arg=T, timeout=10000)
     typed = [sorted(page.evaluate(CODES)), page.evaluate("T => document.activeElement === document.querySelector(T + ' input.search')", T),
              page.input_value(f"{T} input.search")]
     page.fill(f"{T} input.search", "")
-    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 5", arg=T, timeout=10000)
+    page.wait_for_function("T => document.querySelectorAll(T + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)').length === 5", arg=T, timeout=10000)
     page.click(f"{T} .rctool button[aria-label='Exact search: the code']")
     drawn(page)
     page.click(f"{T} input.search")
     page.keyboard.type("LT-002", delay=40)
     page.wait_for_timeout(1000)
-    before_enter = page.locator(f"{T} table.grid tbody tr").count()
+    before_enter = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     page.keyboard.press("Enter")
-    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 1", arg=T, timeout=10000)
+    page.wait_for_function("T => document.querySelectorAll(T + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)').length === 1", arg=T, timeout=10000)
     page.fill(f"{T} input.search", "")
     page.click(f"{T} .rctool button[aria-label='Search: contains']")
     drawn(page)
@@ -282,14 +282,14 @@ def desk(browser, app, check, cb):
     open_list(page, app)
 
     # ---- ⋮ Export as shown: every row kept (not only the page drawn), in the order shown, the columns shown; the ticked rows
-    page.click(f"{T} table.grid thead th[data-col=price]")          # largest first
+    page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=price]")          # largest first
     drawn(page)
     page.posted.clear()
     name, frows = download(page, lambda: more_item(page, "Export CSV, as shown"))
     body = page.posted[-1] if page.posted else {}
     want_rows = [[r["code"], r["mill"], r["status"], r["price"]] for r in order(lo, "price", True)]
-    page.check(f"{T} table.grid tbody tr:nth-child(1) td.pin input.cb")
-    page.check(f"{T} table.grid tbody tr:nth-child(3) td.pin input.cb")
+    page.check(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):nth-child(1) td.pin input.cb")
+    page.check(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):nth-child(3) td.pin input.cb")
     page.posted.clear()
     tname, trows = download(page, lambda: more_item(page, "Export the 2 ticked, CSV"))
     tbody = page.posted[-1] if page.posted else {}
@@ -304,15 +304,15 @@ def desk(browser, app, check, cb):
           f"{list(body)} {shown.get('heads')} {shown.get('rows')} {want_rows} {name} {frows[:2]} {tbody} {page.errors[errors0:][:3]}")
 
     # ---- the rows changed by the page and read again in place: the rows drawn and the ticks kept
-    page.hover(f"{T} .gridscroll")
+    page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
     page.mouse.wheel(0, 5000)
-    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} table.grid tbody tr", min(len(lo), 10)], timeout=15000)
-    n_before = page.locator(f"{T} table.grid tbody tr").count()
+    page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)", min(len(lo), 10)], timeout=15000)
+    n_before = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     top = want_rows[0][0]
     page.evaluate("c => { LT_ROWS.find(r => r.code === c).mill = 'Mill Delta'; LT.refresh(); }", top)
-    page.wait_for_function("([T, c]) => [...document.querySelectorAll(T + ' tbody td[data-col=mill]')].some(t => t.textContent === 'Mill Delta')", arg=[T, top])
+    page.wait_for_function("([T, c]) => [...document.querySelectorAll(T + ' :is(tbody, .ag-row) td[data-col=mill]')].some(t => t.textContent === 'Mill Delta')", arg=[T, top])
     drawn(page)
-    after = [page.locator(f"{T} table.grid tbody tr").count(), page.locator(f"{T} table.grid tbody td.pin input.cb:checked").count(), page.inner_text("#selbar .n")]
+    after = [page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count(), page.locator(f"{T} :is(table, .rpag).grid :is(tbody, .ag-row) td.pin input.cb:checked").count(), page.inner_text("#selbar .n")]
     page.evaluate("c => { LT_ROWS.find(r => r.code === c).mill = 'Mill Alpha'; }", top)
     check("Local table: the page's rows changed and L.refresh(): the change is drawn in place, the rows drawn (more than one page) and the 2 ticks kept",
           n_before > 5 and after == [n_before, 2, "2"] and len(page.errors) == errors0, f"{n_before} {after} {page.errors[errors0:][:3]}")
@@ -344,7 +344,7 @@ def desk(browser, app, check, cb):
     cards = page.evaluate(f"""() => [...document.querySelectorAll("{T} .cards .card")].map(c => [c.classList.contains('rpt-own'), !!c.querySelector('.ltcard select'),
         !!c.querySelector('label.ck input.cb'), c.classList.contains('lt-done'), (c.querySelector('.ltcard b') || {{}}).textContent])""")
     page.click(f"{T} .rctool button[aria-label='List']")
-    page.wait_for_selector(f"{T} table.grid tbody tr")
+    page.wait_for_selector(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")
     want_c = order(lo, "price", True)          # all 6: the second page was drawn above
     check("Local table: the card view shows the page's own card for each row (its drop-down kept), the tick box beside it and a row's own class",
           [c[4] for c in cards] == [r["code"] for r in want_c] and all(c[0] and c[1] and c[2] for c in cards)

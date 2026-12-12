@@ -57,17 +57,20 @@ window.RP_WA = (function () {
     }).catch(() => null);
   };
   ready.then(() => { if (document.readyState === "complete") handOver(); else addEventListener("load", handOver, { once: true }); }, () => null);
-  // AG Grid Community (dec11 C7), for the list tables: 1.9 MB, so it too comes once the page is idle (named in the page, it
-  // held up its first draw by most of a second); RP_WA.grid is kept once window.agGrid is there
-  const grid = idle.then(() => new Promise((ok, no) => {
+  // AG Grid Community (dec11 C7), for the list tables: 1.9 MB, so it comes once the page is idle (named in the page, it
+  // held up its first draw by most of a second), or as soon as a list is to be drawn on a computer (needGrid(): the list
+  // waits for it, its grey outline shown; dec11 C15, track 1 step 2); RP_WA.grid is kept once window.agGrid is there
+  let gridAsked = null;
+  const needGrid = () => gridAsked || (gridAsked = window.agGrid ? Promise.resolve(window.agGrid) : new Promise((ok, no) => {
     const s = document.createElement("script");
     s.src = "/vendor/ag-grid-community-36.3.0/ag-grid-community.min.js";
     s.onload = () => { ok(window.agGrid); handOver(); }; s.onerror = no;
     document.head.append(s);
   }));
+  const grid = idle.then(needGrid);
   grid.catch(() => { /* offline on a first visit: the tables keep today's markup */ });
   // icons drawn later (a menu opened, a page with icons) are handed over too, a few seconds after the first
   ready.then(() => setTimeout(handOver, 8000), () => null);
 
-  return { ready, grid, on: () => on, BASE };
+  return { ready, grid, needGrid, on: () => on, BASE };
 })();

@@ -29,6 +29,16 @@ def menu_item(words):
     return f"{MENU_ITEM}:has-text({json.dumps(words)})"
 
 
+# ------------------------------------------------------------------ the list tables (dec11 C15, track 1 step 2)
+# AG Grid draws RP.table and RP.grid on a computer (web/pages/ag-table.js); a phone and the plain tables keep today's <table>.
+# Each cell is still the page's own <td> (inside AG Grid's cell), so td[data-col=...], button.code and td.pin input.cb stay; a
+# row, a heading and the table itself are AG Grid's. These name both, for the checks' selectors:
+TABLE = ":is(table, .rpag)"                                  # TABLE + ".grid": today's table.grid or AG Grid's box
+ROW = ":is(tbody tr, .ag-row)"                               # a row (AG Grid: one .ag-row holds its pinned cells too)
+HEAD = ":is(thead th, .ag-header-cell)"                      # a heading
+SCROLL = ":is(.gridscroll, .ag-grid-viewport)"               # the box the rows scroll in
+
+
 # ------------------------------------------------------------------ in the page: window.rpUI
 UI_JS = r"""(() => {
   const HOSTS = { "WA-DIALOG": '[part~="dialog"]', "WA-DRAWER": '[part~="dialog"]', "WA-TOOLTIP": '[part~="body"]', "WA-DROPDOWN": '[part~="menu"]', "WA-TOAST-ITEM": '[part~="toast-item"]' };
@@ -39,13 +49,14 @@ UI_JS = r"""(() => {
     if (el.tagName === "WA-TOOLTIP" || el.tagName === "WA-DROPDOWN" || el.tagName === "WA-DIALOG" || el.tagName === "WA-DRAWER") { if (!el.open) return false; }
     const s = seen(el), b = s.getBoundingClientRect(), cs = getComputedStyle(s); return b.width > 0 && b.height > 0 && cs.visibility !== "hidden" && cs.display !== "none"; };
   const first = sel => [...document.querySelectorAll(sel)].find(shown) || null;
-  // a table: today's <table> (its thead th and tbody tr), or AG Grid's (.ag-root-wrapper: .ag-header-cell, .ag-row)
+  // a table: today's <table> (its thead th and tbody tr), or AG Grid's (36: .ag-root-wrapper; one .ag-row a row, its pinned and
+  // scrolled cells inside it; .ag-header-cell a heading); a selector may name AG Grid's box (.rpag) or anything round it
   const grid = sel => { const t = typeof sel === "string" ? document.querySelector(sel) : sel; if (!t) return null;
     if (t.matches("table")) return { el: t, ag: false };
     const ag = t.matches(".ag-root-wrapper") ? t : t.querySelector(".ag-root-wrapper"); return ag ? { el: ag, ag: true } : { el: t, ag: false }; };
-  const agRows = g => [...g.el.querySelectorAll(".ag-center-cols-container .ag-row")].sort((a, b) => (+a.getAttribute("row-index")) - (+b.getAttribute("row-index")));
-  const agCells = (g, r) => { const idx = r.getAttribute("row-index"), cols = [...g.el.querySelectorAll(".ag-header-row-column .ag-header-cell")].map(c => c.getAttribute("col-id"));
-    const all = [...g.el.querySelectorAll(`.ag-row[row-index="${idx}"] .ag-cell`)]; return cols.map(id => all.find(c => c.getAttribute("col-id") === id)).filter(Boolean); };
+  const agRows = g => [...g.el.querySelectorAll(".ag-row")].sort((a, b) => (+a.getAttribute("row-index")) - (+b.getAttribute("row-index")));
+  const agCells = (g, r) => { const cols = [...g.el.querySelectorAll(".ag-header-row-column .ag-header-cell")].map(c => c.getAttribute("col-id"));
+    const all = [...r.querySelectorAll(".ag-cell")]; return cols.map(id => all.find(c => c.getAttribute("col-id") === id)).filter(Boolean); };
   window.rpUI = {
     box, shown, first,
     menu: () => first(".menu"), menuItems: () => { const m = first(".menu"); return m ? [...m.querySelectorAll("button, wa-dropdown-item")] : []; },
@@ -59,7 +70,7 @@ UI_JS = r"""(() => {
     // a piece's role for a screen reader: its own, or its Web Awesome part's (wa-dialog's <dialog>)
     role: el => !el ? null : el.getAttribute("role") || (() => { const p = seen(el); return p !== el ? p.getAttribute("role") || (p.localName === "dialog" ? "dialog" : null) : null; })(),
     heads: sel => { const g = grid(sel); if (!g) return [];
-      return g.ag ? [...g.el.querySelectorAll(".ag-header-row-column .ag-header-cell")].map(c => (c.querySelector(".ag-header-cell-text") || c).textContent.trim())
+      return g.ag ? [...g.el.querySelectorAll(".ag-header-row-column .ag-header-cell")].map(c => (c.querySelector(".rpag-head, .ag-header-cell-text") || c).textContent.trim())
         : [...g.el.querySelectorAll(":scope > thead th")].map(c => c.textContent.trim()); },
     rows: sel => { const g = grid(sel); if (!g) return []; return g.ag ? agRows(g) : [...g.el.querySelectorAll(":scope > tbody > tr")]; },
     cells: (sel, i) => { const g = grid(sel); if (!g) return []; const r = (g.ag ? agRows(g) : [...g.el.querySelectorAll(":scope > tbody > tr")])[i]; if (!r) return [];
@@ -162,3 +173,20 @@ CONTRAST_JS = r"""() => {
 # Web Awesome icons with nothing drawn (no <svg> in the icon's shadow root): a missing file or a library not registered
 BLANK_ICONS_JS = """() => [...document.querySelectorAll('wa-icon')].concat(...[...document.querySelectorAll('*')].filter(e => e.shadowRoot).map(e => [...e.shadowRoot.querySelectorAll('wa-icon')]))
   .filter(i => !(i.shadowRoot && i.shadowRoot.querySelector('svg'))).map(i => (i.getAttribute('library') || 'default') + ':' + (i.getAttribute('name') || i.getAttribute('src') || '?'))"""
+
+
+# Dec 11 C20-C27: an AG Grid table's columns fit their content: for each column (not the tick box) the room left beside
+# its widest content (the heading as drawn, on two lines at most, or a cell's words) and whether its heading is cut;
+# the box's width against its card's
+FIT = """sel => { const host = document.querySelector(sel + ' .rpag'); if (!host) return null;
+  const range = document.createRange(), wide = n => { range.selectNodeContents(n); return range.getBoundingClientRect().width; };
+  const cols = [...host.querySelectorAll('.ag-header-cell[col-id]')].filter(h => !h.querySelector('input.cb')).map(h => {
+    const id = h.getAttribute('col-id'), cs = getComputedStyle(h), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const g = h.querySelector('.rpag-head'), hl = h.querySelector('.hl') || g;
+    let need = g ? g.getBoundingClientRect().width : 0;
+    for (const c of host.querySelectorAll('.ag-cell[col-id="' + CSS.escape(id) + '"]')) {
+      const td = c.querySelector('.rpag-td') || c.querySelector('.rpag-in'); if (td) { const p = getComputedStyle(c); need = Math.max(need, wide(td) + parseFloat(p.paddingLeft) + parseFloat(p.paddingRight) - pad); } }
+    const w = h.getBoundingClientRect().width;
+    return { id, w: Math.round(w), slack: Math.round(w - pad - need), cut: !!hl && (hl.scrollHeight > hl.clientHeight + 1 || hl.scrollWidth > hl.clientWidth + 1) }; });
+  const wrap = host.closest('.gridwrap'), card = wrap ? wrap.parentElement : host.parentElement;
+  return { cols, box: Math.round(host.getBoundingClientRect().width), card: Math.round(card.getBoundingClientRect().width) }; }"""

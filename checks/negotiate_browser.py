@@ -112,10 +112,10 @@ def run(data, check, cb):
                   "the walk-away naming the other mill",
                   figs == want and MILL_B in page.inner_text(".ng-card .ng-ladder") and lad["walk_from"]["kind"] == "other mill" and not page.errors,
                   f"{figs} {want} {page.errors[:3]}")
-            page.wait_for_selector(".ng-htable tbody tr")
-            hrows = page.locator(".ng-htable tbody tr").count()
+            page.wait_for_selector(".ng-htable :is(tbody tr, .ag-row)")
+            hrows = page.locator(".ng-htable :is(tbody tr, .ag-row)").count()
             check("F2.5 quote history: the Negotiation tab lists every quote of the code from every mill, newest first, this quote marked",
-                  hrows == len(hist) == 3 and page.locator(".ng-htable tbody tr.on").count() == 1 and "Latest" in page.inner_text(".ng-htable"),
+                  hrows == len(hist) == 3 and page.locator(".ng-htable :is(tbody tr, .ag-row).on").count() == 1 and "Latest" in page.inner_text(".ng-htable"),
                   f"{hrows} of {len(hist)}")
             # ------------------------------------------------------------ the Negotiation desk
             go(page, "rightcost", ".main .tabs")
@@ -136,7 +136,7 @@ def run(data, check, cb):
             go(page, "meeting", ".ng-mills")
             mtxt = page.inner_text(".ng-mills")
             # part F3-B: a row each (RP.grid), the mill's own exactly once
-            mrow = page.locator(".ng-mills tbody tr").filter(has=page.locator("a.ng-mill b", has_text=re.compile("^" + re.escape(MILL_A) + "$")))
+            mrow = page.locator(".ng-mills :is(tbody tr, .ag-row)").filter(has=page.locator("a.ng-mill b", has_text=re.compile("^" + re.escape(MILL_A) + "$")))
             check("F2.5 meeting: Meeting sheets lists each mill with its fabrics, and the quotes to re-quote with their reason in words",
                   MILL_A in mtxt and mrow.count() == 1 and "3 fabrics" in mrow.inner_text()
                   and f"Quotes to re-quote ({_in(req['count'], 0)})" in page.inner_text(".main") and not page.errors, f"{mrow.count()} {mtxt[:200]}")

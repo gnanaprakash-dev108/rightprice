@@ -206,3 +206,26 @@ Rs 300, a 2/60 line stays on Cotton 60/2 at the same figure, on both paths.
   ⓘ counts lines not in metres (kg or pieces) apart from lines with no quantity. Value Rs's ⓘ also counts lines with no price, apart from those with no exchange rate.
 - The Mill column's "+N" counts every other mill with a line on the order (the prompt's "+1" for one).
 - The filters, views and the words above the table moved to purchases-shared.js, one copy for Order and Order group.
+
+## Track 1 step 2 (AG Grid inside the one table, C15-C27), choices while building
+- A page's own `<td>` is kept inside AG Grid's cell (`display: contents`), so every page's columns, cells, `td[data-col]`
+  and `button.code` hooks stay; the checks read both today's table and AG Grid's.
+- A column's width: measured from its header and cells every time rows are drawn, keeping the widest seen (a later page
+  never narrows a column); the heading's floor is the narrowest width showing it on two lines with no word cut.
+- Caps: a words column 240 px; on Right cost's Items only (C26) it gives way to 160 px when the table is wider than its card (elsewhere a wide table scrolls sideways, its names whole); figures uncapped;
+  Right cost's Verdict 132 px (its pill on two lines) and the Costing view's Quoted price 100 px, so the Costing view
+  fits 1440 px with every column shown.
+- AG Grid is loaded as soon as a list asks for it (the grey outline meanwhile); if it cannot load (offline before a first
+  visit) the list draws today's table. A phone keeps its cards (C16).
+- Drag-resized widths are kept per list and cleared by Reset to default (now on RP.grid lists too); dragging a column
+  to another place saves the order (the pinned columns stay put).
+- A further page's rows are added to the grid drawn (rows and scroll kept), as today's table does.
+- On paper the table shows every row, the box as tall as its rows.
+- Speed (6,000 rows, check 1c): the grid is kept between drawings of the same columns; a new grid's own next drawings in
+  its first 1.5 s (not one the person asked for with a click or key) are gathered into one, 300 ms later; a page of more
+  than 34 rows shows its first 24 rows, then the rest a moment later at the measured widths (a column may widen a little
+  then); columns measured in one pass by the app (not AG Grid's autosize); row heights measured only on words columns.
+  Measured here on a busy shared machine 4.0-4.5 s, today's table 3.9-4.7 s at the same time, against the 4.5 s limit:
+  as close to the limit as today's table, a thin margin on a slow machine.
+- Right cost's Items at 1366: the Fabric column gives way to 160 px only there (C26); Suppliers' "Gap against its own
+  band" is uncapped (a verdict's words are never cut).

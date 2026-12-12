@@ -32,6 +32,20 @@ table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
 .rc-up { color: var(--rp-above); font-weight: 600; }
 .rc-down { color: var(--rp-link); }
 .rc-soft { color: var(--rp-text2); }
+/* AG Grid draws the table on a computer (dec11 C15, web/pages/ag-table.js): the same look on its header and cells (the cell's
+   own <td> keeps its classes, which AG Grid's cell carries too); the quote's mill name and a long verdict inside their caps */
+.grid.rc .ag-header-cell[col-id^="cg"] { background: var(--rp-aqua-band); color: var(--rp-text); }
+.grid.rc .ag-cell.rc-should { background: var(--rp-aqua-band); }
+.grid.rc .ag-row-hover .ag-cell.rc-should { background: var(--rp-hover); }
+.grid.rc .ag-row.picked .ag-cell.rc-should { background: var(--rp-selected); }
+.grid.rc-v-costing .ag-header-cell, .grid.rc-v-list .ag-header-cell { padding-left: 4px; padding-right: 4px; font-size: 12px; font-weight: 500; }
+.grid.rc-v-costing .ag-cell, .grid.rc-v-list .ag-cell { padding-left: 6px; padding-right: 6px; font-size: 13px; line-height: 1.25; }
+.grid.rc-v-costing .ag-cell { min-height: 46px; }
+.grid.rc-v-costing .ag-cell:is(.rc-fab, .rc-verdict, .rc-should, .rc-two) .rpag-in { white-space: normal; }
+.grid.rc-v-costing .ag-cell.rc-verdict .pill { max-width: none; }
+.grid.rc-v-costing .ag-cell.rc-verdict .pill .pt { white-space: normal; }
+.grid.rc .ag-cell.rc-two .rc-l2 .code.mill { display: block; }
+
 /* an empty list (look v2, 10 Dec 2026): the ⋮ alone at the right, no empty bar round it */
 .rctool.rc-bare { display: flex; justify-content: flex-end; margin: 8px 0 4px; }
 .chip.rc-updating { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--rp-amber-soft); color: var(--rp-amber); white-space: nowrap; }

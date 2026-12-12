@@ -28,10 +28,10 @@ FORMER = ["order_type", "sourcing", "unit", "currency", "month", "mill", "counts
 SHAPE = """sel => [...document.querySelector(sel).children].map(e => [e.tagName, [...e.classList].filter(c => c !== 'on').join('.'),
     (e.querySelector('svg') || {innerHTML: ''}).innerHTML.slice(0, 60),
     e.tagName === 'SPAN' && e.querySelector('button.selbtn') ? 'sort' : ''].join('|'))"""
-HEADS = f"""() => [...document.querySelectorAll("{T} table.grid thead th")].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
-COLS = f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].map(t => t.dataset.col)"""
-CELLS = f"""c => [...document.querySelectorAll(`{T} table.grid tbody td[data-col="${{c}}"]`)].map(t => t.textContent.replace(/\\s+/g, ' ').trim())"""
-ROWS = f"""ph => document.querySelectorAll("{T} " + (ph ? '.crows .crow, .cards .card' : 'table.grid tbody tr')).length"""
+HEADS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)")].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
+COLS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].map(t => t.dataset.col)"""
+CELLS = f"""c => [...document.querySelectorAll(`{T} :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col="${{c}}"]`)].map(t => t.textContent.replace(/\\s+/g, ' ').trim())"""
+ROWS = f"""ph => document.querySelectorAll("{T} " + (ph ? '.crows .crow, .cards .card' : ':is(table, .rpag).grid :is(tbody tr, .ag-row)')).length"""
 
 
 def run(data, check, cb):
@@ -83,7 +83,7 @@ def last_query(page):
 def drawn(page, phone=False):
     """The table drawn with the server's answer: no grey outline, rows or the empty state, the count said."""
     page.wait_for_function("""([t, ph]) => { const e = document.querySelector(t);
-        return e && !e.querySelector('.skel, .rp-skel') && (e.querySelector(ph ? '.crow, .card' : '.crow, .card, table.grid tbody tr') || /No records/.test(e.textContent))
+        return e && !e.querySelector('.skel, .rp-skel') && (e.querySelector(ph ? '.crow, .card' : '.crow, .card, :is(table, .rpag).grid :is(tbody tr, .ag-row)') || /No records/.test(e.textContent))
           && (/records?/.test(e.textContent) || /No records/.test(e.textContent)); }""", arg=[T, phone], timeout=60000)
     page.wait_for_timeout(300)
 
@@ -155,7 +155,7 @@ def toolbar(page, app, check):
           "⋮ More); the column header has the select-all box; the Columns rail at the right edge; the old table tool and its filters are gone",
           pl == rc and len(pl) == 13 and named[4] == "Search" and named[7:9] == ["Cards", "List"] and named[-2:] == ["Filters", "More"]
           and re.fullmatch(r"Showing \d+ of [\d,]+ records", page.inner_text(f"{T} .rctool .count")) is not None
-          and page.locator(f"{T} table.grid thead th input.cb[aria-label='Select all loaded rows']").count() == 1
+          and page.locator(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell) input.cb[aria-label='Select all loaded rows']").count() == 1
           and page.locator(f"{T} .gridwrap > .colside button:has-text('Columns')").count() == 1 and old == 0 and len(page.errors) == errors0,
           f"Right cost {rc}\nPurchase lines {pl}\n{named}; old {old} {page.errors[errors0:][:3]}")
 
@@ -277,11 +277,11 @@ def sort(page, app, check):
     got = []
     for _ in range(2):
         before = len(asked(page))
-        page.click(f"{T} table.grid thead th[data-col='qty']")
+        page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='qty']")
         settle(page, before)
         q = last_query(page)
         want = [r["code"] or "" for r in app.api(API + "?" + urllib.parse.urlencode({"sort": "qty", "dir": q.get("dir"), "limit": PAGE}))["rows"]]
-        got.append([q.get("sort"), q.get("dir"), page.get_attribute(f"{T} th[data-col='qty']", "aria-sort"), page.evaluate(CELLS, "code") == want])
+        got.append([q.get("sort"), q.get("dir"), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col='qty']", "aria-sort"), page.evaluate(CELLS, "code") == want])
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
     before = len(asked(page))
     page.click(".menu :is(button, wa-dropdown-item):has-text('Fabric code')")
@@ -367,7 +367,7 @@ def export(page, app, check):
            for fmt, (name, fh, rows) in files.items()
            if not (name.endswith("." + fmt) and fh == heads and len(rows) == n and [r[heads.index("Order")] for r in rows[:PAGE]] == first)]
     # three rows ticked: the ticked export holds them, and only them
-    boxes = page.locator(f"{T} table.grid tbody tr input.cb")
+    boxes = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row) input.cb")
     for i in (0, 2, 5):
         boxes.nth(i).check()
     picked = [first[i] for i in (0, 2, 5)]
@@ -399,7 +399,7 @@ def cards(page, app, check):
     drawn(page)
     kept = page.locator(f"{T} .cards .card").count()
     page.click(f"{T} .rctool button[aria-label='List']")
-    page.wait_for_selector(f"{T} table.grid tbody tr")
+    page.wait_for_selector(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")
     check("Purchase lines: the card view shows the rows loaded as cards (the fabric code, the date, the figures), with the card size slider, kept over a "
           "reload; the list view comes back",
           n == PAGE and kept == PAGE and slider == 1 and "Quantity" in first and "Price" in first and len(page.errors) == errors0,
@@ -459,13 +459,13 @@ def paging(page, app, look, phone, check):
     total = server(app)["total"]
     page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     first = [len(asked(page)), page.evaluate(ROWS, phone)]
-    rows_at = f"{T} " + (".crows .crow" if phone else "table.grid tbody tr")
+    rows_at = f"{T} " + (".crows .crow" if phone else ":is(table, .rpag).grid :is(tbody tr, .ag-row)")
     page.evaluate("s => { document.querySelector(s).dataset.mark = 'kept'; }", rows_at)          # the next page is added, nothing drawn again
     if phone:
         page.mouse.move(195, 500)
         page.mouse.wheel(0, 200000)
     else:
-        page.hover(f"{T} .gridscroll")
+        page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
         page.mouse.wheel(0, 200000)
     try:
         page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[rows_at, 2 * PAGE], timeout=30000)
@@ -476,7 +476,7 @@ def paging(page, app, look, phone, check):
     kept = page.evaluate("s => (document.querySelector(s) || {dataset: {}}).dataset.mark === 'kept'", rows_at)
     q = last_query(page)
     # a scroll made by the page itself (as a redraw putting the scroll back does), not the reader: no page asked for
-    page.evaluate(f"""ph => {{ const sc = document.querySelector("{T} .gridscroll"); if (ph || !sc) scrollTo(0, 1e9); else sc.scrollTop = 1e9; }}""", phone)
+    page.evaluate(f"""ph => {{ const sc = document.querySelector("{T} :is(.gridscroll, .ag-grid-viewport)"); if (ph || !sc) scrollTo(0, 1e9); else sc.scrollTop = 1e9; }}""", phone)
     page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     third = len(asked(page))
     check(f"Purchase lines ({look}), pages of {PAGE}: opened and left alone, only the first page is asked for ({PAGE} of {total} lines); the reader's "
@@ -499,7 +499,7 @@ def paging(page, app, look, phone, check):
     if phone:
         page.mouse.move(195, 500)
     else:
-        page.hover(f"{T} .gridscroll")
+        page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
     page.mouse.wheel(0, 200000)
     try:
         page.wait_for_selector(f"{T} .rpt-moreerr button", timeout=30000)

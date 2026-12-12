@@ -110,7 +110,7 @@ def run(data, check, cb):
                 page.wait_for_timeout(400)
 
             def box(page, sheet, row_words, col=None, kind="input"):
-                tr = page.locator(f".pg .rs-table[data-table='{sheet}'] tbody tr").filter(has_text=row_words).first
+                tr = page.locator(f".pg .rs-table[data-table='{sheet}'] :is(tbody tr, .ag-row)").filter(has_text=row_words).first
                 return tr.locator(f"{kind}.rs-in" + (f"[data-col='{col}']" if col else "")).first
 
             # ------------------------------------------------------------ an admin, on a computer: the three sheets' layout
@@ -188,7 +188,7 @@ def run(data, check, cb):
             for addr in ("cost-checks", "settings/checks"):
                 page.goto(f"{app.base}/?at={time.time()}#{addr}")
                 page.wait_for_selector(".pg .cc-limits")
-                moved[addr] = (page.url.split("#", 1)[1], page.locator(".pg .cc-limits tbody tr").count() > 0)
+                moved[addr] = (page.url.split("#", 1)[1], page.locator(".pg .cc-limits :is(tbody tr, .ag-row)").count() > 0)
             want.update({"cost-checks": ("settings/checks", True), "settings/checks": ("settings/checks", True)})
             check(f"{k} E8: every old address (#rates/<table>, #settings/<rate card table>, an old chip) opens the sheet scrolled to that "
                   "table; #cost-checks and #settings/checks open the Create cost checks page",
@@ -198,7 +198,7 @@ def run(data, check, cb):
             at(page, "ratecard")
             v0 = api("/api/rates/versions")["in_use"]["id"]
             yd0 = api("/api/table/Yarn_Dyeing")
-            y_box, c_box = box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults tbody tr").first.locator("input.rs-in").first
+            y_box, c_box = box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults :is(tbody tr, .ag-row)").first.locator("input.rs-in").first
             y_was, c_was = y_box.input_value(), c_box.input_value()
             yv = float(y_was.replace(",", "")) + 1000
             y_new, c_new, c_col = f"{yv:g}", f"{float(c_was) + 0.5:g}", c_box.get_attribute("data-col")
@@ -239,7 +239,7 @@ def run(data, check, cb):
             # + Row on Class_Defaults with a blank figure: refused, naming the card and the row
             at(page, "ratecard")
             page.click(".pg #rc-Class_Defaults .rs-add")
-            new_row = page.locator(".pg #rc-Class_Defaults tbody tr").last
+            new_row = page.locator(".pg #rc-Class_Defaults :is(tbody tr, .ag-row)").last
             if new_row.locator("select.rs-in").count():
                 new_row.locator("select.rs-in").first.select_option(index=1)
             ins = new_row.locator("input.rs-in")
@@ -256,7 +256,7 @@ def run(data, check, cb):
             # a figure that is not a number by the one rule (review, serious 2): "1,45" (not real grouping), "0x10", "1e2" marked, Save
             # refused naming the card and the row, nothing saved
             vb = api("/api/rates/versions")["in_use"]["id"]
-            bad_boxes = [box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults tbody tr").first.locator("input.rs-in").first]
+            bad_boxes = [box(page, "Yarn_Dyeing", "Medium"), page.locator(".pg #rc-Class_Defaults :is(tbody tr, .ag-row)").first.locator("input.rs-in").first]
             bad_boxes[0].fill("1,45")
             bad_boxes[1].fill("0x10")
             page.keyboard.press("Tab")
@@ -285,7 +285,7 @@ def run(data, check, cb):
             kb = box(page, "Settings", "Yarn weight constant K")
             k_was = kb.input_value()
             kb.fill("0.000597")
-            weave = page.locator(".pg .rs-table[data-table='Weaves'] tbody tr").nth(1)
+            weave = page.locator(".pg .rs-table[data-table='Weaves'] :is(tbody tr, .ag-row)").nth(1)
             w_name, w_sel = weave.locator("td").first.inner_text().strip(), weave.locator("select.rs-in")
             w_was = w_sel.input_value()
             w_to = next(o for o in w_sel.locator("option").all_inner_texts() if o and o != w_was)
@@ -312,7 +312,7 @@ def run(data, check, cb):
             # Tool unsure refused after the rates were saved: "Rates saved. Tool unsure not saved: ...", its boxes kept
             at(page, "settings")
             box(page, "Settings", "Yarn weight constant K").fill(k_was)
-            page.locator(".pg .rs-table[data-table='Weaves'] tbody tr").nth(1).locator("select.rs-in").select_option(w_was)
+            page.locator(".pg .rs-table[data-table='Weaves'] :is(tbody tr, .ag-row)").nth(1).locator("select.rs-in").select_option(w_was)
             page.locator(f"#trust-settings input[data-name='{tu_name}']").fill("99999")
             page.route("**/api/app-settings", lambda r: r.fulfill(status=400, content_type="application/json",
                                                                  body=json.dumps({"detail": "Made-up refusal: out of range."}))

@@ -237,7 +237,7 @@ BOXED = """sel => [...document.querySelectorAll(sel)].map(e => getComputedStyle(
 CARDS = """() => { const cs = [...document.querySelectorAll('.cards .card')].slice(0, 30);
   const working = !!document.querySelector('.chips .working');
   return { labels: cs.map(c => [...[...c.querySelectorAll('.mv small')].map(s => s.textContent), !!c.querySelector('.fig.range') || working]),
-    broken: [...document.querySelectorAll('.mv b, .grid td.n, .suptab td.n')].filter(b => b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).fontSize) * 2.4 && b.tagName === 'B').length,
+    broken: [...document.querySelectorAll('.mv b, .grid td.n:not(.rpag-td), .suptab td.n:not(.rpag-td), .rpag .ag-cell.n .rpag-in')].filter(b => b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).fontSize) * 2.4 && b.tagName === 'B').length,
     inside: cs.every(c => c.getBoundingClientRect().right <= innerWidth) } }"""
 # a phone's compact rows (package E; IA v3 part G12, picture 08: one card per fabric): each card's code and should-cost, its
 # quote, its verdict, figures whole, inside the screen
@@ -252,26 +252,26 @@ CROWS = """() => { const rs = [...document.querySelectorAll('.crows .crow')].sli
     heights: rs.slice(0, 6).map(r => Math.round(r.getBoundingClientRect().height)) } }"""
 # Right cost's list: the columns in order, which are frozen, any header cut short, where Paid and Should-cost sit, and a
 # column shown though empty for every row in view (its cells all blank)
-GRID = """() => { const t = document.querySelector('.gridscroll'), heads = [...document.querySelectorAll('.grid thead th')], cols = heads.map(x => x.dataset.col || '');
-  const box = (id, sel) => { const e = document.querySelector(sel || '.grid thead th[data-col=' + id + ']'); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
-  const rows = [...document.querySelectorAll('.grid tbody tr')];
-  const blank = cols.map((c, i) => c && !['status', 'remarks', 'rowstatus'].includes(c) && rows.length && rows.every(r => !(r.children[i] && r.children[i].textContent.trim())) ? c : null).filter(Boolean);
-  return { cols, pinned: heads.filter(x => x.classList.contains('pin')).map(x => x.dataset.col || 'select'), cut: [...document.querySelectorAll('.grid th .hl')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent),
+GRID = """() => { const t = document.querySelector(':is(.gridscroll, .ag-grid-viewport)'), heads = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')], cols = heads.map(x => x.dataset.col || '');
+  const box = (id, sel) => { const e = document.querySelector(sel || '.grid :is(thead th, .ag-header-cell)[data-col=' + id + ']'); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+  const rows = [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')];
+  const blank = cols.map((c, i) => c && !['status', 'remarks', 'rowstatus'].includes(c) && rows.length && rows.every(r => !((r.cells || r.querySelectorAll('.ag-cell'))[i] && (r.cells || r.querySelectorAll('.ag-cell'))[i].textContent.trim())) ? c : null).filter(Boolean);
+  return { cols, pinned: heads.filter(x => (x.classList.contains('pin') || !!x.closest('.ag-grid-pinned-left-cells'))).map(x => x.dataset.col || 'select'), cut: [...document.querySelectorAll('.grid :is(th, .ag-header-cell) .hl')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent),
     paid: box('price'), should: box('should'), code: box('code'), supplier: box('supplier'), box: t ? [Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().right)] : null,
     blank, sideways: document.documentElement.scrollWidth - innerWidth, wide: t ? t.scrollWidth - t.clientWidth : 0 } }"""
 # IA v3 part G8 (Right cost's Costing view): room for 13 rows in the list's box; a header word past its cell; a figure cut (a
 # cell's line wider than the cell, the Fabric column's two lines and the mill's name under the quote aside); the cost groups'
 # headers on the aqua band, saying "Cost break-up, Rs per metre"
-RC_FIT = """() => { const sc = document.querySelector('.gridscroll'), tr = document.querySelector('.grid tbody tr'), head = document.querySelector('.grid thead');
-  const fits13 = !!(sc && tr) && sc.clientHeight - (head && head.closest('.gridscroll') === sc ? head.getBoundingClientRect().height : 0) >= 13 * tr.getBoundingClientRect().height - 1;
-  const cutHead = [...document.querySelectorAll('.grid thead th[data-col]')].filter(th => { const r = th.getBoundingClientRect();
+RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid-viewport)'), tr = document.querySelector('.grid :is(tbody tr, .ag-row)'), head = document.querySelector('.grid :is(thead, .ag-header)');
+  const fits13 = !!(sc && tr) && sc.clientHeight - (head && head.closest(':is(.gridscroll, .ag-grid-viewport)') === sc ? head.getBoundingClientRect().height : 0) >= 13 * tr.getBoundingClientRect().height - 1;
+  const cutHead = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col]')].filter(th => { const r = th.getBoundingClientRect();
     return [...th.querySelectorAll('.rc-w')].some(w => { const q = w.getBoundingClientRect(); return q.right > r.right + 0.5 || q.left < r.left - 0.5; }) || th.querySelector('.hl').scrollHeight > th.querySelector('.hl').clientHeight + 1; }).map(th => th.dataset.col);
   const cutFig = [];
-  document.querySelectorAll('.grid tbody td').forEach(td => { if (td.classList.contains('rc-fab')) return;
+  document.querySelectorAll('.grid :is(tbody, .ag-row) td').forEach(td => { if (td.classList.contains('rc-fab')) return;
     const parts = td.querySelectorAll(':scope > div, :scope > b, :scope > span');
-    (parts.length ? [...parts] : [td]).forEach((d, i) => { if (td.classList.contains('rc-two') && i > 0) return;
+    (parts.length ? [...parts] : [td.closest('.rpag-in') || td]).forEach((d, i) => { if (td.classList.contains('rc-two') && i > 0) return;
       if (d.scrollWidth > d.clientWidth + 1 || (d === td && td.scrollWidth > td.clientWidth + 1)) cutFig.push(td.dataset.col || td.className + ': ' + d.textContent.slice(0, 20)); }); });
-  const cg = [...document.querySelectorAll('.grid thead th[data-col^=cg]')];
+  const cg = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col^=cg]')];
   const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => t.getAttribute('aria-label') === 'Cost break-up, Rs per metre');
   return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
@@ -798,7 +798,7 @@ def phones_and_offline(browser, p, app, rich, check):
         counts = page.evaluate("""() => { const out = []; for (const s of document.querySelectorAll('.pdialog .pchart svg')) { const sb = s.getBoundingClientRect(), ml = [...s.querySelectorAll('.mlabel')].map(e => e.getBoundingClientRect());
             for (const e of s.querySelectorAll('.pcount')) { const q = e.getBoundingClientRect(); out.push(q.left >= sb.left - .5 && q.right <= sb.right + .5 && !ml.some(m => q.left < m.right && q.right > m.left && q.top < m.bottom && q.bottom > m.top)); } } return out; }""")
         hits = page.evaluate("[...document.querySelectorAll('.pdialog .pt .hit')].slice(0, 3).map(c => c.getBoundingClientRect().width)")
-        hint = page.evaluate("(() => { const g = document.querySelector('.pdialog .gridscroll.sup'); if (!g || g.scrollWidth <= g.clientWidth + 4) return true; const h = g.previousElementSibling; return !!h && h.classList.contains('scrollhint') && !h.hidden && g.classList.contains('more-r'); })()")
+        hint = page.evaluate("(() => { const g = document.querySelector('.pdialog :is(.gridscroll, .ag-grid-viewport).sup'); if (!g || g.scrollWidth <= g.clientWidth + 4) return true; const h = g.previousElementSibling; return !!h && h.classList.contains('scrollhint') && !h.hidden && g.classList.contains('more-r'); })()")
         page.go_back(); page.wait_for_timeout(600)
         back1 = [page.locator(".scrim.pdlg").count(), page.url.split("#")[1]]
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
@@ -835,7 +835,7 @@ def phones_and_offline(browser, p, app, rich, check):
         grids = {}
         for addr in ("groups", "fab-library", "purchase-lines", "purchase-files"):
             page.evaluate(f"location.hash = '#{addr}'"); ready(page)
-            grids[addr] = page.evaluate("[...document.querySelectorAll('.main .gridscroll.pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
+            grids[addr] = page.evaluate("[...document.querySelectorAll('.main :is(.gridscroll, .ag-grid-viewport).pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
         page.evaluate("location.hash = '#groups'"); ready(page)
         groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active') && [...document.querySelectorAll('.rail .item.active')].filter(e => e.offsetParent).length === 1")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
@@ -1081,7 +1081,7 @@ def frame_pass(tab, open_at, app, rich, check):
         # a table asked for while the browser is offline
         page = tab("light", DESK)
         open_at(page, "purchase-lines", None)
-        page.wait_for_selector(".main .rpt .grid tbody tr")
+        page.wait_for_selector(".main .rpt .grid :is(tbody tr, .ag-row)")
         page.context.set_offline(True)
         page.fill(".main .rpt .rctool input.search", "MU")
         page.keyboard.press("Enter")
@@ -1093,10 +1093,10 @@ def frame_pass(tab, open_at, app, rich, check):
         clear = page.locator(".main .rpt .rpt-clear").count()
         page.context.set_offline(False)
         try:
-            page.wait_for_selector(".main .rpt .grid tbody tr", timeout=20000)
+            page.wait_for_selector(".main .rpt .grid :is(tbody tr, .ag-row)", timeout=20000)
         except Exception:  # noqa: BLE001 - said by the check
             pass
-        back = page.locator(".main .rpt .grid tbody tr").count()
+        back = page.locator(".main .rpt .grid :is(tbody tr, .ag-row)").count()
         check("Look v2 frame pass: a table asked for while offline says \"You're offline: this list shows when you're back online\" (not that the "
               "server refused a filter, no Clear filters), and shows its rows by itself once back online",
               said == "You're offline: this list shows when you're back online" and clear == 0 and back > 0,
@@ -1221,7 +1221,7 @@ def package_d(browser, p, app, check):
     words = rip.inner_text()
     rip.locator("select").select_option("Ripstop"); rip.locator("button:has-text('Merge')").click()
     page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select') && !!document.querySelector('.cc-limits'); }")
-    limits = page.locator(".cc-limits tbody tr").count()
+    limits = page.locator(".cc-limits :is(tbody tr, .ag-row)").count()
     decided = page.evaluate("(() => { const d = [...document.querySelectorAll('.pg details')].find(x => /^Decided/.test(x.querySelector('summary').textContent)); return !!d && d.open && /\\(not signed in\\), /.test(d.textContent) && !!d.querySelector('button'); })()")
     row = page.locator(".cc-limits tr[data-field='EPI']")
     row.locator("input").nth(0).fill("30"); row.locator("input").nth(1).fill("350"); row.locator("button:has-text('Save')").click()
@@ -1403,7 +1403,7 @@ def package_d(browser, p, app, check):
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
     page.evaluate("document.querySelector('.pgbox').scrollTop = document.querySelector('.pg table.sticky').getBoundingClientRect().top - document.querySelector('.pgbox').getBoundingClientRect().top + 60"); page.wait_for_timeout(300)      # (part F1: the made-up data's table is short)
-    stuck = page.evaluate("(() => { const th = document.querySelector('.pg table.sticky thead th'), box = document.querySelector('.pgbox'); return Math.abs(th.getBoundingClientRect().top - box.getBoundingClientRect().top) < 3; })()")
+    stuck = page.evaluate("(() => { const th = document.querySelector('.pg table.sticky :is(thead th, .ag-header-cell)'), box = document.querySelector('.pgbox'); return Math.abs(th.getBoundingClientRect().top - box.getBoundingClientRect().top) < 3; })()")
     page.click(".framehead .pginfo-btn"); page.wait_for_timeout(200)
     info = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     page.keyboard.press("Escape")
@@ -1647,8 +1647,8 @@ def package_e(browser, p, app, check):
     page.context.close()
     # an iPad (a touch screen at a computer's width): the table's headers 12 px
     page = ctx_page("iPad Mini")
-    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid thead th")
-    th = page.evaluate("Math.min(...[...document.querySelectorAll('.grid thead th')].filter(e => e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid :is(thead th, .ag-header-cell)")
+    th = page.evaluate("Math.min(...[...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].filter(e => e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
     check("Package E after review: on an iPad Mini the table's headers are 12 px or more", th >= 12 and not page.errors, f"{th} {page.errors[:3]}")
     page.context.close()
 
@@ -1670,10 +1670,10 @@ def package_e(browser, p, app, check):
     said = page.inner_text(".bsheet .sfrow:has-text('Filters') .btn.line")
     page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
     page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
-    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Table')"); page.wait_for_selector(".grid tbody tr td .code"); page.wait_for_timeout(500)
-    table = page.evaluate("""() => [[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
-        Math.min(...[...document.querySelectorAll('.grid th .mark, .gridhead th .mark')].map(m => parseFloat(getComputedStyle(m).fontSize)).concat([99]))]""")
-    page.tap(".grid tbody tr td .code >> nth=0"); page.wait_for_selector(".dhead h1")
+    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Table')"); page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code"); page.wait_for_timeout(500)
+    table = page.evaluate("""() => [[...document.querySelectorAll('.grid :is(tbody, .ag-row) .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
+        Math.min(...[...document.querySelectorAll('.grid :is(th, .ag-header-cell) .mark, .gridhead th .mark')].map(m => parseFloat(getComputedStyle(m).fontSize)).concat([99]))]""")
+    page.tap(".grid :is(tbody tr, .ag-row) td .code >> nth=0"); page.wait_for_selector(".dhead h1")
     sel = page.evaluate("[document.querySelector('.tabs.dtabs').getAttribute('role'), [...document.querySelectorAll('.tabs.dtabs .tab')].map(t => [t.getAttribute('role'), t.getAttribute('aria-selected')])]")
     page.evaluate("localStorage.removeItem('rc-viewPhone')")
     check("Package E follow-up: on a phone the Filters sheet's ×, Clear, Apply, its search boxes and \"Costed only\" are 44 px; an applied filter's ✕ and \"Save this search\" 44 px; "
@@ -1802,7 +1802,7 @@ def package_e(browser, p, app, check):
     # 5. toasts: about 10 seconds, waiting while the pointer is on them, Undo where the change can be undone
     page = ctx_page(None, {"width": 1440, "height": 900})
     page.clock.install()            # the toast's 10 s on a clock the check moves on, not waited for (10 Dec 2026)
-    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid tbody tr td .code")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
     key = page.evaluate("keyOf(state.rows[0])")
     was = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
     want = "Dropped" if was != "Dropped" else "Agreed"
@@ -1823,7 +1823,7 @@ def package_e(browser, p, app, check):
     if not entry.get("status") and not entry.get("remarks"):
         page.evaluate(f"location.hash = '#item/' + encodeURIComponent({json.dumps(key)})"); page.wait_for_selector("#f-status")
         unset = "Not set yet" in page.inner_text(".main") and "Last changed" not in page.inner_text(".main")
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid tbody tr td .code")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
     # the columns' Reset to default, undone
     page.evaluate("state.colHidden.add('metres'); store.set('colHidden', [...state.colHidden]); render(); columnChooser();")
     page.click(".colpanel .cpfoot .btn"); page.wait_for_selector("#toast:not([hidden]) .tact")
@@ -1865,10 +1865,10 @@ def package_e(browser, p, app, check):
     page.unroute("**/api/meta")
     page.click(".pgbox .estate .btn"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
     again = page.locator(".pgbox .estate").count() == 0
-    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid tbody tr td .code")
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
     page.fill("#search", "zzqq-nothing-like-this"); page.press("#search", "Enter"); page.wait_for_selector(".main .estate")
     none = page.evaluate("""() => { const e = document.querySelector('.main .estate'); return [e.querySelector('.etitle').textContent, [...e.querySelectorAll(':scope > .btn')].map(b => b.textContent)] }""")
-    page.click(".main .estate > .btn"); page.wait_for_selector(".grid tbody tr td .code")
+    page.click(".main .estate > .btn"); page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
     check("Package E, one empty and error state: a page that cannot load shows an icon, a title, one line, one button (Try again, which works) and the detail behind "
           "\"Details\"; Right cost finding nothing says so with one button that clears the search",
           es[0] and es[1] == "The page could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
@@ -2590,7 +2590,7 @@ def main():
 
             def to_list(page):
                 """On a phone Right cost shows cards first: the list is chosen in its Sort and filter sheet (and kept)."""
-                page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code, .cards .card .code, .crows .crow .ccode")
                 if page.locator(".cards .card, .crows .crow").count():
                     page.click(".rctool button[aria-label='More']")          # a phone: ⋮ > Rows > Table (package E)
                     page.click(".bsheet .menu :is(button, wa-dropdown-item):has-text('Table')")
@@ -2601,11 +2601,11 @@ def main():
                 if fresh:
                     open_at(page, "rightcost", None)
                     to_list(page)
-                    page.wait_for_selector(".grid tbody tr td .code")
+                    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                     page.fill("#search", code)
                     page.press("#search", "Enter")
-                page.wait_for_function("c => [...document.querySelectorAll('.grid tbody tr')].some(tr => tr.textContent.includes(c) && tr.querySelector('.fgcell'))", arg=code)
-                return page.locator(".grid tbody tr", has_text=code).first
+                page.wait_for_function("c => [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].some(tr => tr.textContent.includes(c) && tr.querySelector('.fgcell'))", arg=code)
+                return page.locator(".grid :is(tbody tr, .ag-row)", has_text=code).first
 
             active_rail = lambda page: page.evaluate("() => [...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id)")
 
@@ -2667,11 +2667,11 @@ def main():
                                   "" if good else f"{wide} {rows_} {page.errors[:3]}")
                             page.locator(".crows .crow .ctext").first.click()
                         else:
-                            page.wait_for_selector(".grid tbody tr td .code")
+                            page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                             page.wait_for_timeout(500)
                             wide = page.evaluate(SIDEWAYS, ".main")
-                            check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() == app.n_list() and wide[0] <= 1, f"{wide} {page.locator('.grid tbody tr').count()} of {app.n_list()} {page.errors[:3]}")
-                            page.locator(".grid tbody tr td .code").first.click()
+                            check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid :is(tbody tr, .ag-row)").count() == app.n_list() and wide[0] <= 1, f"{wide} {page.locator('.grid :is(tbody tr, .ag-row)').count()} of {app.n_list()} {page.errors[:3]}")
+                            page.locator(".grid :is(tbody tr, .ag-row) td .code").first.click()
                         page.wait_for_selector(".dhead h1")
                         wide = page.evaluate(SIDEWAYS, ".main")
                         check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
@@ -2686,7 +2686,7 @@ def main():
                         page.wait_for_selector(".main .rpt[data-table='groups'] .rctool input.search")
                         page.fill(".main .rpt[data-table='groups'] .rctool input.search", rich["group"])
                         page.press(".main .rpt[data-table='groups'] .rctool input.search", "Enter")
-                        link = page.locator(f".main .rpt .grid tbody tr button.code:has-text('{rich['group']}'), .main .rpt .crow .ccode:has-text('{rich['group']}')").first      # part F3-C: Right cost's table (a phone: its compact rows)
+                        link = page.locator(f".main .rpt .grid :is(tbody tr, .ag-row) button.code:has-text('{rich['group']}'), .main .rpt .crow .ccode:has-text('{rich['group']}')").first      # part F3-C: Right cost's table (a phone: its compact rows)
                         link.wait_for()
                         in_cell = link.inner_text()
                         link.click()
@@ -2720,7 +2720,7 @@ def main():
                         page = tab(theme, size)
                         open_at(page, "fab-library", None)
                         page.wait_for_selector(".main .rp-lib .stiles")
-                        hits = ".main .libfound .crow" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3-C: Right cost's table (a phone: its compact rows)
+                        hits = ".main .libfound .crow" if size is PHONE else ".main .libfound .grid :is(tbody tr, .ag-row)"     # part F3-C: Right cost's table (a phone: its compact rows)
                         code_at = ".ccode" if size is PHONE else "button.code"
                         for attempt in range(3):            # (a busy machine can drop the first search's answer, as in section 2-fabric)
                             page.fill(".main .toolbar input.search", rich["code"])
@@ -2755,7 +2755,7 @@ def main():
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
-                        rows_at = ".main .rpt .crow" if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3-C: Right cost's table (a phone: its compact rows)
+                        rows_at = ".main .rpt .crow" if size is PHONE and addr != "purchase-files" else ".main .grid :is(tbody tr, .ag-row)"      # part F3-C: Right cost's table (a phone: its compact rows)
                         page.wait_for_selector(rows_at)
                         page.wait_for_timeout(400)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
@@ -2779,9 +2779,10 @@ def main():
                 page = tab(size=DESK)
                 page.add_init_script("try { localStorage.removeItem('rc-viewsV3'); localStorage.setItem('rc-colOrder', JSON.stringify(['select', 'image', 'code', 'band'])); } catch (e) {}")
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.wait_for_timeout(500)
                 page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn
+                page.wait_for_function("() => !document.querySelector('.rpag:not([data-drawn])')")          # dec11 C15: AG Grid's table drawn (a moment after the list)
                 g = page.evaluate(GRID)
                 fit = page.evaluate(RC_FIT)
                 COSTING = ["fabric", "cg0", "cg1", "cg2", "cg3", "cg4", "cg5", "cg6", "cg7", "should", "price", "gap_pct", "excess", "band"]
@@ -2796,18 +2797,18 @@ def main():
                 page.click(".rctool button:has-text('Costing view')")
                 in_menu = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
                 page.click(".menu :is(button, wa-dropdown-item):has-text('List view')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0 && !document.querySelector('.grid tbody tr.skel')")
+                page.wait_for_function("() => !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0 && !document.querySelector('.grid :is(tbody tr, .ag-row).skel')")
                 page.wait_for_timeout(300)
                 g2 = page.evaluate(GRID)
                 asked_after = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
-                tpl = page.evaluate("() => { const i = [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === 't:Description'); return [...document.querySelectorAll('.grid tbody tr')].filter(tr => tr.children[i] && tr.children[i].textContent.trim()).length; }")
+                tpl = page.evaluate("() => { const i = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === 't:Description'); return [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].filter(tr => (tr.cells || tr.querySelectorAll('.ag-cell'))[i] && (tr.cells || tr.querySelectorAll('.ag-cell'))[i].textContent.trim()).length; }")
                 check("Right cost's view menu (picture 05): Costing view, List view, then the saved views; List view: the fabric code frozen, then the quote "
                       "template's columns in its order, then the 8 cost groups, Should-cost, Should-cost + freight, Quoted, Gap %, Gap Rs and Verdict; "
                       "it scrolls sideways; the template's values asked for only once List view is shown",
                       in_menu[:2] == ["Costing view", "List view"] and lead(g2["cols"])[:3] == ["code", "t:Description", "t:Supplier"]
                       and lead(g2["cols"])[-7:] == ["cg7", "should", "should_delivered", "price", "gap_pct", "excess", "band"] and g2["pinned"] == ["select", "code"]
                       and g2["wide"] > 0 and not asked_before and asked_after and tpl > 0 and not page.errors, f"{in_menu} {lead(g2['cols'])[:5]} {lead(g2['cols'])[-7:]} {g2['pinned']} {asked_before} {asked_after} {tpl}")
-                page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
+                page.evaluate("document.querySelector(':is(.gridscroll, .ag-grid-viewport)').scrollLeft = 100000")
                 page.wait_for_timeout(200)
                 g3 = page.evaluate(GRID)
                 check("Right cost's List view scrolled to the far right: the fabric code stays where it was", g3["code"] == g2["code"], f"{g2['code']} -> {g3['code']}")
@@ -2815,25 +2816,25 @@ def main():
                 # Costing view untouched; Reset to default brings it back
                 page.click(".colside button")
                 page.locator(".colpanel label", has_text="Description").first.locator("input").uncheck()
-                page.wait_for_function("() => !document.querySelector('.grid th[data-col=\"t:Description\"]')")
+                page.wait_for_function("() => !document.querySelector('.grid :is(th, .ag-header-cell)[data-col=\"t:Description\"]')")
                 page.keyboard.press("Escape")
                 page.evaluate("() => rcPickView('costing')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=fabric]')")
+                page.wait_for_function("() => !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=fabric]')")
                 costing_again = lead(page.evaluate(GRID)["cols"])
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.evaluate("() => rcPickView('list')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Supplier\"]')")
-                kept = page.locator(".grid th[data-col='t:Description']").count()
+                page.wait_for_function("() => !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=\"t:Supplier\"]')")
+                kept = page.locator(".grid :is(th, .ag-header-cell)[data-col='t:Description']").count()
                 page.click(".colside button")
                 page.click(".colpanel button:has-text('Reset to default')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]')")
+                page.wait_for_function("() => !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=\"t:Description\"]')")
                 page.keyboard.press("Escape")
                 check("Right cost: each view keeps its own column choices (a column unticked in List view stays so after a reload; the Costing view "
                       "untouched); Reset to default brings it back",
                       costing_again == COSTING and kept == 0 and not page.errors, f"{costing_again} {kept} {page.errors[:3]}")
                 page.evaluate("() => rcPickView('costing')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=fabric]')")
+                page.wait_for_function("() => !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=fabric]')")
                 # GP, 7 Dec 2026: a filter value no row has is dropped from the reader's own saved search, never from a built-in
                 # view (CONFIG.modules.costs.savedSearches): one no row matches shows 0 records
                 views = page.evaluate("""async () => {
@@ -2852,24 +2853,24 @@ def main():
                       views["own"]["filters"] == [] and views["own"]["n"] == views["own"]["all"] > 0 and views["b"]["filters"] == ["No such mill (made up)"]
                       and views["b"]["n"] == 0 and not page.errors, str(views)[:400])
                 open_at(page, "suppliers", None)            # part F1: the Suppliers tab is Purchases > Supplier now
-                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
+                page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
                 # part F3-C: Right cost's table (the tick column first; a header's two lines, the band bar's words, checked whole too)
-                SUP = """() => ({ heads: [...document.querySelectorAll('.suptab thead th[data-col]')].map(t => t.textContent.replace(/[▲▼]/g, '').trim()),
-                    cut: [...document.querySelectorAll('.suptab th, .suptab td, .suptab td .code, .suptab th .hl, .suptab .bb-words > span')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent.slice(0, 30)),
-                    metres: [...document.querySelectorAll('.suptab tbody td[data-col=metres]')].map(td => Number(td.textContent.replace(/,/g, ''))),
+                SUP = """() => ({ heads: [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)[data-col]')].map(t => t.textContent.replace(/[▲▼]/g, '').trim()),
+                    cut: [...document.querySelectorAll('.suptab :is(th, .ag-header-cell), .suptab td, .suptab .rpag-in, .suptab td .code, .suptab :is(th, .ag-header-cell) .hl, .suptab .bb-words > span')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent.slice(0, 30)),
+                    metres: [...document.querySelectorAll('.suptab :is(tbody, .ag-row) td[data-col=metres]')].map(td => Number(td.textContent.replace(/,/g, ''))),
                     sideways: document.documentElement.scrollWidth - innerWidth })"""
                 sup = page.evaluate(SUP)
-                page.click(".suptab thead th[data-col=metres]")
-                page.wait_for_function("() => document.querySelector('.suptab th[data-col=metres]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel')")
+                page.click(".suptab :is(thead th, .ag-header-cell)[data-col=metres]")
+                page.wait_for_function("() => document.querySelector('.suptab :is(th, .ag-header-cell)[data-col=metres]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel, .rpag.suptab:not([data-drawn])')")
                 sup2 = page.evaluate(SUP)
                 check("Purchases > Supplier at 1280 px (moved from Right cost's Suppliers tab, part F1): Purchases' tabs with Supplier lit, a header for "
                       "every column, nothing cut short (names and headers whole), and a click on Metres sorts the rows by it",
                       all(sup["heads"]) and 12 <= len(sup["heads"]) <= 16 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
                       and page.locator(".purchtabs .tab.on", has_text="Supplier").count() == 1 and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]}")
                 # the recheck of 2 Dec 2026: on every row the gap follows from the paid and should-cost beside it (the same costed metres)
-                gaps = page.evaluate("""() => { const hd = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent);
+                gaps = page.evaluate("""() => { const hd = [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)')].map(t => t.textContent.trim());
                     const at = w => hd.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/,/g, '').replace('\u2212', '-').replace(/[^0-9.+-]/g, ''));
-                    return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.children[at('Paid Rs/m')].textContent, tr.children[at('Should-cost Rs/m')].textContent, tr.children[at('Average gap')].textContent])
+                    return [...document.querySelectorAll('.suptab :is(tbody tr, .ag-row)')].map(tr => [(tr.cells || tr.querySelectorAll('.ag-cell'))[at('Paid Rs/m')].textContent, (tr.cells || tr.querySelectorAll('.ag-cell'))[at('Should-cost Rs/m')].textContent, (tr.cells || tr.querySelectorAll('.ag-cell'))[at('Average gap')].textContent])
                       .filter(([p, s_, g]) => /[0-9]/.test(s_) && /[0-9]/.test(g)).map(([p, s_, g]) => [num(p), num(s_), num(g)]); }""")
                 bad_gap = [g for g in gaps if abs((g[0] / g[1] - 1) * 100 - g[2]) > 0.051]
                 check("Purchases > Supplier (recheck): on every row the average gap is the paid against the should-cost beside it, on the same costed metres",
@@ -2897,14 +2898,14 @@ def main():
                           and all(c[0] in ("Paid Rs/m", "Quoted Rs/m") and c[1] in ("Should-cost", "Should-cost + freight") and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"])
                           and page.evaluate("document.documentElement.scrollWidth === innerWidth"), f"{cards} {bar}")
                     to_list(page)
-                    page.wait_for_selector(".grid tbody tr td .code")
+                    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                     page.click(".rctool button[aria-label='More']")
                     in_menu = page.locator(rp_ui.MENU_ITEM, has_text="Columns").count()
                     page.keyboard.press("Escape")
                     page.mouse.wheel(0, 700)
                     page.wait_for_timeout(400)
                     gp = page.evaluate("""() => ({ y: scrollY, head: Math.round(document.querySelector('.gridhead').getBoundingClientRect().top), bar: [Math.round(document.querySelector('.rctool').getBoundingClientRect().top), Math.round(document.querySelector('.rctool').getBoundingClientRect().bottom)], title: Math.round(document.querySelector('.main .title').getBoundingClientRect().bottom),
-                        pinned: [...document.querySelectorAll('.gridhead th.pin')].map(t => t.dataset.col), image: !!document.querySelector('.grid th[data-col=image]'),
+                        pinned: [...document.querySelectorAll('.gridhead :is(th.pin, .ag-grid-pinned-left-cells .ag-header-cell)')].map(t => t.dataset.col), image: !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=image]'),
                         sideways: document.documentElement.scrollWidth - innerWidth })""")
                     check(f"Right cost on {dev}, the list: only the fabric (its code) frozen, no Image column, Columns in the menu; the whole page scrolls (the title "
                           f"goes off the top) with the one-row toolbar pinned at the top and the table's header row pinned under it",
@@ -2927,15 +2928,15 @@ def main():
                 # the address and its empty state; the Columns panel's title and Reset stay in view; Gap Rs is "(total)"
                 page = device({"width": 1280, "height": 720})
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 # IA v3 (part G6): the Costing view's other columns are in the Columns panel, unticked: Weave, Metres and Supplier ticked here
                 page.evaluate("() => { ['weave', 'metres', 'supplier'].forEach(c => state.colShown.add(c)); render(); }")
-                page.wait_for_selector(".grid th[data-col=weave]")
-                page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
-                page.click(".grid th[data-col=weave]")
+                page.wait_for_selector(".grid :is(th, .ag-header-cell)[data-col=weave]")
+                page.evaluate("document.querySelector(':is(.gridscroll, .ag-grid-viewport)').scrollLeft = 100000")
+                page.click(".grid :is(th, .ag-header-cell)[data-col=weave]")
                 page.wait_for_timeout(500)
                 weave_label = page.inner_text(".rctool button[aria-label^='Sort by']").replace("▾", "").strip()
-                page.click(".grid th[data-col=metres]")
+                page.click(".grid :is(th, .ag-header-cell)[data-col=metres]")
                 page.wait_for_timeout(500)
                 metres_dir = page.evaluate("state.sort")
                 route = page.evaluate("state.rows.find(r => r.route).route")
@@ -2946,7 +2947,7 @@ def main():
                 spill = page.evaluate("() => { const t = document.querySelector('.rctool').getBoundingClientRect(); return [...document.querySelectorAll('.rctool > *')].filter(e => e.getBoundingClientRect().right > t.right + 1).length }")
                 save_over_none = page.locator(".chips .chiplink").count()
                 page.locator(".main .empty .offers button", has_text=f"Route = {route}").click()
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.click(".rctool button[aria-label=Filters]")
                 page.click("#drawer button:has-text('Apply')")
                 page.wait_for_timeout(900)
@@ -2958,11 +2959,11 @@ def main():
                       weave_label == "Weave" and metres_dir == {"field": "metres", "dir": "desc"} and any(o.startswith(f"Route = {route}") for o in offers) and spill == 0
                       and asked == 0 and link == 1 and save_over_none == 0 and page.locator(".chips .chip", has_text=f"Route: {route}").count() == 1,
                       f"{weave_label!r} {metres_dir} {offers[:4]} spill {spill} asked {asked} link {link}")
-                page.locator(".grid tbody tr td .cb").nth(0).check()
-                page.locator(".grid tbody tr td .cb").nth(1).check()
-                sel = page.evaluate("""() => { const b = document.querySelector('#selbar'), c = b.querySelector('.clear').getBoundingClientRect(), rows = [...document.querySelectorAll('.grid tbody tr')].slice(0, 2);
+                page.locator(".grid :is(tbody tr, .ag-row) td .cb").nth(0).check()
+                page.locator(".grid :is(tbody tr, .ag-row) td .cb").nth(1).check()
+                sel = page.evaluate("""() => { const b = document.querySelector('#selbar'), c = b.querySelector('.clear').getBoundingClientRect(), rows = [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].slice(0, 2);
                     return [b.querySelector('.selsum') ? b.querySelector('.selsum').textContent : '', Math.round(c.width), Math.round(c.height), b.querySelector('.clear .box').textContent,
-                            parseFloat(getComputedStyle(document.querySelector('.main')).paddingBottom), document.querySelector('.grid thead .cb').indeterminate || document.querySelector('.grid thead .cb').checked] }""")
+                            parseFloat(getComputedStyle(document.querySelector('.main')).paddingBottom), document.querySelector('.grid :is(thead, .ag-header) .cb').indeterminate || document.querySelector('.grid :is(thead, .ag-header) .cb').checked] }""")
                 picked = page.evaluate("() => state.rows.filter(r => state.selection.has(keyOf(r)))")
                 want_gap = "Gap Rs " + f"{round(sum(r['excess'] for r in picked if r['excess'] is not None)):,}".replace("-", "−")
                 check("Right cost: the selection bar shows the selection's total gap and metres, its Clear is a tick in a 44 px target, the list's own box shows "
@@ -2971,23 +2972,23 @@ def main():
                       and (len(picked) != 2 or abs(int(sel[0].split("·")[0].replace("Gap Rs", "").replace(",", "").replace("−", "-").strip()) - round(sum(r["excess"] for r in picked if r["excess"] is not None))) <= 1),
                       f"{sel} want {want_gap}")
                 page.click("#selbar .clear")
-                heads = page.evaluate("() => [...document.querySelectorAll('.grid thead th')].map(t => t.textContent.replace(/[▲▼▾]/g, '').trim())")
-                mill = page.locator(".grid tbody tr td .code.mill").first
+                heads = page.evaluate("() => [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].map(t => t.textContent.replace(/[▲▼▾]/g, '').trim())")
+                mill = page.locator(".grid :is(tbody tr, .ag-row) td .code.mill").first
                 mill.click()
                 page.wait_for_selector(".dhead h1")
                 check("Right cost: the supplier in a row opens its supplier page; Gap Rs is headed \"Gap Rs (total)\"",
                       "#supplier/" in page.url and "Gap Rs (total)" in heads, f"{page.url} {heads[:8]}")
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 old_addr = {}
                 for a_ in ("rightcost/purchase-orders", "rightcost/fabric-list"):
                     open_at(page, a_, None)
-                    page.wait_for_selector(".grid tbody tr td .code")
+                    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                     old_addr[a_] = page.evaluate("[state.cls, state.rows.every(r => r.source === 'Fabric list')]")
                 check("Right cost lists the fabric list (part F1: the purchases are read on Purchases); an old address (#rightcost/purchase-orders, "
                       "#rightcost/fabric-list) opens it", all(v == ["Fabric list", True] for v in old_addr.values()) and not page.errors, f"{old_addr} {page.errors[:3]}")
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.click(".colside button")
                 cp = page.evaluate("""() => { const p = document.querySelector('.colpanel').getBoundingClientRect(), f = document.querySelector('.colpanel .cpfoot').getBoundingClientRect(), h = document.querySelector('.colpanel .cphead').getBoundingClientRect();
                     return [h.top >= p.top - 1, f.bottom <= Math.min(p.bottom, innerHeight) + 1, document.querySelector('.colpanel .cplist').scrollHeight > document.querySelector('.colpanel .cplist').clientHeight] }""")
@@ -3037,11 +3038,11 @@ def main():
                 # the supplier list's Rs paid above range (Push) adds up to what rules/supplier.py counts (Purchases > Supplier, part F1)
                 page = device({"width": 1280, "height": 800})
                 open_at(page, "suppliers", None)
-                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
-                col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push, firm\\)/.test(t.textContent))")
-                tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[i].textContent.replace(/,/g, '')))", col)
+                page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
+                col = page.evaluate("() => [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)')].findIndex(t => /above range \\(Push, firm\\)/.test(t.textContent))")
+                tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab :is(tbody tr, .ag-row)')].map(r => Number((r.cells || r.querySelectorAll('.ag-cell'))[i].textContent.replace(/,/g, '')))", col)
                 api_rs = [x["bought_above_range"] for x in app.api("/api/suppliers")["suppliers"]]      # the Purchase orders view: purchases, firm verdicts
-                sup_heads = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim())")
+                sup_heads = page.evaluate("() => [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)')].map(t => t.textContent.replace(/[▲▼]/g, '').trim())")
                 check("Purchases > Supplier (Right cost's Suppliers tab until part F1): a sortable \"Rs paid above range (Push, firm)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
                       "the verdicts named as in the Items tab (Push, Ask break-up, above range, Ask break-up)",
                       col > 0 and abs(sum(tab_rs) - sum(api_rs)) <= len(api_rs) and "Average gap %" in sup_heads
@@ -3052,7 +3053,7 @@ def main():
                 # Fab group; a price below the range says so; the supplier styled as a link; the Suppliers table whole at 1280 px
                 page = device({"width": 1280, "height": 800})
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 facts = page.evaluate("""() => { const po = state.rows.filter(r => r.price && r.should && r.range);
                     const below = po.find(r => r.price < r.should * (1 + r.range[0] / 100) - 0.01 && r.band !== 'Check quote');
                     return { group: (state.rows.find(r => r.fab_group) || {}).fab_group || null, below: below ? below.code : null,
@@ -3062,7 +3063,7 @@ def main():
                     page.fill("#search", facts["group"])
                     page.press("#search", "Enter")
                     page.wait_for_timeout(700)
-                    by_group = page.locator(".grid tbody tr").count()
+                    by_group = page.locator(".grid :is(tbody tr, .ag-row)").count()
                 sups_ = app.api("/api/suppliers")["suppliers"]
                 facts["mill"] = max(sups_, key=lambda x: (x["bought_above_range"], x["bought"]))["key"]
                 facts["group"] = facts["group"] or next(r["fab_group"] for r in app.costs() if r["source"] == "Purchase orders" and r.get("fab_group"))
@@ -3076,8 +3077,8 @@ def main():
                     below_ok = "below range" in page.inner_text(".cards .card") and "check the spec or the should-cost" in page.inner_text(".cards .card")
                     page.evaluate("() => setView('list')")
                 open_at(page, "suppliers", None)
-                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
-                whole = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1 && !!document.querySelector('.rpt[data-table=suppliers] .gridscroll')")     # its own box scrolls (14 columns, part F1)
+                page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
+                whole = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1 && !!document.querySelector('.rpt[data-table=suppliers] :is(.gridscroll, .ag-grid-viewport)')")     # its own box scrolls (14 columns, part F1)
                 check("Right cost at 1280 px: a Fab group code finds its fabrics; a price below the range says \"below range: check the spec or the should-cost\"; "
                       "the supplier is coloured as a link; the supplier list (Purchases > Supplier) scrolls in its own box, the page not sideways",
                       by_group >= 1 and below_ok and facts["link"][0] == facts["link"][1] and whole, f"{facts} {by_group} {below_ok} {whole}")
@@ -3143,9 +3144,9 @@ def main():
                     opened = page.url
                     page.go_back()
                     to_list(page)
-                    page.wait_for_selector(".grid tbody tr td .code")
-                    cw = page.evaluate("Math.round(document.querySelector('.gridhead th[data-col=code], .gridhead th[data-col=fabric]').getBoundingClientRect().width)")
-                    cut_codes = page.evaluate("[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)")          # package E follow-up: whole
+                    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
+                    cw = page.evaluate("Math.round(document.querySelector('.gridhead :is(th, .ag-header-cell)[data-col=code], .gridhead :is(th, .ag-header-cell)[data-col=fabric]').getBoundingClientRect().width)")
+                    cut_codes = page.evaluate("[...document.querySelectorAll('.grid :is(tbody, .ag-row) .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)")          # package E follow-up: whole
                     check(f"Right cost on {dev}: a tap anywhere on a card opens its fabric; the list's frozen code (Fabric) column is narrow ({cw} px)",
                           "#item/" in opened and cw <= 140 and not cut_codes and not page.errors, f"{opened} {cw} cut {cut_codes[:3]} {page.errors[:3]}")
                     page.context.close()
@@ -3177,9 +3178,9 @@ def main():
                 page.route(re.compile(r"/api/costs$"), lambda route: route.fulfill(status=200, content_type="application/json", body=big_body))
                 t_big = time.time()
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code", timeout=20000)
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=20000)
                 drawn_in = time.time() - t_big
-                shown_big = page.evaluate("[document.querySelectorAll('.grid tbody tr').length, (document.querySelector('.rctool .count, .chips .count') || {}).textContent || '']")
+                shown_big = page.evaluate("[document.querySelectorAll('.grid :is(tbody tr, .ag-row)').length, (document.querySelector('.rctool .count, .chips .count') || {}).textContent || '']")
                 page.context.close()
                 page = device({"width": 1440, "height": 900})
                 page.route(re.compile(r"/api/costs$"), lambda route: route.fulfill(status=200, content_type="application/json",
@@ -3324,19 +3325,19 @@ def main():
                 page.emulate_media(media="print")
                 rep = page.evaluate("""() => { const r = document.querySelector('.cost-out .print-report'), cs = (sel, p) => r.querySelector(sel) ? getComputedStyle(r.querySelector(sel))[p] : null;
                     // each cost line as [#, line, calculation, Rs/m, running total, share] (the base and the should-cost: ['', name, ...])
-                    const lines = [...r.querySelectorAll('.pr-lines tbody tr:not(.pr-gap)')].map(tr => { const c = [...tr.children].filter(td => !td.classList.contains('g')).map(td => td.textContent.trim());
+                    const lines = [...r.querySelectorAll('.pr-lines :is(tbody tr, .ag-row):not(.pr-gap)')].map(tr => { const c = [...tr.children].filter(td => !td.classList.contains('g')).map(td => td.textContent.trim());
                       return tr.closest('.pr-base, .pr-total') ? [''].concat(c) : c; });
                     return { order: [...r.children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || ''),
                       screen: [...document.querySelectorAll('.cost-out > :not(.print-report)')].every(e => getComputedStyle(e).display === 'none'),
-                      thead: cs('.pr-lines thead', 'display'), row: cs('.pr-lines tbody tr', 'breakInside'), group: cs('.pr-lines tbody.pr-keep', 'breakInside'),
+                      thead: cs('.pr-lines thead', 'display'), row: cs('.pr-lines :is(tbody tr, .ag-row)', 'breakInside'), group: cs('.pr-lines tbody.pr-keep', 'breakInside'),
                       sec: cs('.pr-lines', 'breakInside'), head: cs('.pr-lines .pr-h', 'breakAfter'), layout: cs('.pr-lines table', 'tableLayout'),
-                      cols: [...r.querySelectorAll('.pr-lines thead th')].map(th => th.textContent), nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
+                      cols: [...r.querySelectorAll('.pr-lines :is(thead th, .ag-header-cell)')].map(th => th.textContent), nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
                       lines, ph: [...r.querySelectorAll('.pr-rates .pr-ph')].map(e => e.textContent),
                       tiles: [...r.querySelectorAll('.pr-constants .pr-tile')].map(t => [t.querySelector('b').textContent, t.querySelector('span').textContent]),
                       groups: [...r.querySelectorAll('.pr-lines td.g b')].map(e => e.textContent),
                       strip: r.querySelectorAll('.pr-lines .pr-strip > span').length, legend: [...r.querySelectorAll('.pr-lines .pr-legend > span')].map(e => e.textContent),
                       stripFirst: !!r.querySelector('.pr-lines > .pr-h + .pr-strip-wrap + table'),
-                      rateCols: [...r.querySelectorAll('.pr-rates thead th')].map(th => th.textContent), rates: [...r.querySelectorAll('.pr-rates tbody tr')].map(tr => tr.children[0].firstChild.textContent),
+                      rateCols: [...r.querySelectorAll('.pr-rates :is(thead th, .ag-header-cell)')].map(th => th.textContent), rates: [...r.querySelectorAll('.pr-rates :is(tbody tr, .ag-row)')].map(tr => tr.children[0].firstChild.textContent),
                       yarn: r.querySelector('.pr-yarn') ? r.querySelector('.pr-yarn').textContent : '',
                       page: [...document.querySelectorAll('style')].map(s => s.textContent).find(t => /@page/.test(t)) || '' } }""")
                 pdf = page.pdf(prefer_css_page_size=True, print_background=True)
@@ -3411,8 +3412,8 @@ def main():
                 # Right cost, in a fresh tab at its old address: a row opened in Create cost, from its page and its Negotiation tab
                 page = tab()
                 page.goto(f"{app.base}/rightcost")
-                page.wait_for_selector(".grid tbody tr td .code")
-                page.locator(".grid tbody tr td .code").first.click()
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
+                page.locator(".grid :is(tbody tr, .ag-row) td .code").first.click()
                 page.wait_for_selector(".dhead h1")
                 fabric_page = page.url
                 where["item"] = fabric_page.split("#", 1)[1]
@@ -3444,7 +3445,7 @@ def main():
                 check("Back closes the popup", "#item/" in page.url)
                 # the keys: Ctrl+F on the list, over the popup, on a fabric's page
                 page.goto(f"{app.base}/?at={time.time()}#rightcost")
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.click(".main .title")
                 page.keyboard.press("Escape")
                 page.keyboard.press("Control+f")
@@ -3510,7 +3511,7 @@ def main():
                 page = tab()
                 open_at(page, "ratecard/Quantity_Terms")          # Dec 11 E8: the sheet scrolled to Order quantity
                 terms0 = app.api("/api/table/Quantity_Terms")          # as read: put back below, Basis too (no placeholder cleared)
-                qbox = page.locator(".pg .rs-table[data-table='Quantity_Terms'] tbody tr").first.locator("input.rs-in").first
+                qbox = page.locator(".pg .rs-table[data-table='Quantity_Terms'] :is(tbody tr, .ag-row)").first.locator("input.rs-in").first
                 q_col, q_was = qbox.get_attribute("data-col"), qbox.input_value()
                 qbox.fill(f"{float(q_was.replace(',', '')) + 1:g}")
                 if page.locator(".pg .rs-source").is_visible():
@@ -3534,13 +3535,13 @@ def main():
                     """Bring in prices: the yarn prices file read and its rows sent to review."""
                     open_at(page, "intake")
                     page.set_input_files("#in-file", files["prices"])
-                    page.wait_for_selector(".pg table.edit tbody tr, #map-count")
+                    page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row), #map-count")
                     if page.locator("#map-count").count():          # a table was read: say which column is which, then review
                         page.select_option("#map-count", "Count")
                         page.select_option("#map-low", "Rate")
                         page.select_option("#map-yarn", "Yarn")
                         page.click(".pg button:has-text('Send to review')")
-                        page.wait_for_selector(".pg table.edit tbody tr")
+                        page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row)")
                 page = tab()
                 market = len(app.api("/api/table/Market_Yarn")["rows"])
                 bring_in(page)
@@ -3698,11 +3699,11 @@ def main():
                 rows_b = app.costs()
                 page = tab()
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
+                page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 # IA v3 (part G6): the Costing view says Firm or Tool unsure under each verdict (its reasons on hover)
-                shown_b = page.evaluate("""() => { const at = [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === 'band');
+                shown_b = page.evaluate("""() => { const at = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === 'band');
                     return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on firm')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
-                             rows: [...document.querySelectorAll('.grid tbody tr')].map(tr => [(tr.querySelector('td .code') || {}).textContent || '', ((tr.children[at] || tr).querySelector('.rc-l2') || {}).textContent || '']) } }""")
+                             rows: [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].map(tr => [(tr.querySelector('td .code') || {}).textContent || '', (((tr.cells || tr.querySelectorAll('.ag-cell'))[at] || tr).querySelector('.rc-l2') || {}).textContent || '']) } }""")
                 by_code_b = {r["code"]: r for r in rows_b if r["source"] == "Fabric list"}      # Right cost's own page: the fabric list (part F1)
 
                 def tier_b(c):
@@ -3813,17 +3814,17 @@ def main():
                 # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does
                 page = tab()
                 open_at(page, "suppliers", None)          # Purchases > Supplier (part F1)
-                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
-                sup_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
+                sup_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
                     const at = w => head.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/[^0-9.]/g, '') || 0);
-                    return { head, rows: [...document.querySelectorAll('.suptab tbody tr')].map(tr => ({ name: tr.querySelector('td[data-col=name] .code').textContent,
-                      push: num(tr.children[at('Push, firm')].textContent), rs: num(tr.children[at('Rs paid above range (Push, firm)')].textContent),
-                      unsure: tr.children[at('Push, tool unsure')].textContent })) } }""")
+                    return { head, rows: [...document.querySelectorAll('.suptab :is(tbody tr, .ag-row)')].map(tr => ({ name: tr.querySelector('td[data-col=name] .code').textContent,
+                      push: num((tr.cells || tr.querySelectorAll('.ag-cell'))[at('Push, firm')].textContent), rs: num((tr.cells || tr.querySelectorAll('.ag-cell'))[at('Rs paid above range (Push, firm)')].textContent),
+                      unsure: (tr.cells || tr.querySelectorAll('.ag-cell'))[at('Push, tool unsure')].textContent })) } }""")
                 api_s = {x["name"]: x for x in app.api("/api/suppliers")["suppliers"]}
                 agree = [r for r in sup_rows["rows"] if r["name"] in api_s]
-                page.click(".suptab thead th[data-col=bought_above_range]")
-                page.wait_for_function("() => document.querySelector('.suptab th[data-col=bought_above_range]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel')")
-                first = page.evaluate("() => [...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.querySelector('td[data-col=name] .code').textContent)")
+                page.click(".suptab :is(thead th, .ag-header-cell)[data-col=bought_above_range]")
+                page.wait_for_function("() => document.querySelector('.suptab :is(th, .ag-header-cell)[data-col=bought_above_range]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel, .rpag.suptab:not([data-drawn])')")
+                first = page.evaluate("() => [...document.querySelectorAll('.suptab :is(tbody tr, .ag-row)')].map(tr => tr.querySelector('td[data-col=name] .code').textContent)")
                 check("Package B: the Suppliers tab gives each mill's firm Push fabrics and their rupees above the range (the unsure ones in a column apart), "
                       "equal to the supplier page's figures, and sorts by them",
                       agree and all(r["push"] == api_s[r["name"]]["bought_push"] and abs(r["rs"] - api_s[r["name"]]["bought_above_range"]) <= 1
@@ -3851,10 +3852,10 @@ def main():
                 #    paisa as Python rounds, summed unrounded, rounded once); with "Tool sure?: Firm" on, the tab says the unsure are left out
                 page = tab()
                 open_at(page, "suppliers", None)          # Purchases > Supplier (part F1)
-                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
-                uns_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
+                uns_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab :is(thead th, .ag-header-cell)')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
                     const at = head.findIndex(t => t.startsWith('Push, tool unsure'));
-                    return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.querySelector('td[data-col=name] .code').textContent, tr.children[at].textContent.trim()]); }""")
+                    return [...document.querySelectorAll('.suptab :is(tbody tr, .ag-row)')].map(tr => [tr.querySelector('td[data-col=name] .code').textContent, (tr.cells || tr.querySelectorAll('.ag-cell'))[at].textContent.trim()]); }""")
                 rounding = page.evaluate("() => [paisa(174.35 * 1.1), paisa(0.125), paisa(0.375), paisa(2.675), paisa(-1.005), paisa(191.785)]")
                 want_r = [round(174.35 * 1.1, 2), round(0.125, 2), round(0.375, 2), round(2.675, 2), round(-1.005, 2), round(191.785, 2)]
                 unsure_rs = {n: int(re.sub(r"[^0-9]", "", t.split("Rs")[1])) if "Rs" in t else 0 for n, t in uns_rows}
@@ -3903,7 +3904,7 @@ def main():
                 for size in (DESK, {"width": 1280, "height": 800}):
                     page = tab(size=size)
                     open_at(page, "rightcost", None)
-                    page.wait_for_selector(".grid tbody tr td .code")
+                    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                     page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
                     page.wait_for_selector(".pdialog .pchart svg")
                     page.wait_for_timeout(600)
@@ -4104,13 +4105,13 @@ def main():
                 page = tab()
                 open_at(page, "dashboard", ".pgbox > .pg")
                 page.evaluate("c => RP_PURCH.openHistory(c)", with_other)
-                page.wait_for_selector(".pdialog .othl tbody tr")
-                rows_o = page.locator(".pdialog .othl tbody tr").count()
+                page.wait_for_selector(".pdialog .othl :is(tbody tr, .ag-row)")
+                rows_o = page.locator(".pdialog .othl :is(tbody tr, .ag-row)").count()
                 hollow = page.locator(".pdialog .pchart circle.dotm.oth").count()
                 plotted = sum(1 for o in hx["others"] if o["plotted"])
                 open_at(page, "purchase-files", None)
-                page.wait_for_selector(".main .grid tbody tr")
-                page.click(".main .grid tbody tr button.code:has-text('#')")
+                page.wait_for_selector(".main .grid :is(tbody tr, .ag-row)")
+                page.click(".main .grid :is(tbody tr, .ag-row) button.code:has-text('#')")
                 page.wait_for_selector(".main .updetail h3")
                 stored_words = page.inner_text(".main .updetail")
                 check("Every purchase-order line stored: a code's price popup lists its other order lines (sample, yardage, deleted ...) by type, in no "
@@ -4129,14 +4130,14 @@ def main():
                     page.fill(".main .toolbar input.search", rich["code"].lower())
                     page.click(".main .toolbar button[aria-label='Search']")          # part F3-C: Right cost's toolbar, its Search an arrow
                     try:
-                        page.wait_for_selector(".main .libfound .grid tbody tr button.code", timeout=20000 if attempt < 2 else 30000)
+                        page.wait_for_selector(".main .libfound .grid :is(tbody tr, .ag-row) button.code", timeout=20000 if attempt < 2 else 30000)
                         break
                     except Exception:
                         print(f"   (the Fab library's search for {rich['code']}, try {attempt + 1}: no result shown; the page says: "
                               f"{page.inner_text('.main')[:400]!r})")
                         if attempt == 2:
                             raise
-                page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
+                page.click(f".main .libfound .grid :is(tbody tr, .ag-row) button.code:has-text('{rich['code']}')")
                 page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
                 page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
@@ -4150,7 +4151,7 @@ def main():
                 page.set_input_files(".main .rp-lib .uprow input[type=file]", files=[{"name": "PLM list, one code.csv", "mimeType": "text/csv", "buffer": one.to_csv(index=False).encode("utf-8-sig")}])
                 page.click(".main .rp-lib .uprow button:has-text('Upload')")
                 page.wait_for_function("n => { const t = document.querySelector('.main .libups .grid'); return !!t && t.tBodies[0].rows.length === n && t.querySelectorAll('.upst.done').length === n && /one code/.test(t.tBodies[0].rows[0].textContent) && /grouped again/.test(t.tBodies[0].rows[0].textContent) }", arg=n_ups + 1, timeout=300000)
-                newest = page.locator(".main .libups .grid tbody tr").first.inner_text()
+                newest = page.locator(".main .libups .grid :is(tbody tr, .ag-row)").first.inner_text()
                 check("The Fab library: a code found by its code in small letters opens its page, and from it its Fab group; a list uploaded from the page is "
                       "read in the background, its counts shown (one code, the same)",
                       via.endswith("#group/" + rich["group"]) and "Uploaded" in page.inner_text("#toast") and "1 code ·" in newest and "0 new, 0 corrected, 1 the same" in newest
@@ -4173,16 +4174,16 @@ def main():
                 page.fill(".main .rpt[data-table='groups'] .rctool input.search", rich["group"])
                 page.press(".main .rpt[data-table='groups'] .rctool input.search", "Enter")
                 # the group's own row (other groups may hold the same letters: how many there are depends on the sections run before, part F0)
-                page.wait_for_function("g => [...document.querySelectorAll('.main .rpt .grid tbody tr button.code')].some(b => b.textContent.trim() === g)", arg=rich["group"])
-                page.evaluate("g => [...document.querySelectorAll('.main .rpt .grid tbody tr button.code')].find(b => b.textContent.trim() === g).click()", rich["group"])
+                page.wait_for_function("g => [...document.querySelectorAll('.main .rpt .grid :is(tbody tr, .ag-row) button.code')].some(b => b.textContent.trim() === g)", arg=rich["group"])
+                page.evaluate("g => [...document.querySelectorAll('.main .rpt .grid :is(tbody tr, .ag-row) button.code')].find(b => b.textContent.trim() === g).click()", rich["group"])
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: the list of Fab groups finds a group by its code and opens its page", page.inner_text(".main .dhead h1") == rich["group"]
                       and not page.errors, str(page.errors[:3]))
                 page.context.close()
                 page = tab()
                 open_at(page, "purchase-files", None)
-                page.wait_for_selector(".main .grid tbody tr")
-                page.click(".main .grid tbody tr button.code:has-text('#')")
+                page.wait_for_selector(".main .grid :is(tbody tr, .ag-row)")
+                page.click(".main .grid :is(tbody tr, .ag-row) button.code:has-text('#')")
                 page.wait_for_selector(".main .updetail h3")
                 detail = page.inner_text(".main .updetail h3")
                 before = app.api("/api/purchases/status")["counts"]
@@ -4193,7 +4194,7 @@ def main():
                 page.reload()
                 # the uploads are the page's first table (an upload's detail below it has tables of its own)
                 page.wait_for_function("() => { const t = document.querySelector('.main .grid'); return !!t && t.tBodies[0].rows.length === 2 && t.querySelectorAll('.upst.done').length === 2 }", timeout=600000)
-                newest = page.locator(".main .grid tbody tr").first.inner_text()
+                newest = page.locator(".main .grid :is(tbody tr, .ag-row)").first.inner_text()
                 after = app.api("/api/purchases/status")["counts"]
                 check("Purchase files: an upload opens to what it held; no file that came with the code is offered (part F1: retired); the same file uploaded again is read in the background and changes nothing",
                       detail.startswith(f"Upload #{shipped['id']}: ") and offered == 0 and "already in" in newest
@@ -4207,7 +4208,7 @@ def main():
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')
                         || (!!toast && !toast.hidden && /^Choose the purchase-order file first|refused|could not/i.test(toast.textContent)) }""", timeout=300000)
-                newest = page.locator(".main .grid tbody tr").first.inner_text()
+                newest = page.locator(".main .grid :is(tbody tr, .ag-row)").first.inner_text()
                 if "purchase orders for the check.xlsx" not in newest:
                     newest = f"not uploaded: the page says {(page.inner_text('.main [role=alert]') if page.locator('.main [role=alert]').count() else '')[:120]!r}, toast {page.inner_text('#toast')[:120]!r}"
                 got = app.api("/api/purchases/status")["counts"]
@@ -4328,7 +4329,7 @@ def main():
                     return seen, page.refused + page.errors
 
                 # every address the shell has: how to reach it, and what shows once it has drawn
-                addresses = [(a, a, ".pgbox > .pg") for a, _ in PAGES] + [("rightcost", "rightcost", ".grid tbody tr td .code"),
+                addresses = [(a, a, ".pgbox > .pg") for a, _ in PAGES] + [("rightcost", "rightcost", ".grid :is(tbody tr, .ag-row) td .code"),
                              ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"),
                              ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
                              ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
@@ -4344,7 +4345,7 @@ def main():
                     except urllib.error.HTTPError:          # Right cost closed to the role: its address says so (below)
                         none = False
                     rc_sel = """() => (t => !!t && /No lines of yours yet/.test(t.textContent))(document.querySelector('.main .estate .etitle'))
-                        && !document.querySelector('.grid tbody tr td .code')"""
+                        && !document.querySelector('.grid :is(tbody tr, .ag-row) td .code')"""
 
                     def may(addr):
                         need = NEEDS.get(addr)

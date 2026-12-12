@@ -23,7 +23,7 @@ def section(ns):
     # dec11 part I (GP, 12 Dec 2026): no Import; when the check ends the lines that pass are added at once (picture 10)
     page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)
     batch_txt = page.inner_text(".popup .bulk-batch")
-    not_added = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => tr.cells[1].textContent.trim())")
+    not_added = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable :is(tbody tr, .ag-row)')].map(tr => tr.cells[1].textContent.trim())")
     check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names its mill keeps Mill "
           "hidden when dropped; Check the file costs it in the background and, when the check ends, adds the lines that pass at once "
           "(dec11 part I, picture 10): \"Done · 3 lines · 1 not added · 2 added to Right cost\", B-3 (NYD, not costed) not added, no Import",
@@ -46,13 +46,13 @@ def section(ns):
     # the Negotiation desk, Mills, What-if
     desk_api = app.api("/api/desk")
     page.click(".main .tabs .tab:has-text('Negotiation desk')")
-    page.wait_for_selector(".desk-table tbody tr", timeout=60000)
-    n_desk = page.locator(".desk-table tbody tr").count()
+    page.wait_for_selector(".desk-table :is(tbody tr, .ag-row)", timeout=60000)
+    n_desk = page.locator(".desk-table :is(tbody tr, .ag-row)").count()
     first = desk_api["rows"][0]
     sel_ = f".desk-table select[aria-label='Step, {first['items_group']} {first['mill']}']"
     page.select_option(sel_, "Negotiate")
     page.wait_for_function("id => fetch('/api/desk/log?id=' + id).then(r => r.json()).then(d => d.changes.some(c => c.what === 'step'))", arg=first["id"], timeout=30000)
-    page.locator(".desk-table tbody tr").first.locator("button:has-text('Draft')").click()
+    page.locator(".desk-table :is(tbody tr, .ag-row)").first.locator("button:has-text('Draft')").click()
     page.wait_for_function("() => (document.querySelector('.dialog textarea[aria-label=\"E-mail\"]') || {}).value", timeout=30000)
     mail = page.input_value(".dialog textarea[aria-label='E-mail']")
     wa = page.input_value(".dialog textarea[aria-label='WhatsApp']")
@@ -71,10 +71,10 @@ def section(ns):
     check("What-if opens with yarn +5% (the blueprint's default) and a new price for each count in use, its placeholder today's price x the move",
           yarn_default == "5" and n_counts >= 1 and not page.errors, f"{yarn_default!r} {n_counts} {page.errors[:3]}")
     page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
-    page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
+    page.wait_for_selector(".calc-whatif .calc-grid :is(tbody tr, .ag-row)", timeout=60000)
     # the +10% run answered (the rows above may be +5%'s): a render after it would put back the claim box typed in below
     page.wait_for_function("() => !CALC.whatif.busy && CALC.whatif.res && CALC.whatif.res.yarn_pct === 10", timeout=60000)
-    moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
+    moved = page.locator(".calc-whatif .calc-grid :is(tbody tr, .ag-row)").count()
     check("What-if with yarn +10% works every costed row out again; Right cost has no Mills tab (IA v3)",
           moved >= 3 and page.locator(".main .tabs .tab:has-text('Mills')").count() == 0 and not page.errors, f"{moved} rows {page.errors[:3]}")
     v2_desktop(page)
@@ -97,7 +97,7 @@ def section(ns):
     page.add_init_script(f"try {{ sessionStorage.setItem('rp-pack-ids', '{json.dumps(ids)}'); }} catch (e) {{}}")
     open_at(page, "dashboard?new=pack", ".popup .pgbox > .pg")
     page.wait_for_selector(".popup .pack-title")
-    pack_codes = sorted(page.locator(".popup .pack-table tbody td.pack-fab b").all_inner_texts())
+    pack_codes = sorted(page.locator(".popup .pack-table :is(tbody, .ag-row) td.pack-fab b").all_inner_texts())
     check("Negotiation pack: made of the two rows handed over", page.locator("#pack-scope option:checked").inner_text() == "Rows ticked on the list (2)"
           and pack_codes == ["B-1", "B-2"] and "negotiation pack" in page.inner_text(".popup .pack-title"), str(pack_codes))
     page.click(".popup .pack-tools .btn.primary")
@@ -202,8 +202,8 @@ def section(ns):
         page = tab("light") if dev is None else device(dev)
         # part F3-B: the uploads in the shared table (a computer: a row each; a phone: a card each, as before)
         open_at(page, "uploads", ".main .upl-kept, .main .upl-list, .main .empty, .main .estate")
-        page.wait_for_selector(".main .upl-kept tbody tr, .main .upl-kept .upl", timeout=60000)
-        n_up = page.locator(".main .upl-kept tbody tr, .main .upl-kept .upl").count()
+        page.wait_for_selector(".main .upl-kept :is(tbody tr, .ag-row), .main .upl-kept .upl", timeout=60000)
+        n_up = page.locator(".main .upl-kept :is(tbody tr, .ag-row), .main .upl-kept .upl").count()
         terms = page.locator(".main .upl-terms").first.inner_text()
         wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
         check(f"Uploads on {dev or 'a computer'}: every upload kept with its terms and its file to download; nothing sideways",
@@ -234,8 +234,8 @@ def section(ns):
     page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)          # dec11 part I: added when the check ends, no Import
     page.keyboard.press("Escape")
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
-    page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid th[data-col=should]')", timeout=60000)
-    basis_txt = page.get_attribute(".grid th[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
+    page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid :is(th, .ag-header-cell)[data-col=should]')", timeout=60000)
+    basis_txt = page.get_attribute(".grid :is(th, .ag-header-cell)[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
     cols = page.evaluate("() => rcColumns('list').map(c => c.id)")          # IA v3 (part G9): List view's columns
     check("Right cost: the price basis behind the Should-cost header's ⓘ; the C2FO price and the mill sheet's notes are columns of their own",
           "Price basis: Ex-mill + freight" in basis_txt and "c2fo" in cols and "sheet_info" in cols and not page.errors, f"{basis_txt!r} {cols} {page.errors[:3]}")
@@ -275,13 +275,13 @@ def v2_desktop(page):
     page.dispatch_event(".calc-whatif input[aria-label='Index now']", "change")
     page.wait_for_selector("[data-testid=index-verdict]", timeout=60000)
     verdict = page.inner_text("[data-testid=index-verdict]")
-    ix_rows = page.locator(".calc-ixgrid tbody tr").count()
+    ix_rows = page.locator(".calc-ixgrid :is(tbody tr, .ag-row)").count()
     check("What-if step 5: the index clause typed by hand (100 to 110, band 3%) gives its verdict and a row per fabric",
           bool(verdict) and ix_rows >= 1 and not page.errors, f"{verdict!r} {ix_rows} {page.errors[:3]}")
     # a fabric's Negotiation tab: the mill's own cost break-up, typed and saved
     page.click(".main .tabs .tab:has-text('Items')")
-    page.wait_for_selector(".grid tbody tr td .code", timeout=60000)
-    page.locator(".grid tbody tr td .code", has_text="B-1").first.click()
+    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=60000)
+    page.locator(".grid :is(tbody tr, .ag-row) td .code", has_text="B-1").first.click()
     page.wait_for_selector(".dhead h1")
     page.click(".tabs.dtabs .tab:has-text('Negotiation')")
     page.wait_for_selector(".calc-bu input[type=number]", timeout=60000)
