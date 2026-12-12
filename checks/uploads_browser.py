@@ -12,8 +12,10 @@ page's own card, its Download the file kept). On an iPhone 13: each list as rows
 Sort and filter, nothing sideways. No error on the page."""
 import csv
 import io
+import datetime as dt
 import json
 import time
+from zoneinfo import ZoneInfo
 
 URL = "/api/lists/uploads/download"
 LISTS = (("uploads", "uploads"), ("rate-cards", "rate_cards"), ("layouts", "mappings"))
@@ -71,6 +73,13 @@ def _open(page, app):
     page.wait_for_timeout(300)
 
 
+def _ist_day(stamp):
+    """The day of the month of a stored time as the page shows it, in India time (a time with no zone is UTC, as stored): the
+    UTC day differs from the page's from 18:30 UTC on."""
+    at = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return str((at if at.tzinfo else at.replace(tzinfo=dt.timezone.utc)).astimezone(ZoneInfo("Asia/Kolkata")).day)
+
+
 def _rows(page, t):
     return page.locator(f".rpt[data-table='{t}'] :is(table, .rpag).grid :is(tbody tr, .ag-row), .rpt[data-table='{t}'] .cards > .card, .rpt[data-table='{t}'] .crows > .crow").count()
 
@@ -90,7 +99,7 @@ def run(browser, app, p, check, cb):
         newest = sorted((str(x.get(field) or "") for x in v[k]), reverse=True)[0]
         first = page.evaluate(f"""() => document.querySelector(".rpt[data-table='{t}'] :is(tbody tr, .ag-row) td[data-col='{col}']").textContent.trim()""")
         check(f"Uploads, {t} (1366 px): starts sorted by {name}, newest first, the sort named in the toolbar and on its heading",
-              sort_label == f"Sort by: {name}" and aria == "descending" and newest[:10].split("-")[-1].lstrip("0") in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
+              sort_label == f"Sort by: {name}" and aria == "descending" and _ist_day(newest) in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
         bar = page.evaluate(TOOLBAR, t)
         count = page.inner_text(f".rpt[data-table='{t}'] .rctool .count")
         ok_bar = bar is not None and len(bar) == len(want) and all(w is None or b == w for b, w in zip(bar, want)) and bar[1].startswith("Exact search")
