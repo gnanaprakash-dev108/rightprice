@@ -6,6 +6,9 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Right cost per person; one plain-words reason (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
+Confirm review fixes (12 Dec 2026): an upload's `uploaded_by` is compared with the viewer by e-mail (rightcost.by_viewer);
+a Bulk upload's label ends with its batch number (" · U-0042").
+
 Cold review fixes (12 Dec 2026): GET /api/calculator gives an upload's `uploaded_by` to someone who does not see everyone
 only when it is them (their e-mail, or "<name> via Claude"); else blank (the shared "Added from Create cost" upload).
 accept(label_at=): Bulk upload keeps a batch's lines under a label made from the batch's upload time, so a batch finished

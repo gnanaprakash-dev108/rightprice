@@ -253,6 +253,7 @@ def _changes_seen(c, changes, viewer, rows):
     """H9 (the review of 12 Dec 2026): a desk row's history for whoever does not see everyone, without what came from another
     person's line: no change made up to the last time another person's quote came into the row, and none naming another
     person's fabric code. Only the rows given (the ones they see)."""
+    from rules import rightcost
     by_id = {d["id"]: (d["items_group"], d["mill_key"]) for d in rows}
     if viewer.all:
         return [x for x in changes if x["desk_id"] in by_id]
@@ -268,7 +269,35 @@ def _changes_seen(c, changes, viewer, rows):
             continue
         if _names_any(f"{x['old']} {x['new']}", codes):
             continue
+        if not _system(x["by_whom"]) and not rightcost.by_viewer(x["by_whom"], viewer):
+            continue                # another person's change (the confirm review of 12 Dec 2026): never shown with their name
         out.append(x)
+    return out
+
+
+SYSTEM_WHO = ("the calculator", "calculator", "moved in at start")
+
+
+def _system(who):
+    """Whether a change's who is the app itself (the Calculator's sync, the sheet's remarks, the move at start), no person."""
+    w = str(who or "").strip().casefold()
+    return not w or w.startswith(SYSTEM_WHO)
+
+
+def _for_viewer(c, d, viewer, others=None):
+    """A desk row as this viewer may read it (the reviews of 12 Dec 2026): for whoever does not see everyone, remarks naming
+    another person's code blank, and who changed it last only when it is them; its stamp stays the stored row's."""
+    from rules import rightcost
+    if viewer.all:
+        return d
+    if others is None:
+        import data_quote_history as dqh
+        others = dqh.others_by_row(c, viewer.email)
+    out = dict(d, _stamp=stamp(d))
+    if _names_any(d["remarks"], others.get((d["items_group"], d["mill_key"]), (set(), ""))[0]):
+        out["remarks"] = ""
+    if not rightcost.by_viewer(d.get("updated_by"), viewer):
+        out["updated_by"] = ""
     return out
 
 
@@ -290,11 +319,10 @@ def view(viewer=None):
     with store.get().tx() as c:
         rows = [d for d in dc.desk(c) if viewer.all or sees(viewer, d, owners)]
         changes = _changes_seen(c, dc.desk_changes(c), viewer, rows)
-        if not viewer.all:          # remarks naming another person's code (written while their line was in the row): not shown
+        if not viewer.all:          # remarks naming another person's code, another person's name: not shown
             import data_quote_history as dqh
             others = dqh.others_by_row(c, viewer.email)
-            rows = [dict(d, remarks="", _stamp=stamp(d)) if _names_any(d["remarks"], others.get((d["items_group"], d["mill_key"]), (set(), ""))[0]) else d
-                    for d in rows]
+            rows = [_for_viewer(c, d, viewer, others) for d in rows]
     count = {}
     for ch in changes:
         count[ch["desk_id"]] = count.get(ch["desk_id"], 0) + 1
@@ -369,22 +397,25 @@ def change(payload, who="", viewer=None):
     with store.get().tx(write=dc.KIND) as c:
         d = _row_seen(c, p.get("id"), viewer)
         if p.get("stamp") and p["stamp"] != stamp(d):
-            raise common.Refused(409, STALE.format(by=d.get("updated_by") or "Someone", at=d.get("updated_at") or "a moment ago"))
+            from rules import rightcost
+            by = d.get("updated_by") if viewer.all or rightcost.by_viewer(d.get("updated_by"), viewer) else ""
+            raise common.Refused(409, STALE.format(by=by or "Someone", at=d.get("updated_at") or "a moment ago"))
         if d["status"] == AGREED and ("step" in fields or "status" in fields):
             raise common.Refused(409, "This row is Agreed: an admin opens it again before its step or status changes")
         moved = {k: v for k, v in fields.items() if d.get(k) != v}
         if not moved:
-            return {"changed": 0, "row": _public(d)}
+            return {"changed": 0, "row": _public(_for_viewer(c, d, viewer))}
         dc.set_desk(c, d["id"], moved, who, at)
         for k, v in moved.items():
             dc.add_desk_change(c, d["id"], k, d.get(k), v, who, at)
         _record("desk_row", d["id"], "changed", {k: d.get(k) for k in moved}, moved, who, c)
-        d = dc.desk_row(c, d["id"])
+        d = _for_viewer(c, dc.desk_row(c, d["id"]), viewer)
     return {"changed": len(moved), "row": _public(d)}
 
 
 def _public(d):
-    return dict({k: d[k] for k in ("id", "items_group", "mill", "step", "status", "remarks", "agreed_price", "updated_at", "updated_by")}, stamp=stamp(d))
+    return dict({k: d[k] for k in ("id", "items_group", "mill", "step", "status", "remarks", "agreed_price", "updated_at", "updated_by")},
+                stamp=d.get("_stamp") or stamp(d))
 
 
 def _record(entity, eid, action, before, after, who, c):
@@ -550,13 +581,25 @@ def plan_view(viewer=None):
         if seen is not None:
             import data_quote_history as dqh
             mine = dqh.own_codes_by_row(c, viewer.email)
+            others = dqh.others_by_row(c, viewer.email)
+    shared = set()
     if seen is not None:
-        rows = [r for r in rows if r.get("desk_id") in seen and str(r.get("fabric_code")) in mine.get((r.get("items_group"), r.get("mill_key")), set())]
+        from rules import rightcost
+        gk = lambda r: (r.get("items_group"), r.get("mill_key"))
+        rows = [r for r in rows if r.get("desk_id") in seen and str(r.get("fabric_code")) in mine.get(gk(r), set())]
+        # a code another person also quoted at this mill (the confirm review): its agreed price may be theirs: no price, no history
+        shared = {r["id"] for r in rows if str(r.get("fabric_code")) in others.get(gk(r), (set(), ""))[0]}
+        for r in rows:
+            for k in ("added_by", "updated_by"):
+                if not rightcost.by_viewer(r.get(k), viewer):
+                    r[k] = ""
     hist = {}
     for x in ch:
         hist.setdefault(x["plan_id"], []).append(x)
     for r in rows:
-        r["history"] = list(reversed(hist.get(r["id"], [])))
+        if r["id"] in shared:
+            r["price"] = None
+        r["history"] = [] if r["id"] in shared else list(reversed(hist.get(r["id"], [])))
         r["value"] = None if r["price"] is None or not r["metres"] else round(r["price"] * r["metres"])
     total = sum(r["value"] or 0 for r in rows)
     return {"rows": list(reversed(rows)), "total": round(total), "total_words": lakh(total), "count": len(rows)}

@@ -335,6 +335,33 @@ def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
           "reads answer; the Admin acts on it", set(nobody.values()) == {404} and adm_ok == 200
           and len(_fl(c.get("/api/costs", headers=h(ADM)).json(), "MUP9K")) == 2, str([nobody, adm_ok]))
 
+    # a desk row that was B's alone: B changes its step (no code in it); then A's line joins the row; then B's line leaves it
+    from rules import desk
+    bd = start(c, _book([dict(quote_rows(n=1, prefix="MUP7D", no_ppi=0, no_code=0, supplier=MILL7)[0], **{"EPI": 160, "PPI": 100})]),
+               name="MU B alone.xlsx", headers=h(B))
+    wait(c, bd.json().get("batch"), headers=h(B))
+    in_row = lambda who, code: next((x for x in c.get("/api/desk", headers=h(who)).json().get("rows") or [] if code in str(x.get("codes_text"))), None)
+    rb_ = in_row(B, "MUP7D001")
+    b_step = next(x for x in desk.STEPS if x != (rb_ or {}).get("step"))
+    stp = c.post("/api/desk/change", json={"id": (rb_ or {}).get("id"), "step": b_step}, headers=h(B))
+    ae = start(c, _book([dict(quote_rows(n=1, prefix="MUP7E", no_ppi=0, no_code=0, supplier=MILL7)[0], **{"EPI": 160, "PPI": 100})]),
+               name="MU A joins.xlsx", headers=h(A))
+    wait(c, ae.json().get("batch"), headers=h(A))
+    mixed_before = in_row(A, "MUP7E001")
+    d_ids = [str(r["id"]) for rs in _fl(c.get("/api/costs", headers=h(B)).json(), "MUP7D").values() for r in rs]
+    gone_d = c.post("/api/list/remove", json={"ids": d_ids}, headers=h(B))
+    ra_ = in_row(A, "MUP7E001")
+    lg_a = c.get("/api/desk/log", params={"id": (ra_ or {}).get("id")}, headers=h(A)).json().get("changes") or []
+    lg_adm = c.get("/api/desk/log", params={"id": (rb_ or {}).get("id")}, headers=h(ADM)).json().get("changes") or []
+    mine_or_app = lambda xs: all(x["by_whom"] == A or desk._system(x["by_whom"]) for x in xs)
+    check(f"{k} item 9 (confirm review): B changes the step of B's own row (no code in it), A's line joins, B's leaves: A then sees the row "
+          "with no change of B's in its history and no 'changed by' naming B; the Admin's history keeps B's step",
+          rb_ is not None and stp.status_code == 200 and mixed_before is None and gone_d.status_code == 200 and ra_ is not None
+          and ra_["id"] == rb_["id"] and mine_or_app(lg_a) and not any(x["by_whom"] == B for x in lg_a) and ra_.get("updated_by") in ("", A)
+          and ra_.get("changes") == len(lg_a) and any(x["by_whom"] == B and x["new"] == b_step for x in lg_adm),
+          str([rb_ and rb_.get("id"), stp.status_code, mixed_before is None, gone_d.status_code, ra_ and ra_.get("updated_by"),
+               [(x["by_whom"], x["what"], x["new"]) for x in lg_a]]))
+
     # the mixed desk row (A's and B's lines): the Admin writes B's code in its remarks and agrees it; then B removes B's lines
     rem = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MUP7B001 at Rs 199.50: MU note"}, headers=h(ADM))
     agr = c.post("/api/desk/agree", json={"id": mixed_id}, headers=h(ADM))
@@ -343,21 +370,41 @@ def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
     row_a = next((x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if x["id"] == mixed_id), None)
     log_a = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(A)).json().get("changes") or []
     log_adm = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(ADM)).json().get("changes") or []
-    plan_a = {r["fabric_code"] for r in c.get("/api/plan", headers=h(A)).json().get("rows") or [] if r.get("desk_id") == mixed_id}
+    plan_a = {r["fabric_code"]: r for r in c.get("/api/plan", headers=h(A)).json().get("rows") or [] if r.get("desk_id") == mixed_id}
     said = lambda xs: " ".join(f"{x.get('old')} {x.get('new')}" for x in xs)
     check(f"{k} item 9 (review): once B's lines leave the row, A sees it with A's codes only: no remarks naming B's code, no history entry "
-          "made while B's line was in it, Plan purchases without B's code; the Admin's history and plan keep them",
+          "made while B's line was in it (none by the Admin or B: only A's own and the app's), Plan purchases without B's code, and no "
+          "price or history on the code B quoted too; the Admin's history and plan keep them",
           rem.status_code == 200 and agr.status_code == 200 and gone.status_code == 200 and row_a is not None
-          and "MUP7B001" not in str(row_a) and row_a.get("remarks") == "" and "MUP7B001" not in said(log_a) and "199.5" not in said(log_a)
+          and "MUP7B001" not in str(row_a) and row_a.get("remarks") == "" and row_a.get("updated_by") == ""
+          and "MUP7B001" not in said(log_a) and "199.5" not in said(log_a) and mine_or_app(log_a)
+          and not any(x["by_whom"] in (ADM, GP, B) for x in log_a)
           and row_a.get("changes") == len(log_a) and "MUP7B001" in said(log_adm) and "MUP7B001" in plan_adm
-          and plan_a and "MUP7B001" not in plan_a and plan_a <= {"MUP7A001", "MUP7A002", "MUP7A003"},
-          str([rem.status_code, agr.status_code, gone.status_code, row_a and row_a.get("remarks"), said(log_a)[:200], plan_adm, plan_a]))
-    one = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A one", "stamp": (row_a or {}).get("stamp")}, headers=h(A))
+          and plan_a and "MUP7B001" not in plan_a and set(plan_a) <= {"MUP7A001", "MUP7A002", "MUP7A003"}
+          and "MUP7A001" in plan_a and plan_a["MUP7A001"]["price"] is None and plan_a["MUP7A001"]["history"] == []
+          and all(r["added_by"] in ("", A) and r["updated_by"] in ("", A) for r in plan_a.values()),
+          str([rem.status_code, agr.status_code, gone.status_code, row_a and row_a.get("remarks"), [(x["by_whom"], x["what"]) for x in log_a],
+               plan_adm, {c_: (r["price"], len(r["history"])) for c_, r in plan_a.items()}]))
+    c.post("/api/desk/agree", json={"id": mixed_id, "undo": True}, headers=h(ADM))     # opened again: its step can be sent
+    row_a = next((x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if x["id"] == mixed_id), row_a)
+    probe = c.post("/api/desk/change", json={"id": mixed_id, "step": (row_a or {}).get("step")}, headers=h(A))
+    c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU admin two"}, headers=h(ADM))
+    stale = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A late", "stamp": (row_a or {}).get("stamp")}, headers=h(A))
+    pr_row = probe.json().get("row") or {} if probe.status_code == 200 else {}
+    check(f"{k} item 9 (confirm review): a desk change answered to A (nothing changed: the row as it stands) carries no remarks naming B's "
+          "code and no other person's name; a stale change names no one ('Someone changed this row')",
+          probe.status_code == 200 and probe.json().get("changed") == 0 and pr_row.get("remarks") == "" and pr_row.get("updated_by") == ""
+          and pr_row.get("stamp") == (row_a or {}).get("stamp") and stale.status_code == 409
+          and str(stale.json().get("detail")).startswith("Someone changed"),
+          str([probe.status_code, pr_row, stale.status_code, stale.text[:120]]))
+    row_a2 = next((x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if x["id"] == mixed_id), {})
+    one = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A one", "stamp": row_a2.get("stamp")}, headers=h(A))
     two = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A two"}, headers=h(A))
     log_a2 = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(A)).json().get("changes") or []
-    check(f"{k} item 9 (review): A changes the remarks with the row's stamp as shown (accepted); A's later changes show in A's history, the "
-          "one replacing the remarks that named B's code does not", one.status_code == 200 and two.status_code == 200
-          and "MU A two" in said(log_a2) and "MUP7B001" not in said(log_a2), str([one.status_code, two.status_code, said(log_a2)[:200]]))
+    check(f"{k} item 9 (review): A changes the remarks with the row's stamp as shown (accepted); A's changes show in A's history with "
+          "A's name, the Admin's do not", one.status_code == 200 and two.status_code == 200 and (two.json().get("row") or {}).get("updated_by") == A
+          and "MU A two" in said(log_a2) and "MUP7B001" not in said(log_a2) and "MU admin two" not in [x["new"] for x in log_a2] and mine_or_app(log_a2),
+          str([one.status_code, two.status_code, [(x["by_whom"], x["new"]) for x in log_a2][-4:]]))
 
     # who kept a shared upload: the one-at-a-time upload ("Added from Create cost" of the day) carries whoever added its first line
     row = lambda code: dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": MILL7, "Quoted price (Rs/m)": 181, "Order quantity (m)": 1000})
@@ -413,6 +460,29 @@ def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
           and not (end.get("result") or {}).get("already") and [x["status_words"] for x in end.get("lines") or []] == ["Added"] * 3
           and sorted(len(v) for v in lines_q.values()) == [1, 1, 1],
           str([hit.is_set(), mid.get("status"), end.get("status_words"), end.get("result"), [x.get("status_words") for x in end.get("lines") or []]]))
+    from rules import calculator
+    q_up = next((r.get("upload_id") for rs in lines_q.values() for r in rs), None)
+    q_label = (({u["id"]: u for u in c.get("/api/calculator", headers=h(A)).json().get("uploads") or []}).get(q_up) or {}).get("label", "")
+    check(f"{k} I1 (confirm review): a Bulk upload's lines sit under an upload labelled with the batch's number (two files of one name in "
+          "the same second stay two uploads)", q_label.endswith(f" · {rr.json()['batch']}"), q_label)
+
+    # a person's own line removed since: still theirs by key (the quote history), another's still not found
+    q1 = next(str(r["id"]) for r in lines_q["MUP7Q001"])
+    rm_q = c.post("/api/list/remove", json={"ids": [q1]}, headers=h(A))
+    own_gone = c.post("/api/item-status", json={"changes": {f"Fabric list|{q1}": {"status": "Dropped"}}}, headers=h(A)).status_code
+    b_gone = c.post("/api/item-status", json={"changes": {f"Fabric list|{q1}": {"status": "Dropped"}}}, headers=h(B)).status_code
+    check(f"{k} H9 (confirm review): A acts by key on A's own line removed since (its quote history says whose); B is still refused (404)",
+          rm_q.status_code == 200 and own_gone == 200 and b_gone == 404, str([rm_q.status_code, own_gone, b_gone]))
+
+    # an upload kept through Claude as A ("Ann Buyer via Claude"): A is told it was A, by e-mail; B is not shown it
+    via = _as_claude(A, quote_job.keep_passed, "MU via Claude.xlsx", _book(quote_rows(n=1, prefix="MUP7V", no_ppi=0, no_code=0, supplier=MILL7)), {},
+                     who="Ann Buyer via Claude")         # as calculator_upload records it (access.VIA_CLAUDE)
+    v_up = via.get("upload_id")
+    as_a = _as_claude(A, lambda: {u["id"]: u for u in calculator.view()["uploads"]})
+    as_b = {u["id"]: u for u in c.get("/api/calculator", headers=h(B)).json().get("uploads") or []}
+    check(f"{k} H9 (confirm review): who kept an upload is compared by e-mail: A's own through Claude ('<name> via Claude') shows to A; B is "
+          "not shown it", via.get("added") == 1 and (as_a.get(v_up) or {}).get("uploaded_by") == "Ann Buyer via Claude" and v_up not in as_b,
+          str([via.get("added"), (as_a.get(v_up) or {}).get("uploaded_by"), v_up in as_b]))
 
 
 class _Undo(Exception):

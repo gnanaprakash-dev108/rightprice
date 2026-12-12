@@ -99,6 +99,10 @@ Builders add any later choice here, and in their PR.
   only the person's own codes. A Bulk upload's lines are kept under a label made from the batch's upload time (not the
   moment they are added), so a batch finished again after a restart knows its own lines.
 
+- Confirm review fixes (12 Dec 2026): a Buyer's desk history shows only their own changes and the app's; "changed by"
+  (desk rows, Plan purchases) is blank unless it is them; Plan purchases blanks the price and history of a code another
+  person also quoted at that mill; a Bulk upload's label ends with its batch number.
+
 ## Check reasons (part L)
 Every check whose figure or words move with L is changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden

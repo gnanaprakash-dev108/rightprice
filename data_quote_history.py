@@ -52,3 +52,12 @@ def own_codes_by_row(c, email):
     for g, k, code in c.all("SELECT items_group, mill_key, code FROM quote_history WHERE owner_email = %s", (str(email or "").strip().lower(),)):
         out.setdefault((g, k), set()).add(str(code))
     return out
+
+
+def owners_of(c, quote_ids):
+    """{quote id: owner e-mail} of these quote ids as the quote history last knew them (a line removed since)."""
+    ids = [str(q) for q in quote_ids]
+    if not ids:
+        return {}
+    marks = ", ".join(["%s"] * len(ids))
+    return {str(q): o or "" for q, o in c.all(f"SELECT quote_id, owner_email FROM quote_history WHERE quote_id IN ({marks})", tuple(ids))}

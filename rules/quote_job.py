@@ -382,7 +382,7 @@ def _add_passed(r, data, held, who, template_by):
     p.update(sha256=r["sha256"], bulk=True)
     with uploads.quiet():
         out = calculator.accept(r["filename"], data, p, who, template_by=template_by, only=passed, owner=r["owner_email"] or "",
-                                label_at=_batch_time(r))
+                                label_at=_batch_time(r), label_tag=uploads.batch_id(r["id"]))
     again = {n for n in out.get("again_rows") or [] if n in passed}     # added by this batch before a restart: Added
     out["added"] = out.get("added", 0) + len(again)
     moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed and n not in again}
