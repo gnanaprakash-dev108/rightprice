@@ -1801,8 +1801,12 @@ def package_e(browser, p, app, check):
 
     # 5. toasts: about 10 seconds, waiting while the pointer is on them, Undo where the change can be undone
     page = ctx_page(None, {"width": 1440, "height": 900})
-    page.clock.install()            # the toast's 10 s on a clock the check moves on, not waited for (10 Dec 2026)
     page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid tbody tr td .code")
+    # Web Awesome comes once the page is idle (FE-Kit wa-kit.js) and its toast replaces today's: let it come first, then the
+    # toast's 10 s on a clock the check moves on, not waited for (10 Dec 2026); a clock installed before the load held the
+    # idle wait back, so the look changed in the middle of the toast check
+    page.wait_for_function("() => document.documentElement.classList.contains('wa-ready')", timeout=30000)
+    page.clock.install()
     key = page.evaluate("keyOf(state.rows[0])")
     was = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
     want = "Dropped" if was != "Dropped" else "Agreed"
