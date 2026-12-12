@@ -105,6 +105,33 @@ def run(c, check, server):
           and ply60 and now60 == ply60 and now60_cost == ply60_cost and mill_sheet._yarn("2/60", yr1)[0] == sheet60 == ply60,
           f"{siro.get('words')} {ply60} -> {now60} {ply60_cost} -> {now60_cost} sheet {sheet60}")
 
+    # the Siro row priced at Rs 300: 2/60 lines stay on the plain Cotton 60/2 (a plain row before a Siro row of the same count), both paths
+    t_ = c.get("/api/table/Yarn_Rates").json()
+    ik_, ir_, ib_ = t_["columns"].index("Yarn key"), t_["columns"].index("Rate Rs/kg"), t_["columns"].index("Basis")
+    rows_ = [list(r) for r in t_["rows"]]
+    for r in rows_:
+        if r[ik_] == "Cotton 60/2 Siro":
+            r[ir_], r[ib_] = 300, "Placeholder: made up for the check"
+    pr = c.put("/api/table/Yarn_Rates", json={"columns": t_["columns"], "rows": rows_, "base_version": t_["rate_version"]}, headers=gp_h)
+    m2 = common.get_masters()
+    p60 = pilot.plm_count("2/60", pilot.inputs_context(m2)["ybc"])
+    p60_cost = round(masters.cost(dict(masters.EXAMPLE_ROW, **{"Warp yarn": p60, "Weft yarn": p60}), m2)["total_per_m"], 2) if p60 else None
+    check(f"{k} with \"Cotton 60/2 Siro\" priced (Rs 300), a 2/60 line stays on the plain {ply60} at the same figure (Rs {ply60_cost}); "
+          "the purchase path and the mill sheet path agree",
+          pr.status_code == 200 and p60 == ply60 and p60_cost == ply60_cost and mill_sheet._yarn("2/60", m2["Yarn_Rates"])[0] == ply60,
+          f"{pr.status_code} {p60} {p60_cost} {mill_sheet._yarn('2/60', m2['Yarn_Rates'])}")
+    for r in rows_:
+        if r[ik_] == "Cotton 60/2 Siro":
+            r[ir_], r[ib_] = None, "No price yet"
+    t_ = c.get("/api/table/Yarn_Rates").json()
+    c.put("/api/table/Yarn_Rates", json={"columns": t_["columns"], "rows": rows_, "base_version": t_["rate_version"]}, headers=gp_h)
+    # a dated rate brought in for a yarn with no price yet: that row left out with its reason, the others go on
+    dp = c.post("/api/intake/add-dated", json={"rows": [[None, "Tencel", "50S", 400, None, "", "Tencel 50S", False],
+                                                        [None, "Combed", "40s", 350, None, "", "Cotton 40S", False]], "month": "2026-11", "preview": True}).json()
+    check(f"{k} bringing in dated rates, a row on a yarn with no price yet is left out with its reason; the other row goes on",
+          [x["row"] for x in dp.get("no_price", [])] == [1] and "Tencel 50S has no price yet" in dp["no_price"][0]["why"]
+          and any(p_["row"] == 2 and p_["month"] == "2026-11" for p_ in dp.get("plan", [])), str(dp)[:300])
+
     # ---------------------------------------------------------------- no price yet: costed nowhere, no nan anywhere
     tencel = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Warp yarn": "Tencel 50S"}))
     melange = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Weft yarn": "Cotton 40S Melange"}))
@@ -176,21 +203,24 @@ def run(c, check, server):
 
     # ---------------------------------------------------------------- with user roles on: a Buyer and a Viewer are refused (403)
     import os
-    gone = []
+    gone, added_ = [], {}
+    fresh = yarn_list_file([("Hemp", "30 Lea"), ("Jute", "8 Lea")])      # two yarns the master has not got: an admin's upload would add them
     os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
     try:
         for email, role in (("yarnlist.buyer@example.com", "Buyer"), ("yarnlist.viewer@example.com", "Viewer")):
-            c.post("/api/users/add", json={"email": email, "role": role, "name": f"Made-up {role}"}, headers=gp_h)
+            added_[role] = c.post("/api/users/add", json={"email": email, "role": role, "name": f"Made-up {role}"}, headers=gp_h).status_code
             gone.append(email)
-        said = {role: c.post("/api/yarn-list/upload", files={"file": ("yarn list (made up).xlsx", yarn_list_file())},
+        said = {role: c.post("/api/yarn-list/upload", files={"file": ("fresh list (made up).xlsx", fresh)},
                              headers={"X-MS-CLIENT-PRINCIPAL-NAME": email}).status_code for email, role in
                 (("yarnlist.buyer@example.com", "Buyer"), ("yarnlist.viewer@example.com", "Viewer"))}
         for email in gone:
             c.post("/api/users/change", json={"email": email, "active": False}, headers=gp_h)
     finally:
         os.environ.pop("RIGHTPRICE_ADMINS", None)
-    check(f"{k} with user roles on, a made-up Buyer and Viewer bringing in a yarn list are refused (403); nothing added",
-          said == {"Buyer": 403, "Viewer": 403} and len(yarns()) == n0 + 8, str(said))
+    keys_now = {y["Yarn key"] for y in yarns()}
+    check(f"{k} with user roles on, a made-up Buyer and Viewer (both added: 200) bringing in a list of two new yarns are refused (403); "
+          "neither yarn added", added_ == {"Buyer": 200, "Viewer": 200} and said == {"Buyer": 403, "Viewer": 403} and len(keys_now) == n0 + 8
+          and not {"Hemp 30 Lea", "Jute 8 Lea"} & keys_now, f"{added_} {said}")
 
     # ---------------------------------------------------------------- a Rs/kg in the file (GP's answer Q13a)
     priced = c.post("/api/yarn-list/upload", files={"file": ("priced list (made up).xlsx",

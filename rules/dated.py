@@ -427,8 +427,9 @@ def intake_plan(payload):
             continue
         if key not in yarns:
             raise common.Refused(400, f"Row {n}: '{key}' is not a yarn of the yarn master")
-        if not _priced(yarns[key]):
-            raise common.Refused(400, f"Row {n}: {no_price_words(key)}")
+        if not _priced(yarns[key]):         # left out with its reason; the other rows go on (the cold review, 12 Dec 2026)
+            plan.append({"row": n, "month": None, "how": None, "left_out": no_price_words(key)})
+            continue
         if gst not in (True, False):
             raise common.Refused(400, f"Row {n}: say whether its price includes GST")
         d = pi.read_date(date)
@@ -469,12 +470,15 @@ def intake_add(payload: dict, who: str = ""):
     payload = payload or {}
     source = str(payload.get("source") or "").strip()[:120]
     plan, need, groups, skipped = intake_plan(payload)
+    no_price = [{"row": p["row"], "why": p["left_out"]} for p in plan if p.get("left_out")]
     if payload.get("preview"):
-        return {"plan": plan, "need_month": need, "left_out": skipped}
+        return {"plan": plan, "need_month": need, "left_out": skipped, "no_price": no_price}
     if need:
         raise common.Refused(400, f"{'Row' if len(need) == 1 else 'Rows'} {', '.join(str(x['row']) for x in need)}: no date of the document's, "
                                   "so choose the month for the rows without a date (nothing was added)")
     if not groups:
+        if no_price:
+            raise common.Refused(400, "Nothing was added: " + "; ".join(f"row {x['row']}: {x['why']}" for x in no_price))
         raise common.Refused(400, "No row was given a yarn of the yarn master: choose the yarn for each row to add as a dated rate")
     entries = []
     for (key, month), prices in sorted(groups.items()):
@@ -486,7 +490,7 @@ def intake_add(payload: dict, who: str = ""):
                                  + (f"; {note}" if note and not gst else "") + ("; includes GST" if gst else ""),
                         "source": "brought in", "detail": {"prices": used, "file": what, "gst": gst}})
     added, held = data_dated.add(entries, who=who, keep=_gst_keep)
-    return {"added": len(added), "rows": sum(len(g) for g in groups.values()), "left_out": skipped,
+    return {"added": len(added), "rows": sum(len(g) for g in groups.values()), "left_out": skipped, "no_price": no_price,
             "rates": [{"yarn_key": e["yarn_key"], "month": e["month"], "rate": e["rate"], "entries": e["entries"]} for e in added],
             "kept": [{"yarn_key": e["yarn_key"], "month": e["month"], "why": "a rate without GST is in force for that month and stays"} for e in held]}
 

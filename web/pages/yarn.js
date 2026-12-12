@@ -158,8 +158,15 @@
     const at = n => t.columns.indexOf(n), ik = at("Yarn key"), ir = at("Rate Rs/kg");
     const priced = new Set(t.rows.filter(r => r[ir] !== null && r[ir] !== "").map(r => String(r[ik])));
     return editTable(t, "Yarn_Rates", () => P.ctx.reload(), { beforeSave: async rows => {
-      const gone = rows.filter(r => priced.has(String(r[ik])) && (r[ir] === null || r[ir] === "")).map(r => String(r[ik]));
-      return !gone.length || confirmBox("Remove these prices?", `${gone.length} ${gone.length === 1 ? "price" : "prices"} will be removed: ${gone.join(", ")}. Go on?`, "Go on");
+      // a priced yarn whose price goes: its Rs/kg blanked, its row deleted, or renamed and blanked (a priced yarn renamed with
+      // its price kept is no price removed)
+      const has = r => r[ir] !== null && r[ir] !== "";
+      const pricedNow = new Set(rows.filter(has).map(r => String(r[ik])));
+      const gone = [...priced].filter(k => !pricedNow.has(k));
+      const lost = priced.size - rows.filter(has).length;
+      const blanked = rows.some(r => priced.has(String(r[ik])) && !has(r));
+      if (!gone.length || (lost <= 0 && !blanked)) return true;
+      return confirmBox("Remove these prices?", `${gone.length} ${gone.length === 1 ? "price" : "prices"} will be removed: ${gone.join(", ")}. Go on?`, "Go on");
     } });
   }
   // GP's yarn list in its own format (Composition, Count, Resultant count in Ne, Rs/kg): the yarns the master has not got are

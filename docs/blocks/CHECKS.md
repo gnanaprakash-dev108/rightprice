@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
+
+checks/yarn_list_checks.py: the Siro row priced at Rs 300 keeps 2/60 on Cotton 60/2 on both paths; the dated intake leaves a no-price row out; the 403 check asserts the made-up users were added and uses a list that would add yarns. checks/market_browser.py: deleting a priced row and blanking another asks first, Cancel saves nothing.
+
 ## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
 
 The cold review's checks: the 2/60 lookup after "Cotton 60/2 Siro" with no price, a dated rate on a no-price yarn refused, the yarn list's 403 for a Buyer and a Viewer with user roles on (checks/yarn_list_checks.py); a card's Finishing shrinkage moving the weft with Greige (checks/millcards_checks.py).

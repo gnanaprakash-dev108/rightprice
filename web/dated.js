@@ -225,7 +225,7 @@ window.RPDated = (() => {
         if (p.need_month.length && !undated.value) { say(msg, `Row${p.need_month.length > 1 ? "s" : ""} ${p.need_month.map(x => x.row).join(", ")}: no date of the document's. Choose the month for the rows without a date, then add.`, "err"); undated.focus(); return; }
         try {
           const r = await postJSON("/api/intake/add-dated", payload());
-          say(msg, `${r.added} dated ${r.added === 1 ? "rate" : "rates"} added from ${r.rows} rows` + (r.left_out ? `; ${r.left_out} rows left out (no yarn given)` : "") + (r.rates.length ? ": " + r.rates.map(x => `${x.yarn_key} ${label(x.month)} Rs ${money(x.rate, 2)}`).join("; ") : "")
+          say(msg, `${r.added} dated ${r.added === 1 ? "rate" : "rates"} added from ${r.rows} rows` + (r.left_out ? `; ${r.left_out} rows left out (no yarn given)` : "") + ((r.no_price || []).length ? "; left out: " + r.no_price.map(x => `row ${x.row}, ${x.why}`).join("; ") : "") + (r.rates.length ? ": " + r.rates.map(x => `${x.yarn_key} ${label(x.month)} Rs ${money(x.rate, 2)}`).join("; ") : "")
             + (r.kept.length ? `. Not added: ${r.kept.map(x => `${x.yarn_key} ${label(x.month)} (${x.why})`).join("; ")}` : "") + ". They are on the Yarn prices page.");
         } catch (err) { say(msg, err.message, "err"); }
       } }, "Add the dated rates"), el("a", { class: "btn", href: "#yarn" }, "Yarn prices"))));

@@ -106,3 +106,11 @@ Q11a, the side effects accepted (the golden set, 32 fabrics, before → after):
 - A mill's Rs/kg quote turned into Rs/m falls by the kg, about 2.3% to 2.9% (the same Rs/kg on a lighter metre).
 - Worked-out GSM down 2.28% (G01) to 2.94% (G13): a spec sheet's GSM now reads up to about 3% above the tool's, so a fabric
   near the GSM check's limit may show the "spec GSM differs" warning where it did not.
+
+### A count's cotton yarn: plain before Siro (lead's rule after the cold review, 12 Dec 2026)
+A purchase or PLM count read as two-ply N (2/N, N/2) maps to the plain priced row "Cotton N/2" or "Cotton 2/N"; a "Cotton N/2
+Siro" row is used only when that count has no plain priced row; a yarn with no price yet is never used (pilot.yarn_lookup). A
+mill sheet's count (mill_sheet._yarn) matches plain rows only, priced first, as before. On data/Rate_Master.xlsx both give the
+same yarn for every count as before this rule (2/60 → Cotton 60/2, 2/82 → Cotton 82/2 Siro on the purchase path, not found on
+the mill sheet path, as today). checks/yarn_list_checks.py: with "Cotton 60/2 Siro" added with no price, and then priced at
+Rs 300, a 2/60 line stays on Cotton 60/2 at the same figure, on both paths.

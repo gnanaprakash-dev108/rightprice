@@ -67,9 +67,10 @@ def parse_width_in(txt):
 def yarn_lookup(m):
     """Map (single|ply, count) to a plain-cotton yarn key in the yarn master. A yarn with no price yet (D14, GP 12 Dec 2026:
     a yarn list brought in adds them at the end, e.g. "Cotton 60/2 Siro") is never the one a count maps to: the priced
-    yarns choose exactly as before."""
+    yarns choose exactly as before. A plain two-ply row ("Cotton 60/2") is chosen over a Siro row of the same count ("Cotton
+    60/2 Siro", priced or not); a Siro row only where the count has no plain priced row (today's Cotton 82/2 Siro)."""
     from masters import has_price
-    out = {}
+    out, plain = {}, set()
     for _, y in m["Yarn_Rates"].iterrows():
         if not has_price(y.get("Rate Rs/kg")):
             continue
@@ -81,8 +82,13 @@ def yarn_lookup(m):
             continue
         if re.fullmatch(r"\d+s", c):
             out[("single", int(c[:-1]))] = y["Yarn key"]
-        mm = re.fullmatch(r"2/(\d+)", c) or re.fullmatch(r"(\d+)/2(?: siro)?", c)
-        if mm:
+        mm = re.fullmatch(r"2/(\d+)", c) or re.fullmatch(r"(\d+)/2", c)
+        if mm:          # a plain two-ply row: the count's yarn, ahead of any Siro row of the same count
+            out[("ply", int(mm.group(1)))] = y["Yarn key"]
+            plain.add(int(mm.group(1)))
+            continue
+        mm = re.fullmatch(r"(\d+)/2 siro", c)
+        if mm and int(mm.group(1)) not in plain:        # a Siro row only where no plain priced row of that count is (GP's rule, 12 Dec 2026)
             out[("ply", int(mm.group(1)))] = y["Yarn key"]
     return out
 

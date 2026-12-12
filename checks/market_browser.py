@@ -267,6 +267,26 @@ def yarn_format(browser, app, check, cb):
     check(f"Yarn prices (part K): #yarn/<yarn key> opens the table found by that yarn ({key}: \"1 record\")",
           said.strip().startswith("1 record") and len(found) == 1 and not page.errors, f"{said} {len(found)} {page.errors[:3]}")
     page.context.close()
+    # Edit on All: deleting a priced yarn's row, or blanking its Rs/kg, asks first; Cancel saves nothing (the cold review, 12 Dec 2026)
+    page = tab(browser, cb)
+    open_at(page, app, "yarn")
+    page.click(".pg .yp-bar button:has-text('Edit')")
+    page.wait_for_selector(".pg .yp-edit[data-edit='master'] table.edit tbody tr")
+    first_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) input[aria-label='Yarn key']")
+    second_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Yarn key']")
+    page.fill(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Rate Rs/kg']", "")
+    page.click(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) button[aria-label='Remove this row']")
+    puts = []
+    page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
+    page.click(".pg .yp-edit[data-edit='master'] button:has-text('Save')")
+    page.wait_for_selector(".scrim.confirm, [data-confirm='1']")
+    asked = page.inner_text("[data-confirm='1'] .confirm-words")
+    page.click("[data-confirm='1'] button:has-text('Cancel')")
+    page.wait_for_timeout(500)
+    check("Yarn prices (part K): a save that deletes a priced yarn's row and blanks another's Rs/kg asks first (\"2 prices will be removed: ... "
+          "Go on?\"); Cancel saves nothing", asked.startswith("2 prices will be removed:") and first_key in asked and second_key in asked
+          and asked.endswith("Go on?") and not puts and not page.errors, f"{asked} {puts} {page.errors[:3]}")
+    page.context.close()
     # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns have Rs/kg blank, sorted last
     page = tab(browser, cb)
     open_at(page, app, "yarn")
