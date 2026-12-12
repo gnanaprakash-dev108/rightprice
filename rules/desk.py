@@ -201,15 +201,65 @@ def migrate_tracker(who="moved in at start (part F2)"):
     return n
 
 
+# ------------------------------------------------------------------ who sees a desk row (part H10, D5; GP's answer 1a, 12 Dec 2026)
+# The desk stays one shared row per Items group and mill, on everyone's current quotes (sync unchanged). A person sees a row
+# when they see everyone, or when every live line in it is theirs; a row with no live line left (after Clear), or one that holds
+# two people's lines, shows only to those who see everyone. Meeting sheets, Club orders and Plan purchases follow the rows a
+# person sees. (The Calculator switch, "admins" at first, still decides who sees the desk at all.)
+def _viewer(viewer):
+    from rules import rightcost
+    return rightcost.viewer_now() if viewer is None else viewer
+
+
+def live_owners():
+    """{(items group, mill key): the owners of its live lines (each mill's latest quote of each code, everyone's)}."""
+    out = {}
+    for r in _current_rows():
+        g, k = r.get("items_group"), r.get("mill")
+        if g and k:
+            out.setdefault((g, k), set()).add(r.get("owner_email") or "")
+    return out
+
+
+def sees(viewer, d, owners=None):
+    """Whether this viewer sees the desk row d (items_group, mill_key)."""
+    if viewer.all:
+        return True
+    owners = live_owners() if owners is None else owners
+    who = owners.get((d["items_group"], d["mill_key"])) or set()
+    return bool(viewer.email) and who == {viewer.email}
+
+
+def seen_ids(viewer=None):
+    """The ids of the desk rows this viewer sees (None: every row, for whoever sees everyone)."""
+    viewer = _viewer(viewer)
+    if viewer.all:
+        return None
+    owners = live_owners()
+    with store.get().tx() as c:
+        return {d["id"] for d in dc.desk(c) if sees(viewer, d, owners)}
+
+
+def _row_seen(c, desk_id, viewer=None):
+    """A desk row by id for this viewer: 404 when there is none, or it is one they may not see (H9)."""
+    d = _row(c, desk_id)
+    if not sees(_viewer(viewer), d):
+        raise common.Refused(404, "That Negotiation desk row is not there: reload the page")
+    return d
+
+
 # ------------------------------------------------------------------ the desk
-def view():
-    """GET /api/desk: every desk row, with its figures (now, or as last seen after Clear), its step, status, remarks, who
-    changed it last, and how many changes its history holds; the rows with the most rupees above should-cost first."""
+def view(viewer=None):
+    """GET /api/desk: every desk row this viewer sees (sees()), with its figures (now, or as last seen after Clear), its
+    step, status, remarks, who changed it last, and how many changes its history holds; the rows with the most rupees above
+    should-cost first."""
     # (only reads: the rows are made by the writes that bring them, accept / add_one / migrate at start, never by a GET;
     # the security review of 3 Dec 2026)
+    viewer = _viewer(viewer)
     live = _live()
+    owners = None if viewer.all else live_owners()
     with store.get().tx() as c:
-        rows = dc.desk(c)
+        rows = [d for d in dc.desk(c) if viewer.all or sees(viewer, d, owners)]
         changes = dc.desk_changes(c)
     count = {}
     for ch in changes:
@@ -256,7 +306,7 @@ def stamp(d):
 STALE = "{by} changed this row at {at} since you opened it: reload to see their change, then make yours. Nothing was changed."
 
 
-def change(payload, who=""):
+def change(payload, who="", viewer=None):
     """POST /api/desk/change {id, step?, status?, remarks?, stamp?}: a step, a status (Open or Negotiation completed) or the
     remarks, each change kept with who and when (and in the change record). Agreed is an admin's (desk_agree); an agreed
     row's step and status stay until an admin opens it again (agree with undo). stamp: the row's stamp as the page showed it;
@@ -281,8 +331,9 @@ def change(payload, who=""):
     if not fields:
         raise common.Refused(400, "Nothing to change: a step, a status or remarks")
     at = _now()
+    viewer = _viewer(viewer)
     with store.get().tx(write=dc.KIND) as c:
-        d = _row(c, p.get("id"))
+        d = _row_seen(c, p.get("id"), viewer)
         if p.get("stamp") and p["stamp"] != stamp(d):
             raise common.Refused(409, STALE.format(by=d.get("updated_by") or "Someone", at=d.get("updated_at") or "a moment ago"))
         if d["status"] == AGREED and ("step" in fields or "status" in fields):
@@ -307,15 +358,16 @@ def _record(entity, eid, action, before, after, who, c):
     calculator.record(entity, eid, action, before=before, after=after, who=who, c=c)
 
 
-def agree(payload, who=""):
+def agree(payload, who="", viewer=None):
     """POST /api/desk/agree {id, price?, undo?}: an admin marks the row Agreed (step Confirm), at the price agreed (Rs a metre,
     delivered ex-GST; blank: the quote now), and its fabric codes move to Plan purchases (one row per code and mill: an
     agreed code from the same mill again changes that row). undo: open the row again (Plan purchases keeps its rows)."""
     p = payload or {}
     at = _now()
+    viewer = _viewer(viewer)
     if p.get("undo"):
         with store.get().tx(write=dc.KIND) as c:
-            d = _row(c, p.get("id"))
+            d = _row_seen(c, p.get("id"), viewer)
             if d["status"] != AGREED:
                 raise common.Refused(409, "This row is not Agreed")
             dc.set_desk(c, d["id"], {"status": "Negotiation completed"}, who, at)
@@ -335,7 +387,7 @@ def agree(payload, who=""):
     with _sync_lock:         # the figures read under the desk's lock: no sync between them and the write
         live = _live()
         with store.get().tx(write=dc.KIND) as c:
-            d = _row(c, p.get("id"))
+            d = _row_seen(c, p.get("id"), viewer)
             if d["status"] == AGREED:
                 raise common.Refused(409, "This row is Agreed already")
             f = live.get((d["items_group"], d["mill_key"])) or d["facts"] or {}
@@ -371,10 +423,17 @@ def agree(payload, who=""):
         return {"agreed": True, "id": d["id"], "planned": planned, "price": price}
 
 
-def log(desk_id=None):
-    """GET /api/desk/log?id=: a row's history (every change, who and when), newest first; all rows' without an id."""
+def log(desk_id=None, viewer=None):
+    """GET /api/desk/log?id=: a row's history (every change, who and when), newest first; all rows' without an id. Only rows
+    the viewer sees (a row they may not see: 404)."""
+    viewer = _viewer(viewer)
     with store.get().tx() as c:
+        if desk_id not in (None, ""):
+            _row_seen(c, desk_id, viewer)
         got = dc.desk_changes(c, int(desk_id) if desk_id not in (None, "") else None)
+    seen = None if viewer.all else seen_ids(viewer)
+    if seen is not None:
+        got = [x for x in got if x["desk_id"] in seen]
     return {"changes": list(reversed(got))}
 
 
@@ -384,14 +443,14 @@ def _first_name(name):
     return name.split()[0].strip(",") if name else ""
 
 
-def draft(payload):
+def draft(payload, viewer=None):
     """POST /api/desk/draft {id, to? (a first name; blank: "Dear team,"), formal? ("Dear sir,")}: an e-mail and a short
     WhatsApp for one desk row, in GP's voice. They state, per fabric code, the quote (delivered, ex-GST) against our
     should-cost + freight a metre, the gap and the metres, and ask. A code whose should-cost is not reliable is left out of
     the figures and named in what comes back, never in the message with a number. Nothing is sent."""
     p = payload or {}
     with store.get().tx() as c:
-        d = _row(c, p.get("id"))
+        d = _row_seen(c, p.get("id"), viewer)
     f = _live().get((d["items_group"], d["mill_key"])) or d["facts"] or {}
     codes = f.get("codes") or []
     good = [x for x in codes if not _left_out(x) and x.get("quote") is not None and x.get("should_delivered") is not None]
@@ -446,12 +505,15 @@ def draft(payload):
 
 
 # ------------------------------------------------------------------ Plan purchases
-def plan_view():
+def plan_view(viewer=None):
     """GET /api/plan: Plan purchases: every agreed fabric code and mill (one row each), its price and metres, its Items group,
-    who agreed it and when, and its history."""
+    who agreed it and when, and its history. Only the rows of desk rows the viewer sees (H10)."""
+    seen = seen_ids(viewer)
     with store.get().tx() as c:
         rows = dc.plan(c)
         ch = dc.plan_changes(c)
+    if seen is not None:
+        rows = [r for r in rows if r.get("desk_id") in seen]
     hist = {}
     for x in ch:
         hist.setdefault(x["plan_id"], []).append(x)
@@ -462,8 +524,8 @@ def plan_view():
     return {"rows": list(reversed(rows)), "total": round(total), "total_words": lakh(total), "count": len(rows)}
 
 
-def plan_download():
-    v = plan_view()
+def plan_download(viewer=None):
+    v = plan_view(viewer)
     cols = [("fabric_code", "Fabric code"), ("mill", "Mill"), ("items_group", "Items group"), ("price", "Agreed Rs/m (delivered, ex-GST)"),
             ("metres", "Metres"), ("value", "Value Rs"), ("added_by", "Agreed by"), ("added_at", "Agreed on"), ("updated_by", "Last changed by"),
             ("updated_at", "Last changed")]

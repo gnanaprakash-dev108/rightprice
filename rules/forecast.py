@@ -420,7 +420,8 @@ def series_detail(key):
 def _fabrics(payload):
     """The fabrics asked for: Right cost rows by code, a Fab group's, or fabric-list rows by id."""
     from rules import rightcost
-    rows = rightcost.costs()["rows"]
+    v = rightcost.viewer_now()              # H6: the person's own quote lines (purchases are everyone's)
+    rows = [r for r in rightcost.costs()["rows"] if v.sees_row(r)]
     codes = {str(c).strip() for c in (payload.get("codes") or []) if str(c).strip()}
     from rules import fab_groups
     group = fab_groups.norm(payload.get("group")) if str(payload.get("group") or "").strip() else ""
@@ -584,7 +585,8 @@ def budget_choices():
     """What the budget view offers: the months, the Fab groups, the fabric list's rows (codes only)."""
     from rules import rightcost
     now = _this_month()
-    rows = rightcost.costs()["rows"]
+    v = rightcost.viewer_now()              # H6
+    rows = [r for r in rightcost.costs()["rows"] if v.sees_row(r)]
     groups = {}
     for r in rows:
         if r.get("fab_group"):

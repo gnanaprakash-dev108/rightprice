@@ -143,6 +143,9 @@ PERMISSIONS = [
     ("do:restore_rates", "Go back to an earlier version of the rate master (Rate tables, Mill rate card, Calculation settings): it becomes "
      "the rates in use again, as a new version, the one before kept (an admin's alone, and only with user roles on)",
      "go back to an earlier version of the rates", ""),
+    # Right cost per person (part H4, GP 12 Dec 2026): not FIXED, so GP can tick it for any role (D3); Admin has it
+    ("do:see_everyone", "See everyone's Right cost: every person's lines and uploads, the desk rows that mix people's lines, and the "
+     "'Uploaded by' filter", "see everyone's Right cost", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
@@ -152,7 +155,7 @@ FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_upload
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
-    RATES: set(ALL) - FIXED,                         # may edit rates and apply mill cost sheet drafts; no user admin
+    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # may edit rates and apply mill cost sheet drafts; no user admin; own Right cost (H4)
     BUYER: _PAGES | {"do:upload", "do:record_steps", "do:mark_seen", "do:draft"},   # every page, uploads, steps, drafts
     VIEWER: set(_PAGES) - {"page:rates", "page:costsheets"},   # read only; no Rates and settings (IA v3, GP's answer 34)
 }

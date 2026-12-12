@@ -220,7 +220,8 @@ def quotes(key):
     """GET /api/costs/quotes?key=...: the latest quote of each mill for each fabric code of the same code or Items group as
     this fabric (Right cost's quotes, the fabric list), on GP's terms, lowest first among those the tool is sure of."""
     from rules import calculator, mills, rightcost
-    rows = rightcost.costs()["rows"]
+    rightcost.line_or_404(key)              # H9: another person's line is not found
+    rows = rightcost.costs_for(rightcost.viewer_now())["rows"]         # H6: the person's own quotes beside it
     me = next((r for r in rows if rightcost.key_of(r) == key), None)
     if me is None:
         raise common.Refused(404, "This fabric is no longer in Right cost (removed, or its purchases are older than the last 12 months)")
@@ -398,7 +399,10 @@ def cost_groups():
     (the fabric list): its optional columns. A not-reliable row has none."""
     from rules import dashboard, rightcost
     out = {}
+    viewer = rightcost.viewer_now()         # H6: the person's own lines
     for r in rightcost.costs()["rows"]:
+        if not viewer.sees_row(r):
+            continue
         b = r.get("buckets")
         if r["source"] != "Fabric list" or not b or r.get("band") == NOT_RELIABLE or r.get("should") is None:
             continue
@@ -428,10 +432,21 @@ def template_values():
     kept with it (its choices: the template's row, or Create cost's), else what the row was read with: its description,
     its mill, its metres, the receiving plant of its lane, and the upload's terms (a price a kilo, GST or freight included).
     Read only: no figure is worked out here."""
-    from rules import calculator, rightcost
+    from rules import rightcost
     held = rightcost.costs()          # the same answer object while rightcost._costs_memo's key holds: worked out once for it
-    if _template_memo["of"] is held:
-        return _template_memo["val"]
+    if _template_memo["of"] is not held:
+        _template_memo.update(of=held, val=_template_all(held))
+    val = _template_memo["val"]
+    viewer = rightcost.viewer_now()         # H6/H8: the memo is everyone's; each person is sent their own lines' values
+    if viewer.all:
+        return val
+    seen = {rightcost.key_of(r) for r in held["rows"] if r["source"] == "Fabric list" and viewer.sees_row(r)}
+    return {"columns": val["columns"], "rows": {k: v for k, v in val["rows"].items() if k in seen}}
+
+
+def _template_all(held):
+    """template_values for every line of costs()' answer held (kept in _template_memo)."""
+    from rules import calculator, rightcost
     cols = template_columns()
     out = {}
     for r in held["rows"]:
@@ -454,9 +469,7 @@ def template_values():
             if not _blank(v):
                 vals[col] = v
         out[rightcost.key_of(r)] = vals
-    val = {"columns": cols, "rows": out}
-    _template_memo.update(of=held, val=val)
-    return val
+    return {"columns": cols, "rows": out}
 
 
 # ------------------------------------------------------------------ Download Excel's sheets (row 11)

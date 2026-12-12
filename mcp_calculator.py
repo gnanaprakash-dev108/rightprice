@@ -48,10 +48,11 @@ def register(ms):
         heading} for the fields Fab Code, Ex mill price, Warp, Weft, EPI, PPI, F.W., Weave, YD/NYD (or {"value": "YD"}), and
         optionally Material Type, Finish, Total order qnty, Variety, Brand, Del Date, Status, Quality comment, Rahul's comment,
         C2FO @2.84%, Receiving plant; template names it. The template kept for the mill (else the uploader's, else one whose
-        columns are all on the sheet) is used when none is given, and a mapping used is kept as a template. Only the rows that
-        pass the check are kept, as Bulk upload's Import keeps them: a row that cannot be costed or has an error is not kept,
-        and is named with why (not_imported, left_out). THIS ADDS ROWS EVERYONE SEES (Right cost, the Negotiation desk, the pack, quote alerts); the
-        person must confirm the file, mill and terms first. Recorded as "AI assistant"."""
+        columns are all on the sheet) is used when none is given, and a mapping used is kept as a template. Only complete lines
+        that cost are added, as Bulk upload adds them: a line with an input missing, that cannot be costed or has an error is
+        not added, and is named with why in plain words (not_imported, left_out). THIS ADDS ROWS TO THE PERSON'S OWN RIGHT COST
+        (with the fixed key: rows only those who see everyone's see) (Right cost, the Negotiation desk, the pack, quote alerts);
+        the person must confirm the file, mill and terms first. Recorded as "AI assistant"."""
         data = ms._file_bytes(file_base64, file_name)
         terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct,
                  "mapping": mapping, "template": template, "per_kg": per_kg}

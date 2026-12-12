@@ -7,10 +7,14 @@ through it one line at a time with today's check (calculator._check_rows on that
 same key) and today's costing (rules/brain.py quote_costings, as the check's preview: no second costing path), writing each
 line's result as it goes: Costed, Not costed: why, Left out: why, Already kept. It runs like the purchase-file and Fab
 library jobs (queued, working, a sign of life every BEAT seconds), and after a restart it goes on from the first line not
-done. When every line is done: Ready to import (held 30 days, then Expired), or Completed ⚠ when nothing can be imported.
+done. When every line is done, the lines that passed are added to the uploader's Right cost at once (part I1, GP 12 Dec
+2026: no Import click, no "Ready to import" for a new batch), as the batch's owner (upload_log.owner_email, passed in: the
+job runs with no one signed in); the batch is Completed, and the Uploads page reads it Added, Partly added or Not added.
+A line passes when it has every input and is costed (I2); a line already in the owner's own Right cost is "Already in your
+Right cost" and is not added twice (I4); a failed line is never added, with its reason in plain words (calculator.plain_reason).
 
-Import is today's upload of the same held file (calculator.accept, its SHA-256 checked), with answer 49's mill rule; the
-batch is then Completed and says "Imported: N added". Discard lets the file go. Import and Discard: the uploader or an admin.
+A batch still Ready to import from before (I8) keeps Import and Discard until imported, discarded or expired: Import adds
+its passed lines as the batch owner's (GP's answer 6a). Import and Discard: the uploader or whoever sees everyone.
 
 A file in a layout RightPrice does not know is read when it is dropped (read_on_drop): the column form is answered then, and
 the job starts once the columns are chosen (answer 42)."""
@@ -269,21 +273,24 @@ def _read(r, data, m):
 
 def _line_result(r, m):
     """One line's status, why and should-cost: today's check on that line, then today's costing (the check's preview).
-    The rule of what passes (10 Dec 2026): Costed and Already kept pass; Not costed and Left out fail, and are never
-    imported (Import, and the assistant's calculator_upload, keep the costed lines only)."""
-    from rules import brain
+    The rule of what passes (I2, 12 Dec 2026): a line with every input (calculator.REQUIRED) that is costed, or one already
+    in the owner's own Right cost; every other line fails and is never added, its reason in plain words
+    (calculator.line_reason, plain_reason)."""
+    from rules import brain, calculator
     st = r["status"]
-    if st == "left out":
-        return "left_out", "; ".join(r["messages"]), None
+    first = calculator.line_reason(r)
+    if first or st == "left out":
+        return "left_out", first or calculator.plain_reason("; ".join(r["messages"]), r.get("sel")), None
     if st == "already":
         return "already", "", None
     if r["problems"]:
-        return "not_costed", "; ".join(r["problems"]), None
+        return "not_costed", calculator.plain_reason("; ".join(r["problems"]), r.get("sel")), None
     try:
         got = brain.quote_costings({r["n"]: (r["code"], r["sel"])}, m).get(r["n"]) or {}
     except Exception as e:
         return "not_costed", f"could not be costed ({type(e).__name__})", None
-    return _verdict(got)
+    st_, why, should = _verdict(got)
+    return st_, calculator.plain_reason(why, r.get("sel")) if why else why, should
 
 
 def _verdict(got):
@@ -324,7 +331,7 @@ def _cost(i):
             have = du.lines(c, i)
     if len(have) != len(rows):
         raise common.Refused(400, f"The file read differently this time ({len(rows):,} lines, {len(have):,} before): check it again.")
-    known = calculator._known()
+    known = calculator._known(r["owner_email"] or "")     # I4: "already" against the batch owner's own lines only
     seen = {x["seen_key"]: x["line"] for x in have if x["seen_key"]}
     done = sum(1 for x in have if x["status"] != "waiting")
     for k, (row, held) in enumerate(zip(rows, have), start=1):
@@ -342,35 +349,62 @@ def _cost(i):
             _mine_now(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
             du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"])
         time.sleep(GIVE_WAY)
-    with st.tx() as c:
-        failed = du.failed_lines(c, i)
-    book = None
-    if failed:
-        try:
-            book = failed_book(data, sheet, kind, failed)
-        except Exception as e:              # the download is a help: a file it cannot be made from never stops the batch
-            uploads._note(e, uploads.batch_id(i))
-    _finish(i, book)
+    _finish(i, data, sheet, kind)
 
 
-def _finish(i, failed_book_=None):
-    """Every line done: Ready to import (held HOLD_DAYS), or Completed when nothing can be imported. Only the costed lines
-    can be imported (10 Dec 2026): the lines that failed are kept as an Excel of their own (failed_book_) to download."""
-    at = uploads.now()
-    with store.get().tx(write=du.WRITE) as c:
+def _book_of(i, data, sheet, kind, failed):
+    """The failed rows' Excel (failed_book), or None: the download is a help, a file it cannot be made from never stops it."""
+    if not failed:
+        return None
+    try:
+        return failed_book(data, sheet, kind, failed)
+    except Exception as e:
+        uploads._note(e, uploads.batch_id(i))
+        return None
+
+
+def _add_passed(r, data, held, who, template_by):
+    """The batch's lines that passed (costed), added to the batch owner's Right cost at once (calculator.accept, its SHA-256
+    checked, answer 49's mill rule), quietly (the batch is the one row on Uploads). Returns (accept's answer, {line: (status,
+    why)} for a line costed at the check that was not added: in the owner's Right cost meanwhile, or no longer costed)."""
+    from rules import calculator
+    passed = {x["line"] for x in held if x["status"] == "costed" and x["line"] is not None}
+    p = {k: v for k, v in (r["payload"] or {}).items() if k != "_who"}
+    p.update(sha256=r["sha256"], bulk=True)
+    with uploads.quiet():
+        out = calculator.accept(r["filename"], data, p, who, template_by=template_by, only=passed, owner=r["owner_email"] or "")
+    moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed}
+    moved.update({x["n"]: ("not_costed", calculator.plain_reason(x.get("why") or "")) for x in out.get("not_imported") or [] if x["n"] in passed})
+    moved.update({x["n"]: ("left_out", calculator.plain_reason(x.get("why") or "")) for x in out.get("left_out") or [] if x["n"] in passed})
+    return out, moved
+
+
+def _finish(i, data, sheet, kind):
+    """Every line done (I1): the lines that passed are added to the batch owner's Right cost at once, as the owner (never as
+    whoever's request is running); the batch is Completed (the page reads it Added, Partly added or Not added from its counts;
+    the stored status stays 'completed'). The lines that failed are kept as an Excel of their own to download."""
+    with store.get().tx() as c:
         n = du.line_counts(c, i)
         r = du.one(c, i)
-        importable = n.get("costed", 0)
-        summ = dict(r["summary"] or {}, importable=importable, counts=n)
+        held = du.lines(c, i)
+    out, moved = ({}, {})
+    if n.get("costed", 0):
+        out, moved = _add_passed(r, data, held, r["uploaded_by"] or "", (r["payload"] or {}).get("_who") or "")
+    at = uploads.now()
+    with store.get().tx(write=du.WRITE) as c:
+        for x in held:
+            if x["line"] in moved:
+                du.set_line(c, i, x["n"], status=moved[x["line"]][0], why=str(moved[x["line"]][1])[:2000], should=None)
+        n = du.line_counts(c, i)
+        failed = du.failed_lines(c, i)
+    book = _book_of(i, data, sheet, kind, failed)
+    with store.get().tx(write=du.WRITE) as c:
+        summ = dict(r["summary"] or {}, importable=0, counts=n, added_at_once=True, added=out.get("added", 0), upload_id=out.get("upload_id"))
         fields = dict(failed=n.get("not_costed", 0) + n.get("left_out", 0), passed=n.get("costed", 0) + n.get("already", 0),
                       lines_done=sum(n.values()), completed_at=at, alive_at=at, step="", summary=summ)
-        if failed_book_ is not None:
-            fields["failed_file"] = failed_book_
-        if importable:
-            held = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=HOLD_DAYS)).isoformat(timespec="seconds")
-            _mine_now(c, i, status="ready", held_until=held, **fields)
-        else:
-            _mine_now(c, i, status="completed", file=None, **fields)
+        if book is not None:
+            fields["failed_file"] = book
+        _mine_now(c, i, status="completed", file=None, **fields)
 
 
 # ------------------------------------------------------------------ the failed rows, to fix and upload again (10 Dec 2026)
@@ -384,7 +418,7 @@ def failed_book(data, sheet, kind, failed):
     if df is None:
         raise common.Refused(409, "The sheet read is no longer in the file.")
     df = calculator._headed(df) if kind == "mapped sheet" else df.rename(columns=lambda c: str(c).strip())
-    why = {int(x["line"]) - 2: uploads.line_words(x) for x in failed if x.get("line") is not None}
+    why = {int(x["line"]) - 2: calculator.plain_reason(x.get("why")) or uploads.line_words(x) for x in failed if x.get("line") is not None}
     pick = [k for k in df.index if k in why]
     out = df.loc[pick].copy()
     out = out[[c for c in out.columns if not str(c).startswith("Unnamed") and not str(c).startswith("Column ")]]
@@ -404,18 +438,22 @@ def failed_download(batch, headers=None):
 
 
 @common.one_at_a_time          # the same lock as accept (re-entrant): the rows checked are the rows kept
-def keep_passed(filename, data, payload=None, who=""):
-    """The assistant's calculator_upload (10 Dec 2026): the quote file kept as Bulk upload's Import keeps one, only the rows
-    that pass the check (each line checked and costed as the background job does: _line_result); the rows that fail are not
-    kept, and are said with why in "not_imported" (and "left_out"), as "Not imported: why" (as Bulk upload says them)."""
-    from rules import calculator
+def keep_passed(filename, data, payload=None, who="", owner=None):
+    """Every way a file's lines are added at once (I9): the assistant's calculator_upload and upload_to_fabric_list, and the
+    addresses POST /api/list/upload and POST /api/calculator/upload. The quote file kept as Bulk upload's job keeps one: only
+    the lines that pass (each checked and costed as the job does: _line_result), as the caller's own (owner; None: the
+    caller's, rightcost.owner_of); "already" against their own lines only. The lines that fail are not added, and are said with
+    why in "not_imported" (and "left_out"), as "Not added: <reason>" in plain words."""
+    from rules import calculator, rightcost
     try:
-        return _keep_passed(filename, data, payload, who)
+        if owner is None:
+            owner = rightcost.owner_of(who)
+        return _keep_passed(filename, data, payload, who, str(owner or "").lower())
     finally:
         calculator.forget_book()
 
 
-def _keep_passed(filename, data, payload=None, who=""):
+def _keep_passed(filename, data, payload=None, who="", owner=""):
     from rules import calculator
     m = common.get_masters()
     p = dict(payload or {})
@@ -426,18 +464,27 @@ def _keep_passed(filename, data, payload=None, who=""):
     except (calculator.NeedsMapping, common.Refused):
         rows = None
     if not rows:            # a file it cannot read: accept refuses it in its own words (and the Uploads page has its row)
-        return calculator.accept(filename, data, p, who, only=set())
+        return calculator.accept(filename, data, p, who, only=set(), owner=owner)
     mill = str(p.get("mill") or "").strip()
+    calculator.mill_rule(rows, mill)                # answer 49: the Mill box fills a file that names no mill (I2)
     if kind == "mill sheet":
         calculator.rate_card_check(rows, m, mill)
-    calculator._check_rows(rows, m, calculator._known(), mill)
+    calculator._check_rows(rows, m, calculator._known(owner), mill)
     verdict = {r["n"]: _line_result(r, m) for r in rows}
     passed = {n for n, v in verdict.items() if v[0] == "costed"}
-    out = calculator.accept(filename, data, p, who, only=passed, reasons={n: v[1] for n, v in verdict.items() if v[0] != "costed"})
+    out = calculator.accept(filename, data, p, who, only=passed, reasons={n: v[1] for n, v in verdict.items() if v[0] != "costed"},
+                            owner=owner)
+    # a line left out for a missing input (I2) that accept would have kept: said as not added, with its reason
+    left = {x["n"] for x in out.get("left_out") or []}
+    held = {x["n"] for x in out.get("not_imported") or []}
+    for n, v in verdict.items():
+        if v[0] == "left_out" and n not in left and n not in held and n not in set(out.get("already_rows") or []):
+            code = next((r["code"] for r in rows if r["n"] == n), "") or "(no code)"
+            out.setdefault("left_out", []).append({"n": n, "code": code, "why": v[1]})
     for x in out.get("not_imported") or []:
-        x["why"] = uploads.line_words({"status": "not_costed", "why": x.get("why")}, imported=True)
+        x["why"] = uploads.line_words({"status": "not_costed", "why": verdict.get(x["n"], (None, x.get("why")))[1] or x.get("why")}, added=True)
     for x in out.get("left_out") or []:
-        x["why"] = uploads.line_words({"status": "left_out", "why": x.get("why")}, imported=True)
+        x["why"] = uploads.line_words({"status": "left_out", "why": verdict.get(x["n"], (None, x.get("why")))[1] or x.get("why")}, added=True)
     return out
 
 
@@ -465,6 +512,7 @@ def import_batch(batch, headers=None, who=""):
     passed = {x["line"] for x in held if x["status"] == "costed" and x["line"] is not None}      # the lines that passed, costed
     if not passed:
         raise common.Refused(409, f"{uploads.batch_id(i)} has nothing to import: no row passed the check.")
+    # GP's answer 6a (12 Dec 2026): a batch still Ready to import from before: its lines are the batch owner's when imported
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
         took = c.run("UPDATE upload_log SET step = 'Importing', alive_at = %s WHERE id = %s AND status = 'ready' "
@@ -481,7 +529,8 @@ def import_batch(batch, headers=None, who=""):
         p.update(sha256=r["sha256"], bulk=True)
         by, _ = uploads.uploader(who)
         with uploads.quiet():           # kept as the one who imports it; read with, and its columns kept under, the uploader's template
-            out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "", only=passed)
+            out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "", only=passed,
+                                    owner=r["owner_email"] or "")
     except BaseException:
         beat.stop.set()
         with store.get().tx(write=du.WRITE) as c:

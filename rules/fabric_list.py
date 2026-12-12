@@ -49,9 +49,14 @@ def _list_row(sel, m, mill=None, problems=(), notes=(), n=0):
 
 
 def list_add(sel: dict, who: str = ""):
-    """Add the fabric on Cost a fabric to the list. With '_id' it takes the place of that row (its mill columns stay)."""
+    """Add the fabric on Cost a fabric to the list. With '_id' it takes the place of that row (its mill columns stay). The line
+    is the signed-in person's (H2: through Claude's sign-in that person's, through the fixed key nobody's); an Update of a
+    line keeps that line's owner, and only a line the person sees can be updated (404 otherwise, H9)."""
     sel = dict(sel)
     replace = str(sel.pop("_id", "") or "")
+    from rules import rightcost
+    if replace:
+        rightcost.owned_or_404([replace])
     m = common.get_masters()
     costing.cost_or_400(sel, m)                      # a fabric typed on screen must cost before it is listed
     from rules import fabric_detail                  # part P2: a spec GSM typed is a real number above zero
@@ -67,16 +72,17 @@ def list_add(sel: dict, who: str = ""):
     else:
         store.get().append_list([row], who=who)
     from rules import calculator        # part F2: the row's upload (the day's rows added one at a time) and Items group
-    calculator.add_one(row["Id"], sel, who=who, like=old_id)
+    calculator.add_one(row["Id"], sel, who=who, like=old_id, owner=rightcost.owner_of(who))
     return {"saved": True, "id": row["Id"]}
 
 
 @upload_log.logs("Fabric list", counts=upload_log.quote_counts)
 def list_upload(filename, data, who=""):
-    """Many fabrics at once (the API's and the assistant's way in; the page checks the file first): part F2, the Calculator
-    keeps it (rules/calculator.py accept: the usual terms, the rows left out said)."""
-    from rules import calculator
-    return calculator.accept(filename, data, {}, who=who)
+    """Many fabrics at once (the API's and the assistant's way in; no screen calls it now): part I9, only the complete, costed
+    lines are added, as the caller's own (rules/quote_job.py keep_passed, as Bulk upload's job); the others are said with
+    their reason in plain words."""
+    from rules import quote_job
+    return quote_job.keep_passed(filename, data, {}, who=who)
 
 
 _list_memo = {"key": None, "val": None}
@@ -117,9 +123,19 @@ def _memo_key():
     return (common._state_key(), store.get().version("freight"), fab_groups.version(), calculator.settings_key())
 
 
-def list_view(options: dict = None):
+def list_view(options: dict = None, viewer=None):
     """The list, newest first, each row re-costed on today's rates. options.yarn_pct = {yarn key or '*': % change}
-    also costs every row with those yarn rates moved, to show what a yarn price move would do."""
+    also costs every row with those yarn rates moved, to show what a yarn price move would do. viewer (H6): only the lines
+    that viewer sees (rightcost.Viewer); None: every line (the memo, Right cost's own costs() and every background path)."""
+    val = _list_view(options)
+    if viewer is None or viewer.all:
+        return val
+    rows = [i for i in val["rows"] if viewer.sees(i.get("owner"))]
+    return dict(val, rows=rows, yarns_in_use=sorted({i["inputs"][k] for i in rows if i["inputs"] for k in ("Warp yarn", "Weft yarn")
+                                                     if i["inputs"].get(k)}))
+
+
+def _list_view(options: dict = None):
     options = options or {}
     m = common.get_masters()
     moves = {k: float(v) for k, v in (options.get("yarn_pct") or {}).items() if v not in ("", None) and float(v) != 0}
@@ -172,15 +188,19 @@ def list_view(options: dict = None):
 
 
 def list_remove(payload: dict, who: str = ""):
+    """Remove lines: only lines the person sees (their own; anyone's for whoever sees everyone): another's is not found (H9)."""
     ids = {str(i) for i in payload.get("ids", [])}
     log = common.read_log()
     if "Id" not in log.columns or not ids:
         raise common.Refused(400, "Choose the rows to remove")
+    from rules import rightcost
+    rightcost.owned_or_404(ids)
     return {"removed": store.get().remove_list(ids, who=who)}
 
 
-def list_download(options: dict = None):
-    v = list_view(options or {})
+def list_download(options: dict = None, viewer=None):
+    from rules import rightcost
+    v = list_view(options or {}, rightcost.viewer_now() if viewer is None else viewer)
     rows = []
     for i in v["rows"]:
         row = {c: i["mill"].get(c) for c in v["columns"]}

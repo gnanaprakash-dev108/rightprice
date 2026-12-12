@@ -99,19 +99,22 @@ def tools(tool, assistant):
             ms.NOT_MIRRORED.setdefault(k, v)
 
     @tool(mirrors="GET /api/uploads")
-    def uploads_log(q: str = "", object: str = "", status: str = "", offset: int = 0, limit: int = 50) -> dict:
+    def uploads_log(q: str = "", object: str = "", status: str = "", offset: int = 0, limit: int = 50, uploaded_by: str = "") -> dict:
         """The Uploads page: every file brought in (Right cost quotes, Fabric list, Cost template, Purchase file, Fab library,
         Mill cost sheet, Yarn prices, Blend yarn template, Freight charges, Exchange rates), newest first, each a batch (U-0001
         on) with its status (Queued, In Progress, Ready to import, Completed, Validation Failed, Expired, Discarded), file name,
         object, when it was brought in and completed (UTC and India time), Records Processed (done | total) and Summary
-        (failed | passed). Through Claude's sign-in a person sees their own uploads (an admin everyone's). q: a batch ID or
-        file name; object, status: one value each. Read only."""
-        return uploads.page({"q": q, "object": object, "status": status, "offset": offset, "limit": limit})
+        (failed | passed); a Right cost quotes file's lines that pass are added at once (Added, Partly added, Not added).
+        Through Claude's sign-in a person sees their own uploads (whoever sees everyone's: everyone's, each with owner_email
+        and owner_name). q: a batch ID or file name; object, status: one value each; uploaded_by (whoever sees everyone's
+        only): "Mine", "Nobody's", or a person's e-mail. Read only."""
+        return uploads.page({"q": q, "object": object, "status": status, "offset": offset, "limit": limit, "uploaded_by": uploaded_by})
 
     @tool(mirrors="GET /api/uploads/{batch}")
     def upload_batch(batch: str, offset: int = 0, limit: int = 200) -> dict:
         """One upload batch line by line, as the Uploads page's side panel shows it: the file, the object, "86 of 86 lines ·
-        84 costed · 1 not costed · 1 left out", and each line (its row, fabric code, should-cost Rs/m, status: Costed, Not
-        costed: why, Left out: why, Already kept). batch: its ID, e.g. U-0007. Read only: Import and Discard are the
-        person's steps on the screen."""
+        84 costed · 1 not costed · 1 left out" (a Right cost quotes file: "9 lines · 2 not added · 7 added to Right cost"),
+        and each line (its row, fabric code, should-cost Rs/m, status: Added, Not added: why in plain words, Already in your
+        Right cost). batch: its ID, e.g. U-0007. Read only: Import and Discard are the person's steps on the screen (Import
+        only for an older batch still Ready to import)."""
         return uploads.batch(batch, offset=offset, limit=limit)

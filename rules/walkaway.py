@@ -38,17 +38,18 @@ def key(r):
     return f"Fabric list|{r['id']}"
 
 
-def rows():
-    """Right cost's quotes (the fabric list's rows)."""
-    return calculator._rows()
+def rows(viewer=None):
+    """Right cost's quotes (the fabric list's rows) a viewer sees (H6; None: viewer_now(), the person asking)."""
+    from rules import rightcost
+    return calculator._rows(rightcost.viewer_now() if viewer is None else viewer)
 
 
-def latest(rs=None):
+def latest(rs=None, viewer=None):
     """Each mill's latest quote of each code: the row added last (calculator._latest, by numeric id); part P1: never an older
     quote (quote_totals.current: one replaced by a newer quote of the same mill and code, or a repeat of the same mill's order),
     the one definition every total uses. A quote with no fabric code is kept, on its own."""
     from rules import quote_totals
-    rs = rows() if rs is None else rs
+    rs = rows(viewer) if rs is None else rs
     # a row with no code is a quote of its own (calculator._latest keys it by its row), as quote_totals counts it: one rule
     # for the meeting sheet and every total (the cold review of PR 68)
     return calculator._latest(quote_totals.current(rs), lambda r: (mill_of(r), r.get("code")))
@@ -277,9 +278,13 @@ def ladder(r, rivals, brief_of):
                 range=r.get("range"), stance=b.get("stance"))
 
 
-def ladders(mill=None, code=None, key_=None):
-    """Every latest quote's ladder (or one mill's, one code's, one row's), the most rupees above the aim first."""
-    rs = rows()
+def ladders(mill=None, code=None, key_=None, viewer=None):
+    """Every latest quote's ladder (or one mill's, one code's, one row's), the most rupees above the aim first: of the viewer's
+    lines (H6), their walk-away from the viewer's own quotes of other mills."""
+    if key_:
+        from rules import rightcost
+        rightcost.line_or_404(key_, viewer)          # another's line: not found (H9)
+    rs = rows(viewer)
     lt = latest(rs)
     bo = briefs()
     pick = lt
@@ -299,9 +304,9 @@ def order(x):
     return (x.get("none") is not None, -(x.get("above_range_rs") or 0), -max(x.get("above_range") or 0, 0), str(x.get("code")), x.get("mill") or "")
 
 
-def view(mill="", code="", key_=""):
+def view(mill="", code="", key_="", viewer=None):
     """GET /api/walkaway: the ladders; with a key, that row's (any quote, latest or not)."""
-    got = ladders(mill or None, code or None, key_ or None)
+    got = ladders(mill or None, code or None, key_ or None, viewer)
     if (key_ or code) and not got:
         raise common.Refused(404, "No quote of that fabric in Right cost")
     got.sort(key=order)

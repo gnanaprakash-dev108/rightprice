@@ -34,6 +34,11 @@ STATUS_WORDS = {"queued": "Queued", "working": "In Progress", "ready": "Ready to
                 "failed": "Validation Failed", "expired": "Expired", "discarded": "Discarded"}
 LINE_WORDS = {"costed": "Costed", "not_costed": "Not costed", "left_out": "Left out", "already": "Already kept: not added twice",
               "waiting": "Waiting"}
+# part I (GP, 12 Dec 2026): a quote batch's lines are added when its check ends. The screen's words for a finished batch and its
+# lines, worked out from the counts (the stored statuses stay as they are: upload_log's CHECK constraints are not touched)
+ADDED, PARTLY, NOT_ADDED = "Added", "Partly added", "Not added"
+LINE_ADDED = {"costed": "Added", "already": "Already in your Right cost"}
+ADDED_OBJECTS = (QUOTES, "Fabric list")
 WORKING_LINE = "Working out…"
 _inside = contextvars.ContextVar("rightprice_upload_logged", default=False)
 
@@ -85,16 +90,19 @@ def uploader(who=""):
 
 
 def viewer(headers=None):
-    """(the viewer's e-mail, whether they see every row): an admin sees everyone's (H10), and with permissions off everyone
-    does; through Claude the person who allowed it, through the fixed key an admin."""
+    """(the viewer's e-mail, whether they see every row): whoever sees everyone's Right cost sees every row (do:see_everyone,
+    Right cost per person H4, 12 Dec 2026; before, do:manage_users), and with permissions off everyone does; through Claude
+    the person who allowed it, through the fixed key everyone's."""
     from rules import access
     c = access.assistant_caller()
     if headers is None:
         if c["kind"] == "person":
-            return str(c["email"] or "").lower(), "do:manage_users" in c["allowed"]
+            return str(c["email"] or "").lower(), "do:see_everyone" in c["allowed"]
         return "", c["kind"] == "token" or not access.enforced()
     p = access.person(headers)
-    return str(p.get("email") or "").lower(), (not p["on"]) or "do:manage_users" in (p.get("allowed") or [])
+    if p["on"] and not p["let_in"]:
+        return "", False
+    return str(p.get("email") or "").lower(), (not p["on"]) or "do:see_everyone" in (p.get("allowed") or [])
 
 
 def mine(row, me, sees_all):
@@ -207,7 +215,9 @@ def quote_counts(out, args=None):
     lines += [{"line": x.get("n"), "fabric": "" if x.get("code") == "(no code)" else x.get("code"), "status": "not_costed", "why": x.get("why")}
               for x in skipped]
     return {"total": added + already + len(left) + len(skipped), "failed": nc + len(left) + len(skipped), "passed": added - nc + already,
-            "saved": added + already > 0, "lines": lines,
+            # I6 (12 Dec 2026): a file that was read is Completed (Added, Partly added or Not added); only a file that cannot be
+            # read is Validation Failed (accept refuses it, and refused() writes that row)
+            "saved": added + already + len(left) + len(skipped) > 0, "lines": lines,
             "summary": {"added": added, "already": already, "not_costed": nc, "left_out": len(left), "not_imported": len(skipped),
                         "kind": out.get("kind"), "upload_id": out.get("upload_id")}}
 
@@ -322,9 +332,12 @@ def shown(r, at=None):
         icon = "warn" if (failed or 0) > 0 else "done"
     s = r.get("summary") or {}
     importable = s.get("importable")
-    if r["object"] == QUOTES and isinstance(s.get("counts"), dict):
+    if r["object"] == QUOTES and isinstance(s.get("counts"), dict) and not s.get("added_at_once"):
         importable = int(s["counts"].get("costed") or 0)       # only the costed lines are imported (10 Dec 2026), a batch from before too
-    return {"id": r["id"], "batch": batch_id(r["id"]), "status": status, "status_words": STATUS_WORDS[status], "icon": icon,
+    words = STATUS_WORDS[status]
+    if status == "completed" and r["object"] in ADDED_OBJECTS and failed is not None:
+        words = added_words(failed, passed)
+    return {"id": r["id"], "batch": batch_id(r["id"]), "status": status, "status_words": words, "icon": icon,
             "filename": r["filename"], "object": r["object"], "uploaded_by": r["uploaded_by"],
             "imported_on": utc(r["uploaded_at"]), "imported_on_shown": india(r["uploaded_at"]),
             "completed_on": utc(r.get("completed_at")), "completed_on_shown": india(r.get("completed_at")),
@@ -340,6 +353,14 @@ def shown(r, at=None):
             "imported_added": s.get("imported_added"),
             "has_failed_rows": bool(r.get("has_failed_file")),
             "failed_rows_url": f"/api/uploads/{batch_id(r['id'])}/failed-rows" if r.get("has_failed_file") else None}
+
+
+def added_words(failed, passed):
+    """A finished quote batch, as the Uploads page reads it (I6): Added (every line added or already in), Partly added (some not
+    added), Not added (none added, though the file could be read)."""
+    if not (failed or 0):
+        return ADDED
+    return PARTLY if (passed or 0) > 0 else NOT_ADDED
 
 
 def summary_words(failed, passed):
@@ -367,7 +388,7 @@ def _cols():
                 "records": tt.Col("records", "Records Processed", lambda r: r["lines_total"]),
                 "failed": tt.Col("failed", "Failed", lambda r: r["failed"]),
                 "passed": tt.Col("passed", "Passed", lambda r: r["passed"]),
-                "uploaded_by": tt.Col("uploaded_by", "Uploaded by", lambda r: r["uploaded_by"])}
+                "uploaded_by": tt.Col("uploaded_by", "Uploaded by", lambda r: r.get("owner_name") or r["uploaded_by"])}
     return COLS
 
 
@@ -377,7 +398,50 @@ def _visible(headers=None):
         rows = du.rows(c) if all_ else du.rows(c, me) if me else []
         rows = _linked(c, rows)
     at = now()
-    return [shown(r, at) for r in rows], me, all_
+    out = []
+    names = None
+    for r in rows:
+        x = shown(r, at)
+        if all_:            # the owner, only to whoever sees everyone (H11, GP's answer 9a)
+            if names is None:
+                from rules import rightcost
+                names = rightcost.people_names()
+            x["owner_email"] = r["owner_email"] or ""
+            x["owner_name"] = (names.get(r["owner_email"]) or r["owner_email"]) if r["owner_email"] else NOBODYS
+        out.append(x)
+    return out, me, all_
+
+
+NOBODYS = "Nobody's"
+MINE = "Mine"
+
+
+def owner_filter(rows, wanted, me):
+    """The "Uploaded by" filter (H11): rows whose owner is one of these values: "Mine" (the viewer's own), "Nobody's", or an
+    e-mail or a name as owner_name gives it."""
+    want = {str(w).strip().casefold() for w in wanted if str(w).strip()}
+    if not want:
+        return rows
+    out = []
+    for r in rows:
+        o = str(r.get("owner_email") or "")
+        hit = (MINE.casefold() in want and bool(me) and o == me) or (NOBODYS.casefold() in want and not o) \
+            or (o and o.casefold() in want) or (o and str(r.get("owner_name") or "").casefold() in want)
+        if hit:
+            out.append(r)
+    return out
+
+
+def owner_choices(rows, me):
+    """The "Uploaded by" filter's values with their counts (H11): Mine, each person with rows, Nobody's."""
+    counts = {}
+    for r in rows:
+        o = r.get("owner_email") or ""
+        counts.setdefault(o, [r.get("owner_name") or o or NOBODYS, 0])[1] += 1
+    out = [{"value": MINE, "label": MINE, "count": counts.get(me, ["", 0])[1] if me else 0}]
+    out += [{"value": o, "label": n, "count": k} for o, (n, k) in sorted(counts.items(), key=lambda kv: kv[1][0].casefold()) if o]
+    out.append({"value": NOBODYS, "label": NOBODYS, "count": counts.get("", ["", 0])[1]})
+    return out
 
 
 def page(params=None, headers=None):
@@ -395,6 +459,9 @@ def page(params=None, headers=None):
         rows = [r for r in rows if r["object"] in objs]
     if stats:
         rows = [r for r in rows if r["status_words"] in stats or r["status"] in stats]
+    owners_ = owner_choices(rows, me) if all_ else None
+    if all_ and tt.values(p.get("uploaded_by")):       # H11: the "Uploaded by" filter, for whoever sees everyone only
+        rows = owner_filter(rows, tt.values(p.get("uploaded_by")), me)
     hit = tt.matcher(q, lambda r: f"{r['batch']} {r['filename']}", lambda r: r["batch"])
     if hit is not None:
         if q["match"] == "exact":           # an exact search finds a batch by its ID (U-0042, 42) or a file by its whole name
@@ -406,7 +473,8 @@ def page(params=None, headers=None):
             rows = [r for r in rows if hit(r)]
     win, _, n = tt.window(rows, dict(q, q=""), cols)
     return {"rows": win, "total": n, "all": every, "offset": q["offset"], "limit": q["limit"], "sort": q["sort"], "dir": q["dir"],
-            "objects": OBJECTS, "statuses": list(STATUS_WORDS.values()), "sees_all": all_, "now": now(),
+            "objects": OBJECTS, "statuses": list(STATUS_WORDS.values()) + [ADDED, PARTLY, NOT_ADDED], "sees_all": all_, "now": now(),
+            "uploaded_by": owners_,
             "columns": [{"id": k, "head": v.head} for k, v in cols.items()]}
 
 
@@ -422,12 +490,20 @@ def _batch_row(log_id, headers=None):
     return r, lines, skipped
 
 
-def line_words(x, current=False, imported=False):
+def line_words(x, current=False, imported=False, added=False):
     """A line's Status: Costed; Not costed: why; Left out: why; Already kept; once the batch is imported, a line that failed
-    is "Not imported: <why>" (never written to the fabric list, 10 Dec 2026)."""
+    is "Not imported: <why>" (never written to the fabric list, 10 Dec 2026). Once its lines were added (part I, 12 Dec 2026:
+    a batch the job finished, one imported, or a file kept at once): "Added", "Already in your Right cost" or "Not added:
+    <reason>" in plain words (calculator.plain_reason)."""
     st = x["status"]
     if st == "waiting":
         return WORKING_LINE if current else "Waiting"
+    if added:
+        if st in LINE_ADDED:
+            return LINE_ADDED[st]
+        from rules import calculator
+        why = calculator.plain_reason(x.get("why"))
+        return f"{NOT_ADDED}: {why}" if why else NOT_ADDED
     if st in ("not_costed", "left_out"):
         if imported:
             return f"Not imported: {x['why']}" if x.get("why") else f"Not imported: {LINE_WORDS[st].lower()}"
@@ -436,6 +512,11 @@ def line_words(x, current=False, imported=False):
 
 
 FAILED_SHOWN = 10           # the failed lines Bulk upload's pop-up lists; the rest are on the Uploads page
+
+
+def _plain(why):
+    from rules import calculator
+    return calculator.plain_reason(why)
 
 
 def batch(log_id, headers=None, offset=0, limit=500):
@@ -468,21 +549,39 @@ def batch(log_id, headers=None, offset=0, limit=500):
     summ = r.get("summary") or {}
     job = r["object"] == QUOTES and isinstance(summ.get("counts"), dict)        # a quote batch Bulk upload's job costed
     kept_at_once = "added" in summ and not job       # a quote file kept at once (calculator_upload, the Fabric list's upload)
+    at_once = bool(summ.get("added_at_once"))       # part I (12 Dec 2026): the job added its passed lines when the check ended
     imported = bool(r.get("imported_at")) or kept_at_once
+    added = imported or at_once                     # its lines were added: "Added", "Already in your Right cost", "Not added: why"
     out_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "should": None if x["should"] is None else round(float(x["should"]), 2),
-                  "status": x["status"], "status_words": line_words(x, x["n"] == current, imported)} for x in lines[offset:offset + limit]]
-    bad = [x for x in lines if x["status"] in ("not_costed", "left_out")] if r["object"] == QUOTES and s["status"] != "working" else []
+                  "status": x["status"], "status_words": line_words(x, x["n"] == current, imported, added)} for x in lines[offset:offset + limit]]
+    bad = [x for x in lines if x["status"] in ("not_costed", "left_out")] if r["object"] in ADDED_OBJECTS and s["status"] != "working" else []
     failed_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "status": x["status"], "why": x["why"],
-                     "status_words": line_words(x, imported=imported)} for x in bad[:FAILED_SHOWN]]
-    no_pass = job and s["status"] == "completed" and not imported and bool(lines) and not s["importable"]
+                     "reason": _plain(x["why"]) if added else x["why"],
+                     "status_words": line_words(x, imported=imported, added=added)} for x in bad[:FAILED_SHOWN]]
+    no_pass = job and s["status"] == "completed" and not imported and not at_once and bool(lines) and not s["importable"]
+    n_added = by.get("costed", 0) if added else 0
+    n_not = by.get("not_costed", 0) + by.get("left_out", 0)
+    if added and r["object"] in ADDED_OBJECTS and s["status"] == "completed":
+        # picture 10: "9 lines · 2 not added · 7 added to Right cost"
+        words = [f"{len(lines):,} {'line' if len(lines) == 1 else 'lines'}"] + ([f"{n_not:,} not added"] if n_not else []) \
+            + ([f"{n_added:,} added to Right cost"] if n_added or not by.get("already") else []) \
+            + ([f"{by['already']:,} already in your Right cost"] if by.get("already") else [])
+    result = None
+    if added and s["status"] == "completed":
+        result = {"lines": len(lines), "added": n_added, "already": by.get("already", 0), "not_added": n_not,
+                  "words": " · ".join(words), "right_cost": "#rightcost", "uploads": f"#uploads/{s['batch']}"}
     return dict(s, words=" · ".join(words), counts={"done": done, "total": total, **{k: by.get(k, 0) for k in LINE_WORDS}},
+                added=n_added if added else None, already=by.get("already", 0) if added else None, not_added=n_not if added else None,
+                result=result,
                 lines=out_lines, lines_count=len(lines), offset=offset, limit=limit,
                 reading=summ.get("reading"), terms_words=summ.get("terms_words"),
                 failed_lines=failed_lines, failed_count=len(bad), failed_more=max(0, len(bad) - FAILED_SHOWN),
                 no_import_words=(("No row passed the check" if not (s["passed"] or 0) else "Nothing new to import: every row that passed is kept already")
                                  if no_pass else None),
                 import_words=(import_words(s["importable"]) if s["can_import"] else None),
-                nothing_kept=("Nothing is kept until you import." if s["status"] in ("queued", "working", "ready") and r["object"] == QUOTES else None),
+                nothing_kept=(("Nothing is kept until you import." if s["status"] == "ready" else
+                               "The lines that pass are added to Right cost when the check ends.")
+                              if s["status"] in ("queued", "working", "ready") and r["object"] == QUOTES else None),
                 imported_words=(f"Imported: {summ.get('imported_added', 0):,} added" if r.get("imported_at") else None))
 
 

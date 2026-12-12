@@ -68,9 +68,10 @@ def set_lane_from_upload(c, upload_id):
 
 
 def add_rows(c, rows):
-    """rows: (quote_id, upload_id, items_group, group_how, plant); a row placed already keeps its place."""
-    c.many("INSERT INTO calc_row (quote_id, upload_id, items_group, group_how, plant) VALUES (%s, %s, %s, %s, %s) "
-           "ON CONFLICT (quote_id) DO NOTHING", rows)
+    """rows: (quote_id, upload_id, items_group, group_how, plant[, owner_email]); a row placed already keeps its place (and its
+    owner). owner_email (db/180, Right cost per person): the e-mail of the person who added the line, lower case; '' nobody's."""
+    c.many("INSERT INTO calc_row (quote_id, upload_id, items_group, group_how, plant, owner_email) VALUES (%s, %s, %s, %s, %s, %s) "
+           "ON CONFLICT (quote_id) DO NOTHING", [tuple(r[:5]) + (str((r[5] if len(r) > 5 else "") or "").strip().lower(),) for r in rows])
 
 
 def set_kept(c, upload_id):
@@ -78,9 +79,15 @@ def set_kept(c, upload_id):
 
 
 def rows(c):
-    """{quote_id: {upload_id, items_group, group_how, plant, info}} (info: the sheet's notes on the row, db/021)."""
-    return {q: {"upload_id": u, "items_group": g, "group_how": how, "plant": p, "info": json.loads(i) if i else {}}
-            for q, u, g, how, p, i in c.all("SELECT quote_id, upload_id, items_group, group_how, plant, info FROM calc_row")}
+    """{quote_id: {upload_id, items_group, group_how, plant, info, owner_email}} (info: the sheet's notes on the row, db/021;
+    owner_email: whose line it is, db/180)."""
+    return {q: {"upload_id": u, "items_group": g, "group_how": how, "plant": p, "info": json.loads(i) if i else {}, "owner_email": o or ""}
+            for q, u, g, how, p, i, o in c.all("SELECT quote_id, upload_id, items_group, group_how, plant, info, owner_email FROM calc_row")}
+
+
+def owners(c):
+    """{quote_id: owner_email} of every line placed (db/180)."""
+    return {q: (o or "") for q, o in c.all("SELECT quote_id, owner_email FROM calc_row")}
 
 
 def set_info(c, pairs):
