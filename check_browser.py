@@ -3899,7 +3899,9 @@ def main():
                 if uns:
                     page = device("iPhone SE")
                     open_at(page, "rightcost", None)
-                    page.wait_for_selector(".cards .card")
+                    # the cards drawn, not their grey outline (.skcards, no code yet): typed while the first answer was still being
+                    # drawn, the search could be lost as the toolbar was drawn again (a solo run, 12 Dec 2026)
+                    page.wait_for_selector(".cards .card .code")
                     page.fill("#search", uns["code"])
                     page.press("#search", "Enter")
                     page.wait_for_function("c => (document.querySelector('.cards .card') || {}).textContent?.startsWith(c)", arg=uns["code"], timeout=20000)
@@ -3931,7 +3933,9 @@ def main():
                 if uns:
                     page = device("iPhone SE")
                     open_at(page, "rightcost", None)
-                    page.wait_for_selector(".cards .card")
+                    # the cards drawn, not their grey outline (.skcards, no code yet): typed while the first answer was still being
+                    # drawn, the search could be lost as the toolbar was drawn again (a solo run, 12 Dec 2026)
+                    page.wait_for_selector(".cards .card .code")
                     page.fill("#search", uns["code"])
                     page.press("#search", "Enter")
                     page.wait_for_timeout(800)
