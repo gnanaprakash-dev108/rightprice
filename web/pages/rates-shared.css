@@ -1,7 +1,10 @@
-/* Rates and settings' shared parts (FE-Rates-Shared, web/pages/rates-shared.js): the page's one line with its ⓘ, the Mill
-   picker at the top right, and the chips of tables (Rate card, Calculation settings). Colours: FE-Kit's --rp-* only. */
+/* Rates and settings' shared parts (FE-Rates-Shared, web/pages/rates-shared.js): the page's one line with its ⓘ, and the
+   three sheets' one way of editing (Dec 11 parts E, F, G): the small cards, the figure boxes (yellow when changed, a white
+   box with an amber edge and ⚠ for a Placeholder), Undo changes and Save · N changes, the source line. Each figure box is
+   as wide as the longest figure in its column (C22: the table laid out by its content, no fixed column widths).
+   Colours: FE-Kit's --rp-* only, light and dark. */
 
-/* the page's one line, its ⓘ, the picker */
+/* the page's one line, its ⓘ, its buttons */
 .pg .rs-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 12px; flex-wrap: wrap; }
 .pg .rs-lead { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 320px; color: var(--rp-text2); }
 .pg .rs-lead .ratesaved { margin: 0; }
@@ -16,7 +19,7 @@
 .pg .rs-info:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 1px; }
 .pg .rs-infop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(420px, calc(100vw - 32px)); background: var(--rp-card);
   color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 12px; box-shadow: var(--rp-shadow); padding: 10px 14px;
-  font-weight: 400; line-height: 1.5; text-align: left; white-space: normal;
+  font-weight: 400; font-size: 14px; line-height: 1.5; text-align: left; white-space: normal;
   text-transform: none; letter-spacing: normal; }          /* the ⓘ's words as written, also beside an uppercase heading */
 .pg .rs-infop.left { left: auto; right: 0; }
 .pg .rs-infop p { margin: 0 0 6px; }
@@ -24,42 +27,103 @@
 .pg .rs-infop dl.hints { margin: 0; }
 .pg .rs-th { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 
-/* the Mill picker (picture 03) */
-.pg .rs-pickw { position: relative; }
-.pg .rs-pick { border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-link); font: inherit; font-weight: 500;
-  border-radius: 10px; padding: 7px 12px; min-height: 36px; cursor: pointer; white-space: nowrap; }
-.pg .rs-pick b { font-weight: 600; }
-.pg .rs-pick:hover { background: var(--rp-hover); }
-.pg .rs-pmenu { position: absolute; z-index: 40; right: 0; top: calc(100% + 6px); min-width: 280px; background: var(--rp-card); border: 1px solid var(--rp-line);
-  border-radius: 14px; box-shadow: var(--rp-shadow); padding: 8px; }
-.pg .rs-phead { color: var(--rp-text2); font-size: 12px; padding: 6px 12px 4px; }
-.pg .rs-pitem { display: flex; width: 100%; justify-content: space-between; gap: 16px; border: 0; background: none; color: var(--rp-text); font: inherit;
-  font-size: 14px; text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer; min-height: 40px; align-items: center; }
-.pg .rs-pitem:hover { background: var(--rp-hover); }
-.pg .rs-pitem.on { background: var(--rp-aqua-soft); font-weight: 600; }
-.pg .rs-pnote { color: var(--rp-text2); font-weight: 400; }
-.pg .rs-psep { border-top: 1px solid var(--rp-line); margin: 6px 4px; }
-.pg .rs-padd { display: block; width: 100%; border: 0; background: none; color: var(--rp-link); font: inherit; font-weight: 600; text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
-.pg .rs-padd:hover { background: var(--rp-hover); }
+/* the sheet's line: who saved it (or the mill's line) and its ⓘ on the left, the buttons on the right (pictures 03-05) */
+.pg .rs-line { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.pg .rs-line > .rs-bar { margin: 0; flex: 1 1 320px; }
+.pg .rs-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+.pg .rs-acts .btn[data-act="save"] { min-width: 72px; }
+.pg .rs-actline { margin: 0; }
+.pg .rs-actline:empty { display: none; }
+.pg .rs-srcline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; color: var(--rp-text2); }
+.pg .rs-srcline[hidden] { display: none; }
+.pg .rs-source { min-height: 36px; width: min(360px, 100%); border: 1px solid var(--rp-line); border-radius: 8px; padding: 0 10px; background: var(--rp-card); color: var(--rp-text); font: inherit; }
+.pg .rs-msg .notice { margin: 0 0 12px; }
+.pg .rs-link { border: 0; background: none; color: var(--rp-link); font: inherit; font-weight: 600; padding: 4px 6px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.pg .rs-link:hover { background: var(--rp-aqua-soft); }
+.pg .rs-link:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 1px; }
 
-/* the chips of tables, one Edit a chip */
-.pg .rs-card { padding-top: 16px; }
-.pg .rs-chips { margin: 0 0 10px; }
-.pg .rs-chiphead { float: right; margin: 0 0 0 12px; }
-.pg .rs-chipacts { margin: 0; }
-.pg .rs-chipbody { clear: none; }
-.pg .rs-table { margin: 0 0 18px; scroll-margin-top: 12px; }
-.pg .rs-table:last-of-type { margin-bottom: 4px; }
-.pg .rs-table > .rs-th { font-size: 14px; font-weight: 600; margin: 8px 0 10px; color: var(--rp-text); min-height: 36px; }
-.pg .rs-table.rs-asked > .rs-th { color: var(--rp-link); }
-.pg .rs-sub > .pg { padding: 0; }
+/* the sheet tabs (Rate card: Standard, each mill, + Create new) */
+.pg .rs-tabrow { display: flex; align-items: flex-end; gap: 4px 12px; border-bottom: 1px solid var(--rp-line); margin: 0 0 12px; }
+.pg .rs-sheettabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.pg .rs-stab { border: 1px solid transparent; border-bottom: 0; background: none; color: var(--rp-text2); font: inherit; font-weight: 500; padding: 8px 14px;
+  border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.pg .rs-stab:hover { color: var(--rp-text); background: var(--rp-hover); }
+.pg .rs-stab.on { background: var(--rp-card); color: var(--rp-text); font-weight: 600; border-color: var(--rp-line); box-shadow: inset 0 3px 0 var(--rp-aqua); }
+.pg .rs-stab:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: -2px; }
+.pg .rs-differn { color: var(--rp-link); font-size: 12px; font-weight: 500; margin-left: 6px; }
+.pg .rs-create { margin-bottom: 4px; }
+
+/* the cards, in columns (each page sets how many) */
+.pg .rs-cols { display: flex; gap: 12px; align-items: flex-start; }
+.pg .rs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1 1 auto; }
+.pg .rs-sheet .card.rs-table { margin: 0; padding: 12px 12px; scroll-margin-top: 12px; min-width: 0; }
+.pg .rs-table.rs-asked { box-shadow: 0 0 0 2px var(--rp-aqua); }
+.pg .rs-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.pg .rs-cardhead .rs-th { font-size: 15px; font-weight: 600; margin: 0; color: var(--rp-text); }
+.pg .rs-wrap { max-width: 100%; overflow-x: auto; width: fit-content; }
+.pg .rs-more { margin: 6px 0 0; }
+.pg .rs-more:empty { display: none; }
+
+/* a sheet's table: laid out by its content (C22), never stretched to the card */
+.pg table.rs-grid { width: auto; table-layout: auto; border-collapse: collapse; }
+.pg table.rs-grid th { position: static; padding: 6px 6px; white-space: normal; vertical-align: bottom; }
+.pg table.rs-grid th.n { text-align: right; }
+.pg table.rs-grid th .rs-hl { white-space: nowrap; }
+.pg table.rs-grid td { padding: 3px 6px; vertical-align: middle; }
+.pg table.rs-grid td.rs-word { white-space: nowrap; }
+/* a long words column capped at 240 px: one line ending in "…", the whole text in its hover (C24) */
+.pg table.rs-grid .rs-cut { display: inline-block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
+.pg table.rs-grid td.rs-fig { text-align: right; }
+.pg table.rs-grid td.rs-fig:not(.n) { text-align: left; }
+.pg table.rs-grid tbody tr:hover td { background: transparent; }
+.pg table.rs-grid td.rs-x, .pg table.rs-grid th.rs-x { padding: 0 0 0 2px; width: 1px; }
+.pg .rs-del { border: 0; background: none; color: var(--rp-text2); font: inherit; font-size: 18px; line-height: 1; padding: 4px 4px; border-radius: 6px; cursor: pointer; }
+.pg .rs-del:hover { color: var(--rp-red); background: var(--rp-red-soft); }
+.pg tr.rs-new td { background: var(--rp-card2); }
+
+/* a figure box: as wide as its column's longest figure (--w, set from content), yellow when changed */
+.pg .rs-box { position: relative; display: inline-flex; align-items: center; }
+.pg .rs-sheet input.cell.rs-in { width: calc(var(--w, 4ch) + 18px); min-width: 0; height: 30px; padding: 0 8px; background: var(--rp-card); border: 1px solid var(--rp-line);
+  border-radius: 6px; font-variant-numeric: tabular-nums; color: var(--rp-text); }
+.pg .rs-sheet input.cell.rs-in:focus { outline: 2px solid var(--rp-aqua); outline-offset: 0; border-color: var(--rp-aqua); }
+.pg .rs-sheet input.cell.rs-in[aria-invalid="true"] { border-color: var(--rp-red); }
+.pg .rs-sheet select.rs-in { min-height: 30px; padding: 3px 24px 3px 8px; background-position: right 7px center; background-color: var(--rp-card); }
+.pg .rs-box.rs-edited input.rs-in, .pg .rs-box.rs-edited select.rs-in { background-color: var(--rp-edited); border-color: color-mix(in srgb, var(--rp-edited) 40%, var(--rp-text2)); }
+/* a Placeholder figure: a white box with an amber edge and ⚠ (never the changed yellow) */
+.pg .rs-box.rs-ph input.rs-in { border: 1.5px solid var(--rp-amber-line); padding-left: 20px; width: calc(var(--w, 4ch) + 30px); }
+.pg .rs-box.rs-ph .rs-phmark { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--rp-amber); pointer-events: none; }
+.pg .rs-box.rs-ph.rs-edited input.rs-in { border-color: var(--rp-amber-line); }
+.pg .rs-fixed { font-variant-numeric: tabular-nums; }
+.pg .rs-phfixed .rs-phmark { color: var(--rp-amber); font-size: 12px; }
+.pg .rs-also { margin-top: 4px; }
+
+/* a mill's sheet: a figure that differs from Standard shaded aqua, Standard's under it */
+.pg table.rs-grid td.rs-differ { background: var(--rp-aqua-band); }
+.pg .rs-std { color: var(--rp-text2); font-size: 11px; line-height: 1.2; margin-top: 2px; text-align: right; white-space: nowrap; }
+.pg .rs-std[hidden] { display: none; }
+
+/* the pop-ups (in the shell's layer, outside .pg) */
+.rs-leave .acts { flex-wrap: wrap; }
+.rs-cleared { margin: 6px 0 0 18px; padding: 0; }
 
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .pg .rs-bar { flex-direction: column; align-items: stretch; }
   .pg .rs-lead { flex: 0 0 auto; }
   .pg .rs-right { margin-left: 0; }
-  .pg .rs-pick { min-height: 44px; width: 100%; text-align: left; }
-  .pg .rs-pmenu { left: 0; right: 0; min-width: 0; }
   .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px 0 -12px -8px; }          /* (never past the right edge: the page has no side inset) */
-  .pg .rs-pitem { min-height: 44px; }
+  /* picture 07: one column; the sheet tabs scroll sideways; the buttons wrap under the line */
+  .pg .rs-line { flex-direction: column; align-items: stretch; }
+  .pg .rs-acts { margin-left: 0; }
+  .pg .rs-acts .btn { min-height: 44px; }
+  .pg .rs-cols { flex-direction: column; align-items: stretch; }
+  .pg .rs-col { width: 100%; }
+  .pg .rs-tabrow { overflow-x: auto; }
+  .pg .rs-stab { padding: 10px 12px; min-height: 44px; }
+  .pg .rs-sheet .card.rs-table { padding: 12px; }
+  .pg .rs-wrap { width: auto; }
+  .pg table.rs-grid { width: 100%; }
+  .pg .rs-sheet input.cell.rs-in { height: 36px; min-height: 36px; font-size: 16px; }
+  .pg .rs-del { min-width: 36px; min-height: 36px; }
+  .pg .rs-link { min-height: 44px; }
+  .pg .rs-source { min-height: 44px; font-size: 16px; }
 }

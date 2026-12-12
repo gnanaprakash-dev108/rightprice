@@ -1,20 +1,24 @@
-/* Rates and settings: what its pages share (IA v3 part E, GP, 9 Dec 2026; block FE-Rates-Shared).
+/* Rates and settings: what its pages share (IA v3 part E, GP, 9 Dec 2026; block FE-Rates-Shared). Dec 11 parts E, F, G
+   (GP, 11-12 Dec 2026): the three sheets (Mill rate card, Freight charges, Calculation settings) edit in one way, here.
    - info(label, ...lines): the ⓘ that holds a page's or a table's explanation (CLAUDE.md rule 5: one line at most on a
      page, the rest behind an ⓘ). A click opens it (a hover too, with a mouse); Esc, a click elsewhere or a second click close it.
-   - bar(lead, infoLines, right): the page's one line, its ⓘ, and on the right the Mill picker (Rate card, Freight charges).
-   - picker(onPick, opts): the Mill picker (part E6). The Rate card's mills come through RPRates.cards (IA v3 part F,
-     web/pages/ratecard.js): list() gives the mills with a card ([{ key, name, note }]), add(anchor, done) starts
-     "+ Add a mill's card" (offered to whoever may edit rates); the pick is RPRates.mill() ("" = Standard rates).
-     opts, for a page with mills of its own (Freight charges: every mill with a lane): { list, add, store (where the pick is
-     kept this visit; read with RPRates.mill(store)), note (the line beside Standard rates) }.
-   - chips(cfg): chips, each holding one or more tables of the rate master shown one under the other with a small heading,
-     and one Edit per chip (Rate card, Calculation settings). A chip may instead draw something of its own (Create cost
-     checks, Tool unsure). The address names the chip: #<page>/<chip>; an old address naming a table (#rates/Dobby_Charges)
-     opens the chip that holds it, scrolled to that table (GP's answer 16).
-   Screens only: every table is read and saved through the same addresses as before; no rate or rule changes here. */
+   - bar(lead, infoLines, right): the page's one line, its ⓘ, and on the right its buttons.
+   - ui: the few controls the sheets draw themselves (a button, a drop-down, a text box, a pop-up, a question), in one
+     place, so that moving them to the new look is one change.
+   - sheet(opts): the one editing engine (E9-E14, F4, G11). Tables of the rate master (or of a mill's card, or of the app's
+     settings) are held once; each "view" draws some of a table's columns as a small card. For whoever may edit (opts.edit)
+     every figure is a box, always: a changed box turns yellow (--rp-edited); a Placeholder figure is a white box with an
+     amber edge and ⚠ ("Placeholder: no data behind it"); Tab and Shift+Tab go along a row, Enter down a column, Esc puts
+     the box back; a figure may be typed with Indian commas. Class_Defaults' fractions show as % (0.05 shows 5; 5 typed
+     stores 0.05), and a figure not changed is sent back exactly as it was read. Each figure box is as wide as the longest
+     figure in its column (C22): a plain input sized from its content, the table laid out by its content.
+   - actions(cfg): Undo changes and "Save · N changes", the one source line (when a changed table keeps a Basis), the
+     check first ("check": true) and the warning when a Placeholder row's other figures will count as checked too (GP's
+     answer 2a), the refusals in plain words (a save since: 409, the boxes kept), and leaving with changes (E15).
+   Screens only: every figure is read and saved through the server's addresses (track 2, part D); no rate or rule here. */
 (function () {
   "use strict";
-  const { h, fill, getJSON, api, toast, can, dataTable, editTable, savedLine, allowanceHints, skeleton } = RP.kit;
+  const { h, fill, toast, can, cellText, words, allowanceHints } = RP.kit;
   const NO_HOVER = matchMedia("(hover: none)");
 
   // ------------------------------------------------------------------ the ⓘ
@@ -41,151 +45,398 @@
     return wrap;
   }
 
-  // ------------------------------------------------------------------ the page's one line, its ⓘ, and the picker
+  // ------------------------------------------------------------------ the page's one line, its ⓘ, and its buttons
   function bar(lead, infoLines, right) {
     return h("div", { class: "rs-bar" }, h("div", { class: "rs-lead" }, lead, info("this page", infoLines)), right ? h("div", { class: "rs-right" }, right) : null);
   }
 
-  // ------------------------------------------------------------------ the Mill picker (part E6)
-  const MILL_KEY = "rp-rates-mill";
-  const cards = { list: async () => [], add: null };
-  const mill = (store = MILL_KEY) => { try { return sessionStorage.getItem(store) || ""; } catch (e) { return ""; } };
-  const setMill = (k, store = MILL_KEY) => { try { k ? sessionStorage.setItem(store, k) : sessionStorage.removeItem(store); } catch (e) { /* this visit only */ } };
-  function picker(onPick, opts) {
-    opts = opts || {};
-    const store = opts.store || MILL_KEY, listOf = opts.list || (() => cards.list()), addOf = "add" in opts ? opts.add : cards.add;
-    const mill_ = () => mill(store), setMill_ = k => setMill(k, store);
-    const btn = h("button", { type: "button", class: "rs-pick", "aria-haspopup": "menu", "aria-expanded": "false" });
-    const menu = h("div", { class: "rs-pmenu", role: "menu", hidden: true });
-    const wrap = h("div", { class: "rs-pickw" }, btn, menu);
-    let known = [];
-    const nameOf = k => (known.find(c => c.key === k) || {}).name;
-    const label = () => { btn.textContent = ""; btn.append("Mill: ", h("b", {}, nameOf(mill_()) || "Standard rates"), " ▾"); };
-    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-    const item = (key, name, note) => h("button", { type: "button", role: "menuitemradio", class: "rs-pitem" + (mill_() === key ? " on" : ""), "aria-checked": String(mill_() === key),
-      "data-mill": key, onclick: () => { close(); if (mill_() === key) return; setMill_(key); label(); if (onPick) onPick(key); } }, h("span", {}, name), h("span", { class: "rs-pnote" }, note));
-    const draw = () => fill(menu, h("div", { class: "rs-phead" }, "Rates for"),
-      item("", "Standard rates", opts.note || "every other mill"),
-      known.map(c => item(c.key, c.name, c.note || "own card")),
-      addOf && can("do:edit_rates") ? [h("div", { class: "rs-psep", role: "separator" }),
-        h("button", { type: "button", role: "menuitem", class: "rs-padd", onclick: () => { close(); addOf(btn, async key => { if (key) setMill_(key); await refresh(); if (onPick) onPick(mill_()); }); } }, "+ Add a mill's card")] : null);
-    async function refresh() {
-      try { known = await listOf() || []; } catch (e) { known = []; }
-      if (mill_() && !nameOf(mill_())) {          // a card gone (or none yet): Standard rates, and the page drawn on them
-        setMill_(""); if (onPick) onPick("");
-      }
-      label(); draw();
-    }
-    btn.addEventListener("click", e => { e.stopPropagation(); const show = menu.hidden; close(); if (show) { draw(); menu.hidden = false; btn.setAttribute("aria-expanded", "true"); const f = menu.querySelector(".rs-pitem.on"); if (f) f.focus(); } });
-    // one document listener per picker, taken off once the picker has left the page (a click before it is placed keeps it)
-    let placed = false;
-    const away = e => { if (!wrap.isConnected) { if (placed) document.removeEventListener("click", away); return; } placed = true; if (!wrap.contains(e.target)) close(); };
-    document.addEventListener("click", away);
-    wrap.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); close(); btn.focus(); } });
-    label(); refresh();
-    return wrap;
+  // ------------------------------------------------------------------ the controls (one place: the new look swaps them here)
+  const ui = {
+    button: (label, o = {}) => h("button", { type: "button", class: "btn" + (o.primary ? " primary" : "") + (o.cls ? " " + o.cls : ""), onclick: o.onclick || null,
+      disabled: o.disabled || null, "aria-label": o.aria || null, title: o.title || null, "data-act": o.act || null }, label),
+    link: (label, o = {}) => h("button", { type: "button", class: "rs-link" + (o.cls ? " " + o.cls : ""), onclick: o.onclick || null, "aria-label": o.aria || null }, label),
+    select: (choices, value, o = {}) => {
+      const list = choices.includes(value) || value === null || value === undefined || value === "" ? choices : [value, ...choices];
+      const s = h("select", { class: "rs-sel" + (o.cls ? " " + o.cls : ""), "aria-label": o.aria || null, disabled: o.disabled || null },
+        o.blank ? h("option", { value: "" }, o.blank) : null, list.map(c => h("option", { value: c, selected: String(c) === String(value ?? "") || null }, c)));
+      if (value === null || value === undefined || value === "") s.value = "";
+      return s;
+    },
+    input: (o = {}) => h("input", { type: o.type || "text", class: "rs-text" + (o.cls ? " " + o.cls : ""), value: o.value ?? "", placeholder: o.placeholder || null,
+      "aria-label": o.aria || null, autocomplete: "off", inputmode: o.inputmode || null }),
+    popup: (title, body, buttons, cls) => { const s = window.dialog(title, body, buttons); if (cls) s.querySelector(".dialog").classList.add(cls); return s; },
+    ask: (title, body, yes, o) => window.confirmBox(title, body, yes, o),
+  };
+
+  // a heading on two lines at most, broken at a word (C23): the split that keeps the longer line shortest
+  function twoLines(text) {
+    const w = String(text).split(" ");
+    if (w.length < 2) return text;
+    let best = 1, len = Infinity;
+    for (let i = 1; i < w.length; i++) { const m = Math.max(w.slice(0, i).join(" ").length, w.slice(i).join(" ").length); if (m < len) { len = m; best = i; } }
+    return [h("span", { class: "rs-hl" }, w.slice(0, best).join(" ")), " ", h("span", { class: "rs-hl" }, w.slice(best).join(" "))];
   }
 
-  // ------------------------------------------------------------------ chips of tables, one Edit per chip
-  // a switch the app keeps for itself in Calculation settings (not a setting of the costing) is not listed with them: an
-  // admin finds it under "Details" (it stays in the table, and in Edit)
-  const SWITCHES = ["Blend yarn placeholders added", "Fibre yarn placeholders added"];
-  const label = sheet => (RP.state.meta && RP.state.meta.tables && RP.state.meta.tables[sheet]) || sheet.replace(/_/g, " ");
-  const editable = sheet => RP.state.meta.editable.includes(sheet) && can("do:edit_rates");
+  // ------------------------------------------------------------------ figures as the boxes show them
+  const blank = v => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+  const isPh = basis => /^Placeholder/.test(String(basis || "").trim());
+  const tidyNum = x => Number(Number(x).toPrecision(12));
+  // a number with every digit as stored (G3), Indian grouping from 1,000
+  const numText = v => { const x = tidyNum(v); return Math.abs(x) >= 1000 ? x.toLocaleString("en-IN", { maximumFractionDigits: 12 }) : String(x); };
+  const pctText = v => numText(tidyNum(Number(v) * 100));
+  const typed = t => String(t ?? "").trim().replace(/,/g, "");
+  const isNum = t => typed(t) !== "" && Number.isFinite(Number(typed(t)));
+  const PH_WORDS = "Placeholder: no data behind it";
 
-  async function tableView(sheet, t) {
-    const k = t.columns.indexOf("Setting");
-    const own = sheet === "Settings" && k >= 0 ? t.rows.filter(r => SWITCHES.includes(r[k])) : [];
-    const shown = own.length ? Object.assign({}, t, { rows: t.rows.filter(r => !own.includes(r)) }) : t;
-    const hints = allowanceHints(sheet, t);
-    return h("section", { class: "rs-table", "data-sheet": sheet },
-      h("h3", { class: "rs-th" }, label(sheet), hints ? info(label(sheet), hints) : null),
-      dataTable(shown, { filter: shown.rows.length > 12, label: t.label }),
-      own.length && can("do:edit_rates") ? h("details", { class: "howfold" }, h("summary", {}, "Details for an admin"),
-        h("p", {}, "Switches the app keeps for itself in this table (not settings of the costing):"), dataTable(Object.assign({}, t, { rows: own }), { label: "Switches the app keeps" })) : null);
-  }
+  /* sheet(opts): opts.edit (boxes; else plain figures), opts.card (a mill's sheet: Standard's figure beside each), opts.onCount(n)
+     t = s.table(name, { label, columns, rows, keys, pct: [cols], numeric: [cols], choices: {col: [..] | row => [..]},
+                         basis: row index => its Basis (Placeholder rows), std: [rows] (a mill's sheet: Standard's rows) }) */
+  function sheet(opts = {}) {
+    const tables = {}, order = [];
+    let counter = () => {};
+    const s = { tables, order, edit: !!opts.edit, card: !!opts.card };
 
-  /* cfg: { page (its address), label (the chips' name), chips: [{ id, label, sheets: [...] } or { id, label, draw: async box
-     => nodes, need }], want (the part of the address after "/"), saved (an element: who last saved the rates, with Go back) } */
-  async function chips(cfg) {
-    const list = cfg.chips.filter(c => !c.need || can(c.need));
-    const wanted = cfg.want || "";
-    const chip = list.find(c => c.id === wanted) || list.find(c => (c.sheets || []).includes(wanted)) || list[0];
-    const strip = h("div", { class: "chips rs-chips", role: "tablist", "aria-label": cfg.label });
-    const head = h("div", { class: "rs-chiphead" }), body = h("div", { class: "rs-chipbody" });
-    let current = null, drawn = false;
-    const editBtn = h("button", { class: "btn", type: "button", onclick: () => edit(current) }, "Edit");
-    const card = h("div", { class: "card rs-card" }, strip, head, body);
-
-    async function open(c, scrollTo) {
-      current = c;
-      [...strip.children].forEach(b => { const on = b.dataset.chip === c.id; b.setAttribute("aria-selected", String(on)); b.classList.toggle("on", on); });
-      // the address names the chip shown (an old table address becomes its chip's)
-      const want = `#${cfg.page}/${c.id}`;
-      if ((c !== list[0] || wanted || drawn) && decodeURIComponent(location.hash.split("?")[0]) !== want) history.replaceState(history.state, "", want);
-      drawn = true;
-      editBtn.hidden = true;
-      fill(head);
-      fill(body, skeleton("table"));
-      try {
-        if (c.draw) { fill(body, await c.draw(body)); return; }
-        const tables = await Promise.all(c.sheets.map(s => getJSON("/api/table/" + s)));
-        if (current !== c) return;
-        fill(body, await Promise.all(c.sheets.map((s, i) => tableView(s, tables[i]))));
-        editBtn.hidden = !c.sheets.some(editable);
-        fill(head, h("div", { class: "rs-chipacts" }, editBtn));
-        if (scrollTo && scrollTo !== c.sheets[0]) { const sec = [...body.querySelectorAll(".rs-table")].find(x => x.dataset.sheet === scrollTo); if (sec) { sec.classList.add("rs-asked"); sec.scrollIntoView({ block: "start" }); } }
-      } catch (e) { fill(body, h("div", { class: "notice err" }, e.message)); }
+    function cellShown(t, ci, v) {
+      if (blank(v)) return "";
+      if (typeof v === "number") return t.pct.has(t.columns[ci]) ? pctText(v) : numText(v);
+      return String(v);
     }
+    function table(name, d) {
+      const t = { name, label: d.label || name, columns: d.columns.slice(), keys: d.keys || [d.columns[0]], pct: new Set(d.pct || []), choices: d.choices || {},
+        views: [], rows: [], removed: [], base: d.base, extra: d.extra || {} };
+      const numericCol = c => (d.numeric || []).includes(c) || (!t.choices[c] && d.rows.length > 0 && d.rows.every(r => blank(r[d.columns.indexOf(c)]) || typeof r[d.columns.indexOf(c)] === "number")
+        && d.rows.some(r => typeof r[d.columns.indexOf(c)] === "number"));
+      t.numeric = new Set(t.columns.filter(numericCol));
+      d.rows.forEach((r, i) => t.rows.push(rowOf(t, r, { std: d.std ? d.std[i] : null, ph: d.basis ? isPh(d.basis(i)) : false })));
+      tables[name] = t; order.push(name);
+      return t;
+    }
+    function rowOf(t, raw, o = {}) {
+      const r = { t, raw, isNew: !raw, ph: !!o.ph, std: o.std || null, removed: false, trs: [] };
+      r.cells = t.columns.map((c, ci) => {
+        const v = raw ? raw[ci] : null, text = cellShown(t, ci, v);
+        return { ci, orig: v, saved: text, text, boxes: [], std: r.std ? r.std[ci] : undefined };
+      });
+      return r;
+    }
+    const cellChanged = (t, c) => t.numeric.has(t.columns[c.ci]) || isNum(c.saved) ? !(isNum(c.text) && isNum(c.saved) ? Math.abs(Number(typed(c.text)) - Number(typed(c.saved))) < 1e-12 : c.text.trim() === c.saved.trim())
+      : c.text.trim() !== c.saved.trim();
+    s.cellChanged = cellChanged;
+    // what a figure is sent as: as read when not changed; else Class_Defaults' % back to its fraction (6 decimals), a
+    // number as a number (Indian commas dropped), words as typed; a blank as nothing (the server names the row)
+    function newValue(t, c) {
+      const col = t.columns[c.ci], tx = c.text.trim();
+      if (tx === "") return null;
+      if (t.pct.has(col) && isNum(tx)) return Number((Number(typed(tx)) / 100).toFixed(6));
+      if ((t.numeric.has(col) || typeof c.orig === "number") && isNum(tx)) return Number(typed(tx));
+      return tx;
+    }
+    const sendValue = (t, c) => cellChanged(t, c) ? newValue(t, c) : c.orig;
+    s.sendValue = sendValue;
+    s.count = () => order.reduce((n, k) => { const t = tables[k];
+      return n + t.removed.length + t.rows.reduce((m, r) => m + (r.isNew ? 1 : r.cells.filter(c => !c.auto && cellChanged(t, c)).length), 0); }, 0);
+    s.changedTables = () => order.filter(k => { const t = tables[k]; return t.removed.length || t.rows.some(r => r.isNew || r.cells.some(c => cellChanged(t, c))); });
+    // a table whose figures (not only its rows' order or a removal) changed: its source is asked for
+    s.figuresChanged = k => { const t = tables[k]; return t.rows.some(r => r.isNew || r.cells.some(c => cellChanged(t, c))); };
+    s.onCount = f => { counter = f; };
+    const recount = () => counter(s.count());
 
-    // one Edit for the chip's tables: each editable table as inputs, one Save; a table not changed is not saved again
-    async function edit(c) {
-      editBtn.hidden = true;
-      let parts;
-      try { parts = await Promise.all(c.sheets.filter(editable).map(async s => [s, editTable(await getJSON("/api/table/" + s), s, null, { parts: true })])); }
-      catch (e) { fill(body, h("div", { class: "notice err" }, e.message)); return; }
-      const msg = h("div", { "aria-live": "polite" });
-      const bases = parts.map(([, p]) => p.base).filter(v => v != null);
-      let base = bases.length ? Math.min(...bases) : null;
-      const done = async () => { await open(c); if (cfg.saved) savedLine(cfg.saved, () => open(current)); };
-      const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
-        const changed = parts.filter(([, p]) => p.changed());
-        if (!changed.length) { toast("Nothing changed"); await done(); return; }
-        save.disabled = true;
-        const saved = [];
-        for (const [s, p] of changed) {
-          // a table saved becomes its own baseline, so a second Save after a later table failed does not save it again.
-          // base_version: the rate version the tables were read at (the oldest, if read across a save); each save of ours
-          // moves it on, so the chip's next table is refused only for someone else's save (409), never for our own
-          try {
-            const rows = p.rows();
-            const r = await (await api("/api/table/" + s, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: p.columns, rows, base_version: base }) })).json();
-            if (r.rate_version != null) base = r.rate_version;
-            p.saved(rows); saved.push(label(s));
-          }
-          catch (e) {
-            fill(msg, h("div", { class: "notice err", role: "alert", "data-stale": e.status === 409 ? "rates" : null }, `${label(s)}: ${e.message}`, saved.length ? ` (${saved.join(", ")} saved)` : ""));
-            save.disabled = false; if (saved.length) { RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null; }
-            return;
-          }
+    // ---------------------------------------------------------------- drawing a cell
+    function paint(t, r, c) {
+      const changed = r.isNew ? c.text.trim() !== "" : cellChanged(t, c);
+      for (const b of c.boxes) {
+        b.wrap.classList.toggle("rs-edited", !!changed);
+        if (b.el.value !== c.text) b.el.value = c.text;
+        if (s.card && c.std !== undefined) {
+          const differs = !sameAsStd(t, c);
+          b.td.classList.toggle("rs-differ", differs);
+          b.stdLine.hidden = !differs;
         }
-        RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null;
-        toast("Saved to the rate master"); await done();
-      } }, "Save");
-      fill(head);
-      fill(body, parts.map(([s, p]) => h("section", { class: "rs-table", "data-sheet": s }, h("h3", { class: "rs-th" }, label(s)), p.node)), msg,
-        h("div", { class: "row-actions" }, save, h("button", { class: "btn", type: "button", onclick: done }, "Cancel")),
-        h("p", { class: "sub", style: "margin:12px 0 0" }, "Saving changes the rate master for every costing from now on."));
-      const f = body.querySelector("input"); if (f) f.focus();
+      }
+    }
+    function sameAsStd(t, c) {
+      const std = cellShown(t, c.ci, c.std);
+      return isNum(c.text) && isNum(std) ? Math.abs(Number(typed(c.text)) - Number(typed(std))) < 1e-12 : c.text.trim() === std.trim();
+    }
+    function setText(t, r, c, v, from, auto) {
+      c.text = v; c.touched = true; c.auto = !!auto;
+      for (const b of c.boxes) if (b.el !== from) b.el.value = v;
+      paint(t, r, c);
+      fitColumn(t, c.ci);
+      recount();
+    }
+    // C22: a figure box as wide as the longest figure in its column (each view's table: its own boxes of that column)
+    function fitColumn(t, ci) {
+      for (const v of t.views) {
+        const boxes = v.boxesOf(ci);
+        if (!boxes.length) continue;
+        const n = Math.max(2, (t.minW || {})[ci] || 0, ...boxes.map(b => Math.max(String(b.el.value || "").length, String(b.el.placeholder || "").length)));
+        boxes.forEach(b => { if (b.el.tagName === "INPUT") { b.el.size = n + 1; b.el.style.setProperty("--w", n + "ch"); } });
+      }
     }
 
-    for (const c of list) {
-      strip.append(h("button", { class: "chip", type: "button", role: "tab", "data-chip": c.id, "data-sheets": (c.sheets || []).join(" "), onclick: () => { if (current !== c) open(c); } }, c.label));
+    function box(t, r, c, label, o = {}) {
+      const col = t.columns[c.ci];
+      const choices = typeof t.choices[col] === "function" ? t.choices[col](r) : t.choices[col];
+      let el;
+      if (choices) {
+        el = ui.select(choices, c.text, { aria: label, cls: "rs-in", blank: r.isNew ? "Choose" : null });
+        el.addEventListener("change", () => setText(t, r, c, el.value, el));
+      } else {
+        const num = t.numeric.has(col) || (!r.isNew && typeof c.orig === "number");
+        el = h("input", { type: "text", class: "cell rs-in" + (num ? " n" : ""), value: c.text, inputmode: num ? "decimal" : null, "aria-label": label,
+          autocomplete: "off", spellcheck: "false", "data-col": col });
+        el.addEventListener("input", () => setText(t, r, c, el.value, el));
+        el.addEventListener("change", () => { if (num && isNum(el.value) === false && el.value.trim() !== "") el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid"); });
+      }
+      el.dataset.col = col;
+      el.addEventListener("keydown", e => keys(e, t, r, c, el));
+      const wrap = h("span", { class: "rs-box" + (r.ph && !r.isNew && !o.word ? " rs-ph" : "") }, el,
+        r.ph && !r.isNew && !o.word ? h("span", { class: "rs-phmark", "aria-hidden": "true" }, "⚠") : null);
+      if (r.ph && !r.isNew && !o.word) { wrap.title = PH_WORDS; el.setAttribute("aria-description", PH_WORDS); }
+      el.rsCell = { t, r, c };
+      const b = { el, wrap, td: null, stdLine: null };
+      c.boxes.push(b);
+      return b;
     }
-    await open(chip, wanted);
-    card.reopen = () => open(current);          // the rates changed (Go back): the chip shown drawn again
-    return card;
+    // the keys (E12): Tab / Shift+Tab along a row (the browser's own), Enter down a column, Esc puts the box back
+    function keys(e, t, r, c, el) {
+      if (e.key === "Escape") {
+        if (c.text !== c.saved) { e.preventDefault(); e.stopPropagation(); setText(t, r, c, c.saved, null); el.value = c.saved; el.select && el.select(); }
+        return;
+      }
+      if (e.key === "Enter" && el.tagName === "INPUT") {
+        e.preventDefault();
+        const tb = el.closest("tbody"); if (!tb) return;
+        const col = el.closest("td").cellIndex;
+        const rows = [...tb.rows].filter(x => !x.hidden);
+        const at = rows.indexOf(el.closest("tr"));
+        const step = e.shiftKey ? -1 : 1;
+        for (let i = at + step; i >= 0 && i < rows.length; i += step) {
+          const nx = rows[i].cells[col] && rows[i].cells[col].querySelector("input, select");
+          if (nx) { nx.focus(); if (nx.select) nx.select(); return; }
+        }
+      }
+    }
+
+    /* view(name, spec): one small card of a table. spec: { title, cols: [[column, heading]], id, info (nodes), add (a + Row),
+       limit (the first N, then "Show all N"), filter (row => shown), extra (nodes under the table), hints (the table's ⓘ) } */
+    function view(name, spec) {
+      const t = tables[name];
+      const cols = spec.cols.map(([c, head, o]) => ({ ci: t.columns.indexOf(c), col: c, head, o: o || {} })).filter(x => x.ci >= 0);
+      t.minW = t.minW || {};
+      cols.forEach(x => { if (x.o.min) t.minW[x.ci] = x.o.min; });
+      const isFig = x => !t.keys.includes(x.col) && !x.o.word;
+      const body = h("tbody");
+      const v = { t, spec, cols, body, boxesOf: ci => t.rows.filter(r => !r.removed).flatMap(r => r.cells[ci].boxes.filter(b => body.contains(b.el))) };
+      let showAll = !spec.limit;
+      const rowName = r => t.keys.map(k => r.cells[t.columns.indexOf(k)].text).filter(Boolean).join(" / ") || "new row";
+      function tr(r) {
+        const cells = cols.map(x => {
+          const c = r.cells[x.ci], fig = isFig(x);
+          const td = h("td", { class: (fig && (t.numeric.has(x.col) || typeof c.orig === "number") ? "n" : "") + (fig ? " rs-fig" : " rs-word"), "data-col": x.col });
+          if (s.edit && (fig || r.isNew) && !x.o.readonly) {
+            const b = box(t, r, c, `${x.head}, ${rowName(r)}`, { word: !fig });
+            b.td = td;
+            if (x.o.placeholder) b.el.placeholder = x.o.placeholder;
+            td.append(b.wrap);
+            if (s.card && fig && c.std !== undefined) {
+              b.stdLine = h("div", { class: "rs-std", hidden: true }, "Std ", cellShown(t, c.ci, c.std));
+              td.append(b.stdLine);
+            }
+            // a new Mill sheet terms row: its Reference column too (rules: a row with it blank is ignored)
+            if (r.isNew && x.o.withNew) for (const extra of x.o.withNew) {
+              const ec = r.cells[t.columns.indexOf(extra[0])];
+              if (ec) { const eb = box(t, r, ec, `${extra[1]}, new row`, { word: true }); eb.td = td; eb.el.placeholder = extra[1]; td.append(h("div", { class: "rs-also" }, eb.wrap)); }
+            }
+          } else if (fig) {
+            const shown = c.text;
+            const differs = s.card && c.std !== undefined && !sameAsStd(t, c);
+            if (differs) td.classList.add("rs-differ");
+            td.append(h("span", { class: "rs-fixed" + (r.ph ? " rs-phfixed" : ""), title: r.ph ? PH_WORDS : null }, shown, r.ph ? h("span", { class: "rs-phmark", "aria-hidden": "true" }, " ⚠") : null));
+            if (differs) td.append(h("div", { class: "rs-std" }, "Std ", cellShown(t, c.ci, c.std)));
+          } else { const w = cellText(x.col, c.orig); td.append(h("span", { class: "rs-cut", title: String(w).length > 24 ? w : null }, w)); }
+          return td;
+        });
+        const row = h("tr", { class: r.isNew ? "rs-new" : null }, cells,
+          s.edit && spec.add ? h("td", { class: "rs-x" }, h("button", { type: "button", class: "rs-del", "aria-label": `Remove ${rowName(r)}`, title: "Remove this row",
+            onclick: () => remove(r) }, "×")) : null);
+        r.trs.push(row);
+        return row;
+      }
+      const head = h("tr", {}, cols.map(x => h("th", { scope: "col", class: isFig(x) && t.numeric.has(x.col) ? "n" : null }, twoLines(x.head))), s.edit && spec.add ? h("th", { class: "rs-x" }, h("span", { class: "visually-hidden" }, "Remove")) : null);
+      const shown = () => t.rows.filter(r => !r.removed && (!spec.filter || spec.filter(r)));
+      const more = h("div", { class: "rs-more" });
+      function drawRows() {
+        t.rows.forEach(r => { r.trs = r.trs.filter(x => !body.contains(x)); });
+        for (const r of t.rows) for (const c of r.cells) c.boxes = c.boxes.filter(b => !body.contains(b.el));
+        const list = shown();
+        const cut = showAll ? list : list.filter((r, i) => i < spec.limit || r.isNew);
+        fill(body, cut.map(tr));
+        fill(more, !showAll && list.length > cut.length ? ui.link(`Show all ${list.length}`, { onclick: () => { showAll = true; drawRows(); } }) : null);
+        for (const r of t.rows) for (const c of r.cells) paint(t, r, c);
+        cols.forEach(x => fitColumn(t, x.ci));
+      }
+      v.drawRows = drawRows;
+      t.views.push(v);
+      const addBtn = s.edit && spec.add ? ui.link("+ Row", { cls: "rs-add", aria: `Add a row to ${spec.title}`, onclick: () => add(t, v) }) : null;
+      const card = h("section", { class: "card rs-table", "data-sheet": spec.dataSheet === undefined ? name : spec.dataSheet || null, "data-table": name, "data-view": spec.id || name, id: spec.anchor || null },
+        h("div", { class: "rs-cardhead" }, h("h3", { class: "rs-th" }, spec.title, spec.hints === false ? null : info(spec.title, spec.hints || allowanceHints(name, { columns: t.columns, rows: t.rows.map(r => r.raw || []) }))), addBtn),
+        h("div", { class: "rs-wrap", role: "region", "aria-label": spec.title, tabindex: s.edit ? null : "0" },
+          h("table", { class: "rs-grid" }, h("thead", {}, head), body)), more, spec.extra || null);
+      drawRows();
+      card.rsView = v;
+      return card;
+    }
+
+    // + Row (Standard only): a row at the bottom of the table, shown on every view of it; its words are boxes too
+    function add(t, from) {
+      const r = rowOf(t, null);
+      t.rows.push(r);
+      for (const v of t.views) v.drawRows();
+      recount();
+      const first = r.cells.flatMap(c => c.boxes).find(b => from.body.contains(b.el));
+      if (first) first.el.focus();
+    }
+    function remove(r) {
+      const t = r.t;
+      if (r.isNew) t.rows.splice(t.rows.indexOf(r), 1);
+      else { r.removed = true; t.removed.push(r); }
+      for (const v of t.views) v.drawRows();
+      recount();
+    }
+    // Undo changes: every box back to the last saved figure, new rows gone, removed rows back
+    s.undo = () => {
+      for (const k of order) {
+        const t = tables[k];
+        t.rows = t.rows.filter(r => !r.isNew);
+        t.rows.forEach(r => { r.removed = false; r.cells.forEach(c => { c.text = c.saved; c.touched = false; c.auto = false; }); });
+        t.removed = [];
+        for (const v of t.views) v.drawRows();
+      }
+      recount();
+    };
+    s.view = view;
+    // a cell set from the page (Freight charges: a factory location typed on one lane fills every lane of its code)
+    // (auto: set by the page as a consequence of another change, not counted as a change of its own)
+    s.setCell = (r, ci, text, auto) => setText(r.t, r, r.cells[ci], text, null, auto);
+    s.table = table;
+    s.isPh = isPh;
+    s.shown = cellShown;
+    // a new row's blank figure, said before anything is sent: the card and the row (E13)
+    s.blanks = () => {
+      const out = [];
+      for (const k of order) {
+        const t = tables[k];
+        t.rows.forEach((r, i) => {
+          if (r.removed || !r.isNew) return;
+          for (const v of t.views) for (const x of v.cols) {
+            const c = r.cells[x.ci];
+            if (c.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${x.head}`); return; }
+            for (const extra of (x.o.withNew || [])) { const ec = r.cells[t.columns.indexOf(extra[0])]; if (ec && ec.text.trim() === "") { out.push(`${v.spec.title}: the new row ${i + 1} has no ${extra[1]}`); return; } }
+          }
+        });
+      }
+      return [...new Set(out)];
+    };
+    // a table's rows as the server's PUT /api/tables takes them: every column, every row in order, a figure not changed as read
+    s.rowsOf = (k, fillNew) => {
+      const t = tables[k];
+      return t.rows.filter(r => !r.removed).map(r => r.cells.map(c => r.isNew ? (fillNew && fillNew(t, r, c.ci) !== undefined ? fillNew(t, r, c.ci) : newValue(t, c)) : sendValue(t, c)));
+    };
+    // a mill's sheet: a table's rows as {column: value}, keys and figures (the card keeps only those that differ from Standard)
+    s.cardRows = (k, figs) => {
+      const t = tables[k];
+      return t.rows.map(r => Object.fromEntries([...t.keys, ...figs].map(col => { const c = r.cells[t.columns.indexOf(col)]; return [col, t.keys.includes(col) ? c.orig : sendValue(t, c)]; })));
+    };
+    return s;
   }
 
-  window.RPRates = { info, bar, picker, chips, cards, mill, setMill };
+  // ------------------------------------------------------------------ leaving with changes (E15)
+  // the router's hook (track 1: RP.beforeLeave(fn) -> unregister; fn() null when nothing is unsaved, else { label, save });
+  // until it is there, the browser's own warning when the tab closes
+  let unguard = null, guardFn = null;
+  window.addEventListener("beforeunload", e => { if (!RP.beforeLeave && guardFn && guardFn()) { e.preventDefault(); e.returnValue = ""; } });
+  function guard(fn) {
+    if (unguard) { try { unguard(); } catch (e) { /* gone */ } unguard = null; }
+    guardFn = fn;
+    if (RP.beforeLeave) unguard = RP.beforeLeave(fn);
+  }
+  // an in-page switch (a sheet tab): the router's question when it has one; else asked here: Save, Discard or Stay
+  async function confirmLeave() {
+    if (RP.confirmLeave) return RP.confirmLeave();
+    const g = guardFn && guardFn();
+    if (!g) return true;
+    return new Promise(done => {
+      let s = null;
+      const end = v => { if (s) s.remove(); done(v); };
+      s = ui.popup("Save your changes?", h("p", { class: "confirm-words" }, `${g.label} has changes that are not saved.`),
+        [ui.button("Stay", { onclick: () => end(false) }), ui.button("Discard", { onclick: () => end(true) }),
+          ui.button("Save", { primary: true, onclick: async () => { s.remove(); done(await g.save()); } })], "rs-leave");
+      s.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); end(false); } });
+    });
+  }
+
+  /* actions(cfg): the sheet's buttons and the one Save. cfg: { sheet, label (for the question on leaving), source: () => true
+     when a source is needed, sourceHint, send: async (source, check) => the server's answer, after: async answer => (),
+     before: extra buttons (Remove card, Versions), live } */
+  function actions(cfg) {
+    const s = cfg.sheet;
+    const msg = h("div", { class: "rs-msg", "aria-live": "polite" });
+    const src = ui.input({ cls: "rs-source", placeholder: cfg.sourceHint || "e.g. Mill rate card " + RP.kit.day(RP.kit.todayIso()).replace(/^0/, ""), aria: "Where the new figures come from" });
+    const srcLine = h("label", { class: "rs-srcline", hidden: true }, h("span", {}, "Source of the new figures"), src);
+    const undo = ui.button("Undo changes", { act: "undo", onclick: () => { s.undo(); fill(msg); } });
+    const save = ui.button("Save", { primary: true, act: "save", onclick: () => run() });
+    const count = n => {
+      save.textContent = n ? `Save · ${n} change${n === 1 ? "" : "s"}` : "Save";
+      save.disabled = !n; undo.disabled = !n;
+      srcLine.hidden = !(n && cfg.source && cfg.source());
+    };
+    s.onCount(count);
+    count(s.count());
+    const say = (text, o = {}) => fill(msg, h("div", { class: "notice " + (o.warn ? "warn" : "err"), role: "alert", "data-stale": o.stale ? "rates" : null }, text));
+    let busy = false;
+    async function run() {
+      if (busy) return false;
+      fill(msg);
+      if (!s.count()) return true;
+      const blanks = s.blanks();
+      if (blanks.length) { say(blanks.join(". ") + ". Fill it in, or remove the row (×). Nothing was saved."); return false; }
+      const need = cfg.source && cfg.source();
+      const source = src.value.trim();
+      if (need && !source) { srcLine.hidden = false; say("Say where the new figures come from (the source line), then Save."); src.focus(); return false; }
+      busy = true; save.disabled = true;
+      try {
+        const probe = await cfg.send(need ? source : "", true);
+        if (probe && probe.ok === false) {
+          const why = (probe.refusals || []).map(x => x.detail || x).join(" ");
+          say(why || "Not saved.");
+          return false;
+        }
+        const cleared = (probe && probe.placeholders_cleared) || [];
+        if (cleared.length) {
+          const yes = await ui.ask("This row's other figures will count as checked too", h("div", {},
+            h("p", { class: "confirm-words" }, "A row keeps one source. Saving a changed figure with the source marks the whole row as real, so its other figures stop counting as placeholders:"),
+            h("ul", { class: "rs-cleared" }, cleared.map(x => h("li", {}, `${x.label}: ${x.row}`)))), "Save anyway");
+          if (!yes) return false;
+        }
+        const got = await cfg.send(need ? source : "", false);
+        src.value = "";
+        await cfg.after(got);
+        return true;
+      } catch (e) {
+        say(e.message, { stale: e.status === 409 });
+        return false;
+      } finally { busy = false; count(s.count()); }
+    }
+    const node = h("div", { class: "rs-acts" }, cfg.before || null, s.edit ? [undo, save] : null);
+    const line = h("div", { class: "rs-actline" }, s.edit ? srcLine : null, msg);
+    if (s.edit) guard(() => s.count() && node.isConnected ? { label: cfg.label || "This sheet", save: run } : null);
+    return { node, line, save: run, say, msg, count };
+  }
+
+  // a sheet's tab row (Standard, each mill ...): buttons that change the address, asking first when something is unsaved
+  async function leaveOk() { return confirmLeave(); }
+
+  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, numText, pctText, isPh, PH_WORDS, words };
 })();
