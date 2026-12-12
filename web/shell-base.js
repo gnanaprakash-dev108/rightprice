@@ -67,6 +67,10 @@ const CONFIG = {
         { id: "c2fo", header: "C2FO price Rs/m", width: 100, type: "num", fmt: n2, help: "The price on the mill's payment terms (C2FO): as the mill's sheet gives it, else ex-mill + the C2FO % (Right cost › Quote uploads › Settings). Its own column: never in the gap, unless the price basis is set to C2FO (the page says which basis is in use)" },
         { id: "sheet_info", header: "From the mill's sheet", width: 240, wrap: true, help: "The mill sheet's own notes on the row: its status, quality comment, the merchandiser's comment, the delivery date, and any column no field took. Shown, never costed; carried into the Negotiation desk's remarks" },
         { id: "freight", header: "Freight Rs/m", width: 96, type: "num", fmt: n2, help: "The lane's freight a metre (Rates and settings › Freight charges: the mill to the receiving plant, Rs a kg times the cloth's kg a metre), added to should-cost before the quote is set against it. Blank: freight not set, so the difference includes freight" },
+        // dec11 H11 (D4): who brought the row in, only for whoever sees everyone's Right cost (need: the column is left out
+        // of the list and the Columns panel for anyone else, web/pages/rightcost-table.js colOrder)
+        { id: "uploaded_by", header: "Uploaded by", width: 160, hidden: true, need: "do:see_everyone", value: r => r.owner_name || r.owner_email || "Nobody's",
+          help: "Who brought the row in: the person's name as Users and roles has it, else their e-mail; Nobody's for rows no one owns" },
         { id: "upload", header: "Upload", width: 200, wrap: true, hidden: true, help: "The quote sheet the row came in with, and the terms its prices were written on (Right cost › Quote uploads)" },
         { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
         { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
@@ -100,12 +104,15 @@ const CONFIG = {
         { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
       ],
       sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap % (any verdict)"], ["push_first", "Push on firm verdicts first"], ["excess", "Gap Rs (total, firm first)"], ["excess_all", "Gap Rs (total, firm and unsure together)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
-      filterAttrs: [
+      // an attribute with need is offered only to whoever has that permission (dec11 H11: Uploaded by)
+      get filterAttrs() { return this._filterAttrs.filter(a => !a.need || typeof can !== "function" || can(a.need)); },
+      _filterAttrs: [
         { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
         { id: "order_size", label: "Order size" }, { id: "items_group", label: "Items group" }, { id: "upload", label: "Upload" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "tally", label: "In the totals" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
         { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
+        { id: "uploaded_by_who", label: "Uploaded by", need: "do:see_everyone" },          // Mine, each person with rows, Nobody's (dec11 H11)
       ],
       // part G3 (IA v3): the ⋮ holds Quote uploads (n) and Download Excel (its menu as today); Upload quotes, Create cost,
       // Compare and Negotiation pack left it (New cost's Bulk upload, the Compare tab, the Negotiation desk's ⋮)
@@ -137,12 +144,10 @@ const CONFIG = {
       ["", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },
     rates: { title: "Rates and settings", icon: "table", groups: [
       ["", [["Mill rate card", "#ratecard"], ["Freight charges", "#freight"], ["Calculation settings", "#settings"]]]] },
-    // Purchases: the brain (part F1, GP 1 Dec 2026): Order, Fabric and Supplier, as its pages' tabs (purchTabs)
+    // dec11 J1: Order, Fabric, Supplier, nothing else. A tab's links are its chips' pages in order: web/access.js keeps those
+    // this person may open, and the menu shows each label once, on its first link left (purchTabs' chips, PURCH_TABS)
     purchases: { title: "Purchases", icon: "box", groups: [
-      ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],
-      ["Fabric", [["Fab library", "#fab-library"], ["Fab groups", "#groups"], ["Samples vs bulk", "#samples"]]],
-      ["Supplier", [["Supplier list", "#suppliers"]]],
-      ["Plan", [["Plan purchases", "#plan"]]]] },          // part F2: what the Negotiation desk agreed
+      ["", [["Order", "#purchase-lines"], ["Fabric", "#fab-library"], ["Fabric", "#groups"], ["Supplier", "#suppliers"]]]] },
   },
   /* Menu › Section › Tab (IA v3). Each section of Market prices and Rates and settings: its menu, its title, and its tabs
      ([page id, the tab's label, options]); its address is its first tab's. A tab's page is a page of web/pages/ registered
@@ -263,26 +268,49 @@ function h(tag, attrs, ...kids) {
 // replaceChildren turns an array or a null into text: flatten and drop the empties first
 const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; };
 const keyOf = r => `${r.source}|${r.id || r.code}`;
-/* Purchases' tab row (part F1, GP 1 Dec 2026; Look v2 frame pass, 10 Dec 2026): one tab row, a tab a page, in the order of
-   the side panel's Purchases menu: Order (purchase lines and files) · Fabric (Fab library, Fab groups, Samples vs bulk) ·
-   Supplier (the supplier list) · Plan. A Fab group's page lights Fab groups, a supplier's page the Supplier list. Drawn
-   under the title of every page of Purchases (web/pages/purchases-*.js, suppliers.js, supplier-page.js, plan.js); a page
-   this role may not open is not offered. It is FE-Kit's tab row: on a phone it slides sideways, the tab picked in view. */
+/* Purchases' tab row and chips (dec11 J1-J3, J5-J8, GP 11 Dec 2026): the title "Purchases", the tabs Order · Fabric · Supplier
+   and under them the picked tab's chips, a chip a page: Order › Order (#purchase-lines), Order group (#order-groups, once its
+   page is there); Fabric › Fabric list (#fab-library), Fabric group (#groups); Supplier › Suppliers (#suppliers). A code's,
+   a group's and a mill's page light their chip (#fab-library/<code>, #group/<g>, #supplier/<mill>). Purchase files, Plan
+   purchases and Samples vs bulk are in no tab and no menu: opened by address they light the tab they belonged to and no
+   chip. A chip shows only to whoever may open its page; a tab with no chip left goes (and the menu's item with it). On
+   Order › Order, "Upload purchase file" sits right of the tabs (where Right cost has + New cost), for do:upload_purchases
+   with page:purchase_files: it opens #purchase-files. The tab row is FE-Kit's (it slides on a phone); the chips wrap. */
 const PURCH_TABS = [
-  ["purchase-lines", "Purchase lines", "page:purchase_lines"], ["purchase-files", "Purchase files", "page:purchase_files"],
-  ["fab-library", "Fab library", "page:fab_library"], ["groups", "Fab groups", "page:groups", ["group"]], ["samples", "Samples vs bulk", "page:groups"],
-  ["suppliers", "Supplier list", "page:rightcost", ["supplier"]],
-  ["plan", "Plan purchases", "page:plan_purchases"],          // part F2
+  // [tab, its label, its chips: [page id, the chip's label, the permission, [pages under it]], pages that light the tab only]
+  ["order", "Order", [["purchase-lines", "Order", "page:purchase_lines"], ["order-groups", "Order group", "page:purchase_lines"]], ["purchase-files", "plan", "item"]],
+  ["fabric", "Fabric", [["fab-library", "Fabric list", "page:fab_library"], ["groups", "Fabric group", "page:groups", ["group"]]], ["samples"]],
+  ["supplier", "Supplier", [["suppliers", "Suppliers", "page:rightcost", ["supplier"]]], []],
 ];
+// Order group's page comes with its own block (track 5): its chip waits until that page is registered
+const purchPageThere = id => id !== "order-groups" || !!((typeof RP_PAGES !== "undefined" && RP_PAGES[id]) || (window.RP && RP.pages && RP.pages[id]));
+const purchChips = t => t[2].filter(c => (typeof can !== "function" || can(c[2])) && purchPageThere(c[0]));
+const purchTabsShown = () => PURCH_TABS.filter(t => purchChips(t).length);
+// the tab and the chip a page lights (by the address's first part): { tab, chip } or null
+function purchPlace(first) {
+  for (const t of PURCH_TABS) {
+    const c = t[2].find(x => x[0] === first || (x[3] || []).includes(first));
+    if (c) return { tab: t, chip: c };
+    if (t[3].includes(first)) return { tab: t, chip: null };
+  }
+  return null;
+}
+// a tab's address: its first chip this person may open
+const purchTabHref = t => { const c = purchChips(t)[0]; return c ? "#" + c[0] : null; };
 function purchTabs() {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];
-  const ok = perm => typeof can !== "function" || can(perm);
-  const tabs = PURCH_TABS.filter(t => ok(t[2]));
+  const tabs = purchTabsShown();
   if (!tabs.length) return null;
-  const on = tabs.find(t => t[0] === first || (t[3] || []).includes(first));
+  const place = purchPlace(first), on = place && tabs.find(t => t[0] === place.tab[0]), chipOn = place && place.chip;
+  const ok = perm => typeof can !== "function" || can(perm);
+  const upload = chipOn && chipOn[0] === "purchase-lines" && ok("do:upload_purchases") && ok("page:purchase_files")
+    ? h("button", { type: "button", class: "fab purchup", onclick: () => { location.hash = "#purchase-files"; } }, h("span", { html: svg("upload") }), "Upload purchase file") : null;
+  const tabRow = RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
+    onclick: () => { const to = purchTabHref(t); if (to && location.hash !== to) location.hash = to; } }, t[1]))));          // the one tab row (FE-Kit)
+  const chips = on ? purchChips(on) : [];
   return h("div", { class: "purchtabs noprint" },
-    RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
-      onclick: () => { location.hash = "#" + t[0]; } }, t[1])))));          // the one tab row (FE-Kit)
+    h("div", { class: "purchrow" }, tabRow, upload),
+    chips.length ? h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1]))) : null);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 const val = (r, id) => {
@@ -293,6 +321,8 @@ const val = (r, id) => {
   if (id === "placeholder") return r.placeholders ? "Yes" : "No";
   if (id === "trust") return !r.trust ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
   if (id === "excess_all") return r.excess;
+  if (id === "uploaded_by_who") { const me = String((state.me || {}).email || "").toLowerCase();          // your own rows are Mine, not your name
+    return me && String(r.owner_email || "").toLowerCase() === me ? "Mine" : r.owner_name || r.owner_email || "Nobody's"; }
   if (id === "added") return r.id || r.added || "";            // list ids carry the time they were added
   if (id === "nego" || id === "nego_status") { const n = negoOf(keyOf(r)); if (!n) return id === "nego" ? "" : "Not tracked"; const s_ = n.summary;
     if (id === "nego_status") return s_.status;

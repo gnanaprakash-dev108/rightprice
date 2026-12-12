@@ -653,6 +653,16 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
    page; a phone slides it sideways (FE-Kit's tabRow) */
 .purchtabs { margin: 0 0 12px; }
 .purchtabs .tabs { margin-top: 12px; }
+/* dec11 J2, J6, J8: the tabs Order · Fabric · Supplier with "Upload purchase file" at their right (as + New cost on Right
+   cost), and the picked tab's chips under them (they wrap on a phone) */
+.purchrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+.purchrow > .fab { flex: none; }
+.purchchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pchip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel); color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none; }
+.pchip:hover { background: var(--hover); color: var(--text); }
+.pchip.on { background: var(--rp-aqua-soft); color: var(--link); border-color: color-mix(in srgb, var(--rp-aqua) 45%, var(--border)); font-weight: 600; }
 /* pills: Samples vs bulk's view (By Fab group, By mill) */
 .purchsub { display: flex; flex-wrap: wrap; gap: 8px; }
 .purchsub a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 17px;
