@@ -14,4 +14,24 @@
   .pg .fr-cols > .fr-left, .pg .fr-cols > .fr-right { min-width: 0; }
   .pg .fr-sheet .rs-wrap { overflow-x: auto; }
   .pg .fr-search { min-height: 44px; font-size: 16px; width: 100%; }
+  /* each lane a small card: the mill on top; code, plant, location, Rs/kg and From under their names */
+  .pg table.freight-lanes, .pg table.freight-lanes tbody { display: block; width: 100%; }
+  .pg table.freight-lanes thead { display: none; }
+  .pg table.freight-lanes tr { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "mill mill mill" "code plant plant" "loc loc loc" "rate from dflt";
+    gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--rp-line); align-items: end; }
+  .pg table.freight-lanes td { display: block; padding: 0; border: 0; text-align: left; }
+  .pg table.freight-lanes td:nth-child(1) { grid-area: mill; font-weight: 600; }
+  .pg table.freight-lanes td:nth-child(2) { grid-area: code; }
+  .pg table.freight-lanes td:nth-child(3) { grid-area: loc; }
+  .pg table.freight-lanes td:nth-child(4) { grid-area: plant; }
+  .pg table.freight-lanes td:nth-child(5) { grid-area: rate; }
+  .pg table.freight-lanes td:nth-child(6) { grid-area: from; }
+  .pg table.freight-lanes td.fr-dflt { grid-area: dflt; align-self: center; }
+  .pg table.freight-lanes td:nth-child(n+2):nth-child(-n+6)::before { display: block; color: var(--rp-text2); font-size: 12px; font-weight: 400; }
+  .pg table.freight-lanes td:nth-child(2)::before { content: "Supplier code"; }
+  .pg table.freight-lanes td:nth-child(3)::before { content: "Factory location"; }
+  .pg table.freight-lanes td:nth-child(4)::before { content: "Plant"; }
+  .pg table.freight-lanes td:nth-child(5)::before { content: "Rs/kg"; }
+  .pg table.freight-lanes td:nth-child(6)::before { content: "From"; }
+  .pg table.freight-lanes td:nth-child(3) input.rs-in { width: 100%; }
 }
