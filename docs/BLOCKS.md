@@ -127,7 +127,11 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 - `web/offline.js`
 - `web/sw.js`
 - `web/manifest.webmanifest`
-- `web/icons/` (5 icons)
+- `web/icons/icon-180.png` (the app icons: 5 files; web/icons/wa/ is FE-Kit)
+- `web/icons/icon-192.png`
+- `web/icons/icon-512.png`
+- `web/icons/icon-maskable-192.png`
+- `web/icons/icon-maskable-512.png`
 - `web/pages/blocks.js` (the admins' block labels and "Show block names")
 - `web/access.js` (who this person is and what they may do: `/api/me`, `can`, the menus hidden by role, the account menu's entries; the Users and roles page itself is FE-Users, 7 Dec 2026)
 - `web/access.css` (a page this person may not open)
@@ -157,6 +161,9 @@ requests to the server, the font.
 - `web/pages/grid.css` (part F3: the table tool's look)
 - `web/fonts.css`
 - `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
+- `web/pages/wa-kit.js` (dec11 C4: loads Web Awesome with import(), registers its icon libraries against web/icons/wa/, then the components the app uses; hands the service worker the /vendor/ and /icons/ files a load used)
+- `web/icons/wa/` (dec11 C5: the app's own icons as SVG files for Web Awesome's "default" library, and the Font Awesome Free system icons the components use, each with its licence comment)
+- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it)
 
 **Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 

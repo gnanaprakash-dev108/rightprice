@@ -161,15 +161,30 @@ window.RP = (function () {
   async function loadMeta() { state.meta = await getJSON("/api/meta"); return state.meta; }
 
   // tooltip: one element, beside the pointer or the focused row; it may hold a little HTML (a name in bold, a line break)
-  let tipEl = null;
+  // In Web Awesome once its components are in (wa-tooltip, dec11 C11): one tooltip whose anchor is a hidden point moved to
+  // (x, y) (wa-tooltip has no x, y of its own: the decisions file); it is placed below and right of it, kept on the screen
+  let tipEl = null, tipAt = null;
+  const waOn = () => !!(window.RP_WA && RP_WA.on());
   function showTip(html, x, y) {
+    if (tipEl && (tipEl.localName === "wa-tooltip") !== waOn()) { tipEl.remove(); tipEl = null; }
+    if (!tipEl && waOn()) {
+      tipAt = h("span", { class: "pgtip-at", "aria-hidden": "true", style: "position:fixed;width:1px;height:1px;pointer-events:none;opacity:0" });
+      tipEl = h("wa-tooltip", { class: "pgtip", trigger: "manual", placement: "bottom-start", distance: "14", "without-arrow": true, hidden: true });
+      tipEl.anchor = tipAt;
+      document.body.append(tipAt, tipEl);
+    }
     if (!tipEl) { tipEl = h("div", { class: "pgtip", role: "tooltip", hidden: true }); document.body.append(tipEl); }
     tipEl.innerHTML = html; tipEl.hidden = false;
+    if (tipEl.localName === "wa-tooltip") {
+      tipAt.style.left = x + "px"; tipAt.style.top = y + "px";
+      if (!tipEl.open) tipEl.open = true; else if (tipEl.popup) tipEl.popup.reposition();
+      return;
+    }
     const r = tipEl.getBoundingClientRect();
     tipEl.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px";
     tipEl.style.top = Math.max(8, Math.min(y + 14, innerHeight - r.height - 8)) + "px";
   }
-  const hideTip = () => { if (tipEl) tipEl.hidden = true; };
+  const hideTip = () => { if (tipEl) { tipEl.hidden = true; if (tipEl.localName === "wa-tooltip") tipEl.open = false; } };
   // Escape closes a chart's tooltip first (and nothing else); a second Escape is the shell's (it closes the popup)
   addEventListener("keydown", e => { if (e.key === "Escape" && tipEl && !tipEl.hidden) { hideTip(); e.stopImmediatePropagation(); } }, true);
   function withTip(el, html) {
@@ -469,16 +484,23 @@ window.RP = (function () {
      back with placeInfo(box) when it draws the heading again over the same page. */
   // label: the button's name for a screen reader ("About this page"; an ⓘ beside a section's heading or a tile names its own,
   // "About <the section>")
+  // In Web Awesome once its components are in (dec11 C11): the words open in a wa-tooltip under the ⓘ (opened and closed by
+  // the click, as before; its words can be selected); the ⓘ keeps its own name ("About this page")
   function infoBtn(parts, label) {
-    const pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
+    let pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
     const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": label || "About this page", "aria-expanded": "false" }, "\u24D8");
     const wrap = h("span", { class: "pginfo" }, btn, pop);
-    const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
+    const close = () => { pop.hidden = true; if (pop.localName === "wa-tooltip") pop.open = false; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
     const outside = e => { if (!wrap.contains(e.target)) close(); };
     const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } };
     btn.addEventListener("click", () => {
       if (!pop.hidden) return close();
-      pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+      if (pop.localName !== "wa-tooltip" && waOn()) {
+        const t = h("wa-tooltip", { class: "pginfo-pop", role: "note", trigger: "manual", placement: "bottom-start", distance: "6", "without-arrow": true, hidden: true });
+        t.append(...pop.childNodes); t.anchor = btn; pop.replaceWith(t); pop = t;
+      }
+      pop.hidden = false; if (pop.localName === "wa-tooltip") pop.open = true;
+      btn.setAttribute("aria-expanded", "true");
       document.addEventListener("click", outside, true); document.addEventListener("keydown", esc, true);
     });
     return wrap;

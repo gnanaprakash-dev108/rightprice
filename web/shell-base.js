@@ -310,8 +310,12 @@ const val = (r, id) => {
    or it has the focus, has a close button, and an Undo where the change can be undone: toast(msg, ok, { undo, label }).
    It is a polite status line (role="status"), never in the way of the page's own buttons. */
 const TOAST_MS = 10000;
+// Web Awesome's pieces are drawn once its components are in (web/pages/wa-kit.js, dec11 C11); until then, and where they
+// could not be loaded, today's markup. Either way the same names, arguments and results for the pages that call them
+const waOn = () => !!(window.RP_WA && RP_WA.on());
 function toast(msg, ok = true, opts = {}) {
   const t = $("#toast");
+  if (waOn() && t.localName === "wa-toast") return waToast(t, msg, ok, opts);
   const shut = () => { clearTimeout(toast.t); toast.left = 0; t.hidden = true; };
   fill(t, ok ? h("span", { class: "ok" }, "✓") : null, h("span", { class: "tmsg" }, msg),
     opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { shut(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null,
@@ -325,6 +329,23 @@ function toast(msg, ok = true, opts = {}) {
     for (const ev of ["pointerenter", "pointerdown", "touchstart", "focusin"]) t.addEventListener(ev, hold, { passive: true });
     for (const ev of ["pointerleave", "touchend", "touchcancel", "focusout"]) t.addEventListener(ev, () => setTimeout(go, 0), { passive: true });
   }
+}
+/* The toast in Web Awesome (wa-toast with one wa-toast-item; dec11 C11): the same words, tick, Undo and 10 seconds; it waits
+   while the pointer or the focus is on it (Web Awesome's own) or a finger (here); its × is Web Awesome's. Over a pop-up
+   opened since, it is raised to the top. #toast is hidden again once its message has gone. */
+function waToast(t, msg, ok, opts) {
+  t.querySelectorAll("wa-toast-item").forEach(x => x.remove());          // one at a time
+  const item = h("wa-toast-item", { variant: ok ? "brand" : "danger", class: "rp-toast" + (opts.undo ? " withact" : "") },
+    ok ? h("span", { class: "ok", slot: "icon", "aria-hidden": "true" }, "\u2713") : null, h("span", { class: "tmsg" }, msg),
+    opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { item.hide(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null);
+  item.duration = TOAST_MS;
+  item.addEventListener("touchstart", () => item.pauseTimer(), { passive: true });
+  item.addEventListener("touchend", () => { if (!item.contains(document.activeElement)) item.resumeTimer(); }, { passive: true });
+  item.addEventListener("wa-after-hide", e => { if (e.target === item) setTimeout(() => { if (!t.querySelector("wa-toast-item")) t.hidden = true; }, 0); });
+  t.classList.toggle("withact", !!opts.undo);
+  t.hidden = false;
+  try { if (t.matches(":popover-open")) t.hidePopover(); } catch (e) { /* not open */ }          // shown again on top of any pop-up opened since
+  t.append(item);
 }
 function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
 const tip = $("#tip");
@@ -352,8 +373,10 @@ function sheetOpened(el, shut) {
   const fresh = !liveSheet;
   liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
   document.documentElement.classList.add("sheet-open");
-  if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
-  el.setAttribute("aria-modal", "true");
+  if (el.localName !== "wa-drawer") {          // Web Awesome's sheet holds its own modal dialog
+    if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+  }
   if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) { const t = el.querySelector(".ttl, .bshead h2, .hd"); if (t) el.setAttribute("aria-label", t.textContent.trim()); }
   if (fresh || !el.contains(document.activeElement)) { const x = el.querySelector(".flyx, .bsx, .hd .ib, button"); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
   if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
@@ -383,6 +406,7 @@ function shutSheet(back = true) {
 }
 // a sheet of its own (Sort and filter, a ⋮ menu): handle, title and ×, a body that scrolls, an optional foot
 function bottomSheet(title, body, foot, cls) {
+  if (waOn()) return waSheet(title, body, foot, cls);
   const el = h("div", { class: "bsheet" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
     h("div", { class: "bshandle", "aria-hidden": "true" }),
     h("div", { class: "bshead" }, h("h2", {}, title), h("button", { type: "button", class: "bsx", "aria-label": "Close", onclick: () => shutSheet(), html: svg("x") })),
@@ -391,6 +415,26 @@ function bottomSheet(title, body, foot, cls) {
   sheetOpened(el, () => el.remove());
   return el;
 }
+/* The phone's sheet in Web Awesome (wa-drawer from the bottom edge; dec11 C11): the same handle, title, 44 px × and body; it
+   keeps today's behaviour (a step in the history, the focus kept inside, a tap beside it closes it: web/rightcost.js), so
+   Web Awesome's own ways of closing it (Escape, its backdrop) go through shutSheet. */
+function waSheet(title, body, foot, cls) {
+  const x = h("button", { type: "button", class: "bsx", "aria-label": "Close", autofocus: true, onclick: () => shutSheet(), html: svg("x") });
+  const el = h("wa-drawer", { class: "bsheet" + (cls ? " " + cls : ""), placement: "bottom", "without-header": true, label: title },
+    h("div", { class: "bshandle", "aria-hidden": "true" }),
+    h("div", { class: "bshead" }, h("h2", {}, title), x),
+    h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
+  el.addEventListener("wa-hide", e => { if (e.target !== el) return; e.preventDefault(); if (liveSheet && liveSheet.el === el) shutSheet(); else el.remove(); });
+  document.body.append(el);
+  el.open = true;
+  sheetOpened(el, () => el.remove());
+  return el;
+}
+// the box a person sees of a shared piece: a Web Awesome pop-up's or sheet's own panel (it lies in the top layer), else the element
+function seenBox(el) {
+  const part = el && el.shadowRoot && /^wa-(drawer|dialog)$/.test(el.localName) ? el.shadowRoot.querySelector('[part~="dialog"]') : null;
+  return (part || el).getBoundingClientRect();
+}
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
   if (phone()) {
@@ -398,6 +442,7 @@ function menu(anchor, items, opts = {}) {
     const rows = items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, "aria-current": it.on ? "true" : null, onclick: () => { shutSheet().then(() => it.run()); } }, it.label, it.on ? h("span", { class: "mon", "aria-hidden": "true" }, "\u2713") : null));
     return bottomSheet(opts.title || anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu", h("div", { class: "menu msheet", role: "menu" }, rows));
   }
+  if (waOn()) return waMenu(anchor, items, opts);
   const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
@@ -407,7 +452,39 @@ function menu(anchor, items, opts = {}) {
   setTimeout(() => addEventListener("mousedown", function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener("mousedown", off); } }), 0);
   return m;
 }
+/* A menu in Web Awesome (wa-dropdown of wa-dropdown-item; 3.15 has no wa-menu; dec11 C11). wa-dropdown opens from a trigger
+   of its own: a hidden one is laid over the page's button (the decisions file), so the menu sits under it, flips and stays
+   on the screen as Web Awesome places it. A choice closes the menu first, then runs; a click beside it or Escape closes it. */
+function waMenu(anchor, items, opts) {
+  const r = anchor.getBoundingClientRect();
+  const at = h("span", { slot: "trigger", class: "menu-at", "aria-hidden": "true", tabindex: "-1",
+    style: { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", pointerEvents: "none", opacity: "0" } });
+  const m = h("wa-dropdown", { class: "menu", placement: opts.right ? "bottom-end" : "bottom-start", distance: "4" }, at,
+    items.map((it, i) => it === "-" ? h("wa-divider") : it.head ? h("div", { class: "mh" }, it.head)
+      : h("wa-dropdown-item", { class: it.on ? "on" : null, "data-i": String(i), "aria-current": it.on ? "true" : null }, it.label)));
+  m.addEventListener("wa-select", e => {
+    const it = items[Number(e.detail.item.dataset.i)];
+    e.preventDefault(); m.remove();
+    if (it && it.run) it.run();
+  });
+  m.addEventListener("wa-after-hide", e => { if (e.target === m) m.remove(); });
+  document.body.append(m);
+  m.open = true;
+  return m;
+}
+/* A pop-up (wa-dialog; dec11 C11): the same title, body and buttons (.acts, its foot); a click beside it or Escape closes
+   it. It returns the element the callers hold (.scrim, in #layer), whose removal closes it. The first field has the focus. */
+function waDialog(title, body, actions) {
+  const d = h("wa-dialog", { class: "dialog", label: title, "light-dismiss": true }, body, h("div", { class: "acts", slot: "footer" }, actions));
+  const s = h("div", { class: "scrim wa" }, d);
+  d.addEventListener("wa-after-hide", e => { if (e.target === d) s.remove(); });
+  if (!d.querySelector("[autofocus]")) { const f = d.querySelector("input, select, textarea, button"); if (f) f.setAttribute("autofocus", ""); }
+  $("#layer").append(s);
+  d.open = true;
+  return s;
+}
 function dialog(title, body, actions) {
+  if (waOn()) return waDialog(title, body, actions);
   const d = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", {}, title), body, h("div", { class: "acts" }, actions));
   const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) s.remove(); } }, d);
   $("#layer").append(s);
@@ -422,14 +499,14 @@ function confirmBox(title, body, yes, opts) {
   return new Promise(done => {
     let over = false, s = null;
     const end = v => { if (over) return; over = true; if (s) s.remove(); done(v); };
-    const no = h("button", { type: "button", class: "btn", onclick: () => end(false) }, opts.no || "Cancel");
+    const no = h("button", { type: "button", class: "btn", autofocus: true, onclick: () => end(false) }, opts.no || "Cancel");
     const go = h("button", { type: "button", class: "btn fill" + (opts.danger ? " danger" : ""), onclick: () => end(true) }, yes);
     const words = typeof body === "string" ? h("p", { class: "confirm-words" }, body) : body;
     s = dialog(title, opts.wrap ? h("div", { class: opts.wrap }, words) : words, [no, go]);
     s.classList.add("confirm");
     s.dataset.confirm = "1";
     const d = s.querySelector(".dialog");
-    d.setAttribute("role", "alertdialog");
+    if (d.localName !== "wa-dialog") d.setAttribute("role", "alertdialog");          // Web Awesome's holds its own dialog
     d.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); end(false); } });
     s.addEventListener("mousedown", e => { if (e.target === s) end(false); });
     // Escape handled by the shell (focus outside the box) removes the scrim: answered as Cancel
@@ -460,6 +537,8 @@ const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
 let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
 function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
 function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
+  document.documentElement.classList.toggle("wa-dark", t === "dark"); document.documentElement.classList.toggle("wa-light", t !== "dark");          // Web Awesome's own (dec11 C9)
+  dispatchEvent(new CustomEvent("rp-theme", { detail: t }));          // AG Grid's colour scheme follows (FE-Kit)
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#0f172a"); }          // the browser's bar ink navy in both (GP's answer 19)
 function setTheme(c) {
   themeHere = c === "light" || c === "dark" ? c : null;

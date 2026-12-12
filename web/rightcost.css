@@ -30,10 +30,12 @@ a { color: var(--link); }
 .title { font-size: var(--rp-fs-title); line-height: var(--rp-lh-title); font-weight: var(--rp-fw-title); letter-spacing: var(--rp-ls-title); margin: 0; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text); }
 .title .caret { font-size: 14px; color: var(--muted); }          /* 4.5:1 or more on the page in light and dark (package D) */
 .headsub { color: var(--text2); font-size: var(--rp-fs-body); }
-/* tabs as a segmented pill, not underlined */
-.tabs { display: inline-flex; gap: 4px; margin-top: 14px; background: var(--tab-bg); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
-.tab { font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); font-weight: 500; color: var(--text2); background: none; border: 0; padding: 6px 14px; cursor: pointer; border-radius: var(--rp-radius-ctl); }
-.tab.on { background: var(--tab-on); color: var(--on-tab); font-weight: 600; }
+/* underline tabs (GP, 11 Dec 2026, dec11 C10; were a segmented pill): the picked one with #0a777b words (the link colour:
+   aqua words on white fail 4.5:1) and an aqua line under it */
+.tabs { display: inline-flex; gap: 4px; margin-top: 14px; background: none; padding: 0; border-radius: 0; border: 0; border-bottom: 1px solid var(--border); }
+.tab { font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); font-weight: 500; color: var(--text2); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px; cursor: pointer; border-radius: 0; }
+.tab:hover { color: var(--text); }
+.tab.on { background: none; color: var(--link); border-bottom-color: var(--rp-tab-line); font-weight: 600; }
 .tab .dots { display: none; }
 .tabsrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 /* the one action: a saffron button with a word on it */
@@ -42,7 +44,7 @@ a { color: var(--link); }
 .fab svg { width: 18px; height: 18px; }
 
 /* ---------- toolbar: one rounded bar */
-.toolbar { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--rp-radius-card); flex-wrap: nowrap; }
+.toolbar { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--rp-radius-card); box-shadow: var(--shadow); flex-wrap: nowrap; }
 .ib { width: 34px; height: 34px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--rp-radius-ctl); cursor: pointer; color: var(--muted); position: relative; flex: none; }
 .ib svg { width: 19px; height: 19px; }
 .ib:hover { background: var(--hover); color: var(--text); }
@@ -71,7 +73,7 @@ a { color: var(--link); }
 .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 
 /* ---------- grid: a card with a warm header */
-.gridwrap { position: relative; display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gridwrap { position: relative; display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .gridscroll { overflow: auto; flex: 1; max-height: calc(100vh - 270px); min-height: 300px; }
 table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); table-layout: fixed; }
 .grid th { position: sticky; top: 0; z-index: 3; background: var(--panel2); height: 42px; font-weight: var(--rp-fw-label); font-size: var(--rp-fs-label); line-height: var(--rp-lh-label); text-transform: none; letter-spacing: 0; color: var(--rp-label); text-align: left; padding: 0 10px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; cursor: pointer; }
@@ -112,7 +114,7 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--rp-f
 
 /* ---------- cards */
 .cards { display: grid; gap: 14px; padding: 4px 0 20px; overflow: auto; max-height: calc(100vh - 270px); }
-.card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); position: relative; overflow: hidden; }
+.card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); position: relative; overflow: hidden; }   /* cards: a border and a soft shadow (dec11 C9) */
 .card .img { aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--text2); }
 .card .img svg { width: 32%; height: 32%; opacity: .55; }
 .card .bar { height: 5px; cursor: pointer; }
@@ -179,8 +181,8 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--rp-f
 .popup .pnote { font-size: var(--rp-fs-caption); color: var(--rail-ink); }
 
 /* ---------- toast, tooltip */
-.toast { position: fixed; left: 96px; bottom: 22px; background: var(--toast); color: var(--rp-on-ink); padding: 11px 16px; border-radius: 12px; font-size: 13px; z-index: 70; display: flex; gap: 8px; align-items: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); animation: fade .2s ease-out; }
-.toast .ok { color: var(--cta); font-weight: 600; }
+.toast:not(:defined) { position: fixed; left: 96px; bottom: 22px; background: var(--toast); color: var(--rp-on-ink); padding: 11px 16px; border-radius: 12px; font-size: 13px; z-index: 70; display: flex; gap: 8px; align-items: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); animation: fade .2s ease-out; }
+.toast:not(:defined) .ok { color: var(--cta); font-weight: 600; }
 .tip { position: fixed; background: var(--toast); color: var(--rp-on-ink); font-size: 12px; border-radius: 8px; padding: 5px 9px; z-index: 80; pointer-events: none; white-space: nowrap; }
 
 /* ---------- detail page */
@@ -217,7 +219,7 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--rp-f
   .bk { grid-template-columns: 120px 1fr 64px 48px; }
   .selbar { left: 70px; right: 8px; padding: 0 12px; overflow-x: auto; }
   .gridscroll { max-height: calc(100vh - 320px); }
-  .toast { left: 70px; }
+  .toast:not(:defined) { left: 70px; }
 }
 
 /* ---------- one scroll area per page: the list and the screens shown inside keep the header still */
@@ -344,7 +346,7 @@ body.rail-open { --rail-w: var(--rail-open); }
 body.rail-open .rail { box-shadow: var(--rp-shadow-pop); }
 .main { margin-left: var(--rail-c); padding: 22px var(--gutter) 90px; min-height: 100%; }
 .selbar { left: calc(var(--rail-c) + var(--gutter)); }
-.toast { left: calc(var(--rail-c) + var(--gutter)); }
+.toast:not(:defined) { left: calc(var(--rail-c) + var(--gutter)); }
 
 .rail .rhead { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 0 0 2px; margin-bottom: 12px; flex: none; }
 .rail .logo { width: 32px; height: 32px; border-radius: var(--rp-radius-ctl); background: var(--rail-active); color: var(--rail-active-ink); display: grid; place-items: center;
@@ -357,7 +359,10 @@ body.rail-open .rail { box-shadow: var(--rp-shadow-pop); }
 .rail .item .ico { display: grid; place-items: center; flex: none; width: 18px; position: relative; }
 .rail .item svg { width: 18px; height: 18px; }
 .rail .item:hover { background: var(--rp-ink-hover); color: var(--rp-on-ink); }
-.rail .item.active { background: var(--rail-active); color: var(--rail-active-ink); font-weight: 600; }
+/* the picked menu (GP, 11 Dec 2026, dec11 C14, picture 02): an aqua-tinted pill, a short aqua bar at its left edge, an aqua icon */
+.rail .item.active { background: var(--rp-rail-on); color: var(--rp-rail-on-text); font-weight: 600; }
+.rail .item.active .ico { color: var(--rail-active); }
+.rail .item.active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-active); }
 .rail .lbl { overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .12s ease; }
 body.rail-open .rail .lbl { opacity: 1; }
 .rail .lbl .sht { display: none; }                         /* the phone bar's short word (Prices, Rates) */
@@ -373,8 +378,9 @@ body.rail-open .rail .caret { opacity: .8; }
 .rail .item.foot.busy .ring { display: block; border-top-color: var(--rail-active); border-right-color: var(--rail-active); animation: ring 1s linear infinite; }
 @keyframes ring { to { transform: rotate(360deg); } }
 .rail .acctrow { display: flex; align-items: center; gap: 12px; padding: 4px 0 0 2px; }
-.rail .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--rail-active); color: var(--rail-active-ink); display: grid; place-items: center;
-  font-size: 12px; font-weight: 600; border: 0; cursor: pointer; flex: none; }
+/* the initials ringed in aqua (dec11 C14) */
+.rail .avatar { width: 32px; height: 32px; border-radius: 50%; background: transparent; color: var(--rp-rail-on-text); display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; border: 2px solid var(--rail-active); cursor: pointer; flex: none; }
 .rail .avatar.here { outline: 2px solid var(--rp-on-ink); outline-offset: 2px; }
 .rail .racct { background: none; border: 0; padding: 0; color: var(--rail-ink); font-size: var(--rp-fs-body); font-weight: 500; cursor: pointer; text-align: left; white-space: nowrap; }
 .rail .racct:hover { color: var(--rp-on-ink); }
@@ -585,14 +591,14 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 /* the review of f733785: an inactive tab's words at 4.5:1 or more on the tab strip (were 4.19:1); the Prices strip wraps
    onto a second line rather than hiding tabs past the edge (on a phone the drop-down stands in for it, as before) */
 .tab { color: var(--muted); }
-.tab.on { color: var(--on-tab); }
+.tab.on { color: var(--link); }
 .framehead .tabs { flex-wrap: wrap; overflow-x: visible; }
 /* the account's entry lit on its own page, Users and roles (as package C does on a phone) */
 
 /* ---------- package E (30 Nov 2026): look and feel shared by every screen (phones and computers). The side panel on a
    computer is not touched: only its colours entry is now a three-way choice (System, Light, Dark). */
 /* the message at the foot: words, an Undo where it can be undone, a close button (web/rightcost.js toast) */
-.toast { max-width: min(560px, calc(100vw - 24px)); padding: 6px 6px 6px 16px; }
+.toast:not(:defined) { max-width: min(560px, calc(100vw - 24px)); padding: 6px 6px 6px 16px; }
 .toast .tmsg { flex: 1 1 auto; min-width: 0; line-height: 1.4; padding: 4px 0; }
 .toast .tact { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--cta); font-weight: 600; cursor: pointer; }
 .toast .tact:hover, .toast .tx:hover { background: var(--rp-ink-hover); }
