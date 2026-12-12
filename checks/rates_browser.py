@@ -351,6 +351,10 @@ def run(data, check, cb):
             # ------------------------------------------------------------ leaving by the side menu or Back with a box changed (review, 12 Dec 2026)
             page = person()
             at(page, "settings")                  # an earlier address in the same page, for Back
+            for back_to in ("#dashboard", "#settings"):          # two steps back, for a second Back while the box asks
+                page.evaluate(f"() => {{ location.hash = '{back_to}'; }}")
+                page.wait_for_function(f"() => location.hash === '{back_to}'")
+                page.wait_for_timeout(300)
             page.evaluate("() => { location.hash = '#ratecard'; }")
             page.wait_for_selector(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in")
             page.wait_for_timeout(300)
@@ -377,6 +381,34 @@ def run(data, check, cb):
             page.click(f"{leave_q} button:has-text('Stay')")
             page.wait_for_timeout(300)
             back_stay = (page.evaluate("() => location.hash"), fig.input_value())
+            # a second Back while the box asks (dec11 table step review): Stay returns to the page's own step however far Back went,
+            # and the next Back asks again; a step the page pushed itself (a popup's) is kept by Stay
+            where = lambda: (page.evaluate("() => location.hash"), page.evaluate("() => window.navigation ? navigation.currentEntry.index : -1"))
+            own = where()
+            page.go_back()
+            page.wait_for_selector(leave_q)
+            page.go_back()
+            page.wait_for_timeout(400)
+            twice_asked = page.locator(leave_q).count()
+            page.click(f"{leave_q} button:has-text('Stay')")
+            page.wait_for_function(f"() => location.hash === '#ratecard' && !document.querySelector('{leave_q}')")
+            page.wait_for_timeout(300)
+            twice = (where(), fig.input_value())
+            page.go_back()
+            page.wait_for_selector(leave_q, timeout=5000)
+            page.click(f"{leave_q} button:has-text('Stay')")
+            page.wait_for_timeout(400)
+            again_stay = where()
+            page.evaluate("() => history.pushState({ madeUpStep: 1 }, '', location.href)")
+            pushed = where()
+            menu_home()
+            page.click(f"{leave_q} button:has-text('Stay')")
+            page.wait_for_timeout(400)
+            kept_step = where()
+            check(f"{k} Back twice while \"Unsaved changes\" asks, then Stay: back on the page's own step (not one step short); the next Back asks "
+                  "again; a step the page pushed itself (a popup's) is kept by Stay",
+                  own[0] == "#ratecard" and twice_asked == 1 and twice == (own, typed) and again_stay == own and pushed[1] == own[1] + 1
+                  and kept_step == pushed and not page.errors, f"{own} {twice_asked} {twice} {again_stay} {pushed} {kept_step} {page.errors[:3]}")
             menu_home()
             page.click(f"{leave_q} button:has-text('Discard')")
             page.wait_for_function("() => location.hash === '#dashboard' && !document.querySelector('.pg .rs-sheet')")

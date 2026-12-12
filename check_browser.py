@@ -262,6 +262,35 @@ GRID = """() => { const t = document.querySelector(':is(.gridscroll, .ag-grid-vi
 # IA v3 part G8 (Right cost's Costing view): room for 13 rows in the list's box; a header word past its cell; a figure cut (a
 # cell's line wider than the cell, the Fabric column's two lines and the mill's name under the quote aside); the cost groups'
 # headers on the aqua band, saying "Cost break-up, Rs per metre"
+
+# dec11 table step review (12 Dec 2026): AG Grid keeps its grid between drawings and updates the rows in place, so what a drawing
+# gives a row or a cell must go with the next one: a row ticked then unticked loses "picked"; the whole text put in a cut cell's
+# hover is worked out afresh after a drawing; no verdict cut (its words on two lines in both views); each heading keeps its own
+# name for a screen reader, its help the description (C16)
+AG_REDRAW = """async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const drawn = async () => { for (let i = 0; i < 100 && document.querySelector('.rpag:not([data-drawn])'); i++) await wait(50); await wait(150); };
+  const picked = () => document.querySelectorAll('.rpag .ag-row.picked').length;
+  const box = () => document.querySelector(".rpag .ag-row[row-index='0'] input.cb");
+  box().click(); await drawn(); const on = picked();
+  box().click(); await drawn(); const off = picked();
+  const cut = () => [...document.querySelectorAll('.rpag .rc-verdict .pt')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent);
+  const words = [...new Set([...document.querySelectorAll('.rpag .rc-verdict .pt')].map(e => e.textContent))];
+  // the whole text of a cut cell in its hover, gone with a later drawing (worked out afresh at the next hover)
+  const cell = [...document.querySelectorAll('.rpag .ag-row .ag-cell')].find(c => !c.title && c.querySelector('.rpag-in') && [c.querySelector('.rpag-in'), ...c.querySelectorAll('.rpag-in *')].some(x => x.clientWidth && x.scrollWidth > x.clientWidth + 1));
+  let tip = null;
+  if (cell) {
+    cell.querySelector('.rpag-in').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    const was = cell.title;
+    render(); await drawn();
+    tip = [!!was, cell.isConnected ? (cell.dataset.cutTip ? 'stale' : 'cleared') : 'gone'];
+  }
+  // each heading keeps its own name; its help is its description
+  const heads = [...document.querySelectorAll('.rpag .ag-header-cell[data-col]')];
+  const named = heads.filter(g => g.getAttribute('aria-describedby')).map(g => [g.getAttribute('aria-label'), (document.getElementById(g.getAttribute('aria-describedby')) || {}).textContent || '']);
+  return { picked: [on, off], cut: cut(), words, tip, help: named.length, labelled: named.filter(x => x[0] !== null).length, helpless: named.filter(x => !x[1]).length };
+}"""
+
 RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid-viewport)'), tr = document.querySelector('.grid :is(tbody tr, .ag-row)'), head = document.querySelector('.grid :is(thead, .ag-header)');
   const fits13 = !!(sc && tr) && sc.clientHeight - (head && head.closest(':is(.gridscroll, .ag-grid-viewport)') === sc ? head.getBoundingClientRect().height : 0) >= 13 * tr.getBoundingClientRect().height - 1;
   const cutHead = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col]')].filter(th => { const r = th.getBoundingClientRect();
@@ -272,7 +301,7 @@ RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid
     (parts.length ? [...parts] : [td.closest('.rpag-in') || td]).forEach((d, i) => { if (td.classList.contains('rc-two') && i > 0) return;
       if (d.scrollWidth > d.clientWidth + 1 || (d === td && td.scrollWidth > td.clientWidth + 1)) cutFig.push(td.dataset.col || td.className + ': ' + d.textContent.slice(0, 20)); }); });
   const cg = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col^=cg]')];
-  const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => t.getAttribute('aria-label') === 'Cost break-up, Rs per metre');
+  const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => (t.getAttribute('aria-describedby') ? (document.getElementById(t.getAttribute('aria-describedby')) || {}).textContent : t.getAttribute('aria-label')) === 'Cost break-up, Rs per metre');          // AG Grid's heading: its help is its description (C16)
   return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
 INIT = """addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") setTimeout(() => { window.__ctrlF = e.defaultPrevented; }); });
@@ -2793,6 +2822,7 @@ def main():
                       lead(g["cols"]) == COSTING and g["pinned"] == ["select", "fabric"] and not g["cut"] and g["wide"] <= 0 and g["sideways"] == 0
                       and fit["fits13"] and not fit["cutHead"] and not fit["cutFig"] and fit["band"] and page.evaluate("localStorage.getItem('rc-colOrder')") is None
                       and not page.errors, f"{lead(g['cols'])} {g['pinned']} {g['cut']} wide {g['wide']} {fit} {page.errors[:3]}")
+                again = {"costing": page.evaluate(AG_REDRAW)}
                 asked_before = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
                 page.click(".rctool button:has-text('Costing view')")
                 in_menu = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
@@ -2812,6 +2842,14 @@ def main():
                 page.wait_for_timeout(200)
                 g3 = page.evaluate(GRID)
                 check("Right cost's List view scrolled to the far right: the fabric code stays where it was", g3["code"] == g2["code"], f"{g2['code']} -> {g3['code']}")
+                page.evaluate("document.querySelector(':is(.gridscroll, .ag-grid-viewport)').scrollLeft = 0")
+                again["list"] = page.evaluate(AG_REDRAW)
+                check("Right cost's table drawn again in place (Costing view and List view, 1366 x 900): a row ticked then unticked loses \"picked\"; "
+                      "no verdict cut (\"Ask break-up, above range\" whole, on two lines); a cut cell's hover text worked out afresh after a "
+                      "drawing; each heading with help keeps its own name, the help its description",
+                      all(a["picked"] == [1, 0] and not a["cut"] and "Ask break-up, above range" in a["words"] and a["tip"] in (None, [True, "cleared"])
+                          and a["help"] > 0 and a["labelled"] == 0 and a["helpless"] == 0 for a in again.values()) and not page.errors,
+                      f"{again} {page.errors[:3]}")
                 # each view its own column choices: Description unticked in List view stays unticked there (and after a reload), the
                 # Costing view untouched; Reset to default brings it back
                 page.click(".colside button")
@@ -2852,6 +2890,26 @@ def main():
                       "never from a built-in view, which keeps it and shows 0 records",
                       views["own"]["filters"] == [] and views["own"]["n"] == views["own"]["all"] > 0 and views["b"]["filters"] == ["No such mill (made up)"]
                       and views["b"]["n"] == 0 and not page.errors, str(views)[:400])
+                # a cell edited, then the edit discarded: the cell loses "changed" (the grid kept, the cell drawn again in place)
+                page.click(".colside button")
+                page.locator(".colpanel label", has_text="Remarks").first.locator("input").check()
+                page.keyboard.press("Escape")
+                rem = ".rpag .ag-row[row-index='0'] .ag-cell[col-id=remarks]"
+                page.wait_for_selector(rem)
+                page.evaluate(f"() => document.querySelector(\"{rem} td\").click()")
+                page.fill(f"{rem} input", "Made-up note")
+                page.evaluate(f"() => document.querySelector(\"{rem} input\").blur()")
+                page.wait_for_selector(".rpag .ag-cell.changed")
+                edited = page.locator(".rpag .ag-cell.changed").count()
+                page.locator("button:has-text('Discard')").first.click()
+                page.wait_for_function("() => !Object.keys(state.pending).length && !document.querySelector('.rpag:not([data-drawn])')")
+                page.wait_for_timeout(300)
+                left = page.locator(".rpag .ag-cell.changed").count()
+                check("Right cost: a Remarks cell edited shows as changed; the edit discarded, the cell loses \"changed\"",
+                      edited == 1 and left == 0 and not page.errors, f"{edited} {left} {page.errors[:3]}")
+                page.click(".colside button")
+                page.locator(".colpanel label", has_text="Remarks").first.locator("input").uncheck()
+                page.keyboard.press("Escape")
                 open_at(page, "suppliers", None)            # part F1: the Suppliers tab is Purchases > Supplier now
                 page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")
                 # part F3-C: Right cost's table (the tick column first; a header's two lines, the band bar's words, checked whole too)

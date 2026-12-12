@@ -4,6 +4,9 @@ check_browser.py's section "2-calc" calls section() with one line, passing its n
 # ruff: noqa: F821     (the names come from check_browser.py: section() puts them in this module's globals)
 
 
+# a heading's help: its description (AG Grid's table, C16) or, on today's table, its aria-label
+HEAD_HELP = "(g.getAttribute('aria-describedby') ? (document.getElementById(g.getAttribute('aria-describedby')) || {}).textContent || '' : g.getAttribute('aria-label') || '')"
+
 def section(ns):
     """The section "2-calc", run with check_browser.py's names (ns: its globals and main()'s locals)."""
     globals().update(ns)
@@ -236,8 +239,9 @@ def section(ns):
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
     # AG Grid's heading is drawn again a moment after the list (dec11 C15): waited for until it carries the basis, or 60 s
     page.wait_for_function("() => { const g = document.querySelector('.grid :is(th, .ag-header-cell)[data-col=should]'); "
-                           "return CALC.data && CALC.data.basis && !!g && /Price basis/.test(g.getAttribute('aria-label') || ''); }", timeout=60000)
-    basis_txt = page.get_attribute(".grid :is(th, .ag-header-cell)[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
+                           "return CALC.data && CALC.data.basis && !!g && /Price basis/.test(HELP(g)); }".replace("HELP(g)", HEAD_HELP), timeout=60000)
+    # IA v3 (part G3): behind the Should-cost header's ⓘ; AG Grid's heading keeps its own name, the help its description (C16)
+    basis_txt = page.evaluate("() => { const g = document.querySelector('.grid :is(th, .ag-header-cell)[data-col=should]'); return " + HEAD_HELP + "; }") or ""
     cols = page.evaluate("() => rcColumns('list').map(c => c.id)")          # IA v3 (part G9): List view's columns
     check("Right cost: the price basis behind the Should-cost header's ⓘ; the C2FO price and the mill sheet's notes are columns of their own",
           "Price basis: Ex-mill + freight" in basis_txt and "c2fo" in cols and "sheet_info" in cols and not page.errors, f"{basis_txt!r} {cols} {page.errors[:3]}")

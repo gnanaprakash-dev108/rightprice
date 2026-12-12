@@ -83,10 +83,12 @@
   }
   const capOf = c => c.type === "select" ? 0 : c.cap !== undefined ? c.cap : c.num || c.type === "num" ? 0 : CAP;
   const drawnBy = new WeakMap();          // a slot -> the options, columns and row count of its grid drawn
+  const gaveCell = new WeakMap();          // AG Grid's cell -> the page's classes put on it at its last drawing
   const keyOf = (o, r, i) => { try { const k = o.key ? o.key(r) : null; return k === null || k === undefined ? "#" + i : String(k); } catch (e) { return "#" + i; } };
   // a key, a click or a wheel aimed at a control inside a cell is the control's, not AG Grid's
   const own = e => !!(e.target && e.target.closest && e.target.closest("input, select, textarea, button, a, [contenteditable]"));
 
+  let helpIds = 0;
   class Head {
     init(p) {
       const hold = p.hold, o = hold.o, c = p.c, g = p.eGridHeader;          // hold.o: the list's latest options (the grid is kept between drawings)
@@ -99,15 +101,29 @@
         this.key = e => { const q = hold.o; if (e.key === "Enter" && !e.target.closest("input, button") && q.onSort) { e.preventDefault(); q.onSort(c); } };
         g.addEventListener("click", this.click); g.addEventListener("keydown", this.key);
         g.classList.toggle("rpag-sortable", !!(o.onSort && (!o.canSort || o.canSort(c))));
-        if (o.help && o.help(c) && typeof tipOn === "function") tipOn(g, o.help(c));
+        // the help in the hover; the heading keeps its own name for a screen reader, the help its description (C16)
+        const help = o.help && o.help(c);
+        if (help && typeof tipOn === "function") {
+          const was = g.getAttribute("aria-label");
+          tipOn(g, help);
+          if (was === null) g.removeAttribute("aria-label"); else g.setAttribute("aria-label", was);
+          // kept out of the heading (its words, its width): in one hidden holder on the page, gone with the heading
+          let box = document.getElementById("rpag-helps");
+          if (!box) document.body.append(box = h("div", { id: "rpag-helps", hidden: true }));
+          const d = this.help = h("span", { id: "rpag-help-" + (++helpIds) }, help);
+          box.append(d);
+          g.setAttribute("aria-describedby", d.id);
+        } else g.removeAttribute("aria-describedby");
       }
     }
     getGui() { return this.gui; }
     refresh() { return false; }
-    destroy() { if (this.g) { this.g.removeEventListener("click", this.click); this.g.removeEventListener("keydown", this.key); } }
+    destroy() { if (this.help) this.help.remove(); if (this.g) { this.g.removeEventListener("click", this.click); this.g.removeEventListener("keydown", this.key); } }
   }
 
-  class Hold { constructor(o) { this.o = o; } }          // not a plain object: AG Grid copies plain options deeply
+  // not a plain object: AG Grid copies plain options deeply; given: a row's id -> every class getRowClass gave it since it was drawn
+  class Hold { constructor(o) { this.o = o; this.given = new Map(); } }
+  const words = s => String(s || "").split(/\s+/).filter(Boolean);
   const sigOf = o => JSON.stringify([o.cls || "", o.label || "", o.cols.map(c => [c.id, !!o.pinned(c), o.dragged(c) || 0, c.num ? 1 : 0, capOf(c)])]);
   function table(o) {
     const slot = o.slot, A = window.agGrid;
@@ -145,7 +161,16 @@
           const g = p.eGridCell;
           // the cell's own classes on AG Grid's cell too (a page's look: Right cost's Should-cost band, an edited cell), but the
           // old table's pinning (AG Grid pins)
-          if (g) { if (td && td.title) g.title = td.title; if (td instanceof Element) for (const k of td.classList) if (k !== "pin" && k !== "pinlast" && !g.classList.contains(k)) g.classList.add(k); }
+          // the grid is kept between drawings and its cells drawn again in place: the classes given last time taken off first and
+          // the title set or cleared every time, so an unticked row or a saved edit leaves nothing behind
+          if (g) {
+            for (const k of gaveCell.get(g) || []) g.classList.remove(k);
+            const mine = [];
+            if (td instanceof Element) for (const k of td.classList) if (k !== "pin" && k !== "pinlast" && !g.classList.contains(k)) { g.classList.add(k); mine.push(k); }
+            gaveCell.set(g, mine);
+            if (td instanceof Element && td.title) g.title = td.title; else g.removeAttribute("title");
+            delete g.dataset.cutTip;
+          }
           if (td instanceof Element && td.tagName === "TD") { td.setAttribute("role", "presentation"); td.classList.add("rpag-td"); }
           return h("div", { class: "rpag-in" }, td);
         },
@@ -158,7 +183,12 @@
       suppressDragLeaveHidesColumns: true, suppressRowHoverHighlight: false, enableCellTextSelection: true, animateRows: false,
       suppressMovableColumns: false, suppressAnimationFrame: true, autoSizePadding: 2, rowHeight: 40, headerHeight: 46, suppressNoRowsOverlay: true, suppressLoadingOverlay: true,
       processUnpinnedColumns: () => [],          // the pinned columns stay pinned, whatever the box's width while it is being sized
-      getRowClass: p => { const q = hold.o; return q.rowClass ? q.rowClass(p.data.r) || undefined : undefined; },
+      getRowClass: p => {
+        const q = hold.o, k = q.rowClass ? q.rowClass(p.data.r) || undefined : undefined;
+        const ws = words(k);
+        if (ws.length && p.node && p.node.id !== undefined) { let g = hold.given.get(p.node.id); if (!g) hold.given.set(p.node.id, g = new Set()); for (const x of ws) g.add(x); }
+        return k;
+      },
       onRowClicked: e => { const q = hold.o; if (q.onRow && !(e.event && own(e.event))) q.onRow(e.data.r); },
       onCellKeyDown: e => { const q = hold.o; if (q.onRow && e.event && e.event.key === "Enter" && !own(e.event)) q.onRow(e.data.r); },
       onColumnResized: e => { const q = hold.o; if (e.finished && e.source === "uiColumnResized" && e.column && q.onWidth) { const c = byId[e.column.getColId()]; if (c) q.onWidth(c, Math.round(e.column.getActualWidth())); } },
@@ -205,16 +235,18 @@
         // the whole text of a cut cell in its hover (C24): a cell whose words run past its box, with no title of its own
         vp.addEventListener("mouseover", e => {
           // a cut cell (…) shows its whole text on hover (C22)
+          // worked out afresh on each hover (the cell's words may have changed since), never over the page's own title
           const cell = e.target.closest && e.target.closest(".ag-cell"), inn = cell && cell.querySelector(".rpag-in");
-          if (!inn || cell.title) return;
+          if (!inn || (cell.title && !cell.dataset.cutTip)) return;
           const cut = x => x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1;
-          if (cut(inn) || [...inn.querySelectorAll("*")].some(x => x.clientWidth && cut(x))) cell.title = (inn.textContent || "").replace(/\s+/g, " ").trim();
+          if (cut(inn) || [...inn.querySelectorAll("*")].some(x => x.clientWidth && cut(x))) { cell.title = (inn.textContent || "").replace(/\s+/g, " ").trim(); cell.dataset.cutTip = "1"; }
+          else if (cell.dataset.cutTip) { cell.removeAttribute("title"); delete cell.dataset.cutTip; }
         });
       }
       if (!rows.length) opts.onFirstDataRendered();
     };
     Promise.resolve().then(make);
-    host.redraw = () => { if (slot.api) { slot.api.redrawRows(); sorts(host, hold.o, cols); } };
+    host.redraw = () => { if (slot.api) { hold.given.clear(); slot.api.redrawRows(); sorts(host, hold.o, cols); } };
     return host;
   }
   // drawn again with the same columns: the grid kept (moved into the list's new box), its rows and headings brought up to date,
@@ -234,6 +266,7 @@
       if (slot.host !== host || slot.api !== api || api.isDestroyed()) return;
       if (!host.isConnected) { if (tries++ < 20) requestAnimationFrame(go); return; }
       api.setGridOption("rowData", rows);
+      restyle(slot.hold, api, o);
       api.refreshHeader();          // each row's cells are drawn again by the page (their value is the new row object)
       if (vp) { vp.scrollLeft = sx; vp.scrollTop = sy; }
       sorts(host, o, cols);
@@ -253,6 +286,17 @@
     const now = performance.now();
     if (now - (slot.bornAt || 0) < 1500 && now - lastInput > 400) slot.later = setTimeout(go, 300); else Promise.resolve().then(go);
     return host;
+  }
+  // AG Grid adds a row's getRowClass classes when its data changes but never takes the old ones off: a row given a class it
+  // should no longer have (a row unticked keeps "picked") is drawn again, its classes then only its own
+  function restyle(hold, api, o) {
+    const stale = [];
+    api.forEachNode(n => {
+      const g = hold.given.get(n.id); if (!g) return;
+      const want = new Set(words(o.rowClass && n.data ? o.rowClass(n.data.r) : ""));
+      for (const x of g) if (!want.has(x)) { stale.push(n); hold.given.delete(n.id); break; }
+    });
+    if (stale.length) api.redrawRows({ rowNodes: stale });
   }
   // aria-sort on the sorted heading (AG Grid sets it only on its own sortable columns; the list sorts here)
   function sorts(host, o, cols) {
