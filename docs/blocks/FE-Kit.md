@@ -8,7 +8,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 - **Libraries, the app's own files:** web/vendor/webawesome-3.15.0/ (the release's dist-cdn as released, less react/, ssr/, types/,
   skills/, .ts/.json/.html and llms.txt; its LICENSE.md) and web/vendor/ag-grid-community-36.3.0/ (the minified script and its
-  licence). No request to another site; the CSP header unchanged. AG Grid is loaded (deferred) and used by nothing yet.
+  licence). No request to another site; the CSP header unchanged. AG Grid is loaded and used by nothing yet. Both load once the page has loaded and is idle (RP_WA.ready, RP_WA.grid): asked
+  with the page, Web Awesome's ~125 module files and AG Grid's 1.9 MB held up Right cost's first draw of 6,000 rows by about a second.
 - **web/pages/wa-kit.js (new, RP_WA):** sets Web Awesome's base path, registers its icon libraries "default" and "system" on
   same-origin SVGs in web/icons/wa/ (the app's own icons; Font Awesome Free's chevron, check, xmark, minus, circle-xmark, eye,
   eye-slash under CC BY 4.0, their licence comments kept), loads the components the shared pieces use, marks html.wa-ready, and

@@ -20,7 +20,15 @@ window.RP_WA = (function () {
   // a first visit fills the browser's default 250 entries before the hand-over below reads them
   try { performance.setResourceTimingBufferSize(1000); } catch (e) { /* an older browser: the worker keeps them on the next load */ }
   let on = false;
+  // its files are asked for once the page has loaded and the browser is idle: about 125 small files, and a browser asks
+  // a site for 6 at a time, so asked earlier they would queue the page's own data behind them (6,000 rows on Right cost
+  // drew a second or more later); until then the shared pieces draw today's markup
+  const idle = new Promise(go => {
+    const later = () => (window.requestIdleCallback ? requestIdleCallback(() => go(), { timeout: 1500 }) : setTimeout(go, 200));
+    if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
+  });
   const ready = (async () => {
+    await idle;
     const wa = await import(BASE + "/webawesome.js");
     wa.setBasePath(BASE);
     // the app's own icons: the stroke icons of web/shell-base.js ICONS, one file each
@@ -49,8 +57,17 @@ window.RP_WA = (function () {
     }).catch(() => null);
   };
   ready.then(() => { if (document.readyState === "complete") handOver(); else addEventListener("load", handOver, { once: true }); }, () => null);
+  // AG Grid Community (dec11 C7), for the list tables: 1.9 MB, so it too comes once the page is idle (named in the page, it
+  // held up its first draw by most of a second); RP_WA.grid is kept once window.agGrid is there
+  const grid = idle.then(() => new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "/vendor/ag-grid-community-36.3.0/ag-grid-community.min.js";
+    s.onload = () => { ok(window.agGrid); handOver(); }; s.onerror = no;
+    document.head.append(s);
+  }));
+  grid.catch(() => { /* offline on a first visit: the tables keep today's markup */ });
   // icons drawn later (a menu opened, a page with icons) are handed over too, a few seconds after the first
   ready.then(() => setTimeout(handOver, 8000), () => null);
 
-  return { ready, on: () => on, BASE };
+  return { ready, grid, on: () => on, BASE };
 })();

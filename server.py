@@ -1300,9 +1300,9 @@ def _web_version():
     return hashlib.sha256(f"{BUILD_ID}|{_code_version()}|{newest}".encode()).hexdigest()[:12]
 
 
-# the files of web/vendor/ that web/rightcost.html names (dec11 C6, C7): stamped as every page file; the rest of the folder
-# is reached by the import()s of web/pages/wa-kit.js, under the folder's version
-VENDOR_STAMPED = ("vendor/webawesome-3.15.0/styles/themes/default.css", "vendor/ag-grid-community-36.3.0/ag-grid-community.min.js")
+# the file of web/vendor/ that web/rightcost.html names (dec11 C6): stamped as every page file; the rest of the folder
+# (Web Awesome's modules, AG Grid) is loaded by web/pages/wa-kit.js once the page is idle, under the folder's version
+VENDOR_STAMPED = ("vendor/webawesome-3.15.0/styles/themes/default.css",)
 
 
 @app.get("/")

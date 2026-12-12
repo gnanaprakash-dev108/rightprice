@@ -113,7 +113,7 @@ function openDrawer() {
   const poolFor = (id, draft) => { const keep = state.filters; state.filters = Object.fromEntries(Object.entries(draft).filter(([k]) => k !== id)); const sAct = state.search.active; const rows = filtered(); state.filters = keep; state.search.active = sAct; return rows; };
   RP.table.filterDrawer({ attrs: CONFIG.modules.costs.filterAttrs, current: state.filters, memo: openDrawer,
     values: (a, draft) => { const counts = {}; for (const r of poolFor(a.id, draft)) { const v = String(val(r, a.id) ?? ""); if (v) counts[v] = (counts[v] || 0) + 1; }
-      return Object.keys(counts).sort((x, y) => counts[y] - counts[x]).map(v => [v, a.id === "order_size" ? RP.kit.sizeLabel(v) : v, counts[v]]); },
+      return Object.keys(counts).sort((x, y) => counts[y] - counts[x]).map(v => [v, a.id === "order_size" ? RP.kit.sizeLabel(v) : a.id === "uploaded_by_who" ? whoLabel(v) : v, counts[v]]); },
     extras: [{ label: "Costed only (leave out rows not costed)", value: state.costedOnly }],
     apply: (draft, x) => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = x[0]; state.saved = "Default"; rerunWithSkeleton(); } });
 }

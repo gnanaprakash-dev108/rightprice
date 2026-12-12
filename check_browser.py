@@ -578,7 +578,30 @@ def smoke(browser, p, app, rich, check):
             page.close()
         ctx.close()
     look_c12(browser, app, check)
+    uploaded_by_h11(browser, app, check)
 
+
+
+def uploaded_by_h11(browser, app, check):
+    """dec11 H11: Right cost's "Uploaded by" column and filter only for someone who may see everyone's rows; its values are
+    e-mails in lower case (people told apart by e-mail), the signed-in person's own rows "Mine", rows of nobody "Nobody's";
+    a filter's list and its chip show the person's name, not the e-mail. Made-up people on the rows in the page."""
+    ctx = browser.new_context(viewport={"width": 1366, "height": 900})
+    page = ctx.new_page()
+    open_ready(page, app.base, "rightcost", ".main")
+    got = page.evaluate("""() => { const allowed = (RPA.me.allowed || []).slice(); RPA.me.allowed = allowed.filter(x => x !== 'do:see_everyone');
+        const had = colOrder().some(c => c.id === 'uploaded_by') || CONFIG.modules.costs.filterAttrs.some(a => a.id === 'uploaded_by_who');
+        RPA.me.allowed = RPA.me.allowed.concat('do:see_everyone'); const was = RPA.me.email; RPA.me.email = 'Me@Made-Up.test';
+        const keep = state.rows.map(r => [r.owner_email, r.owner_name]);
+        state.rows.forEach((r, i) => { if (i % 3 === 0) { r.owner_email = 'me@made-up.test'; r.owner_name = 'Me'; } else if (i % 3 === 1) { r.owner_email = 'Asha@Made-Up.test'; r.owner_name = 'Asha (made up)'; } else { r.owner_email = ''; r.owner_name = ''; } });
+        const vals = [...new Set(state.rows.map(r => val(r, 'uploaded_by_who')))].sort();
+        const out = { had, shown: CONFIG.modules.costs.columns.some(c => c.id === 'uploaded_by') && colOrder().some(c => c.id === 'uploaded_by') !== undefined, filter: CONFIG.modules.costs.filterAttrs.some(a => a.id === 'uploaded_by_who'),
+          vals, label: whoLabel('asha@made-up.test') };
+        state.rows.forEach((r, i) => { [r.owner_email, r.owner_name] = keep[i]; }); RPA.me.allowed = allowed; RPA.me.email = was; return out; }""")
+    check("dec11 H11: Right cost's Uploaded by column and filter only with \"see everyone's\"; its values e-mails in lower case, your own "
+          "Mine, a row of nobody's Nobody's; the filter's chip shows the name",
+          not got["had"] and got["filter"] and got["shown"] and got["vals"] == ["Mine", "Nobody's", "asha@made-up.test"] and got["label"] == "Asha (made up)", str(got))
+    ctx.close()
 
 # the CSP header as it stood before the libraries came (dec11 C3, check 12): Web Awesome and AG Grid need nothing more
 CSP_BEFORE = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -878,7 +901,7 @@ def phones_and_offline(browser, p, app, rich, check):
     page.context.set_offline(True)
     page.reload(); until(page, OFF_BAR, "showing data from"); until(page, DRAWN, ".pgbox > .pg")            # the app opened afresh with no connection
     # dec11 check 12: the libraries came from the worker's store too (/vendor/), their components defined and every icon drawn
-    until(page, "() => document.documentElement.classList.contains('wa-ready')", timeout=15000)
+    until(page, "() => document.documentElement.classList.contains('wa-ready') && typeof agGrid === 'object'", timeout=15000)
     vendor = page.evaluate("""async () => { const keys = []; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) keys.push(new URL(r.url).pathname);
       return { wa: document.documentElement.classList.contains('wa-ready'), grid: typeof agGrid === 'object', kept: keys.filter(k => k.startsWith('/vendor/')).length }; }""")
     vendor["blank"] = page.evaluate(rp_ui.BLANK_ICONS_JS)

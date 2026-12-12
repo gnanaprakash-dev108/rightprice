@@ -313,6 +313,8 @@ function purchTabs() {
     chips.length ? h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1]))) : null);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
+// "Uploaded by" values are e-mails (val below); a filter's chip and its list show the person's name, from a row of theirs
+const whoLabel = v => v === "Mine" || v === "Nobody's" ? v : ((state.rows || []).find(r => String(r.owner_email || "").toLowerCase() === v) || {}).owner_name || v;
 const val = (r, id) => {
   const col = CONFIG.modules.costs.columns.find(c => c.id === id);
   if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? ((state.edits[keyOf(r)] || {}).status || "Not started");
@@ -321,8 +323,8 @@ const val = (r, id) => {
   if (id === "placeholder") return r.placeholders ? "Yes" : "No";
   if (id === "trust") return !r.trust ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
   if (id === "excess_all") return r.excess;
-  if (id === "uploaded_by_who") { const me = String((state.me || {}).email || "").toLowerCase();          // your own rows are Mine, not your name
-    return me && String(r.owner_email || "").toLowerCase() === me ? "Mine" : r.owner_name || r.owner_email || "Nobody's"; }
+  if (id === "uploaded_by_who") { const me = String(((typeof RPA !== "undefined" && RPA.me) || {}).email || "").toLowerCase();          // told apart by e-mail (the signed-in person: access.js); your own rows are Mine
+    const e = String(r.owner_email || "").toLowerCase(); return me && e === me ? "Mine" : e || "Nobody's"; }
   if (id === "added") return r.id || r.added || "";            // list ids carry the time they were added
   if (id === "nego" || id === "nego_status") { const n = negoOf(keyOf(r)); if (!n) return id === "nego" ? "" : "Not tracked"; const s_ = n.summary;
     if (id === "nego_status") return s_.status;
