@@ -88,22 +88,37 @@ def _in_force(rows, day):
 
 def rate_for(supplier, plant, day, h=None):
     """The rate in force for a line (its supplier as written, its receiving plant, its order date): the rate's row with how it
-    was found ("supplier code and location", "supplier code", "mill group"), or None."""
-    by, locs, _ = h or held()
+    was found ("supplier code and location", "supplier code", "mill group", or Standard's default), or None."""
     code, _, group = split_supplier(supplier)
+    return lane_rate(code, group, plant, day, h)
+
+
+def lane_rate(code, group, plant, day, h=None):
+    """rate_for by supplier code and mill group, in order: the code's factory location, the code with no location, the mill
+    group, Standard's default; each the rate in force on the day. A location's lane counts only from its first rate's day
+    (Dec 11 review, 12 Dec 2026): before it, the code's own rate stays, so a rate added for a location never changes the
+    freight of purchases the code's own lane already priced. A day before the code's lanes' first rates takes the first
+    rate of the one that starts earliest (it covers the invoices before it, GP 2 Dec 2026); a code with no rate at all, its
+    mill group's lane."""
+    by, locs, _ = h or held()
     plant = str(plant or "").strip()
     if not plant:
         return default_for(day, h)
-    tries = []
-    if code and locs.get(code):
-        tries.append((("code", code, locs[code], plant), "supplier code and location"))
-    if code:
-        tries.append((("code", code, "", plant), "supplier code"))
-    tries.append((("group", group, "", plant), "mill group"))
-    for k, how in tries:
+    older = []
+    lanes = ([(("code", code, locs[code], plant), "supplier code and location")] if code and locs.get(code) else []) \
+        + ([(("code", code, "", plant), "supplier code")] if code else [])
+    for n, (k, how) in enumerate(lanes):
         r = _in_force(by.get(k, []), day)
-        if r is not None:
+        if r is None:
+            continue
+        if not r.get("older"):
             return dict(r, how=how)
+        older.append((r["valid_from"], n, dict(r, how=how)))
+    if older:
+        return min(older, key=lambda x: (x[0], x[1]))[2]
+    r = _in_force(by.get(("group", group, "", plant), []), day)
+    if r is not None:
+        return dict(r, how="mill group")
     return default_for(day, h)
 
 
@@ -194,11 +209,10 @@ def add_default(payload, who=""):
     """Standard rates' default freight (F4, answers 31 and 32): a Rs per kg holding from valid_from (today if not given), kept
     beside the ones before, never over them."""
     p = payload or {}
-    try:
-        rate = float(str(p.get("rs_per_kg")).replace(",", ""))
-    except (TypeError, ValueError):
+    rate = rate_number(p.get("rs_per_kg"))
+    if rate is None:
         raise common.Refused(400, "Rs per kg is not a number.")
-    if rate != rate or rate < 0 or rate > 500:
+    if rate < 0 or rate > 500:
         raise common.Refused(400, "Rs per kg must be 0 or more (and under 500).")
     vf = str(p.get("valid_from") or "").strip()[:10] or clock.today_iso()
     try:
@@ -213,11 +227,18 @@ def add_default(payload, who=""):
     return dict(page(), added_default=row)
 
 
+def rate_number(v):
+    """A typed Rs per kg as a finite number, or None: rules/rates.py typed_number's rule (commas only as real grouping, a
+    plain decimal; never NaN, infinity, "3,25", "0x10" or "1e2")."""
+    from rules.rates import typed_number
+    x = typed_number(v)
+    return None if x is None else float(x)
+
+
 def _check(row, known):
     """A rate typed or uploaded, checked: (clean row, None) or (None, why)."""
-    try:
-        rate = float(str(row.get("rs_per_kg")).replace(",", ""))
-    except (TypeError, ValueError):
+    rate = rate_number(row.get("rs_per_kg"))
+    if rate is None:
         return None, "Rs per kg is not a number"
     if rate < 0 or rate > 500:
         return None, "Rs per kg must be 0 or more (and under 500)"
@@ -331,6 +352,135 @@ def upload(filename, data, who=""):
                          {"rates_added": good, "locations": locs, "rows_rejected": len(rejected)}, who=who, c=c)
         _kick()
     return {"added": len(good), "rejected": rejected, "locations": len(locs), "page": page()}
+
+
+def _day(v):
+    vf = str(v or "").strip()[:10] or clock.today_iso()         # From blank: today's India date (D4)
+    dt.date.fromisoformat(vf)
+    return vf
+
+
+def batch(payload, who=""):
+    """Freight charges' one Save (D4, GP 11 Dec 2026; POST /api/freight-rates/batch): every change in one transaction, all
+    or none. payload: {lanes: [{supplier_code, location, plant, rate, from}] (or mill_group for a lane with no code),
+    default: {rate, from}, locations: [{supplier_code, location}], check}. Each rate is checked as one typed today
+    (_check); From blank is today's India date. A rate is never written over: each is added beside the ones before. A rate
+    equal to the one in force for that lane (the lane's own, not the Default) on its From date is not added again; the
+    Default likewise. A factory location is kept per supplier code (GP's answer 3a): a location on a lane is its code's,
+    two different locations for one code in one Save are refused, and a lane's rate is kept under its code's location. A
+    code with rates kept under its location keeps that location: a change or a clear of it is refused, naming the code.
+    check: true: everything checked, nothing written; the answer lists every refusal and what would be added."""
+    p = payload or {}
+    check = bool(p.get("check"))
+    lanes, locs_in, dflt = p.get("lanes") or [], p.get("locations") or [], p.get("default")
+    if isinstance(dflt, dict) and str(dflt.get("rate") if dflt.get("rate") is not None else "").strip() == "":
+        dflt = None                 # the Default's box left blank: no new Default
+    if not isinstance(lanes, list) or not isinstance(locs_in, list) or (dflt is not None and not isinstance(dflt, dict)):
+        raise common.Refused(400, "Send lanes and locations as lists, and default as {rate, from}. Nothing was saved.")
+    known, refusals = _known(), []
+    with store.get().tx() as c:
+        stored = {k: v["location"] for k, v in df_.locations(c).items()}
+        kept_under = {(str(r["supplier_code"] or ""), str(r["location"] or "")) for r in df_.rates(c) if r["supplier_code"] and r["location"]}
+    # every location this Save gives a supplier code: from its locations list, and from its lanes
+    want = {}
+    for n, x in enumerate(locs_in, start=1):
+        code = str((x or {}).get("supplier_code") or "").strip()
+        if not code or not code.isdigit():
+            refusals.append({"lane": None, "detail": f"Location {n}: give the supplier code (its number in SAP)."})
+            continue
+        want.setdefault(code, set()).add(str(x.get("location") or "").strip()[:80])
+    for x in lanes:
+        code, loc = str((x or {}).get("supplier_code") or "").strip(), str((x or {}).get("location") or "").strip()[:80]
+        if code and loc:
+            want.setdefault(code, set()).add(loc)
+    for code, got in sorted(want.items()):
+        if len(got) > 1:
+            refusals.append({"lane": code, "detail": f"Supplier code {code} is given {len(got)} factory locations in one Save "
+                                                     f"({', '.join(sorted(repr(g) for g in got))}): a location is kept per supplier code. Give it one."})
+    loc_now = dict(stored)
+    for code, got in want.items():
+        if len(got) == 1:
+            loc_now[code] = next(iter(got))
+    loc_changes = {code: loc for code, loc in loc_now.items() if code in want and loc != stored.get(code, "")}
+    # a code with rates kept under its factory location keeps that location (review, 12 Dec 2026): changed or cleared, the
+    # lookup would go past those rates without a word (docs/specs/dec11-decisions.md)
+    for code in sorted(loc_changes):
+        old = stored.get(code, "")
+        if old and (code, old) in kept_under:
+            refusals.append({"lane": code, "detail": f"Supplier code {code} has freight rates kept under its factory location "
+                                                     f"'{old}': its location cannot be changed or cleared, or those rates would stop "
+                                                     f"counting. Put '{old}' back on its lanes."})
+    h = held()
+    by = h[0]
+    after = (by, {k: v for k, v in loc_now.items() if v}, h[2])     # the lookup as it will be once this Save's locations are in
+    good, same, seen_lanes = [], [], {}
+    for n, x in enumerate(lanes, start=1):
+        x = x or {}
+        code, plant = str(x.get("supplier_code") or "").strip(), str(x.get("plant") or "").strip()
+        name = f"Lane {n} ({code or x.get('mill_group') or '?'} to {plant or '(no plant)'})"
+        if x.get("rate") in (None, "") or str(x.get("rate")).strip() == "":
+            refusals.append({"lane": n, "detail": f"{name}: Rs/kg is blank."})
+            continue
+        row = {"supplier_code": code, "mill_group": x.get("mill_group") or "", "plant": plant, "rs_per_kg": x.get("rate"),
+               "valid_from": x.get("from"), "location": loc_now.get(code, "") if code else "", "note": x.get("note") or ""}
+        ok, why = _check(row, known)
+        if why:
+            refusals.append({"lane": n, "detail": f"{name}: {why}."})
+            continue
+        which = (ok["supplier_code"] or "group:" + ok["mill_group"], ok["plant"])
+        if which in seen_lanes:
+            refusals.append({"lane": n, "detail": f"{name}: the same lane as lane {seen_lanes[which]}: give each lane once in a Save."})
+            continue
+        seen_lanes[which] = n
+        # not added again only when equal to the rate in force on its From day (as rate_for finds it) AND that rate is of this
+        # very lane (same supplier code and location, or same mill group): a rate equal to another lane's (the mill group's,
+        # the code's own under a location, the Default) is added, so it holds when that other lane changes (review, 12 Dec 2026)
+        now = lane_rate(ok["supplier_code"], ok["mill_group"], ok["plant"], ok["valid_from"], after)
+        own = now is not None and now.get("how") != DEFAULT_HOW and str(now.get("plant") or "") == ok["plant"] and (
+            (str(now.get("supplier_code") or "") == ok["supplier_code"] and str(now.get("location") or "") == ok["location"])
+            if ok["supplier_code"] else (not now.get("supplier_code") and now.get("mill_group") == ok["mill_group"]))
+        if own and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
+            same.append(dict(ok, lane=n))
+            continue
+        good.append(ok)
+    dflt_row = None
+    if dflt:
+        rate = rate_number(dflt.get("rate"))
+        if rate is None or rate < 0 or rate > 500:
+            rate = None
+            refusals.append({"lane": "default", "detail": "Default Rs/kg must be a number, 0 or more (and under 500)."})
+        try:
+            vf = _day(dflt.get("from"))
+        except ValueError:
+            vf = None
+            refusals.append({"lane": "default", "detail": f"Default: From {dflt.get('from')!r} is not a date (YYYY-MM-DD)."})
+        if rate is not None and vf is not None:
+            now = _in_force(by.get(DEFAULT_LANE, []), vf)
+            if now is not None and abs(float(now["rs_per_kg"]) - rate) < 1e-9:
+                same.append({"lane": "default", "rs_per_kg": rate, "valid_from": vf})
+            else:
+                dflt_row = {"rs_per_kg": rate, "valid_from": vf, "note": str(dflt.get("note") or "").strip()[:200]}
+    out = {"rates": good, "default": dflt_row, "locations": [{"supplier_code": k, "location": v} for k, v in sorted(loc_changes.items())],
+           "not_added_same": same}
+    if check:
+        return dict(out, ok=not refusals, refusals=refusals)
+    if refusals:
+        raise common.Refused(400, "Not saved: " + " ".join(r["detail"] for r in refusals) + " Nothing was saved.")
+    if not good and dflt_row is None and not loc_changes:
+        return dict(page(), saved=False, **out, words="Nothing has changed: nothing was saved.")
+    with store.get().tx(write=df_.KIND) as c:
+        if {k: v["location"] for k, v in df_.locations(c).items()} != stored:
+            raise common.Refused(409, "Someone changed the factory locations since this Save was checked: reload the page, then try again. "
+                                      "Nothing was saved.")
+        for code, loc in loc_changes.items():
+            df_.set_location(c, code, loc, who, _now())
+        df_.add_rates(c, good, who, _now())
+        if dflt_row:
+            df_.add_default(c, dflt_row, who, _now())
+        audit.record("freight_rate", "Freight charges", "saved", None,
+                     {"rates_added": good, "default_added": dflt_row, "locations": loc_changes}, who=who, c=c)
+    _kick()                 # one costing again after the Save
+    return dict(page(), saved=True, **out)
 
 
 def _kick():

@@ -137,6 +137,10 @@ NOT_MIRRORED = {
     "POST /api/mill-cards/{key}/restore": "going back on a mill's card (later: the Claude connector's tools for a mill's card, GP's spec)",
     "POST /api/freight-rates/default": "Standard rates' default freight, set on the screen (Rates and settings > Freight charges); later with "
                                        "the Claude connector's tools for the mill cards",
+    # Dec 11 part D6: the three sheets' one Save each
+    "PUT /api/tables": "the assistant saves one table at a time (edit_rate_table)",
+    "POST /api/mill-cards/{key}/save": "the assistant's mill-card tools: Later",
+    "POST /api/freight-rates/batch": "set_freight_rate adds one rate at a time",
 }
 
 

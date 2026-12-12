@@ -185,11 +185,10 @@ def run(data, check, cb):
             plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
             check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
                   "rate_versions" not in plain and "Last saved" in plain, plain[:300])
-            # IA v3: Class_Defaults is on the Rate card's Wastage, overhead and margin chip; its hints behind the ⓘ by its heading
-            page.locator(".pg .rs-chips .chip[data-sheets~='Class_Defaults']").click()
-            page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-info").click()
-            page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .hints")
-            hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .hints")
+            # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its first card, Crimp & wastage); its hints behind the ⓘ by its heading
+            page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .rs-info").click()
+            page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
+            hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
             check("P2 rates: \"Last saved <day> at <time> by <who>\" under the title, and under Crimp, wastage, overhead and margin what each "
                   "allowance is worked on",
                   said.startswith(f"Last saved {v0['in_use']['saved_words']} by {ADMIN}") and "On the base, process wastage and overhead" in hints
@@ -218,10 +217,10 @@ def run(data, check, cb):
             else:
                 check("P2 rates: going back (no earlier version that differs on this data)", True)
             page.goto(f"{app.base}/?at={time.time()}#settings")
-            page.locator(".pg .rs-table[data-sheet='Settings'] .rs-info").click()
-            page.wait_for_selector(".pg .rs-table[data-sheet='Settings'] .hints")
+            page.locator(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .rs-info").click()          # the card's ⓘ (each setting has its own too)
+            page.wait_for_selector(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")
             check("P2 Calculation settings: by Settings (its ⓘ) what shrinkage does (the warp weight divided by 1 minus it) and the two method settings",
-                  (lambda t: "warp's weight is divided by (1 − shrinkage)" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .hints")) and not page.errors, page.errors[:3])
+                  (lambda t: "warp's weight is divided by (1 − shrinkage)" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")) and not page.errors, page.errors[:3])
             page.context.close()
 
             # ------------------------------------------------------------ an iPhone 13

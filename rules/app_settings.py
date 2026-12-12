@@ -120,10 +120,11 @@ def change(payload: dict, who: str = ""):
         if k not in DEFS:
             raise common.Refused(400, f"There is no setting '{str(k)[:40]}'")
         default, kind, lo, hi, _, unit = DEFS[k]
-        try:
-            x = float(v)
-        except (TypeError, ValueError):
+        from rules.rates import typed_number          # one rule for a typed figure (commas only as real grouping, a plain decimal)
+        x = typed_number(v)
+        if x is None:
             raise common.Refused(400, f"{k}: a number, please")
+        x = float(x)
         if kind is int and x != int(x):
             raise common.Refused(400, f"{k}: a whole number, please")
         if not lo <= x <= hi:

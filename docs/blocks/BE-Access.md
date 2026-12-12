@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## PUT /api/tables needs do:edit_rates (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
+
+`rules/access.py` ROUTES: `PUT /api/tables` is do:edit_rates, as `PUT /api/table/{sheet}`. `POST /api/mill-cards/{key}/save` and `POST /api/freight-rates/batch` take do:edit_rates from their own Router (`rules/mill_card_routes.py`). Checked by check_server's part "sheets" and the access part.
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 `GET /api/costs/status` on page:rightcost (ROUTES), and in PAGE_USES for page:rightcost (web/rightcost.js asks it).

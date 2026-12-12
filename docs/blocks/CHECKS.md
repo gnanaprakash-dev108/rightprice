@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part "sheets" (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
+
+`checks/sheets_save_checks.py`, check_server's part "sheets" (BE-Rates, DB-Rates; needs stage2): the three sheets' one Save each, on made-up data (see docs/blocks/BE-Rates.md).
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - check_browser section 1: `frame_pass` (one left edge on Home, Yarn prices, Freight charges and Purchase lines, computer and phone; Purchases' one tab row; a table's offline wording). Section 1's tags add FE-Rates-Freight and FE-Purchases-SamplesBulk.

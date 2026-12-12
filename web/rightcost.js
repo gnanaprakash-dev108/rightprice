@@ -85,6 +85,7 @@ function renderRail() {
       onclick: e => {
         if (railTapOpens(e)) return;
         if (it.hash && onPhone() && sheetStep()) {
+          if (holdFor("#" + it.hash)) return;
           // the page picked takes the open sheet's step in the history, so Back returns to the page before it
           closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
         }
@@ -221,8 +222,15 @@ addEventListener("popstate", e => {
   if (liveSheet) return shutSheet(false);          // Back: the sheet closes, the page stays
   if (!$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); }
 });
+// a sheet with unsaved boxes asks before a page picked in the phone's menu sheet (web/pages/rates-shared.js): the menu sheet
+// closed (its step given back), the address left as it is, so no page not yet visited lands in the history
+function holdFor(href) {
+  if (RP.beforeLeave || typeof RP.holdRoute !== "function" || !RP.holdRoute.wants || !RP.holdRoute.wants(href)) return false;
+  closeLayers(); RP.holdRoute(href, true); return true;
+}
 function go(href) {
   const sheet = !$("#flyout").hidden && sheetStep();
+  if (href.startsWith("#") && sheet && holdFor(href)) return;
   closeLayers(true); railFold();
   if (href === "theme:toggle") { if (sheet) history.back(); return toggleTheme(); }
   // from a phone's sheet the page picked takes the sheet's step, so Back returns to the page before it
@@ -326,6 +334,9 @@ const rcOnScreen = () => !state.frame && !state.page && !state.users;
 // (web/sw.js), so a look every few seconds does not write a copy of the answer to the phone's storage each time (track 5)
 const POLL = { "X-RP-Poll": "1" };
 function route() {
+  // a sheet with unsaved boxes holds the address change until its question is answered (web/pages/rates-shared.js; gone
+  // once the router's own RP.beforeLeave is there)
+  if (!RP.beforeLeave && typeof RP.holdRoute === "function" && RP.holdRoute()) return;
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
   // Home closed to this role: its first menu instead
   if (full.split("?")[0] === "dashboard" && landing() !== "dashboard") { full = landing() + (full.includes("?") ? "?" + full.split("?")[1] : ""); history.replaceState(null, "", "#" + full); }

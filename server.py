@@ -807,6 +807,11 @@ def save_table(sheet: str, payload: dict = Body(...), request: Request = None):
     return rates.save_table(sheet, payload, who=_who(request), require_base=True)      # a page sends the version it read
 
 
+@app.put("/api/tables")
+def save_tables(payload: dict = Body(...), request: Request = None):
+    return rates.save_tables(payload, who=_who(request))      # D1 (11 Dec 2026): several tables in one rate version, all or none
+
+
 @app.post("/api/cotton")
 def add_cotton(payload: dict = Body(...), request: Request = None):
     return rates.add_cotton(payload, who=_who(request))

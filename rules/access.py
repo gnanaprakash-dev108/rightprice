@@ -207,6 +207,7 @@ ROUTES = {
     "GET /api/costsheet/template": "page:costsheets",
     "GET /api/users": "page:users",
     "PUT /api/table/{sheet}": "do:edit_rates",
+    "PUT /api/tables": "do:edit_rates",              # D1 (11 Dec 2026): a sheet's one Save, several tables in one rate version
     "POST /api/cotton": "do:edit_rates",
     "POST /api/intake/file": "do:edit_rates",        # Bring in prices: each step leads to an addition to the rate master
     "POST /api/intake/link": "do:edit_rates",

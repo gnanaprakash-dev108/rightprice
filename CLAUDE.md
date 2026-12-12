@@ -151,6 +151,9 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **Main is locked on GitHub:** a ruleset needs a pull request with the "checks" job green, and blocks force pushes and
   deletion. GP (repository admin) can bypass only in an emergency. History rewrites need GP to pause the ruleset first.
 - **One ranked to-do list in PROGRESS.md:** GP sets the order. Claude updates it at the end of every job.
+- **Staged merges (GP, 12 Dec 2026):** a big job goes live in stages. Claude suggests the stages and times; each stage
+  is merged only on GP's go-ahead for that stage, and GP is told when it is live with what to check (e.g. "edit and save
+  a rate"). GP decides the next stage from what is done.
 
 ## 12. Costing method (GP, 8 Dec 2026)
 

@@ -1,41 +1,34 @@
-/* Rates and settings > Rate card (FE-Rates-RateCard): a mill's card beside Standard rates (IA v3 part F, picture 03; GP's
-   answer 2: Standard's figure, the mill's, the difference; "same" in grey), its Edit, "+ Add a mill's card" and Remove
-   card. Colours: FE-Kit's --rp-* only, light and dark. */
+/* Rates and settings > Mill rate card > Rate card (FE-Rates-RateCard, Dec 11 part E; pictures 03-07): the one sheet in 3
+   columns at 1366 px, a mill's line and Remove card, the Create new pop-up. The boxes, the cards and the sheet tabs are
+   FE-Rates-Shared's (web/pages/rates-shared.css). Colours: FE-Kit's --rp-* only, light and dark. */
 
-/* the line on top of a mill's chip and its Edit */
-.pg .rc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
-.pg .rc-top .rs-chiphead { float: none; margin: 0; }
-.pg .rc-line { margin: 0; color: var(--rp-link); font-weight: 500; }
-.pg .rc-right { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* E2, E6: three columns at 1366 px, every column in full (nothing cut, nothing sideways inside a card) */
+.pg .rc-cols > .rs-col { flex: 1 1 auto; min-width: min-content; }
+
+/* a mill's line, Remove card */
+.pg .rc-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--rp-text2); }
 .pg .rc-remove { min-height: 36px; }
-.pg .rc-count { color: var(--rp-text2); font-size: 12px; font-weight: 400; margin-left: 6px; }
+.pg .rc-saved { margin: 0 0 12px; }
+.pg .rc-shrink { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--rp-line); }
+.pg .rc-shrink .rs-cardhead { display: none; }
 
-/* the comparison: Standard's figure · the mill's · the difference */
-.pg table.rc-compare th.rc-millh { color: var(--rp-link); }
-.pg table.rc-compare td.rc-same { color: var(--rp-text2); font-size: 12px; }
-.pg table.rc-compare td.rc-mine { background: var(--rp-aqua-band); }
-.pg table.rc-compare td.rc-mine b { font-weight: 600; }
-.pg table.rc-compare td.rc-diff.up { color: var(--rp-amber); }
-.pg table.rc-compare td.rc-diff.down { color: var(--rp-link); }
-
-/* Edit on a mill's chip */
-.pg .rc-sourcel { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; color: var(--rp-text2); max-width: 520px; }
-.pg .rc-source { min-height: 36px; }
-.pg table.rc-edit td.rc-std { color: var(--rp-text2); }
-.pg table.rc-edit td.rc-off input { background: var(--rp-aqua-band); font-weight: 600; }
-
-/* "+ Add a mill's card": the supplier list in the dialog (the dialog sits in the shell's layer, outside .pg) */
+/* + Create new: the mill from the supplier list, Copy from (in the shell's layer, outside .pg) */
 .rc-adddlg { width: min(440px, calc(100vw - 32px)); }
-.rc-adddlg .rc-addq { width: 100%; min-height: 40px; margin: 4px 0 8px; }
-.rc-adddlg .rc-addlist { max-height: min(320px, 50vh); overflow: auto; border: 1px solid var(--rp-line); border-radius: 10px; padding: 4px; }
+.rc-adddlg .rc-addbody { display: flex; flex-direction: column; gap: 8px; }
+.rc-adddlg .rc-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--rp-text2); }
+.rc-adddlg .rc-addq, .rc-adddlg .rc-from { width: 100%; min-height: 40px; border: 1px solid var(--rp-line); border-radius: 8px; padding: 0 10px; background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: 14px; }
+.rc-adddlg .rc-addlist { max-height: min(240px, 40vh); overflow: auto; border: 1px solid var(--rp-line); border-radius: 10px; padding: 4px; }
 .rc-adddlg .rc-additem { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--rp-text); font: inherit; font-size: 14px;
   padding: 9px 12px; border-radius: 8px; cursor: pointer; min-height: 40px; }
 .rc-adddlg .rc-additem:hover { background: var(--rp-hover); }
 .rc-adddlg .rc-additem.on { background: var(--rp-aqua-soft); font-weight: 600; }
+.rc-adddlg .rc-additem.has { color: var(--rp-text2); cursor: default; }
+.rc-adddlg .rc-additem.has:hover { background: none; }
+.rc-adddlg .rc-has { font-size: 13px; }
 
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .pg .rc-right { flex-direction: column-reverse; align-items: stretch; }
+  .pg .rc-cols > .rs-col { min-width: 0; }
   .pg .rc-remove { min-height: 44px; }
-  .pg .rc-source { min-height: 44px; }
   .rc-adddlg .rc-additem { min-height: 44px; }
+  .rc-adddlg .rc-addq, .rc-adddlg .rc-from { min-height: 44px; font-size: 16px; }
 }

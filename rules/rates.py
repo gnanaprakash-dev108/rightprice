@@ -1,5 +1,6 @@
 """Editing the rate master from the screens, the bulk costing template, and the yarn price intake."""
 import datetime as dt
+import json
 import os
 import io
 import re
@@ -123,12 +124,199 @@ def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
     return new
 
 
+# Each table's row key: the columns that name a row (a repeat of them is refused; a changed row is found by them).
+TWO_KEYS = ("Weaving_Rates", "Weaving_Uplifts", "Sizing_Rates", "Piece_Dyeing", "Class_Defaults", "Dobby_Charges")
+BASIS_OF = {"Supplier_Benchmarks": "Source"}       # a table whose rows' source is not called Basis (D1)
+
+
+def key_columns(sheet, columns):
+    """The columns that name a row of this table. Supplier cost ratios: Supplier and Year (GP's answer 5a, 12 Dec 2026:
+    one row per supplier and year). Market reference: the whole row but its source (a yarn has a row per date)."""
+    cols = [str(c) for c in columns]
+    if sheet == "Market_Yarn":
+        return [c for c in cols if c != "Source"]
+    if sheet == "Supplier_Benchmarks":
+        return ["Supplier", "Year"]
+    return cols[:2] if sheet in TWO_KEYS else cols[:1]
+
+
+def basis_column(sheet, columns):
+    """The column a row's source is written in (Basis; Supplier cost ratios: Source), or None (Settings, Weaves)."""
+    b = BASIS_OF.get(sheet) or "Basis"
+    return b if b in [str(c) for c in columns] else None
+
+
+def _word(v):
+    """A row-key value as the person reads it: 40.0 as 40."""
+    v = common.clean(v)
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def _blank(v):
+    return v is None or (isinstance(v, float) and v != v) or str(v).strip() == ""
+
+
+def _setting(v):
+    """A Settings value as typed: a figure as a number (Indian commas allowed), words as words."""
+    if v is None or isinstance(v, (int, float)):
+        return v
+    s = str(v).strip()
+    return _figure(s) if TYPED_NUMBER.fullmatch(s) else v
+
+
+# a typed figure (Dec 11 review, 12 Dec 2026; the pages' twin is RP.kit.typedNumber in web/pages/common.js): a plain decimal,
+# with commas only as real grouping, Indian (1,23,456.50) or Western (123,456.50); never "1,45", "0x10", "1e2" or Infinity
+TYPED_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)", re.ASCII)
+
+
+def typed_number(v):
+    """A typed figure as a finite number, or None (TYPED_NUMBER's rule; a number given as a number taken as it is)."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v if v == v and v not in (float("inf"), float("-inf")) else None
+    s = str(v).strip()
+    if not TYPED_NUMBER.fullmatch(s):
+        return None
+    s = s.replace(",", "")
+    x = float(s)
+    return int(x) if x.is_integer() and re.fullmatch(r"[+-]?\d+", s) else x
+
+
+_figure = typed_number          # the tables' figures
+
+
+def _checked(sheet, t, m, label=""):
+    """A table as sent ({columns, rows}), checked as every save of a table checks it: its columns, numbers where numbers
+    belong (Indian commas allowed), no rate below zero (or zero, for a rate always paid), no blank or repeated key. The
+    table cleaned (blank rows dropped), or Refused naming the row (and the table, `label`, when given)."""
+    pre = f"{label}: " if label else ""
+    if sheet not in EDITABLE or sheet not in m:
+        raise common.Refused(404, f"{pre}This table cannot be edited here")
+    old = m[sheet]
+    if [str(c) for c in (t or {}).get("columns", [])] != [str(c) for c in old.columns]:
+        raise common.Refused(400, f"{pre}The columns do not match the table; reload the page and try again")
+    df = pd.DataFrame((t or {}).get("rows") or [], columns=old.columns)
+    df = df[~df.apply(lambda r: all(_blank(v) for v in r), axis=1)].reset_index(drop=True)
+    if df.empty:
+        raise common.Refused(400, f"{pre}A table cannot be saved empty")
+    keys = key_columns(sheet, old.columns)
+
+    def row(i):
+        words = " / ".join(w for w in (_word(df.at[i, k]) for k in keys if k in df.columns) if w)
+        return f"row {i + 1}" + (f" ({words})" if words and sheet != "Market_Yarn" else "")
+
+    for col in old.columns:
+        text = df[col].map(lambda v: None if _blank(v) else v)
+        if sheet == "Settings" and col == "Value":      # numbers stay numbers, words stay words
+            df[col] = [_setting(v) for v in text]
+            # a setting stored as a number (K, a tolerance) takes only a number: words there would break costing (review, 12 Dec 2026)
+            was = {str(k).strip(): v for k, v in zip(old[key_columns(sheet, old.columns)[0]], old[col])}
+            for i in df.index:
+                stored = was.get(str(df.at[i, keys[0]]).strip())
+                if typed_number(stored) is not None and not _blank(text[i]) and typed_number(df.at[i, col]) is None:
+                    raise common.Refused(400, f"{pre}'{col}' needs a number in {row(i)}: \"{str(text[i]).strip()[:40]}\" is not one")
+        elif pd.api.types.is_numeric_dtype(old[col]):
+            num = pd.Series([_figure(v) for v in text], index=df.index, dtype=object)
+            blank = [i for i in df.index if pd.isna(text[i])]
+            bad = [i for i in df.index if not pd.isna(text[i]) and num[i] is None]
+            if blank:
+                raise common.Refused(400, f"{pre}'{col}' is blank in {row(blank[0])}: it needs a number")
+            if bad:
+                raise common.Refused(400, f"{pre}'{col}' needs a number in {row(bad[0])}")
+            df[col] = pd.to_numeric(num)
+        else:
+            df[col] = text
+    for col in NOT_BELOW_ZERO.get(sheet, ()):                 # RULE: no rate below zero, and none of zero where a rate is always paid
+        if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
+            below = df.index[df[col] < 0].tolist()
+            if below:
+                raise common.Refused(400, f"{pre}'{col}' cannot be below zero in {row(below[0])}")
+    for col in ABOVE_ZERO.get(sheet, ()):
+        if col in df.columns:
+            zero = df.index[df[col] <= 0].tolist()
+            if zero:
+                raise common.Refused(400, f"{pre}'{col}' must be above zero in {row(zero[0])}: a rate of 0 cannot be right")
+    key = old.columns[0]
+    if sheet != "Market_Yarn":
+        if df[key].isna().any():
+            raise common.Refused(400, f"{pre}'{key}' is blank in row {int(df.index[df[key].isna()][0]) + 1}")
+        dup = df[df.duplicated(keys)]
+        if len(dup):
+            raise common.Refused(400, f"{pre}'{' / '.join(_word(v) for v in dup.iloc[0][keys])}' appears twice")
+    return df
+
+
+def _row_keys(sheet, df):
+    keys = key_columns(sheet, df.columns)
+    return [json.dumps([_word(r[k]) for k in keys]) for _, r in df.iterrows()]
+
+
+def _same_cell(a, b):
+    a, b = common.clean(a), common.clean(b)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return abs(float(a) - float(b)) < 1e-12
+    return a == b
+
+
+def _diff(sheet, old, df):
+    """What a table as sent changes: {"same": nothing at all (rows, order, figures), "changed": row keys whose cells
+    differ, "new": row keys not in the table, "removed": row keys gone}. The row's source column is not compared."""
+    basis = basis_column(sheet, old.columns)
+    cols = [c for c in old.columns if c != basis]
+    ok, nk = _row_keys(sheet, old), _row_keys(sheet, df)
+    at = dict(zip(ok, range(len(ok))))
+    changed, new = [], []
+    for i, k in enumerate(nk):
+        j = at.get(k)
+        if j is None:
+            new.append(k)
+        elif any(not _same_cell(old.iloc[j][c], df.iloc[i][c]) for c in cols):
+            changed.append(k)
+    removed = [k for k in ok if k not in set(nk)]
+    same = (len(old) == len(df) and all(_same_cell(old.iloc[i][c], df.iloc[i][c]) for i in range(len(df)) for c in old.columns))
+    return {"same": same, "changed": changed, "new": new, "removed": removed}
+
+
+def _held_by_cards(sheet, old, removed):
+    """GP's answer 4a (12 Dec 2026): a Standard row a mill's card holds figures for is not removed. The refusal's words,
+    naming the mills, or None."""
+    from rules import mill_cards
+    if not removed or sheet not in mill_cards.KEYS:
+        return None
+    gone = set(removed)
+    hit = {}
+    for i, k in enumerate(_row_keys(sheet, old)):
+        if k not in gone:
+            continue
+        ck = mill_cards.row_key(sheet, old.iloc[i])
+        names = sorted(c["mill_name"] for c in mill_cards.cards().values() if ck in ((c.get("figures") or {}).get(sheet) or {}))
+        if names:
+            hit[" / ".join(json.loads(k))] = names
+    if not hit:
+        return None
+    row, names = next(iter(hit.items()))
+    who = f"{names[0]}'s card holds" if len(names) == 1 else f"the cards of {', '.join(names[:-1])} and {names[-1]} hold"
+    return (f"'{row}' cannot be removed: {who} figures for it. "
+            f"Take them off {'those cards' if len(names) > 1 else 'that card'} first (type Standard's figures back), then remove the row.")
+
+
+def _example(m):
+    masters.lists(m)
+    masters.cost(masters.EXAMPLE_ROW, m)        # the example must still cost with the edited tables
+
+
 def save_table(sheet: str, payload: dict, who: str = "", require_base: bool = False, base: int | None = None):
     """A whole table saved. payload.base_version: the rate version the page read (GET /api/table/{sheet} gives it); a save
     since is refused (409) and the page keeps what was typed. require_base (PUT /api/table/{sheet}, a page): a save without
     it is refused (409, an out-of-date page), once the table itself is sound. base: the version the caller itself read
     (the assistant's edit_rate_table, which sends no base_version unless given one); else the version read here. Either
-    way the save is refused if the rates change while it is being worked out."""
+    way the save is refused if the rates change while it is being worked out. Takes no source (Market prices' Yarn
+    prices and the assistant): PUT /api/tables writes one (save_tables)."""
     seen = base_seen(payload)
     at, m = common.get_masters_at()
     check_base(seen, at)
@@ -136,55 +324,115 @@ def save_table(sheet: str, payload: dict, who: str = "", require_base: bool = Fa
         check_base(int(base), at, MOVED_NOW)
         at = int(base)
     m = dict(m)
-    if sheet not in EDITABLE or sheet not in m:
-        raise common.Refused(404, "This table cannot be edited here")
-    old = m[sheet]
-    if [str(c) for c in payload.get("columns", [])] != [str(c) for c in old.columns]:
-        raise common.Refused(400, "The columns do not match the table; reload the page and try again")
-    df = pd.DataFrame(payload["rows"], columns=old.columns)
-    df = df[~df.apply(lambda r: all(v is None or str(v).strip() == "" for v in r), axis=1)].reset_index(drop=True)
-    if df.empty:
-        raise common.Refused(400, "A table cannot be saved empty")
-    for col in old.columns:
-        text = df[col].map(lambda v: None if v is None or str(v).strip() == "" else v)
-        if sheet == "Settings" and col == "Value":      # numbers stay numbers, words stay words
-            df[col] = [pd.to_numeric(v, errors="coerce") if str(v).replace(".", "", 1).isdigit() else v for v in text]
-        elif pd.api.types.is_numeric_dtype(old[col]):
-            num = pd.to_numeric(text, errors="coerce")
-            bad = df.index[num.isna()].tolist()
-            if bad:
-                raise common.Refused(400, f"'{col}' needs a number in row {bad[0] + 1}")
-            df[col] = num
-        else:
-            df[col] = text
-    for col in NOT_BELOW_ZERO.get(sheet, ()):                 # RULE: no rate below zero, and none of zero where a rate is always paid
-        if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
-            below = df.index[df[col] < 0].tolist()
-            if below:
-                raise common.Refused(400, f"'{col}' cannot be below zero (row {below[0] + 1})")
-    for col in ABOVE_ZERO.get(sheet, ()):
-        if col in df.columns:
-            zero = df.index[df[col] <= 0].tolist()
-            if zero:
-                raise common.Refused(400, f"'{col}' must be above zero (row {zero[0] + 1}): a rate of 0 cannot be right")
-    key = old.columns[0]
-    if sheet != "Market_Yarn":
-        if df[key].isna().any():
-            raise common.Refused(400, f"'{key}' is blank in row {int(df.index[df[key].isna()][0]) + 1}")
-        dup_on = [key] if sheet not in ("Weaving_Rates", "Weaving_Uplifts", "Sizing_Rates", "Piece_Dyeing", "Class_Defaults", "Dobby_Charges") else list(old.columns[:2])
-        dup = df[df.duplicated(dup_on)]
-        if len(dup):
-            raise common.Refused(400, f"'{' / '.join(map(str, dup.iloc[0][dup_on]))}' appears twice")
+    df = _checked(sheet, payload, m)
+    held = _held_by_cards(sheet, m[sheet], _diff(sheet, m[sheet], df)["removed"])
+    if held:
+        raise common.Refused(400, f"{held} Nothing was saved.")
     m[sheet] = df
     try:
-        masters.lists(m)
-        masters.cost(masters.EXAMPLE_ROW, m)        # the example must still cost with the edited table
+        _example(m)
     except Exception as e:
         raise common.Refused(400, f"Not saved: with this change the example fabric can no longer be costed ({e})")
     if require_base and seen is None:
         raise common.Refused(409, OUT_OF_DATE)
     new = save_masters(m, reason=f"Table edited: {sheet}", who=who, base=seen if seen is not None else at, seen=seen)
     return {"saved": True, "rows": len(df), "rate_version": new}
+
+
+def _sheets_tables():
+    """The tables PUT /api/tables takes: the three sheets' (rate card, Settings, Weaves, Supplier cost ratios). Yarn and
+    market tables keep PUT /api/table/{sheet}."""
+    from rules import mill_cards
+    return set(mill_cards.TABLES) | {"Settings", "Weaves", "Supplier_Benchmarks"}
+
+
+def save_tables(payload: dict, who: str = ""):
+    """D1 (GP, 11 Dec 2026): several tables of Standard rates in one rate version, all or none (PUT /api/tables).
+    payload: {tables: {sheet: {columns, rows}}, base_version, source, check}. Each table is checked as save_table checks
+    it; a table sent unchanged is not saved. source: needed when a changed table has a Basis column (Supplier cost ratios:
+    Source), written there on every changed or new row; a Placeholder row so changed takes it, and is no longer a
+    Placeholder (GP's answer 2a): the answer lists those rows (placeholders_cleared). A row a mill's card holds figures for
+    is not removed (answer 4a). The example fabric is costed on each changed table alone, then on all together, so a
+    refusal names the table. check: true: everything checked, nothing saved; the answer lists every refusal.
+    A newer save since the page read the rates (base_version): 409, as today."""
+    payload = payload or {}
+    check = bool(payload.get("check"))
+    seen = base_seen(payload)
+    at, m = common.get_masters_at()
+    check_base(seen, at)
+    tables = payload.get("tables")
+    if not isinstance(tables, dict) or not tables:
+        raise common.Refused(400, "Send the tables to save: {tables: {sheet: {columns, rows}}}. Nothing was saved.")
+    source = str(payload.get("source") or "").strip()[:300]
+    refusals, new, cleared = [], {}, []
+
+    def refuse(sheet, words, status=400):
+        refusals.append({"table": sheet, "label": TABLES.get(sheet, sheet), "detail": words, "status": status})
+
+    for sheet, t in tables.items():
+        label = TABLES.get(sheet, sheet)
+        if sheet not in _sheets_tables():
+            refuse(sheet, f"{label}: not a table of the three sheets (Mill rate card, Calculation settings): it is saved on its own page")
+            continue
+        if not isinstance(t, dict):
+            refuse(sheet, f"{label}: send the table as {{columns, rows}}")
+            continue
+        try:
+            df = _checked(sheet, t, m, label)
+        except common.Refused as e:
+            refuse(sheet, e.detail, e.status_code)
+            continue
+        old = m[sheet]
+        d = _diff(sheet, old, df)
+        if d["same"]:
+            continue
+        held = _held_by_cards(sheet, old, d["removed"])
+        if held:
+            refuse(sheet, f"{label}: {held}")
+            continue
+        basis = basis_column(sheet, old.columns)
+        touched = set(d["changed"]) | set(d["new"])
+        if basis and touched:
+            if not source:
+                refuse(sheet, f"{label}: say where the new figures come from (the source: a mill's letter, a cost sheet, a meeting). "
+                              "It is written as the Basis of each changed row.")
+                continue
+            df[basis] = df[basis].astype(object)
+            okeys = _row_keys(sheet, old)
+            was = {k: old.iloc[i][basis] for i, k in enumerate(okeys)}
+            for i, k in enumerate(_row_keys(sheet, df)):
+                if k not in touched:
+                    continue
+                if k in d["changed"] and str(was.get(k) or "").startswith("Placeholder") and not source.startswith("Placeholder"):
+                    cleared.append({"table": sheet, "label": label, "row": " / ".join(json.loads(k)), "basis_was": str(was[k])})
+                df.at[i, basis] = source
+        new[sheet] = df
+    for sheet, df in new.items():               # each changed table's example costing alone: a refusal names its table
+        if any(r["table"] == sheet for r in refusals):
+            continue
+        try:
+            _example(dict(m, **{sheet: df}))
+        except Exception as e:
+            refuse(sheet, f"{TABLES.get(sheet, sheet)}: with this change the example fabric can no longer be costed ({e})")
+    if not refusals and len(new) > 1:           # then all together
+        try:
+            _example(dict(m, **new))
+        except Exception as e:
+            refuse(None, f"{', '.join(TABLES.get(s, s) for s in new)} together: with these changes the example fabric can no longer be costed ({e})")
+    if check:
+        return {"ok": not refusals, "refusals": [{k: v for k, v in r.items() if k != "status"} for r in refusals],
+                "placeholders_cleared": cleared, "changed": list(new), "rate_version": at}
+    if refusals:
+        status = 404 if all(r["status"] == 404 for r in refusals) else 400
+        raise common.Refused(status, "Not saved: " + " ".join(r["detail"].rstrip(".") + "." for r in refusals) + " Nothing was saved.")
+    if seen is None:
+        raise common.Refused(409, OUT_OF_DATE)
+    if not new:
+        return {"saved": False, "rate_version": at, "tables": [], "placeholders_cleared": [],
+                "words": "Nothing has changed since the rates were read: nothing was saved."}
+    ver = save_masters(dict(m, **new), reason=f"Tables edited: {', '.join(new)}", who=who, base=seen, seen=seen)
+    return {"saved": True, "rate_version": ver, "tables": list(new), "rows": {s: len(df) for s, df in new.items()},
+            "placeholders_cleared": cleared}
 
 
 def add_cotton(payload: dict, who: str = ""):
