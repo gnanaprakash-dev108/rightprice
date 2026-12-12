@@ -212,7 +212,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, speed
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, uploads, speed
 
 ### FE-Suppliers
 

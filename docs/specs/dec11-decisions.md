@@ -93,6 +93,21 @@ Builders add any later choice here, and in their PR.
 - The template from GET /api/template names no Supplier, so its example line is "Not added: Supplier missing" through
   POST /api/list/upload (which has no Mill box); the check now fills a Supplier for the line that is added.
 
+## Track 4, screens (12 Dec 2026): choices taken while building
+- Bulk upload's result line is the server's `result.words` after "<batch> · Done", coloured part by part; a file with no line
+  added reads "12 lines · 12 not added · 0 added to Right cost" (the server's words). The old "No row passed the check" is gone.
+- See on Uploads opens `#all-uploads/<batch>` (the Uploads page's side panel); the server's `result.uploads` ("#uploads/...")
+  names Quote uploads' address and is not used.
+- "Fix the N rows and drop the file again: only they are added." shows beside Open Right cost when lines were not added.
+- Right cost's empty state "No lines of yours yet" for everyone with no line (an admin of an empty site too); its one line and
+  Bulk upload only for whoever may upload.
+- The "Uploaded by" filter lists Mine first, each person by name, Nobody's last, Mine and Nobody's even at 0 (as the Uploads
+  page's server list does).
+- The Uploads page's "Uploaded by" column and filter follow do:see_everyone and the server's answer (uploaded_by null: neither);
+  a kept "Uploaded by" filter of someone who no longer sees everyone is dropped without a word.
+- Quote uploads (FE-RightCost-Uploads) keeps its "Uploaded by" column as today (the calc upload's own words; behind the
+  Calculator switch, admins first).
+
 ## Check reasons (part L)
 Every check whose figure or words move with L is changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden

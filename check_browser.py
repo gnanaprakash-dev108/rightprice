@@ -2206,7 +2206,7 @@ CHECK_TAGS = {
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
     # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
-    "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "BE-Uploads"],
+    "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "FE-RightCost-List", "BE-Uploads"],          # dec11 H11-H13: Right cost per person too
     # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
     "rates": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Rates-Freight", "FE-Rates-CostSheets",
               "FE-Rates-CostChecks", "BE-Access", "BE-Rates"],

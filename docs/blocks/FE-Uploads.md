@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Parts I and H11: Added / Partly added / Not added; "Uploaded by" for whoever sees everyone (12 Dec 2026, dec11-t4-screens; pictures 11, 12; GP's answers 9a, 43, D4)
+
+- I6: a finished quote batch reads the server's Added, Partly added or Not added; the Status filter offers them. Its side panel
+  counts "9 of 9 lines · 7 added · 2 not added" (· N already in your Right cost) and each line reads "Added", "Already in
+  your Right cost" or "Not added: <reason>"; no "Nothing to import." for such a batch. Summary stays "2 failed · 7 passed".
+- I8: a batch left Ready to import from before keeps Import N rows, "Nothing is kept until you import." and Discard.
+- H11: the hidden "Uploaded by" column (same id, uploaded_by, so saved views keep it) shows the owner's name (owner_name) and
+  is offered only to whoever has do:see_everyone; for them the Filters panel has "Uploaded by" (Mine, each person, Nobody's,
+  with the server's counts: GET /api/uploads?uploaded_by=). Anyone else has neither; a kept filter they can no longer use is
+  dropped without a word. The toolbar picker of picture 12 is not built (D4).
+Checked: checks/all_uploads_browser.py (I6, I8, H11 for an admin and a Buyer).
+
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
 
 "0 failed" is grey, not red; the smallest text is 12 px (was 10 px); no weight 700/800 or half-pixel sizes. On a phone the tick cell is a 44 px tap area.

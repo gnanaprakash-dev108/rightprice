@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Parts H and I, the screens (12 Dec 2026, dec11-t4-screens)
+
+- checks/all_uploads_browser.py (section "uploads") follows part I (reason "GP, 12 Dec 2026: part I"): the lines that pass are
+  added when the check ends (no Import); new checks for I5 (picture 10's result, Open Right cost, the pop-up closed while the
+  check runs), I6 (Partly added, the Status filter's words, the side panel's Added / Not added: reason), I8 (a batch set back to
+  Ready to import in the run's database keeps Import and Discard), H11 (an admin's "Uploaded by" column and filter on Uploads
+  and Right cost; a Buyer has neither), H12 (a Viewer's "No lines of yours yet", no upload button), H13 (a Buyer's own lines).
+- checks/calculator_browser.py (section 2-calc): Bulk upload's result instead of Import (the same two rows added, B-3 not).
+- check_browser.py: Right cost's empty state now reads "No lines of yours yet" (H12).
+
 ## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
 
 - New `checks/per_person_checks.py`, check_server.py's part "per_person": made-up Buyer A, Buyer B, an Admin and a Viewer;
