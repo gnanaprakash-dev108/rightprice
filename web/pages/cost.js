@@ -565,7 +565,7 @@
     const constants = tiles.length ? prSection("pr-constants", "Constants it uses",
       h("div", { class: "pr-tiles" }, tiles.map(c => h("div", { class: "pr-tile" }, h("b", {}, constValue(c)), h("span", {}, c.name))))) : null;
 
-    // 4. the yarn weight per metre, step by step: the warp a to f, the weft a to d, then the two together
+    // 4. the yarn weight per metre, step by step: the warp a to e, the weft a to d, then the two together
     const ys = res.yarn_steps || null;
     const side = (name, steps) => steps && steps.length ? h("tbody", { class: "pr-keep" },
       h("tr", { class: "pr-sub" }, h("td", { colspan: "3" }, name)),
