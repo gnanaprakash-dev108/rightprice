@@ -315,6 +315,7 @@ def _people(c, check, server, k, qlty):  # noqa: C901
     check(f"{k} H3: db/180's backfill gives each line its owner: its Uploads batch's, else its quote's added_by, else its upload's uploaded_by, "
           "only when an e-mail; a quote history row takes its line's", *_backfill(a_ids, b_ids))
     _review(c, check, server, k, a_ids, b_ids, mixed[0]["id"] if mixed else None)
+    _stage2_fixes(c, check, k)
     check(f"{k} no rate changed: Qlty-1 is still Rs {qlty:.2f}, as Create cost gave it before",
           abs(c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(GP)).json()["total_per_m"] - qlty) < 0.001)
 
@@ -487,6 +488,69 @@ def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
 
 class _Undo(Exception):
     pass
+
+
+def _stage2_fixes(c, check, k):
+    """The stage 2 review's fixes (12 Dec 2026), on made-up lines: a line added from Create cost is written in one transaction
+    with its owner row (a failure in between leaves neither; a desk sync can never see it without an owner), a quote kept with
+    no owner takes its line's owner, and an upload's file asked by a number that is not one is 404, not 500."""
+    import masters
+    import store
+    import data_calculator as dc
+    import data_quote_history as dqh
+    from rules import calculator, common, fabric_list, quote_history, rightcost
+    sel = dict(masters.EXAMPLE_ROW, **{"Fabric code": "MUP7T001", "Supplier": MILL7, "Quoted price (Rs/m)": 181})
+    real = dc.add_rows
+
+    def broken(*a, **kw):
+        raise RuntimeError("made-up failure between the line and its owner row")
+    dc.add_rows = broken
+    try:
+        fabric_list.list_add(dict(sel), who=A)
+        failed = False
+    except RuntimeError:
+        failed = True
+    finally:
+        dc.add_rows = real
+    log = common.read_log()
+    left = int((log["Fabric code"].astype(str) == "MUP7T001").sum()) if "Fabric code" in log.columns else -1
+    got = fabric_list.list_add(dict(sel), who=A)
+    owner = rightcost.line_owners().get(str(got.get("id")))
+    check(f"{k} (stage 2 review) a line from Create cost and its owner row are one transaction: a failure writing the owner row "
+          "leaves no line behind; the line added then is A's at once",
+          failed and left == 0 and owner == A, str([failed, left, owner]))
+
+    qid = "MU-STAGE2-REVIEW-1"
+    st = store.get()
+    q = {"quote_id": qid, "code": "MUP7T001", "mill": MILL7, "price": 181}
+    try:
+        with st.tx(write=dqh.KIND) as db:
+            dqh.add(db, dict(q, owner_email=""), "a desk sync", "2026-12-12")
+            dqh.add(db, dict(q, owner_email=A), "a desk sync", "2026-12-12")
+            first = dqh.kept_owners(db).get(qid)
+            dqh.add(db, dict(q, owner_email=B), "a desk sync", "2026-12-12")
+            dqh.add(db, dict(q, owner_email=""), "a desk sync", "2026-12-12")
+            after = dqh.kept_owners(db).get(qid)
+            n = db.one("SELECT count(*) FROM quote_history WHERE quote_id = %s", (qid,))[0]
+    finally:
+        with st.tx(write=dqh.KIND) as db:
+            db.run("DELETE FROM quote_history WHERE quote_id = %s", (qid,))
+    picks = [quote_history._to_keep({"id": 1, "owner_email": A}, have) for have in ({}, {"1": ""}, {"1": A})] + \
+        [quote_history._to_keep({"id": 1, "owner_email": ""}, {"1": ""})]
+    check(f"{k} (stage 2 review) a quote kept with no owner takes its line's owner on the next sync (once: a kept owner is never "
+          "changed, nor blanked); quote_history.keep sends only those and the new ones",
+          first == A and after == A and n == 1 and picks == [True, True, False, False], str([first, after, n, picks]))
+
+    codes = [c.get(f"/api/calculator/uploads/{x}/file", headers=h(ADM)).status_code for x in ("abc", "99999999999999999999")]
+    refused = []
+    for x in ("abc", "", None, "1.5", "-3", 2 ** 70):
+        try:
+            calculator.upload_file(x)
+            refused.append(None)
+        except common.Refused as e:
+            refused.append(e.status_code)
+    check(f"{k} (stage 2 review) an upload's file asked by a number that is not one (a word, a blank, a fraction, out of range): "
+          "404, never a 500", all(x == 404 for x in refused) and all(x in (404, 422) for x in codes), str([refused, codes]))
 
 
 def _backfill(a_ids, b_ids):

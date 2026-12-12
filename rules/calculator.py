@@ -1695,14 +1695,20 @@ def view(viewer=None):
 def upload_file(upload_id, viewer=None):
     """An upload's file: one that holds a line of the person's own (H6), else 404; whoever sees everyone any."""
     from rules import rightcost
+    try:
+        upload_id = int(str(upload_id).strip())
+    except (TypeError, ValueError):
+        upload_id = None
+    if upload_id is None or not 0 < upload_id < 2 ** 63:          # not an upload's number (a word, a blank, out of range): 404, not 500
+        raise common.Refused(404, "Not found: no upload with that number.")
     viewer = rightcost.viewer_now() if viewer is None else viewer
     if not viewer.all:
         with store.get().tx() as c:
-            mine = any(r["upload_id"] == int(upload_id) and viewer.sees(r.get("owner_email")) for r in dc.rows(c).values())
+            mine = any(r["upload_id"] == upload_id and viewer.sees(r.get("owner_email")) for r in dc.rows(c).values())
         if not mine:
             raise common.Refused(404, "Not found: no upload of yours with that number.")
     with store.get().tx() as c:
-        got = dc.upload_file(c, int(upload_id))
+        got = dc.upload_file(c, upload_id)
     if got is None:
         raise common.Refused(404, "That upload has no file kept: its rows came in before F2 or from Create cost")
     return common.Download(got[1], got[0] or "upload.xlsx")
