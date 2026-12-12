@@ -13,6 +13,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 T = ".rpt[data-table='suppliers']"
 KEY = "rp-table:suppliers:v1"
@@ -36,7 +37,7 @@ def run(data, check, cb):
     app = cb.App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             desk(browser, app, check, cb)
             phone(browser, p.devices["iPhone 13"], app, check, cb)
             browser.close()
@@ -109,12 +110,12 @@ def download(page, opener):
 
 def more_item(page, text, phone=False):
     page.click(f"{T} .rctool button[aria-label='More']")
-    page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{text}')")
+    page.click((".bsheet .menu" if phone else ".menu") + f" :is(button, wa-dropdown-item):has-text('{text}')")
 
 
 def saved_menu(page, name):
     page.click(f"{T} .rctool .selbtn[aria-haspopup='menu']:not([aria-label^='Sort by'])")
-    page.click(f".menu button:text-is('{name}')")
+    page.click(f".menu :is(button, wa-dropdown-item):text-is('{name}')")
 
 
 def saved_name(page):
@@ -194,7 +195,7 @@ def desk(browser, app, check, cb):
     aria2 = page.get_attribute(f"{T} th[data-col=metres]", "aria-sort")
     before = len(page.asked)
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
-    page.click(".menu button:text-is('Supplier')")
+    page.click(".menu :is(button, wa-dropdown-item):text-is('Supplier')")
     q3, _ = changed(page, before)
     names3 = page.evaluate(NAMES)
     label3 = page.inner_text(f"{T} .rctool button[aria-label^='Sort by']")

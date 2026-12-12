@@ -67,6 +67,10 @@ const CONFIG = {
         { id: "c2fo", header: "C2FO price Rs/m", width: 100, type: "num", fmt: n2, help: "The price on the mill's payment terms (C2FO): as the mill's sheet gives it, else ex-mill + the C2FO % (Right cost › Quote uploads › Settings). Its own column: never in the gap, unless the price basis is set to C2FO (the page says which basis is in use)" },
         { id: "sheet_info", header: "From the mill's sheet", width: 240, wrap: true, help: "The mill sheet's own notes on the row: its status, quality comment, the merchandiser's comment, the delivery date, and any column no field took. Shown, never costed; carried into the Negotiation desk's remarks" },
         { id: "freight", header: "Freight Rs/m", width: 96, type: "num", fmt: n2, help: "The lane's freight a metre (Rates and settings › Freight charges: the mill to the receiving plant, Rs a kg times the cloth's kg a metre), added to should-cost before the quote is set against it. Blank: freight not set, so the difference includes freight" },
+        // dec11 H11 (D4): who brought the row in, only for whoever sees everyone's Right cost (need: the column is left out
+        // of the list and the Columns panel for anyone else, web/pages/rightcost-table.js colOrder)
+        { id: "uploaded_by", header: "Uploaded by", width: 160, hidden: true, need: "do:see_everyone", value: r => r.owner_name || r.owner_email || "Nobody's",
+          help: "Who brought the row in: the person's name as Users and roles has it, else their e-mail; Nobody's for rows no one owns" },
         { id: "upload", header: "Upload", width: 200, wrap: true, hidden: true, help: "The quote sheet the row came in with, and the terms its prices were written on (Right cost › Quote uploads)" },
         { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
         { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
@@ -100,12 +104,15 @@ const CONFIG = {
         { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
       ],
       sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap % (any verdict)"], ["push_first", "Push on firm verdicts first"], ["excess", "Gap Rs (total, firm first)"], ["excess_all", "Gap Rs (total, firm and unsure together)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
-      filterAttrs: [
+      // an attribute with need is offered only to whoever has that permission (dec11 H11: Uploaded by)
+      get filterAttrs() { return this._filterAttrs.filter(a => !a.need || typeof can !== "function" || can(a.need)); },
+      _filterAttrs: [
         { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
         { id: "order_size", label: "Order size" }, { id: "items_group", label: "Items group" }, { id: "upload", label: "Upload" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "tally", label: "In the totals" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
         { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
+        { id: "uploaded_by_who", label: "Uploaded by", need: "do:see_everyone" },          // Mine, each person with rows, Nobody's (dec11 H11)
       ],
       // part G3 (IA v3): the ⋮ holds Quote uploads (n) and Download Excel (its menu as today); Upload quotes, Create cost,
       // Compare and Negotiation pack left it (New cost's Bulk upload, the Compare tab, the Negotiation desk's ⋮)
@@ -137,12 +144,10 @@ const CONFIG = {
       ["", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },
     rates: { title: "Rates and settings", icon: "table", groups: [
       ["", [["Mill rate card", "#ratecard"], ["Freight charges", "#freight"], ["Calculation settings", "#settings"]]]] },
-    // Purchases: the brain (part F1, GP 1 Dec 2026): Order, Fabric and Supplier, as its pages' tabs (purchTabs)
+    // dec11 J1: Order, Fabric, Supplier, nothing else. A tab's links are its chips' pages in order: web/access.js keeps those
+    // this person may open, and the menu shows each label once, on its first link left (purchTabs' chips, PURCH_TABS)
     purchases: { title: "Purchases", icon: "box", groups: [
-      ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],
-      ["Fabric", [["Fab library", "#fab-library"], ["Fab groups", "#groups"], ["Samples vs bulk", "#samples"]]],
-      ["Supplier", [["Supplier list", "#suppliers"]]],
-      ["Plan", [["Plan purchases", "#plan"]]]] },          // part F2: what the Negotiation desk agreed
+      ["", [["Order", "#purchase-lines"], ["Fabric", "#fab-library"], ["Fabric", "#groups"], ["Supplier", "#suppliers"]]]] },
   },
   /* Menu › Section › Tab (IA v3). Each section of Market prices and Rates and settings: its menu, its title, and its tabs
      ([page id, the tab's label, options]); its address is its first tab's. A tab's page is a page of web/pages/ registered
@@ -263,28 +268,53 @@ function h(tag, attrs, ...kids) {
 // replaceChildren turns an array or a null into text: flatten and drop the empties first
 const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; };
 const keyOf = r => `${r.source}|${r.id || r.code}`;
-/* Purchases' tab row (part F1, GP 1 Dec 2026; Look v2 frame pass, 10 Dec 2026): one tab row, a tab a page, in the order of
-   the side panel's Purchases menu: Order (purchase lines and files) · Fabric (Fab library, Fab groups, Samples vs bulk) ·
-   Supplier (the supplier list) · Plan. A Fab group's page lights Fab groups, a supplier's page the Supplier list. Drawn
-   under the title of every page of Purchases (web/pages/purchases-*.js, suppliers.js, supplier-page.js, plan.js); a page
-   this role may not open is not offered. It is FE-Kit's tab row: on a phone it slides sideways, the tab picked in view. */
+/* Purchases' tab row and chips (dec11 J1-J3, J5-J8, GP 11 Dec 2026): the title "Purchases", the tabs Order · Fabric · Supplier
+   and under them the picked tab's chips, a chip a page: Order › Order (#purchase-lines), Order group (#order-groups, once its
+   page is there); Fabric › Fabric list (#fab-library), Fabric group (#groups); Supplier › Suppliers (#suppliers). A code's,
+   a group's and a mill's page light their chip (#fab-library/<code>, #group/<g>, #supplier/<mill>). Purchase files, Plan
+   purchases and Samples vs bulk are in no tab and no menu: opened by address they light the tab they belonged to and no
+   chip. A chip shows only to whoever may open its page; a tab with no chip left goes (and the menu's item with it). On
+   Order › Order, "Upload purchase file" sits right of the tabs (where Right cost has + New cost), for do:upload_purchases
+   with page:purchase_files: it opens #purchase-files. The tab row is FE-Kit's (it slides on a phone); the chips wrap. */
 const PURCH_TABS = [
-  ["purchase-lines", "Purchase lines", "page:purchase_lines"], ["purchase-files", "Purchase files", "page:purchase_files"],
-  ["fab-library", "Fab library", "page:fab_library"], ["groups", "Fab groups", "page:groups", ["group"]], ["samples", "Samples vs bulk", "page:groups"],
-  ["suppliers", "Supplier list", "page:rightcost", ["supplier"]],
-  ["plan", "Plan purchases", "page:plan_purchases"],          // part F2
+  // [tab, its label, its chips: [page id, the chip's label, the permission, [pages under it]], pages that light the tab only]
+  ["order", "Order", [["purchase-lines", "Order", "page:purchase_lines"], ["order-groups", "Order group", "page:purchase_lines"]], ["purchase-files", "plan", "item"]],
+  ["fabric", "Fabric", [["fab-library", "Fabric list", "page:fab_library"], ["groups", "Fabric group", "page:groups", ["group"]]], ["samples"]],
+  ["supplier", "Supplier", [["suppliers", "Suppliers", "page:rightcost", ["supplier"]]], []],
 ];
+// Order group's page comes with its own block (track 5): its chip waits until that page is registered
+const purchPageThere = id => id !== "order-groups" || !!((typeof RP_PAGES !== "undefined" && RP_PAGES[id]) || (window.RP && RP.pages && RP.pages[id]));
+const purchChips = t => t[2].filter(c => (typeof can !== "function" || can(c[2])) && purchPageThere(c[0]));
+const purchTabsShown = () => PURCH_TABS.filter(t => purchChips(t).length);
+// the tab and the chip a page lights (by the address's first part): { tab, chip } or null
+function purchPlace(first) {
+  for (const t of PURCH_TABS) {
+    const c = t[2].find(x => x[0] === first || (x[3] || []).includes(first));
+    if (c) return { tab: t, chip: c };
+    if (t[3].includes(first)) return { tab: t, chip: null };
+  }
+  return null;
+}
+// a tab's address: its first chip this person may open
+const purchTabHref = t => { const c = purchChips(t)[0]; return c ? "#" + c[0] : null; };
 function purchTabs() {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];
-  const ok = perm => typeof can !== "function" || can(perm);
-  const tabs = PURCH_TABS.filter(t => ok(t[2]));
+  const tabs = purchTabsShown();
   if (!tabs.length) return null;
-  const on = tabs.find(t => t[0] === first || (t[3] || []).includes(first));
+  const place = purchPlace(first), on = place && tabs.find(t => t[0] === place.tab[0]), chipOn = place && place.chip;
+  const ok = perm => typeof can !== "function" || can(perm);
+  const upload = chipOn && chipOn[0] === "purchase-lines" && ok("do:upload_purchases") && ok("page:purchase_files")
+    ? h("button", { type: "button", class: "fab purchup", onclick: () => { location.hash = "#purchase-files"; } }, h("span", { html: svg("upload") }), "Upload purchase file") : null;
+  const tabRow = RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
+    onclick: () => { const to = purchTabHref(t); if (to && location.hash !== to) location.hash = to; } }, t[1]))));          // the one tab row (FE-Kit)
+  const chips = on ? purchChips(on) : [];
   return h("div", { class: "purchtabs noprint" },
-    RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
-      onclick: () => { location.hash = "#" + t[0]; } }, t[1])))));          // the one tab row (FE-Kit)
+    h("div", { class: "purchrow" }, tabRow, upload),
+    chips.length ? h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1]))) : null);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
+// "Uploaded by" values are e-mails (val below); a filter's chip and its list show the person's name, from a row of theirs
+const whoLabel = v => v === "Mine" || v === "Nobody's" ? v : ((state.rows || []).find(r => String(r.owner_email || "").toLowerCase() === v) || {}).owner_name || v;
 const val = (r, id) => {
   const col = CONFIG.modules.costs.columns.find(c => c.id === id);
   if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? ((state.edits[keyOf(r)] || {}).status || "Not started");
@@ -293,6 +323,8 @@ const val = (r, id) => {
   if (id === "placeholder") return r.placeholders ? "Yes" : "No";
   if (id === "trust") return !r.trust ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
   if (id === "excess_all") return r.excess;
+  if (id === "uploaded_by_who") { const me = String(((typeof RPA !== "undefined" && RPA.me) || {}).email || "").toLowerCase();          // told apart by e-mail (the signed-in person: access.js); your own rows are Mine
+    const e = String(r.owner_email || "").toLowerCase(); return me && e === me ? "Mine" : e || "Nobody's"; }
   if (id === "added") return r.id || r.added || "";            // list ids carry the time they were added
   if (id === "nego" || id === "nego_status") { const n = negoOf(keyOf(r)); if (!n) return id === "nego" ? "" : "Not tracked"; const s_ = n.summary;
     if (id === "nego_status") return s_.status;
@@ -310,8 +342,12 @@ const val = (r, id) => {
    or it has the focus, has a close button, and an Undo where the change can be undone: toast(msg, ok, { undo, label }).
    It is a polite status line (role="status"), never in the way of the page's own buttons. */
 const TOAST_MS = 10000;
+// Web Awesome's pieces are drawn once its components are in (web/pages/wa-kit.js, dec11 C11); until then, and where they
+// could not be loaded, today's markup. Either way the same names, arguments and results for the pages that call them
+const waOn = () => !!(window.RP_WA && RP_WA.on());
 function toast(msg, ok = true, opts = {}) {
   const t = $("#toast");
+  if (waOn() && t.localName === "wa-toast") return waToast(t, msg, ok, opts);
   const shut = () => { clearTimeout(toast.t); toast.left = 0; t.hidden = true; };
   fill(t, ok ? h("span", { class: "ok" }, "✓") : null, h("span", { class: "tmsg" }, msg),
     opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { shut(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null,
@@ -325,6 +361,23 @@ function toast(msg, ok = true, opts = {}) {
     for (const ev of ["pointerenter", "pointerdown", "touchstart", "focusin"]) t.addEventListener(ev, hold, { passive: true });
     for (const ev of ["pointerleave", "touchend", "touchcancel", "focusout"]) t.addEventListener(ev, () => setTimeout(go, 0), { passive: true });
   }
+}
+/* The toast in Web Awesome (wa-toast with one wa-toast-item; dec11 C11): the same words, tick, Undo and 10 seconds; it waits
+   while the pointer or the focus is on it (Web Awesome's own) or a finger (here); its × is Web Awesome's. Over a pop-up
+   opened since, it is raised to the top. #toast is hidden again once its message has gone. */
+function waToast(t, msg, ok, opts) {
+  t.querySelectorAll("wa-toast-item").forEach(x => x.remove());          // one at a time
+  const item = h("wa-toast-item", { variant: ok ? "brand" : "danger", class: "rp-toast" + (opts.undo ? " withact" : "") },
+    ok ? h("span", { class: "ok", slot: "icon", "aria-hidden": "true" }, "\u2713") : null, h("span", { class: "tmsg" }, msg),
+    opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { item.hide(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null);
+  item.duration = TOAST_MS;
+  item.addEventListener("touchstart", () => item.pauseTimer(), { passive: true });
+  item.addEventListener("touchend", () => { if (!item.contains(document.activeElement)) item.resumeTimer(); }, { passive: true });
+  item.addEventListener("wa-after-hide", e => { if (e.target === item) setTimeout(() => { if (!t.querySelector("wa-toast-item")) t.hidden = true; }, 0); });
+  t.classList.toggle("withact", !!opts.undo);
+  t.hidden = false;
+  try { if (t.matches(":popover-open")) t.hidePopover(); } catch (e) { /* not open */ }          // shown again on top of any pop-up opened since
+  t.append(item);
 }
 function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
 const tip = $("#tip");
@@ -352,8 +405,10 @@ function sheetOpened(el, shut) {
   const fresh = !liveSheet;
   liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
   document.documentElement.classList.add("sheet-open");
-  if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
-  el.setAttribute("aria-modal", "true");
+  if (el.localName !== "wa-drawer") {          // Web Awesome's sheet holds its own modal dialog
+    if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+  }
   if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) { const t = el.querySelector(".ttl, .bshead h2, .hd"); if (t) el.setAttribute("aria-label", t.textContent.trim()); }
   if (fresh || !el.contains(document.activeElement)) { const x = el.querySelector(".flyx, .bsx, .hd .ib, button"); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
   if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
@@ -383,6 +438,7 @@ function shutSheet(back = true) {
 }
 // a sheet of its own (Sort and filter, a ⋮ menu): handle, title and ×, a body that scrolls, an optional foot
 function bottomSheet(title, body, foot, cls) {
+  if (waOn()) return waSheet(title, body, foot, cls);
   const el = h("div", { class: "bsheet" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
     h("div", { class: "bshandle", "aria-hidden": "true" }),
     h("div", { class: "bshead" }, h("h2", {}, title), h("button", { type: "button", class: "bsx", "aria-label": "Close", onclick: () => shutSheet(), html: svg("x") })),
@@ -391,6 +447,26 @@ function bottomSheet(title, body, foot, cls) {
   sheetOpened(el, () => el.remove());
   return el;
 }
+/* The phone's sheet in Web Awesome (wa-drawer from the bottom edge; dec11 C11): the same handle, title, 44 px × and body; it
+   keeps today's behaviour (a step in the history, the focus kept inside, a tap beside it closes it: web/rightcost.js), so
+   Web Awesome's own ways of closing it (Escape, its backdrop) go through shutSheet. */
+function waSheet(title, body, foot, cls) {
+  const x = h("button", { type: "button", class: "bsx", "aria-label": "Close", autofocus: true, onclick: () => shutSheet(), html: svg("x") });
+  const el = h("wa-drawer", { class: "bsheet" + (cls ? " " + cls : ""), placement: "bottom", "without-header": true, label: title },
+    h("div", { class: "bshandle", "aria-hidden": "true" }),
+    h("div", { class: "bshead" }, h("h2", {}, title), x),
+    h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
+  el.addEventListener("wa-hide", e => { if (e.target !== el) return; e.preventDefault(); if (liveSheet && liveSheet.el === el) shutSheet(); else el.remove(); });
+  document.body.append(el);
+  el.open = true;
+  sheetOpened(el, () => el.remove());
+  return el;
+}
+// the box a person sees of a shared piece: a Web Awesome pop-up's or sheet's own panel (it lies in the top layer), else the element
+function seenBox(el) {
+  const part = el && el.shadowRoot && /^wa-(drawer|dialog)$/.test(el.localName) ? el.shadowRoot.querySelector('[part~="dialog"]') : null;
+  return (part || el).getBoundingClientRect();
+}
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
   if (phone()) {
@@ -398,6 +474,7 @@ function menu(anchor, items, opts = {}) {
     const rows = items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, "aria-current": it.on ? "true" : null, onclick: () => { shutSheet().then(() => it.run()); } }, it.label, it.on ? h("span", { class: "mon", "aria-hidden": "true" }, "\u2713") : null));
     return bottomSheet(opts.title || anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu", h("div", { class: "menu msheet", role: "menu" }, rows));
   }
+  if (waOn()) return waMenu(anchor, items, opts);
   const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
@@ -407,7 +484,39 @@ function menu(anchor, items, opts = {}) {
   setTimeout(() => addEventListener("mousedown", function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener("mousedown", off); } }), 0);
   return m;
 }
+/* A menu in Web Awesome (wa-dropdown of wa-dropdown-item; 3.15 has no wa-menu; dec11 C11). wa-dropdown opens from a trigger
+   of its own: a hidden one is laid over the page's button (the decisions file), so the menu sits under it, flips and stays
+   on the screen as Web Awesome places it. A choice closes the menu first, then runs; a click beside it or Escape closes it. */
+function waMenu(anchor, items, opts) {
+  const r = anchor.getBoundingClientRect();
+  const at = h("span", { slot: "trigger", class: "menu-at", "aria-hidden": "true", tabindex: "-1",
+    style: { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", pointerEvents: "none", opacity: "0" } });
+  const m = h("wa-dropdown", { class: "menu", placement: opts.right ? "bottom-end" : "bottom-start", distance: "4" }, at,
+    items.map((it, i) => it === "-" ? h("wa-divider") : it.head ? h("div", { class: "mh" }, it.head)
+      : h("wa-dropdown-item", { class: it.on ? "on" : null, "data-i": String(i), "aria-current": it.on ? "true" : null }, it.label)));
+  m.addEventListener("wa-select", e => {
+    const it = items[Number(e.detail.item.dataset.i)];
+    e.preventDefault(); m.remove();
+    if (it && it.run) it.run();
+  });
+  m.addEventListener("wa-after-hide", e => { if (e.target === m) m.remove(); });
+  document.body.append(m);
+  m.open = true;
+  return m;
+}
+/* A pop-up (wa-dialog; dec11 C11): the same title, body and buttons (.acts, its foot); a click beside it or Escape closes
+   it. It returns the element the callers hold (.scrim, in #layer), whose removal closes it. The first field has the focus. */
+function waDialog(title, body, actions) {
+  const d = h("wa-dialog", { class: "dialog", "light-dismiss": true }, h("h2", { slot: "label" }, title), body, h("div", { class: "acts", slot: "footer" }, actions));          // the title in its label slot: an h2, as today's
+  const s = h("div", { class: "scrim wa" }, d);
+  d.addEventListener("wa-after-hide", e => { if (e.target === d) s.remove(); });
+  if (!d.querySelector("[autofocus]")) { const f = d.querySelector("input, select, textarea, button"); if (f) f.setAttribute("autofocus", ""); }
+  $("#layer").append(s);
+  d.open = true;
+  return s;
+}
 function dialog(title, body, actions) {
+  if (waOn()) return waDialog(title, body, actions);
   const d = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", {}, title), body, h("div", { class: "acts" }, actions));
   const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) s.remove(); } }, d);
   $("#layer").append(s);
@@ -422,14 +531,15 @@ function confirmBox(title, body, yes, opts) {
   return new Promise(done => {
     let over = false, s = null;
     const end = v => { if (over) return; over = true; if (s) s.remove(); done(v); };
-    const no = h("button", { type: "button", class: "btn", onclick: () => end(false) }, opts.no || "Cancel");
+    const no = h("button", { type: "button", class: "btn", autofocus: true, onclick: () => end(false) }, opts.no || "Cancel");
     const go = h("button", { type: "button", class: "btn fill" + (opts.danger ? " danger" : ""), onclick: () => end(true) }, yes);
     const words = typeof body === "string" ? h("p", { class: "confirm-words" }, body) : body;
     s = dialog(title, opts.wrap ? h("div", { class: opts.wrap }, words) : words, [no, go]);
     s.classList.add("confirm");
     s.dataset.confirm = "1";
     const d = s.querySelector(".dialog");
-    d.setAttribute("role", "alertdialog");
+    if (d.localName !== "wa-dialog") d.setAttribute("role", "alertdialog");
+    else d.updateComplete.then(() => { const x = d.shadowRoot && d.shadowRoot.querySelector('[part~="dialog"]'); if (x) x.setAttribute("role", "alertdialog"); });          // Web Awesome's own <dialog> inside
     d.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); end(false); } });
     s.addEventListener("mousedown", e => { if (e.target === s) end(false); });
     // Escape handled by the shell (focus outside the box) removes the scrim: answered as Cancel
@@ -460,6 +570,8 @@ const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
 let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
 function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
 function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
+  document.documentElement.classList.toggle("wa-dark", t === "dark"); document.documentElement.classList.toggle("wa-light", t !== "dark");          // Web Awesome's own (dec11 C9)
+  dispatchEvent(new CustomEvent("rp-theme", { detail: t }));          // AG Grid's colour scheme follows (FE-Kit)
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#0f172a"); }          // the browser's bar ink navy in both (GP's answer 19)
 function setTheme(c) {
   themeHere = c === "light" || c === "dark" ? c : null;

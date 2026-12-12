@@ -114,6 +114,8 @@ def run(c, check, server):
     kept = set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
     used = set()
     for f in glob.glob(os.path.join(here, "web", "**", "*.js"), recursive=True):
+        if os.path.join(here, "web", "vendor") + os.sep in f:
+            continue          # the libraries as released (web/vendor/, dec11 C2): no page of ours
         used |= set(re.findall(r'RP\.grid\.server\("([^"?]+)', open(f, encoding="utf-8").read()))
     check(f"{k} the service worker's list addresses (LIST_PATHS, web/sw.js) are every big list's (RP.grid.server in the pages), and no other",
           bool(used) and kept == used, f"{sorted(kept)} vs {sorted(used)}")

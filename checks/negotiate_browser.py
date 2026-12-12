@@ -13,6 +13,7 @@ import re
 import time
 import urllib.request
 import uuid
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 MILL_A, MILL_B = "MU Browser Ladder Mills", "MU Browser Rival Weaves"
 G1, G2 = dict(EPI=132, PPI=76), dict(EPI=144, PPI=88)
@@ -82,7 +83,7 @@ def run(data, check, cb):
         hist = app.api("/api/quotes/history?code=MUB1")["rows"]
         req = app.api("/api/quotes/requote")
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), accept_downloads=True)

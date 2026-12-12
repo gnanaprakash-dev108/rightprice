@@ -13,6 +13,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
@@ -73,7 +74,7 @@ def run(data, check, cb):
         meta = api("/api/meta")
         t0 = api("/api/cost", meta["example"])["total_per_m"]
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who=ADMIN, size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

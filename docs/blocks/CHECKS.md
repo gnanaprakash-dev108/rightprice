@@ -32,6 +32,20 @@ Write a new entry at the top when a change is made in this block: the date, the 
   Ready to import (`legacy_ready`); the words are the plain ones; the rows not costed that later checks need are kept the
   old way (calculator.accept), as on the site. No check dropped.
 
+## The checks' readers for Web Awesome and AG Grid, and check 12 (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt C17 and check 12, track 1's first step; not merged)
+
+- **checks/rp_ui.py (new):** the shared pieces' selectors (today's markup and Web Awesome's: a desktop menu's rows are
+  wa-dropdown-item), window.rpUI in every page the checks open (rp_ui.launch wraps new_context and new_page), and readers for any
+  table's headings, rows and cells (today's or AG Grid's), a piece's visibility by its Web Awesome part, its role, the toast's words.
+  Every browser check launches Chromium through it; every menu row read goes through rp_ui.MENU_ITEM (or its :is(button,
+  wa-dropdown-item)); the tip's visibility and the confirm box's role through rp_ui.
+- **Check 12:** the smoke test now also fails a page that asks another site for anything or has a blank icon; look_c12: the CSP
+  header unchanged, every word 4.5:1 or more (3:1 large) on Right cost, Home, the list pages, the rate card and Yarn prices and in a
+  menu, a pop-up and a toast, light and dark, 1366 x 900 and 390 x 844, Web Awesome in with no console error; offline after one visit
+  the libraries open from the worker's store (/vendor/ kept, every icon drawn).
+- The Purchases checks follow J (Order · Fabric · Supplier and their chips; the menu's three items).
+- CI: the "every front-end script parses" step skips web/vendor/ (released code); f3b_checks' list paths skip it too.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - check_browser section 1: `frame_pass` (one left edge on Home, Yarn prices, Freight charges and Purchase lines, computer and phone; Purchases' one tab row; a table's offline wording). Section 1's tags add FE-Rates-Freight and FE-Purchases-SamplesBulk.

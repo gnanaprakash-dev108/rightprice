@@ -144,6 +144,9 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 
 /* ================================================================= phones */
 @media (max-width: 699.98px), (max-height: 499.98px) {
+  /* dec11 J6, J8: Purchases' "Upload purchase file" small at the tabs' right; the chips wrap, 44 px to tap */
+  .purchrow > .fab { height: 44px; padding: 0 12px; font-size: 13px; gap: 4px; }
+  .pchip { min-height: 44px; }
   /* Dashboard and the Prices pages: the heading scrolls away with the page instead of holding a third of the screen.
      The page's own box no longer scrolls by itself: the screen does. (Right cost's list is package A's: untouched.) */
   .main.fixed.framepage { height: auto; min-height: 100%; min-height: 100dvh; display: block; overflow: visible; overflow-x: clip; padding-bottom: 70px; }
@@ -193,7 +196,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .grp.bottom { display: block; position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: max(10px, env(safe-area-inset-right, 0px)); z-index: 40; padding: 0; border: 0; }
   .rail .grp.bottom .racct, .rail .item.foot { display: none; }
   .rail .acctrow { padding: 0; }
-  .rail .grp.bottom #avatar { width: 44px; height: 44px; border-radius: 22px; background: var(--rp-ink); color: var(--rp-on-ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+  .rail .grp.bottom #avatar { width: 44px; height: 44px; border-radius: 22px; background: var(--rp-ink); color: var(--rp-rail-on-text); border: 2px solid var(--rail-active); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }          /* ringed in aqua (dec11 C14) */
   .rail .grp.bottom #avatar.here { outline: 3px solid var(--rail-active); outline-offset: 1px; }
   /* scrolled (GP, 7 Dec 2026): the avatar steps aside, so nothing scrolled under it (a list's ⋮) is ever covered; back at the
      page's top, where the crumb and the title leave it room (web/shell-base.js marks body.scrolled) */
@@ -211,7 +214,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .item .ico svg { width: 22px; height: 22px; }
   .rail .item:hover { background: none; }
   .rail .item.active { background: none; color: var(--rail-active); }
-  .rail .item.active::before { content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 3px; border-radius: 0 0 3px 3px; background: var(--rail-active); }
+  .rail .item.active .ico { background: var(--rp-rail-on); border-radius: 12px; width: 44px; }          /* the side panel's aqua tint (dec11 C14) */
+  .rail .item.active::before { content: ""; position: absolute; top: 0; bottom: auto; left: 16%; right: 16%; width: auto; height: 3px; border-radius: 0 0 3px 3px; background: var(--rail-active); }
   .rail .item .badge, body.rail-open .rail .item .badge { top: 3px; left: auto; right: calc(50% - 26px); }
   /* the bar's order (GP, 9 Dec 2026): Home · Prices · Right cost · Rates · Purchases. Right cost stays in the centre, raised
      in an aqua circle, also when a role does not see Rates (Q21): an empty place holds Rates' spot. */
@@ -235,8 +239,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .main::after { content: ""; display: block; height: var(--tabbar); }
   .selbar, body.rail-open .selbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); }
   body.is-offline .selbar { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px) !important; }
-  .toast, body.rail-open .toast { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
-  body.is-offline .toast { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
+  .toast:not(:defined), body.rail-open .toast:not(:defined) { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
+  body.is-offline .toast:not(:defined) { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
+  /* Web Awesome's toast (dec11 C11): the whole width above the bar */
+  wa-toast.toast:defined { inset-inline-start: 0; --width: 100vw; inset-block-end: calc(var(--tabbar) + 16px); padding-block-end: 0; padding-inline: max(8px, env(safe-area-inset-left, 0px)); }
+  body.is-offline wa-toast.toast:defined { inset-block-end: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
   .offbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
 
   /* ---------- the side panel's menus (Prices, Settings and account): the shared bottom sheet (package E) */

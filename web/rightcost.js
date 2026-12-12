@@ -66,7 +66,7 @@ function menuOf(first) {
   if (first === "all-uploads") return "uploads";
   if (first === "item") return /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : "costs";
   if (first === "rightcost") return "costs";
-  if (first === "supplier" || first === "suppliers") return "purchases";
+  if (first === "supplier" || first === "suppliers" || purchPlace(first)) return "purchases";
   const p = placeOf(first);
   return p && p.menu ? p.menu : "home";
 }
@@ -195,7 +195,7 @@ const onPhone = phone;          // one meaning of "a phone" for the shell and Ri
 let swallowTap = 0;
 // inside or beside is decided by where the finger is, not by e.target: a touch on the dimmed strip just outside the sheet
 // can be retargeted onto the sheet (GP, 30 Nov 2026, as in Mailhub; phones only)
-const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getBoundingClientRect();
+const under = (el, e) => { if (!el || el.hidden) return false; const b = seenBox(el);          // a Web Awesome sheet: its panel's box (dec11 C11)
   return b.width > 0 && b.height > 0 && e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom; };
 document.addEventListener("pointerdown", e => {
   if (!onPhone()) return;
@@ -234,7 +234,7 @@ function go(href) {
   closeLayers(true); railFold();
   if (href === "theme:toggle") { if (sheet) history.back(); return toggleTheme(); }
   // from a phone's sheet the page picked takes the sheet's step, so Back returns to the page before it
-  if (href.startsWith("#")) { if (sheet) { history.replaceState(null, "", href); route(); } else if (location.hash === href) route(); else location.hash = href; return; }
+  if (href.startsWith("#")) { if (sheet) { history.replaceState(null, "", href); routeGuarded(); } else if (location.hash === href) route(); else location.hash = href; return; }
   if (href.startsWith("detail:")) { const r = state.rows.find(x => keyOf(x) === href.slice(7)); if (r) return openDetail(r); }
   location.href = href;
 }
@@ -267,9 +267,14 @@ function openFly(name, anchor, hover, keep) {
     const to = sec ? sectionHref(sec[0]) || href : href, on = sec ? placeOf(hereId) && placeOf(hereId).key === sec[0] : here === href || here === encodeURI(href);
     return h("button", { type: "button", class: "lnk" + (on ? " on" : ""), "aria-current": on ? "page" : null, onclick: () => go(to) }, label);
   };
+  // Purchases (dec11 J1): a tab's label once, on its first link left; lit on any page of its tab (PURCH_TABS)
+  const pTab = name === "purchases" && purchPlace(hereId);
+  const plink = (label, href) => { const on = !!pTab && pTab.tab[1] === label;
+    return h("button", { type: "button", class: "lnk" + (on ? " on" : ""), "aria-current": on ? "page" : null, onclick: () => go(href) }, label); };
   if (cfg) {
     kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` }));
-    for (const [g, links] of cfg.groups) kids.push(g ? h("div", { class: "g" }, g) : null, links.map(([l, href]) => link(l, href)));
+    const seen = new Set(), once = links => name !== "purchases" ? links : links.filter(([l]) => !seen.has(l) && seen.add(l));
+    for (const [g, links] of cfg.groups) kids.push(g ? h("div", { class: "g" }, g) : null, once(links).map(([l, href]) => name === "purchases" ? plink(l, href) : link(l, href)));
   }
   else if (name === "profile") {
     // the account menu (part B7): name and e-mail, role, Colours, Users and roles, Claude connections, the admin pages, Show
@@ -631,7 +636,49 @@ addEventListener("keydown", e => {
 { const sk = document.getElementById("skip");
   if (sk) sk.addEventListener("click", e => { e.preventDefault(); const m = $("#main"); m.setAttribute("tabindex", "-1"); m.focus({ preventScroll: false }); m.scrollIntoView({ block: "start" }); }); }
 // the address follows the page: #item/<source|code> is a fabric's detail page; Back returns to the list
-addEventListener("hashchange", route);
+/* dec11 E15: ask before leaving a page with unsaved changes. RP.beforeLeave(fn) adds a guard and gives back its remover; fn()
+   answers null when nothing is unsaved, else { label: "<what is unsaved>", save: async () => true|false }. Every change of
+   address asks the guards first; with anything unsaved one box asks Save (stays if a save answers false), Discard or Stay
+   (the old address put back, with no new step in the history). RP.confirmLeave() asks the same, for a page's own switches. */
+const leaveGuards = new Set();
+const unsavedNow = () => [...leaveGuards].map(fn => { try { return fn(); } catch (e) { return null; } }).filter(Boolean);
+function askLeave(list) {
+  return new Promise(done => {
+    let over = false, s = null;
+    const end = v => { if (over) return; over = true; if (s) s.remove(); done(v); };
+    const stay = h("button", { type: "button", class: "btn", autofocus: true, onclick: () => end(false) }, "Stay");
+    const drop = h("button", { type: "button", class: "btn", onclick: () => end(true) }, "Discard");
+    const keep = h("button", { type: "button", class: "btn fill", onclick: async () => {
+      keep.disabled = drop.disabled = true;
+      let ok = true;
+      for (const u of list) { try { ok = (await u.save()) !== false; } catch (e) { ok = false; toast(e.message || String(e), false); } if (!ok) break; }
+      if (ok) end(true); else { keep.disabled = drop.disabled = false; end(false); }
+    } }, "Save");
+    const what = list.map(u => u.label).filter(Boolean).join(", ");
+    s = dialog("Unsaved changes", h("p", { class: "confirm-words" }, (what || "Your changes") + " not saved yet."), [stay, drop, keep]);
+    s.classList.add("confirm", "leave");
+    s.querySelector(".dialog").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); end(false); } });
+    s.addEventListener("mousedown", e => { if (e.target === s) end(false); });
+    new MutationObserver((_, ob) => { if (!s.isConnected) { ob.disconnect(); end(false); } }).observe($("#layer"), { childList: true });
+  });
+}
+if (window.RP) {
+  RP.beforeLeave = fn => { leaveGuards.add(fn); return () => leaveGuards.delete(fn); };
+  RP.confirmLeave = () => { const list = unsavedNow(); return list.length ? askLeave(list) : Promise.resolve(true); };
+}
+let shownHash = location.hash, leaveAsking = false;
+function routeGuarded() {
+  if (leaveAsking) return;          // a box already asks: a second change waits for its answer
+  const to = location.hash, list = to === shownHash ? [] : unsavedNow();
+  if (!list.length) { route(); shownHash = location.hash; return; }
+  leaveAsking = true;
+  askLeave(list).then(go => {
+    leaveAsking = false;
+    if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; }
+    else history.replaceState(history.state, "", shownHash || location.pathname + location.search);
+  });
+}
+addEventListener("hashchange", routeGuarded);
 // Right cost's list and a fabric's page (drawn from the rows the shell holds): their steps and statuses looked at again on
 // coming back to the window and every 30 s, only while one of them is on screen (track 5); the alerts' count on every page
 const catchUp = poll => { if (!document.hidden && rcOnScreen() && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(false, poll === true); if (!Object.keys(state.pending).length) loadItems(poll === true ? { headers: POLL } : undefined); } };
@@ -643,7 +690,7 @@ addEventListener("focus", catchUp); document.addEventListener("visibilitychange"
 const onList = () => !state.detail && !state.frame && !state.supplier && !state.users && !state.page && state.tab === "items" && state.rows.length;
 addEventListener("scroll", () => { if (phone() && onList() && innerHeight + scrollY > document.documentElement.scrollHeight - 300) more(state.inView || 0); }, { passive: true });
 PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.querySelectorAll(".colpanel").forEach(e => e.remove()); if (!state.frame && !state.page) render(); });
-addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });
+addEventListener("beforeunload", e => { if (Object.keys(state.pending).length || unsavedNow().length) { e.preventDefault(); e.returnValue = ""; } });
 
 const LOAD_LIMIT = 20000;          // ms: Right cost's list answers in well under a second; past this, say so
 /* While the costings are being worked out (rules/brain.py), the shell looks again after 8 s, then 30 s, then every 60 s
@@ -699,4 +746,4 @@ async function load(poll) {
   }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
+applyTheme(); renderRail(); route(); shownHash = location.hash; load(); loadAlerts(); whoAmI(); loadItems();
