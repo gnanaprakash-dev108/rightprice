@@ -472,7 +472,7 @@ def add(payload, who=""):
     name = known[key]["name"]
     src = str(payload.get("copy_from") or "").strip()
     figures, words, src_id = {}, "Standard rates", None
-    if src and src != STANDARD_KEY:
+    if src and src.lower() not in (STANDARD_KEY, STANDARD.lower()):
         have = cards()
         sk = to_key(src, have)
         sc = have.get(sk)
@@ -690,14 +690,16 @@ def save(key, payload, who=""):
                     raise common.Refused(400, f"{_label(sheet)}: '{_row_words(k)}' is not a row of Standard rates. A mill's card "
                                               "changes Standard's figures; a new row is added to Standard rates.")
                 name = f"row {n} ({_row_words(k)})"
+                was = mine.get(k)
                 values = {}
                 for col in figs:
-                    if col not in row:
+                    if col not in row:              # a column not sent keeps what the card holds (merged, not replaced)
+                        if col in ((was or {}).get("values") or {}):
+                            values[col] = was["values"][col]
                         continue
                     v = _value(sheet, std, col, row[col], name)
                     if not _same(v, common.clean(r[col])):
                         values[col] = v
-                was = mine.get(k)
                 if not values:
                     mine.pop(k, None)           # every figure as Standard's: the row follows Standard
                     continue

@@ -327,6 +327,13 @@ def save_table(sheet: str, payload: dict, who: str = "", require_base: bool = Fa
     return {"saved": True, "rows": len(df), "rate_version": new}
 
 
+def _sheets_tables():
+    """The tables PUT /api/tables takes: the three sheets' (rate card, Settings, Weaves, Supplier cost ratios). Yarn and
+    market tables keep PUT /api/table/{sheet}."""
+    from rules import mill_cards
+    return set(mill_cards.TABLES) | {"Settings", "Weaves", "Supplier_Benchmarks"}
+
+
 def save_tables(payload: dict, who: str = ""):
     """D1 (GP, 11 Dec 2026): several tables of Standard rates in one rate version, all or none (PUT /api/tables).
     payload: {tables: {sheet: {columns, rows}}, base_version, source, check}. Each table is checked as save_table checks
@@ -352,6 +359,12 @@ def save_tables(payload: dict, who: str = ""):
 
     for sheet, t in tables.items():
         label = TABLES.get(sheet, sheet)
+        if sheet not in _sheets_tables():
+            refuse(sheet, f"{label}: not a table of the three sheets (Mill rate card, Calculation settings): it is saved on its own page")
+            continue
+        if not isinstance(t, dict):
+            refuse(sheet, f"{label}: send the table as {{columns, rows}}")
+            continue
         try:
             df = _checked(sheet, t, m, label)
         except common.Refused as e:

@@ -17,6 +17,7 @@ A rate is never overwritten: a new one is added with the day it holds from (Rate
 Excel and uploaded)."""
 import datetime as dt
 import io
+import math
 
 import pandas as pd
 
@@ -88,22 +89,37 @@ def _in_force(rows, day):
 
 def rate_for(supplier, plant, day, h=None):
     """The rate in force for a line (its supplier as written, its receiving plant, its order date): the rate's row with how it
-    was found ("supplier code and location", "supplier code", "mill group"), or None."""
-    by, locs, _ = h or held()
+    was found ("supplier code and location", "supplier code", "mill group", or Standard's default), or None."""
     code, _, group = split_supplier(supplier)
+    return lane_rate(code, group, plant, day, h)
+
+
+def lane_rate(code, group, plant, day, h=None):
+    """rate_for by supplier code and mill group, in order: the code's factory location, the code with no location, the mill
+    group, Standard's default; each the rate in force on the day. A location's lane counts only from its first rate's day
+    (Dec 11 review, 12 Dec 2026): before it, the code's own rate stays, so a rate added for a location never changes the
+    freight of purchases the code's own lane already priced. A day before the code's lanes' first rates takes the first
+    rate of the one that starts earliest (it covers the invoices before it, GP 2 Dec 2026); a code with no rate at all, its
+    mill group's lane."""
+    by, locs, _ = h or held()
     plant = str(plant or "").strip()
     if not plant:
         return default_for(day, h)
-    tries = []
-    if code and locs.get(code):
-        tries.append((("code", code, locs[code], plant), "supplier code and location"))
-    if code:
-        tries.append((("code", code, "", plant), "supplier code"))
-    tries.append((("group", group, "", plant), "mill group"))
-    for k, how in tries:
+    older = []
+    lanes = ([(("code", code, locs[code], plant), "supplier code and location")] if code and locs.get(code) else []) \
+        + ([(("code", code, "", plant), "supplier code")] if code else [])
+    for n, (k, how) in enumerate(lanes):
         r = _in_force(by.get(k, []), day)
-        if r is not None:
+        if r is None:
+            continue
+        if not r.get("older"):
             return dict(r, how=how)
+        older.append((r["valid_from"], n, dict(r, how=how)))
+    if older:
+        return min(older, key=lambda x: (x[0], x[1]))[2]
+    r = _in_force(by.get(("group", group, "", plant), []), day)
+    if r is not None:
+        return dict(r, how="mill group")
     return default_for(day, h)
 
 
@@ -194,11 +210,10 @@ def add_default(payload, who=""):
     """Standard rates' default freight (F4, answers 31 and 32): a Rs per kg holding from valid_from (today if not given), kept
     beside the ones before, never over them."""
     p = payload or {}
-    try:
-        rate = float(str(p.get("rs_per_kg")).replace(",", ""))
-    except (TypeError, ValueError):
+    rate = rate_number(p.get("rs_per_kg"))
+    if rate is None:
         raise common.Refused(400, "Rs per kg is not a number.")
-    if rate != rate or rate < 0 or rate > 500:
+    if rate < 0 or rate > 500:
         raise common.Refused(400, "Rs per kg must be 0 or more (and under 500).")
     vf = str(p.get("valid_from") or "").strip()[:10] or clock.today_iso()
     try:
@@ -213,11 +228,19 @@ def add_default(payload, who=""):
     return dict(page(), added_default=row)
 
 
+def rate_number(v):
+    """A typed Rs per kg as a finite number (commas allowed), or None: never NaN or infinity."""
+    try:
+        x = float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def _check(row, known):
     """A rate typed or uploaded, checked: (clean row, None) or (None, why)."""
-    try:
-        rate = float(str(row.get("rs_per_kg")).replace(",", ""))
-    except (TypeError, ValueError):
+    rate = rate_number(row.get("rs_per_kg"))
+    if rate is None:
         return None, "Rs per kg is not a number"
     if rate < 0 or rate > 500:
         return None, "Rs per kg must be 0 or more (and under 500)"
@@ -381,7 +404,8 @@ def batch(payload, who=""):
     loc_changes = {code: loc for code, loc in loc_now.items() if code in want and loc != stored.get(code, "")}
     h = held()
     by = h[0]
-    good, same = [], []
+    after = (by, {k: v for k, v in loc_now.items() if v}, h[2])     # the lookup as it will be once this Save's locations are in
+    good, same, seen_lanes = [], [], {}
     for n, x in enumerate(lanes, start=1):
         x = x or {}
         code, plant = str(x.get("supplier_code") or "").strip(), str(x.get("plant") or "").strip()
@@ -395,19 +419,21 @@ def batch(payload, who=""):
         if why:
             refusals.append({"lane": n, "detail": f"{name}: {why}."})
             continue
-        lane = ("code", ok["supplier_code"], ok["location"], ok["plant"]) if ok["supplier_code"] else ("group", ok["mill_group"], "", ok["plant"])
-        now = _in_force(by.get(lane, []), ok["valid_from"])
-        if now is not None and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
+        which = (ok["supplier_code"] or "group:" + ok["mill_group"], ok["plant"])
+        if which in seen_lanes:
+            refusals.append({"lane": n, "detail": f"{name}: the same lane as lane {seen_lanes[which]}: give each lane once in a Save."})
+            continue
+        seen_lanes[which] = n
+        # equal to the rate a purchase of this lane on that day takes (the lane's own, as rate_for finds it; not the Default)
+        now = lane_rate(ok["supplier_code"], ok["mill_group"], ok["plant"], ok["valid_from"], after)
+        if now is not None and now.get("how") != DEFAULT_HOW and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
             same.append(dict(ok, lane=n))
             continue
         good.append(ok)
     dflt_row = None
     if dflt:
-        try:
-            rate = float(str(dflt.get("rate")).replace(",", "").strip())
-            if rate != rate or rate < 0 or rate > 500:
-                raise ValueError
-        except (TypeError, ValueError):
+        rate = rate_number(dflt.get("rate"))
+        if rate is None or rate < 0 or rate > 500:
             rate = None
             refusals.append({"lane": "default", "detail": "Default Rs/kg must be a number, 0 or more (and under 500)."})
         try:
@@ -430,6 +456,9 @@ def batch(payload, who=""):
     if not good and dflt_row is None and not loc_changes:
         return dict(page(), saved=False, **out, words="Nothing has changed: nothing was saved.")
     with store.get().tx(write=df_.KIND) as c:
+        if {k: v["location"] for k, v in df_.locations(c).items()} != stored:
+            raise common.Refused(409, "Someone changed the factory locations since this Save was checked: reload the page, then try again. "
+                                      "Nothing was saved.")
         for code, loc in loc_changes.items():
             df_.set_location(c, code, loc, who, _now())
         df_.add_rates(c, good, who, _now())
