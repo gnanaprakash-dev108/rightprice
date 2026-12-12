@@ -106,9 +106,10 @@ def run(data, check, cb):
             shaded = page.evaluate("() => [...document.querySelectorAll('.pg td.rs-differ')].map(td => td.querySelector('.rs-std').textContent.trim())")
             # another sheet tab with a figure typed asks first; Stay keeps the sheet and what was typed
             page.click(".pg .rs-stab[data-mill='']")
-            page.wait_for_selector(".rs-leave")
-            asked = page.inner_text(".rs-leave .dialog") if page.locator(".rs-leave .dialog").count() else page.inner_text(".rs-leave")
-            page.click(".rs-leave button:has-text('Stay')")
+            leave = ".rs-leave, .scrim.leave"          # the router's question when there is one (track 1's RP.confirmLeave, dec11 E15), else the page's
+            page.wait_for_selector(leave)
+            asked = page.inner_text(f":is({leave}) .dialog") if page.locator(f":is({leave}) .dialog").count() else page.inner_text(leave)
+            page.click(f":is({leave}) button:has-text('Stay')")
             page.wait_for_timeout(200)
             kept = page.locator(f".pg .rc-mill[data-mill='{key}']").count() == 1 and mill_box(page).input_value() == f"{new:g}"
             page.fill(".pg .rs-source", "Mill A's letter (made up)")

@@ -313,8 +313,15 @@ function purchTabs() {
     chips.length ? h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1]))) : null);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
-// "Uploaded by" values are e-mails (val below); a filter's chip and its list show the person's name, from a row of theirs
-const whoLabel = v => v === "Mine" || v === "Nobody's" ? v : ((state.rows || []).find(r => String(r.owner_email || "").toLowerCase() === v) || {}).owner_name || v;
+// "Uploaded by" values are e-mails (val below), lower case; a filter's chip and its list show the person's name, from a row of
+// theirs; two people of one name are told apart by e-mail ("Name (e-mail)"). The one label for Right cost's owner (dec11 H11).
+const whoLabel = v => {
+  if (v === "Mine" || v === "Nobody's") return v;
+  const names = {};
+  for (const r of state.rows || []) { const e = String(r.owner_email || "").toLowerCase(); if (e && !(e in names)) names[e] = r.owner_name || r.owner_email; }
+  const n = names[v] || v;
+  return n !== v && Object.keys(names).some(e => e !== v && names[e] === n) ? `${n} (${v})` : n;
+};
 const val = (r, id) => {
   const col = CONFIG.modules.costs.columns.find(c => c.id === id);
   if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? ((state.edits[keyOf(r)] || {}).status || "Not started");

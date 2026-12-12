@@ -4238,9 +4238,17 @@ def main():
                     sent = post_file(app, "/api/list/upload", "mill sheet.xlsx", f.read(), who="gp@example.com")
                 with open(files["costsheet"], "rb") as f:
                     post_file(app, "/api/costsheet/upload", "cost sheets.xlsx", f.read(), who="gp@example.com")
-                check("Roles (a shard without section 2): section 2's mill sheet joins the list with a quote alert, and its cost sheets give drafts",
-                      sent.get("added") == 3 and app.api("/api/alerts", who="gp@example.com")["count"] >= 1
+                check("Roles (a shard without section 2): section 2's mill sheet joins the list with a quote alert, and its cost sheets give drafts (2 added: B-3, not costed, is not added, dec11 part I)",
+                      sent.get("added") == 2 and app.api("/api/alerts", who="gp@example.com")["count"] >= 1
                       and app.api("/api/costsheet", who="gp@example.com")["drafts"], str(sent)[:200])
+            # dec11 part H (GP, 12 Dec 2026): Right cost is each person's own: the Buyer and the Rates editor upload the same
+            # made-up mill sheet as their own lines (its quote alert gives them "mark seen"); the Viewer may not upload, so has
+            # none and its Right cost shows "No lines of yours yet"
+            for email in ("b@example.com", "r@example.com"):
+                with open(files["sheet"], "rb") as f:
+                    own = post_file(app, "/api/list/upload", "mill sheet.xlsx", f.read(), who=email)
+                check(f"Roles: {email} uploads the made-up mill sheet as their own lines (2 added, as for gp: dec11 part I), with a quote alert",
+                      own.get("added") == 2 and app.api("/api/alerts", who=email)["count"] >= 1, str(own)[:200])
             app.costs(who="gp@example.com")         # the server's work after a start done, so a page's wait is the page's own
             if "item" not in where or "supplier" not in where:          # a shard without section 2, which finds them on the screens
                 first = app.costs(who="gp@example.com")[0]
@@ -4328,6 +4336,13 @@ def main():
                     """Every address as this person, each from a fresh load: what the role may open draws, what it may not says so
                     (a popup tab is not offered), the menus offer exactly what it may open, and the server refuses nothing asked."""
                     allowed = set(app.api("/api/me", who=who)["allowed"])
+                    # part H: a person with no lines of their own (the Viewer) is shown Right cost's empty state, never another's rows
+                    try:
+                        none = not any(r.get("source") == "Fabric list" for r in app.costs(who=who))
+                    except urllib.error.HTTPError:          # Right cost closed to the role: its address says so (below)
+                        none = False
+                    rc_sel = """() => (t => !!t && /No lines of yours yet/.test(t.textContent))(document.querySelector('.main .estate .etitle'))
+                        && !document.querySelector('.grid tbody tr td .code')"""
 
                     def may(addr):
                         need = NEEDS.get(addr)
@@ -4341,6 +4356,8 @@ def main():
                             if addr == "dashboard" and not may(addr):
                                 # Home closed to the role (part B9): RightPrice opens on the first menu the role may open instead
                                 page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me && !/^#dashboard/.test(location.hash)", timeout=60000)
+                            elif addr == "rightcost" and none and may(addr):
+                                page.wait_for_function(rc_sel, timeout=60000)
                             elif sel:
                                 page.wait_for_function(shut, arg=sel, timeout=60000)
                                 said = page.locator(".main .ua-nopage", has_text="not open to your role").count() > 0
