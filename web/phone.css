@@ -242,8 +242,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .toast:not(:defined), body.rail-open .toast:not(:defined) { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
   body.is-offline .toast:not(:defined) { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
   /* Web Awesome's toast (dec11 C11): the whole width above the bar */
-  wa-toast.toast:defined { inset-inline-start: 0; --width: 100vw; inset-block-end: calc(var(--tabbar) + 8px); padding-inline: max(8px, env(safe-area-inset-left, 0px)); }
-  body.is-offline wa-toast.toast:defined { inset-block-end: calc(var(--tabbar) + var(--offbar-h, 56px) + 10px); }
+  wa-toast.toast:defined { inset-inline-start: 0; --width: 100vw; inset-block-end: calc(var(--tabbar) + 16px); padding-block-end: 0; padding-inline: max(8px, env(safe-area-inset-left, 0px)); }
+  body.is-offline wa-toast.toast:defined { inset-block-end: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
   .offbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
 
   /* ---------- the side panel's menus (Prices, Settings and account): the shared bottom sheet (package E) */

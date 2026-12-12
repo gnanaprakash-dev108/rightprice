@@ -194,7 +194,7 @@ const onPhone = phone;          // one meaning of "a phone" for the shell and Ri
 let swallowTap = 0;
 // inside or beside is decided by where the finger is, not by e.target: a touch on the dimmed strip just outside the sheet
 // can be retargeted onto the sheet (GP, 30 Nov 2026, as in Mailhub; phones only)
-const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getBoundingClientRect();
+const under = (el, e) => { if (!el || el.hidden) return false; const b = seenBox(el);          // a Web Awesome sheet: its panel's box (dec11 C11)
   return b.width > 0 && b.height > 0 && e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom; };
 document.addEventListener("pointerdown", e => {
   if (!onPhone()) return;

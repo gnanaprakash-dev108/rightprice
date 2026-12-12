@@ -1287,7 +1287,9 @@ def package_d(browser, p, app, check):
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
     tab_ratio = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
-        const t = document.querySelector('.framehead .tab:not(.on)'), a = lum(getComputedStyle(t).color), b = lum(getComputedStyle(t.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
+        // behind the words: the first box up with a background that is not see-through (dec11 C10: the tabs are underlined, on the page)
+        const t = document.querySelector('.framehead .tab:not(.on)'); let e = t.parentElement; while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+        const a = lum(getComputedStyle(t).color), b = lum(e ? getComputedStyle(e).backgroundColor : 'rgb(255, 255, 255)'); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
     strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
     page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date")          # IA v3 D5: the form is Cotton prices > Bring in prices
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
