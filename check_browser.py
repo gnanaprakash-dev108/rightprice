@@ -3921,6 +3921,9 @@ def main():
                 page.wait_for_selector("#f-status")
                 page.context.set_offline(True)
                 page.evaluate("() => dispatchEvent(new Event('offline'))")
+                # the browser's own offline event comes a moment later and puts back the bar's plain "You're offline": let it come
+                # first, or it can cover the refusal the click shows (a race seen on 12 Dec 2026)
+                page.wait_for_function("() => navigator.onLine === false"); page.wait_for_timeout(500)
                 page.click(".main button:has-text('Edit status and remarks')")
                 page.wait_for_timeout(300)
                 item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
@@ -3931,6 +3934,7 @@ def main():
                 before_s = app.api("/api/app-settings")["log"]
                 page.context.set_offline(True)
                 page.evaluate("() => dispatchEvent(new Event('offline'))")
+                page.wait_for_function("() => navigator.onLine === false"); page.wait_for_timeout(500)
                 page.fill("#trust-settings input[data-name=trust_gap_pct]", "45")
                 page.click(".pg [data-act=save]")          # Dec 11 G11: the sheet's one Save
                 page.wait_for_timeout(500)
