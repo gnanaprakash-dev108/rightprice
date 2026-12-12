@@ -6122,6 +6122,9 @@ def build(c):
         buf = io.BytesIO()
         pd.DataFrame(rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
         assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
+        if n == 0:   # GP, 12 Dec 2026, part I: the upload adds only costed lines, so the NYD row (P-3, not costed) is kept the
+            # old way, as a row kept before part I is still on the list on the site; the move still carries it and its removal
+            __import__("rules.calculator").calculator.accept("mill sheet 1.xlsx", buf.getvalue(), {}, who="AI assistant", owner="")
     for sup, price, code in (("MU Arc Limited", 200, "S-1"), ("MU Ridgeway Mills Ltd", 171.5, "S-2"), ("MU Oak Industrial Enterprises", 150, "S-3")):
         assert c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": sup, "Quoted price (Rs/m)": price,
                                                                          "Order quantity (m)": 3000})).status_code == 200
