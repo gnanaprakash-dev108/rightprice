@@ -260,11 +260,33 @@ def run(c, check):
               b1.status_code == 200 and b2.status_code == 200 and old_p["rs_per_kg"] == 3 and old_p["how"] == "supplier code"
               and new_p["rs_per_kg"] == 3.5 and new_p["how"] == "supplier code and location", f"{b2.text[:200]} {old_p} {new_p}")
         n3 = len(c.get("/api/freight-rates").json()["rates"])
-        s3a = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3, location="Made-up Town C", **{"from": "2026-04-01"})]})
         s3b = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3.5, location="Made-up Town C", **{"from": ""})]})
-        check(f"{k} freight: a rate equal to the one a purchase on that day takes (the code's own, or the location's) is not added again",
-              s3a.status_code == 200 and not s3a.json()["saved"] and s3b.status_code == 200 and not s3b.json()["saved"]
-              and len(c.get("/api/freight-rates").json()["rates"]) == n3, s3a.text[:200] + s3b.text[:200])
+        check(f"{k} freight: a rate equal to its own lane's rate in force on that day is not added again",
+              s3b.status_code == 200 and not s3b.json()["saved"] and len(c.get("/api/freight-rates").json()["rates"]) == n3, s3b.text[:200])
+    # a rate equal to ANOTHER lane's (the mill group's; the code's own under a location) is added, so it holds when that one changes
+    used |= {l3["supplier_code"]} if l3 else set()
+    groups_rated = {r["mill_group"] for r in c.get("/api/freight-rates").json()["rates"] if not r["supplier_code"]}
+    l4 = next((x for x in lanes if x["supplier_code"] not in used and not x["location"] and x["mill_group"] not in groups_rated), None)
+    l5 = next((x for x in lanes if x["supplier_code"] not in used | {(l4 or {}).get("supplier_code")} and not x["location"]), None)
+    check(f"{k} freight: two more made-up lanes with no rate", l4 is not None and l5 is not None)
+    if l4 and l5:
+        bt = lambda *ls, **kw: c.post("/api/freight-rates/batch", json=dict({"lanes": list(ls)}, **kw))
+        g = lambda rate, day: {"supplier_code": "", "mill_group": l4["mill_group"], "plant": l4["plant"], "rate": rate, "from": day}
+        g7 = bt(g(7, "2026-01-01"))
+        c7 = bt({"supplier_code": l4["supplier_code"], "location": "", "plant": l4["plant"], "rate": 7, "from": "2026-02-01"})
+        g8 = bt(g(8, "2026-03-01"))
+        p4 = freight.rate_for(f"{l4['supplier_code']}    MADE UP MILL", l4["plant"], "2026-04-01")
+        check(f"{k} freight: a code's rate equal to its mill group's is still added; the group raised later, the code's purchase keeps 7",
+              g7.status_code == c7.status_code == g8.status_code == 200 and c7.json()["saved"] and p4["rs_per_kg"] == 7
+              and p4["how"] == "supplier code", f"{c7.text[:160]} {p4}")
+        lane5 = lambda rate, day, loc="": {"supplier_code": l5["supplier_code"], "location": loc, "plant": l5["plant"], "rate": rate, "from": day}
+        a5 = bt(lane5(3, "2026-02-01"), )
+        b5 = bt(lane5(4, "2026-05-01"))
+        loc5 = bt(lane5(3, "2026-03-01", "Made-up Town E"), locations=[{"supplier_code": l5["supplier_code"], "location": "Made-up Town E"}])
+        p5 = freight.rate_for(f"{l5['supplier_code']}    MADE UP MILL", l5["plant"], "2026-07-01")
+        check(f"{k} freight: a location rate equal to the code's own on its day is still added; a purchase after the code's rise keeps the location's 3",
+              a5.status_code == b5.status_code == loc5.status_code == 200 and loc5.json()["saved"] and p5["rs_per_kg"] == 3
+              and p5["how"] == "supplier code and location", f"{loc5.text[:160]} {p5}")
 
     # ------------------------------------------------------------ a restricted role (a made-up Buyer) is refused the three Saves
     import os
