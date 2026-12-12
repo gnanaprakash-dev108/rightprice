@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+The cold review's checks: the 2/60 lookup after "Cotton 60/2 Siro" with no price, a dated rate on a no-price yarn refused, the yarn list's 403 for a Buyer and a Viewer with user roles on (checks/yarn_list_checks.py); a card's Finishing shrinkage moving the weft with Greige (checks/millcards_checks.py).
+
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: `checks/yarn_list_checks.py` (check_server's part "yarnlist", check 16: a made-up yarn list in GP's format built in the check; a yarn with no price yet, Not costed, no NaN; the master put back after), check_engine.py's check of the counts GP's list writes (K8), checks/market_browser.py's yarn_format (check 14).

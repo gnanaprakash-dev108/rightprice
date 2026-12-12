@@ -119,6 +119,15 @@ def _yarns():
     return {str(r["Yarn key"]): r for _, r in yr.iterrows()}
 
 
+def no_price_words(key):
+    """A dated rate is for a yarn with a price: a yarn with no price yet (D14, GP 12 Dec 2026) gets its Rs/kg first."""
+    return f"{key} has no price yet: add its Rs/kg on Market prices › Yarn prices first, then its dated rates"
+
+
+def _priced(row):
+    return masters.has_price(row.get("Rate Rs/kg") if hasattr(row, "get") else None)
+
+
 def _num(v):
     try:
         f = float(v)
@@ -358,8 +367,11 @@ def add(payload: dict, who: str = ""):
     yarn and month."""
     payload = payload or {}
     key = str(payload.get("yarn_key") or "").strip()
-    if key not in _yarns():
+    ys = _yarns()
+    if key not in ys:
         raise common.Refused(400, "Choose a yarn of the yarn master")
+    if not _priced(ys[key]):
+        raise common.Refused(400, no_price_words(key))
     month = _month_ok(payload.get("month"), "Month")
     rests = str(payload.get("rests_on") or "").strip()
     if rests not in RESTS_ON:
@@ -415,6 +427,8 @@ def intake_plan(payload):
             continue
         if key not in yarns:
             raise common.Refused(400, f"Row {n}: '{key}' is not a yarn of the yarn master")
+        if not _priced(yarns[key]):
+            raise common.Refused(400, f"Row {n}: {no_price_words(key)}")
         if gst not in (True, False):
             raise common.Refused(400, f"Row {n}: say whether its price includes GST")
         d = pi.read_date(date)
@@ -573,6 +587,8 @@ def market_decide(r, yarns, spinner=False):
         return None, LEFT_OUT.get(cat, "No yarn of the yarn master matches it surely")
     if sure[0] not in yarns:
         return None, f"{sure[0]} is no longer in the yarn master"
+    if hasattr(yarns, "get") and not isinstance(yarns, (set, frozenset)) and yarns.get(sure[0]) is not None and not _priced(yarns[sure[0]]):
+        return None, no_price_words(sure[0])
     price, why = _market_price(r)
     if price is None:
         return None, why

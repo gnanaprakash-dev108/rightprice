@@ -306,6 +306,20 @@ def run(c, check, server, ready_costs):
     check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35) moves nothing while PPI is Finished (GP, 12 Dec 2026: no "
           "finishing shrinkage on the warp): Create cost on the card and every purchase's should-cost as before",
           sh.status_code == 200 and abs(ex_card - ex_std) < 1e-9 and not still, f"{sh.status_code} {ex_card} {ex_std} {still[:5]}")
+    # the cold review (12 Dec 2026): with PPI is Greige the card's Finishing shrinkage still moves the weft (and the weaving picks), never the warp
+    import pandas as _pd
+    g_std = dict(_common.get_masters())
+    sets = g_std["Settings"].copy()
+    if (sets["Setting"] == masters.PPI_SETTING).any():
+        sets.loc[sets["Setting"] == masters.PPI_SETTING, "Value"] = "Greige"
+    else:
+        sets = _pd.concat([sets, _pd.DataFrame([{"Setting": masters.PPI_SETTING, "Value": "Greige"}])], ignore_index=True)
+    g_std["Settings"] = sets
+    g0, g1 = masters.cost(ex, g_std), masters.cost(ex, mill_cards.masters_for_key(pk, g_std))
+    check(f"{k} with PPI is Greige, the card's Finishing shrinkage (+3 points) still moves the weft: its kg up, the warp's the same, "
+          "the should-cost up", g1["weft_kg"] > g0["weft_kg"] + 1e-6 and abs(g1["warp_kg"] - g0["warp_kg"]) < 1e-12
+          and g1["total_per_m"] > g0["total_per_m"], f"weft {g0['weft_kg']:.5f} -> {g1['weft_kg']:.5f}, warp {g0['warp_kg']:.5f} -> {g1['warp_kg']:.5f}, "
+          f"{g0['total_per_m']:.2f} -> {g1['total_per_m']:.2f}")
     fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Rates")
     fcols = [x for x in fin["figures"] if x.startswith("Rs per kg")]
     frows = [dict({kc: r["standard"][fin["columns"].index(kc)] for kc in fin["keys"]},

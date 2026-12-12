@@ -65,9 +65,14 @@ def parse_width_in(txt):
 
 
 def yarn_lookup(m):
-    """Map (single|ply, count) to a plain-cotton yarn key in the yarn master."""
+    """Map (single|ply, count) to a plain-cotton yarn key in the yarn master. A yarn with no price yet (D14, GP 12 Dec 2026:
+    a yarn list brought in adds them at the end, e.g. "Cotton 60/2 Siro") is never the one a count maps to: the priced
+    yarns choose exactly as before."""
+    from masters import has_price
     out = {}
     for _, y in m["Yarn_Rates"].iterrows():
+        if not has_price(y.get("Rate Rs/kg")):
+            continue
         blend, c = str(y["Blend"]), str(y["Count"]).lower()
         special = {"Cotton Amsler": "ams", "Cotton Slub": "slub"}.get(blend)
         if special and re.fullmatch(r"\d+s", c):

@@ -152,6 +152,16 @@
   }
 
   // ------------------------------------------------------------------ Edit on All: bring in a yarn list (K16-K17; do:edit_rates)
+  // the yarn master's Edit: a save that blanks a priced yarn's Rs/kg asks first (part K: its price would be removed, the yarn
+  // then "No price yet" and not costed)
+  function masterEdit(t) {
+    const at = n => t.columns.indexOf(n), ik = at("Yarn key"), ir = at("Rate Rs/kg");
+    const priced = new Set(t.rows.filter(r => r[ir] !== null && r[ir] !== "").map(r => String(r[ik])));
+    return editTable(t, "Yarn_Rates", () => P.ctx.reload(), { beforeSave: async rows => {
+      const gone = rows.filter(r => priced.has(String(r[ik])) && (r[ir] === null || r[ir] === "")).map(r => String(r[ik]));
+      return !gone.length || confirmBox("Remove these prices?", `${gone.length} ${gone.length === 1 ? "price" : "prices"} will be removed: ${gone.join(", ")}. Go on?`, "Go on");
+    } });
+  }
   // GP's yarn list in its own format (Composition, Count, Resultant count in Ne, Rs/kg): the yarns the master has not got are
   // added, with no price yet where the file has none; one rate version for the file (rules/yarn_list.py)
   function yarnListForm() {
@@ -233,7 +243,7 @@
       editing = true; editBtn.hidden = true; tableBox.hidden = true;
       fill(editBox, h("p", { class: "empty" }, "Loading…"));
       if (P.chip === "blends") return blendEdit(editBox, done);
-      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), editTable(await sheet("Yarn_Rates"), "Yarn_Rates", () => ctx.reload()),
+      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), masterEdit(await sheet("Yarn_Rates")),
         P.chip === "all" ? yarnListForm() : null)); }
       catch (e) { fill(editBox, h("div", { class: "notice err", role: "alert" }, e.message)); }
     } }, "Edit");

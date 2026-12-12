@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+`editTable` takes `opts.beforeSave(rows)`: a page's own question before a save (Yarn prices uses it).
+
 ## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. Settings' hints (`web/pages/common.js`): Finishing shrinkage "Used only when PPI is says Greige ... Not the warp: its wastage holds the loss"; PPI is reworded to match. Checked: checks/p2_browser.py reads the new words.

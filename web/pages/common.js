@@ -372,6 +372,7 @@ window.RP = (function () {
     }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
       const rows = collect();
+      if (opts.beforeSave && !(await opts.beforeSave(rows))) return;      // a page's own question first (Yarn prices: prices removed, part K)
       save.disabled = true;
       // base_version: the rate version this table was read at; someone's save since is refused (409) and what was typed stays on screen
       try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows, base_version: t.rate_version }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }

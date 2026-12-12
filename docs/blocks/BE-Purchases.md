@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+`pilot.yarn_lookup` (a PLM or purchase count to its cotton yarn) skips a yarn with no price yet: a yarn list that adds "Cotton 60/2 Siro" with no price no longer takes 2/60 away from the priced Cotton 60/2 (it was the last match). Among priced yarns the choice is as before. Checked: checks/yarn_list_checks.py (a 2/60 line maps to Cotton 60/2 and costs as before).
+
 ## The brain's watch on its own connection (10 Dec 2026, improvement round track 4; not merged)
 
 `rules/brain.py` `watch()`: the look every 20 s at whether the costings' inputs moved ran on the pages' connection; it now
