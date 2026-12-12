@@ -19,7 +19,7 @@ const BAND_WORDS = [["Push", "above the range against should-cost (Push)"], ["As
 function renderSupplier(main) {
   const sp = state.supplier, d = sp.data;
   $("#selbar").hidden = true;
-  const crumbs = RP.kit.crumb("Purchases", ["Supplier list", "#suppliers"], d ? d.name : sp.key);
+  const crumbs = RP.kit.crumb("Purchases", ["Suppliers", "#suppliers"], d ? d.name : sp.key);
   crumbs.classList.add("noprint");          // FE-Kit's one breadcrumb, kept off paper as before
   if (sp.error) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error));          // the tab row: under the title once there is one
   if (!d) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, "Loading…"));
@@ -89,6 +89,6 @@ function renderSupplier(main) {
     d.returned && d.returned.lines ? returnedSection(d.returned, "this mill") : null,          // returned to supplier: a quality flag (GP, 1 Dec 2026)
     typeof RP_PURCH !== "undefined" && (d.outliers || []).length ? h("section", { class: "sec" }, RP_PURCH.outliers(d.outliers, "this mill", true)) : null,      // stage 2
     typeof RP_PURCH !== "undefined" && (d.to_check || []).length ? h("section", { class: "sec" }, RP_PURCH.toCheck(d.to_check, "this mill", true, () => loadSupplier())) : null,
-    d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchase lines, under your initials, filtered by this mill).") : null,
+    d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchases › Order, filtered by this mill).") : null,
     typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null);      // imports, apart (GP, 28 Nov 2026)
 }

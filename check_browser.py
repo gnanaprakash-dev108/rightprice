@@ -530,7 +530,7 @@ def smoke_pages(app, rich):
     mill = urllib.parse.quote(app.api("/api/suppliers")["suppliers"][0]["key"], safe="")
     pages = ["dashboard", "rightcost", "item/Purchase orders|" + rich["code"], "suppliers", "supplier/" + mill, "yarn", "cotton", "fx", "intake",
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
-             "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
+             "forecast/settings", "budget", "purchase-files", "purchase-lines", "order-groups", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "all-uploads", "plan", "audit", "errors", "switches", "health", "connections"]
     pages += ["blendyarns", "cotton-in", "fx-in"]          # Blend yarns' old address (now Yarn prices > Blends); IA v3 part D's Bring in tabs
     # IA v3: New cost (a popup), the Negotiation pack (its own popup over Right cost), Compare (a tab of Right cost)
@@ -1070,7 +1070,7 @@ def package_d(browser, p, app, check):
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
           "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
           lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
-          and crumbs["groups"] == "› Purchases › Fab groups" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
+          and crumbs["groups"] == "› Purchases › Fabric group" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
 
     # Create cost: figures out of range said in words, the cost waiting until they are put right
     page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
@@ -2078,6 +2078,7 @@ SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 2
             "fablib": 45,           # the Fab library on the one table (checks/fablib_browser.py)
             "suppliers": 35,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
             "plines": 48,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "ordergroups": 20,      # Dec 11 J9-J13: Order › Order group (checks/ordergroups_browser.py)
             "localtable": 28,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
             "fabgroups": 37,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
@@ -2089,7 +2090,7 @@ SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 2
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
 # A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
 # the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
 WITH = {"2-supplier": "2-calc"}
@@ -2119,7 +2120,7 @@ SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own ap
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
-          ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc"),        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
+          ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc", "ordergroups"),          # ordergroups (Dec 11 J9-J13) starts its own app        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable", "plines"))          # localtable and plines start their own apps
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
@@ -2195,6 +2196,9 @@ CHECK_TAGS = {
                   "FE-Purchases-Shared", "BE-Suppliers", "BE-Server"],
     "plines": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-Files",
                "FE-Purchases-Lines", "BE-Purchases", "BE-Server"],
+    # Dec 11 J9-J13: Order › Order group, a row's click to Order › Order filtered by that order (checks/ordergroups_browser.py)
+    "ordergroups": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-Lines",
+                    "FE-Purchases-OrderGroups", "BE-Purchases", "BE-Server"],
     # RP.table with the rows in the browser (cfg.local): made-up rows on a page of the check's own; the export POSTs to
     # Right cost's own address (rules/table_tool.py shown_file: BE-Server)
     "localtable": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "BE-Server"],
@@ -2226,7 +2230,7 @@ PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": 
               "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn",
               "intake": "FE-Market-BringIn", "rates": "FE-Rates-RateCard", "ratecard": "FE-Rates-RateCard", "costsheets": "FE-Rates-CostSheets",
               "settings": "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", "forecast": "FE-Market-YarnForecast", "budget": "FE-Market-CostAhead",
-              "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "groups": "FE-Purchases-FabGroups", "group": "FE-Purchases-FabGroup",
+              "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "order-groups": "FE-Purchases-OrderGroups", "groups": "FE-Purchases-FabGroups", "group": "FE-Purchases-FabGroup",
               "samples": "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", "suppliers": "FE-Suppliers", "supplier": "FE-Supplier-Page",
               "users": "FE-Users", "audit": "FE-Admin-ChangeRecord", "errors": "FE-Admin-ErrorLog", "switches": "FE-Admin-Switches", "health": "FE-Admin-Health",
               "connections": "FE-Connections", "all-uploads": "FE-Uploads", "bulk": "FE-BulkUpload"}
@@ -2249,6 +2253,7 @@ import fablib_browser  # noqa: E402     the Fab library on the one table (RP.tab
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
 import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right cost's table
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
+import ordergroups_browser  # noqa: E402     Dec 11 J9-J13: Order › Order group
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
 import rcviews_browser  # noqa: E402     IA v3 part G: Right cost's Costing view, its ⋮ menus and the phone's cards
@@ -2630,7 +2635,7 @@ def main():
                         first_hit = page.locator(hits).first.inner_text().strip()          # part F3-C: the row's first cell is its tick box
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile")
-                        good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
+                        good = (page.inner_text(".main .ptitle") == "Purchases" and page.title() == "Fabric list · Purchases - RightPrice" and first_hit.startswith(rich["code"])          # Dec 11 J4
                                 and rich["group"] in first_hit and f"{len(made_up.library_rows()):,}" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
                         check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
                               "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
@@ -2657,7 +2662,9 @@ def main():
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
                         count_at = ".main .rpt .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3-C: the table's count (a phone: under its toolbar)
-                        good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
+                        # Dec 11 J2/J4 (GP, 12 Dec 2026): a Purchases chip's page is titled Purchases, its browser tab "<chip> · Purchases"
+                        on_screen, in_tab = {"groups": ("Purchases", "Fabric group · Purchases"), "purchase-lines": ("Purchases", "Order · Purchases")}.get(addr, (title, title))
+                        good = (page.inner_text(".main .ptitle") == on_screen and page.title() == in_tab + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
                                 and (page.inner_text(count_at).endswith(f" of {n_groups:,} records") if addr == "groups"
                                      else re.search(r"\d of [\d,]+ records", page.inner_text(count_at)) is not None and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
                                      else page.locator(".main .grid .upst.done").count() >= 1))
@@ -4385,6 +4392,12 @@ def main():
                 app.stop()          # an app of its own (its rows are made up in the page)
                 app = None
             localtable_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- ordergroups: Dec 11 J9-J13, Order › Order group (checks/ordergroups_browser.py)
+        if run_section("ordergroups"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            ordergroups_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- fabgroups: part F3-C, the Fab groups (checks/fabgroups_browser.py)
         if run_section("fabgroups"):
             if app:

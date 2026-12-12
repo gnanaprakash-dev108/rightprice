@@ -17,7 +17,7 @@ window.RP_BLOCKS = (() => {
     yarn: "FE-Market-Yarn", cotton: "FE-Market-Cotton", fx: "FE-Market-FX", freight: "FE-Rates-Freight",
     intake: "FE-Market-BringIn", "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn", ratecard: "FE-Rates-RateCard", costsheets: "FE-Rates-CostSheets",
     settings: "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", forecast: "FE-Market-YarnForecast", budget: "FE-Market-CostAhead",
-    "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",
+    "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "order-groups": "FE-Purchases-OrderGroups", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",
     samples: "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", plan: "FE-Purchases-Plan",
     suppliers: "FE-Suppliers", supplier: "FE-Supplier-Page", users: "FE-Users",
     audit: "FE-Admin-ChangeRecord", errors: "FE-Admin-ErrorLog", switches: "FE-Admin-Switches", health: "FE-Admin-Health",

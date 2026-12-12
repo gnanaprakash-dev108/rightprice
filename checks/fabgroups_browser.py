@@ -168,8 +168,8 @@ def the_page(page, app, look, check, total):
     check(f"Fab groups ({look}): the page as it was (the title, the one line with the count of groups, the intro and How this is worked out "
           "behind the ⓘ beside the title (look v2, 10 Dec 2026), the admin merge box), "
           "the list on Right cost's table; the old table tool's toolbar, count row and \"Show the next\" button gone",
-          got["title"] == "Fab groups" and got["about"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
-          and got["table"] and got["old"] == 0 and got["next"] == 0 and page.title() == "Fab groups - RightPrice" and n == total and len(page.errors) == errors0,
+          got["title"] == "Purchases" and got["about"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
+          and got["table"] and got["old"] == 0 and got["next"] == 0 and page.title() == "Fabric group · Purchases - RightPrice" and n == total and len(page.errors) == errors0,
           f"{got} {n} {page.title()!r} {page.errors[errors0:][:3]}")
 
 

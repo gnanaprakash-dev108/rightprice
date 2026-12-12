@@ -1125,6 +1125,20 @@ def purchase_lines_download(request: Request):
     return _file(purchase_lines.download(dict(request.query_params)))
 
 
+# Purchases › Order › Order group (Dec 11 J12, 12 Dec 2026): one row per purchase order, its lines added up, on the same filters
+from rules import order_groups  # noqa: E402
+
+
+@app.get("/api/purchases/orders")
+def purchase_orders_page(request: Request):
+    return order_groups.listing(dict(request.query_params))
+
+
+@app.get("/api/purchases/orders/download")
+def purchase_orders_download(request: Request):
+    return _file(order_groups.download(dict(request.query_params)))
+
+
 @app.get("/api/purchases/order-types")
 def order_types_page():
     return purchases.order_types_page()

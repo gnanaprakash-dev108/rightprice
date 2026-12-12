@@ -42,7 +42,7 @@
   function renderGroup(main) {
     tip.hidden = true;
     const p = page.group || {}, d = p.data;
-    const top = crumbs(["Fab groups", "#groups"], (d && d.code) || p.code || "");
+    const top = crumbs(["Fabric group", "#groups"], (d && d.code) || p.code || "");
     $("#selbar").hidden = true;
     if (p.error) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, p.error));
     if (!d) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));

@@ -75,3 +75,15 @@ Every check whose figure or words move with L is changed with the reason "GP, 12
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden
 should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move to 139.92, 163.34, 170.77, 194.84,
 315.37, 222.25, 225.28; checks/fast_resolve.py passes as it is.
+
+## Track 5 (Order group, the order filter, the Purchases words), choices while building
+- Order group keeps its own view in this browser (rp-table:order-groups:v1) with the same filters and saved views as Order;
+  its address is #order-groups alone (the filters are not in its address).
+- The Order filter's chip reads "Order: <number> ×", as every other filter chip of the table ("<label>: <value>").
+- The ticked orders' export goes through Order's own address (POST /api/lists/purchase-lines/download, page:purchase_lines):
+  no new address. Export as shown writes every fabric code of an order (the cell shows the first and "+N").
+- Exact search on Order group is on fabric codes, as Order's ("Exact code").
+- Metres: a line counts as metres when its unit is M, YD or CM (rules/purchases.py TO_METRES); kg and pieces are counted
+  in the ⓘ. Value Rs's ⓘ also counts lines with no price, apart from those with no exchange rate.
+- The Mill column's "+N" counts every other mill with a line on the order (the prompt's "+1" for one).
+- The filters, views and the words above the table moved to purchases-shared.js, one copy for Order and Order group.

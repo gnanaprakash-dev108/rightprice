@@ -1,0 +1,5 @@
+/* FE-Purchases-OrderGroups (GP's Dec 11 job, part J13, 12 Dec 2026): Purchases › Order › Order group's own look, beside
+   .rp-purch's (purchases-shared.css). Colours from FE-Kit's variables only. */
+.rp-purch.og-page .og-po { font-variant-numeric: tabular-nums; white-space: nowrap; }          /* the order in full, never cut */
+.rp-purch.og-page .og-i { margin-left: 4px; color: var(--rp-muted); cursor: help; font-size: 12px; }
+.rp-purch.og-page .rpt table.grid tbody tr { cursor: pointer; }          /* a row opens its order's lines */
