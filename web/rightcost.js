@@ -326,6 +326,9 @@ const rcOnScreen = () => !state.frame && !state.page && !state.users;
 // (web/sw.js), so a look every few seconds does not write a copy of the answer to the phone's storage each time (track 5)
 const POLL = { "X-RP-Poll": "1" };
 function route() {
+  // a sheet with unsaved boxes holds the address change until its question is answered (web/pages/rates-shared.js; gone
+  // once the router's own RP.beforeLeave is there)
+  if (!RP.beforeLeave && typeof RP.holdRoute === "function" && RP.holdRoute()) return;
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
   // Home closed to this role: its first menu instead
   if (full.split("?")[0] === "dashboard" && landing() !== "dashboard") { full = landing() + (full.includes("?") ? "?" + full.split("?")[1] : ""); history.replaceState(null, "", "#" + full); }

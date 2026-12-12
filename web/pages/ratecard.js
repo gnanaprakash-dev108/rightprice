@@ -59,8 +59,7 @@
   function tabs(cards, here, mayEdit) {
     const go = async (addr, key) => {
       if (key === here) return;
-      if (!(await RPRates.confirmLeave())) return;
-      location.hash = addr;
+      await RPRates.leaveTo(addr);
     };
     const strip = h("div", { class: "rs-sheettabs", role: "tablist", "aria-label": "Rate card sheets" },
       h("button", { type: "button", role: "tab", class: "rs-stab" + (here === "" ? " on" : ""), "aria-selected": String(here === ""), "data-mill": "", onclick: () => go("#ratecard", "") }, "Standard"),
@@ -192,7 +191,7 @@
       source: () => s.changedTables().length > 0,
       send: async (source, check) => {
         const tables = Object.fromEntries(s.changedTables().map(k => [k, s.cardRows(k, figsOf[k])]));
-        return (await postJSON(`/api/mill-cards/${enc(key)}/save`, { tables, source, in_use_id: d.version, check })).json();
+        return (await postJSON(`/api/mill-cards/${enc(key)}/save`, { tables, source, in_use_id: d.version, base_version: d.rates_version, check })).json();
       },
       after: async r => { toast(r.saved ? `Saved on ${name}'s card: one version` : r.words || "Nothing changed"); ctx.reload(); },
       before: [mayEdit ? RPRates.ui.button("Remove card", { cls: "rc-remove", act: "remove", onclick: () => removeCard() }) : null,

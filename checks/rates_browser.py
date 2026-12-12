@@ -347,6 +347,42 @@ def run(data, check, cb):
             api("/api/app-settings", {"values": {s["name"]: s["value"] for s in st["settings"]} | {tu_name: float(tu_was)}})          # as found
             page.context.close()
 
+            # ------------------------------------------------------------ leaving by the side menu or Back with a box changed (review, 12 Dec 2026)
+            page = person()
+            at(page, "settings")                  # an earlier address in the same page, for Back
+            page.evaluate("() => { location.hash = '#ratecard'; }")
+            page.wait_for_selector(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in")
+            page.wait_for_timeout(300)
+            fig = page.locator(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in").first
+            was = fig.input_value()
+            typed = "0.777" if was.strip() != "0.777" else "0.778"
+            fig.fill(typed)
+            leave_q = ".scrim .dialog.rs-leave"
+
+            def menu_home():
+                page.evaluate("() => document.querySelector('.rail .item[data-id=\"home\"]').click()")
+                page.wait_for_selector(leave_q)
+                page.wait_for_timeout(200)
+            menu_home()
+            held = (page.evaluate("() => location.hash"), page.locator(".pg .rs-sheet").count() > 0)
+            page.click(f"{leave_q} button:has-text('Stay')")
+            page.wait_for_timeout(300)
+            stay = (page.evaluate("() => location.hash"), fig.input_value(), page.inner_text(".pg [data-act=save]").strip(), page.locator(leave_q).count())
+            page.go_back()                     # Back: asked too; Stay keeps the figure
+            page.wait_for_selector(leave_q)
+            page.click(f"{leave_q} button:has-text('Stay')")
+            page.wait_for_timeout(300)
+            back_stay = (page.evaluate("() => location.hash"), fig.input_value())
+            menu_home()
+            page.click(f"{leave_q} button:has-text('Discard')")
+            page.wait_for_function("() => location.hash === '#dashboard' && !document.querySelector('.pg .rs-sheet')")
+            gone = page.evaluate("() => location.hash")
+            check(f"{k} leaving with a box changed: the side menu asks (the address and the sheet stay until answered); Stay keeps the figure "
+                  "and its count; Back asks too; Discard goes to the page picked; nothing saved",
+                  held == ("#ratecard", True) and stay == ("#ratecard", typed, "Save · 1 change", 0) and back_stay == ("#ratecard", typed)
+                  and gone == "#dashboard" and not page.errors, f"{held} {stay} {back_stay} {gone} {page.errors[:3]}")
+            page.context.close()
+
             # ------------------------------------------------------------ item 6 and the roles
             def status(path, who):
                 req = urllib.request.Request(app.base + path, headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

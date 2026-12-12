@@ -80,7 +80,7 @@
     const toDecide = checks ? checks.pairs.filter(p => !p.decision).length : null;
     const cc = checks ? h("section", { class: "card rs-table st-checks", id: "st-checks" }, h("div", { class: "rs-cardhead" }, h("h3", { class: "rs-th" }, "Create cost checks",
       RPRates.info("Create cost checks", "Which weave names Create cost offers, and the range each typed figure may take."))),
-      h("p", { class: "st-ccline" }, "Weave merge suggestions: ", h("b", {}, `${toDecide} to decide`), " · ", h("a", { href: "#settings/checks" }, "Open"))) : null;
+      h("p", { class: "st-ccline" }, "Weave merge suggestions: ", h("b", {}, `${toDecide} to decide`), " · ", h("a", { href: "#settings/checks", onclick: e => { e.preventDefault(); RPRates.leaveTo("#settings/checks"); } }, "Open"))) : null;
     const weaves = s.view("Weaves", { title: "Weave list", cols: [["Weave", "Weave"], ["Weave group", "Weave group"]], add: true, limit: 16 });
     // Content groups: read only, every column but "Costed in this version" (G7)
     const cg = T.Content_Groups, ro = RPRates.sheet({ edit: false });

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+A mill's sheet's Save sends only the rows with a changed figure, and the rate version it read Standard at (base_version, GET's rates_version): Standard saved meanwhile is refused (409, "Standard rates were saved meanwhile"), nothing saved. The sheet tabs ask through RPRates.leaveTo. Checked: check_server part "sheets"; check_browser sections "rates" and "millcards".
+
 ## Dec 11 part E: Mill rate card as one sheet, a sheet tab per mill (12 Dec 2026, branch dec11-t3-sheets; GP's spec docs/specs/dec11.md part E, pictures 03-07, answers 2a and 4a; not merged)
 
 The 14 tables on one sheet in 3 columns (E2's order and screen headings; Class_Defaults as Crimp & wastage, Overhead and margin and Process wastage), Basis, Note, Weft crimp (old method) and the Reference column off the screen (a new Mill sheet terms row shows its Reference column). Sheet tabs: Standard, each mill with a card A to Z with "N differ", + Create new (a pop-up: the supplier list searched, a mill with a card not pickable, Copy from Standard or a card). A mill's sheet at `#ratecard/mill/<key>`: the same sheet, a figure that differs shaded aqua with "Std <figure>", no + Row or ×, its Finishing shrinkage on its Finishing card, the line "<Mill> · N rates differ from Standard ⓘ", Remove card before Versions. One Save on Standard: PUT /api/tables (one rate version, the source as the changed rows' Basis); on a mill's sheet: the card's save. A new Class_Defaults row copies its off-screen Weft crimp from the first row of its Weave group. Old addresses: `#ratecard/<table or old chip>` opens Standard scrolled to that table.

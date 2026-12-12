@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+rules/mill_cards.py: a card figure is read by the one rule (rates.typed_number) on the card's Save and the chip's Save ("1,45", "0x10", "1e2" refused). GET /api/mill-cards/{key} gives rates_version; the card's Save takes base_version and refuses with 409 (STD_MOVED) when Standard rates were saved since, checked again inside the write. A row not sent keeps what the card holds (as before; now said and checked). rules/freight.py batch: a supplier code with rates kept under its factory location keeps that location: a change or a clear is refused, naming the code and the location (docs/specs/dec11-decisions.md). Checks: checks/sheets_save_checks.py (part "sheets").
+
 ## Dec 11 review: one number rule for a typed figure (track 3, branch dec11-t3-sheets) (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 rules/rates.py typed_number (TYPED_NUMBER): a plain decimal, commas only as real grouping (Indian or Western); "1,45", "0x10", "1e2", Infinity, NaN and spaced figures are refused. It reads every table figure of PUT /api/tables and a mill card's save, the freight rates (rules/freight.py rate_number: "3,25" is no longer Rs 325/kg) and Tool unsure (BE-Settings). Checks: checks/sheets_save_checks.py (part "sheets"). Confirm review: the pattern is ASCII-only (re.ASCII; no other script's digits, as on the page). A Settings row stored as a number (K, a tolerance) refuses words or "1,45" through PUT /api/tables (the API and the assistant's path too), naming the row. checks/sheets_save_checks.py runs the page's typedNumber (node) and typed_number on one table of inputs so the two rules cannot drift.

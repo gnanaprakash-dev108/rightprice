@@ -352,8 +352,9 @@ def _label(sheet):
 
 def view(key, chip=None):
     """A card's tables, chip by chip, each figure with Standard's beside it and the difference (answer 2 of GP's before the
-    build: a third column, "same" in grey where equal); key "standard": Standard's own tables."""
-    m = common.get_masters()
+    build: a third column, "same" in grey where equal); key "standard": Standard's own tables. rates_version: the rate
+    version Standard's figures were read at (a mill's sheet sends it back on Save: a Standard saved meanwhile is a 409)."""
+    at, m = common.get_masters_at()
     if key in (None, "", STANDARD_KEY):
         c, cm, name = None, m, STANDARD
     else:
@@ -372,7 +373,8 @@ def view(key, chip=None):
     d = differ(figs, m)
     out = {"key": c["mill_key"] if c else STANDARD_KEY, "label": f"{name}'s card" if c else STANDARD, "name": name, "chips": chips,
            "differ": d["total"], "by_chip": d["by_chip"], "words": differ_words(name, d["total"]) if c else None,
-           "version": c["id"] if c else None, "saved_by": (c or {}).get("saved_by"), "saved_at": (c or {}).get("saved_at")}
+           "version": c["id"] if c else None, "saved_by": (c or {}).get("saved_by"), "saved_at": (c or {}).get("saved_at"),
+           "rates_version": at}
     return out
 
 
@@ -522,12 +524,10 @@ def _value(sheet, std, col, v, n):
     numeric = (sheet == "Settings") or _num_col(std, col)
     if not numeric:
         return str(v).strip()
-    try:
-        x = float(str(v).replace(",", "").replace(" ", ""))
-    except ValueError:
+    x = rates.typed_number(v)          # the one rule for a typed figure (commas only as real Indian or Western grouping)
+    if x is None:
         raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in {n}")
-    if x != x or x in (float("inf"), float("-inf")):
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in {n}")
+    x = float(x)
     if sheet == "Settings":
         if not 0 <= x < 0.5:
             raise common.Refused(400, "Finishing shrinkage is a share of the length: 0 or more and under 0.5 (0.045 is 4.5%)")
@@ -638,6 +638,9 @@ def _row_words(k):
     return " / ".join(json.loads(k))
 
 
+STD_MOVED = "Standard rates were saved meanwhile: reload the sheet, then enter your change again. Nothing was saved."
+
+
 def save(key, payload, who=""):
     """The mill's sheet saved (D2, GP 11 Dec 2026; POST /api/mill-cards/{key}/save): every changed table in one card
     version, all or none. payload: {tables: {sheet: rows}, source, in_use_id, check}; rows: [{column: value}] or {columns,
@@ -645,7 +648,9 @@ def save(key, payload, who=""):
     is not kept (the row follows Standard); a figure changed from what the card held needs the source, written as the
     row's Basis (a Basis typed on the row, other than Standard's and the card's, is its own source); a row not changed
     keeps its source. A Placeholder row so changed is no longer one (GP's answer 2a): the answer lists those rows
-    (placeholders_cleared). A newer save of the card since in_use_id: 409, as today. check: true: everything checked,
+    (placeholders_cleared). A row not sent keeps what the card holds (the page sends only rows with a changed figure).
+    A newer save of the card since in_use_id: 409, as today; base_version (the rate version the sheet read, GET's
+    rates_version): Standard rates saved since then is a 409 too (STD_MOVED). check: true: everything checked,
     nothing saved; the answer lists every refusal."""
     from foundation import audit
     payload = payload or {}
@@ -660,7 +665,10 @@ def save(key, payload, who=""):
     if not isinstance(tables, dict) or not tables:
         raise common.Refused(400, "Send the sheet's tables: {tables: {sheet: rows}}")
     source = str(payload.get("source") or "").strip()[:300]
-    m = common.get_masters()
+    from rules import rates
+    seen = rates.base_seen(payload)         # the rate version the sheet read Standard's figures at
+    at, m = common.get_masters_at()
+    rates.check_base(seen, at, STD_MOVED)
     figures = json.loads(json.dumps(cur["figures"]))
     refusals, cleared, changed = [], [], []
 
@@ -761,6 +769,8 @@ def save(key, payload, who=""):
         if now is None or now["removed"]:
             raise common.Refused(409, "The card was removed since you looked. Nothing was changed.")
         _seen_or_409(now, cur["id"])          # saved meanwhile (since this save read the card): refused, never written over
+        if seen is not None and _rates_version(c) != seen:
+            raise common.Refused(409, STD_MOVED)
         reason = f"Card saved for {cur['mill_name']}: {', '.join(changed)}"
         vid = dmc.add(c, mk, cur["mill_name"], figures, False, "card saved", "", reason, _rates_version(c), who, _now())
         audit.record(AUDIT, mk, "card saved", {"version": now["id"], "tables": {t: now["figures"].get(t) for t in changed}},

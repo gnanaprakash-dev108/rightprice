@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
+
+Leaving with unsaved boxes by an address change (the side menu, the phone's bottom bar, Back, an in-page link) now asks first, until the router's own RP.beforeLeave (track 1) is there: RP.holdRoute, called by the router before it draws a page, puts the sheet's address back without drawing anything, then asks Stay / Discard / Save; Discard or a Save that went through goes on to the address asked for. With RP.beforeLeave there, holdRoute does nothing. RPRates.leaveTo(address): an in-page link or tab asks once, then goes. A tap beside the question is Stay. A mill's sheet sends only the rows with a changed figure (cardRows): a row not touched is never written onto the card as Standard's figures were when the page was read. Checked: check_browser section "rates" (the menu-leave question: Stay keeps the figure, Back asks too, Discard leaves).
+
 ## Dec 11 review fixes: one number rule, a figure that is not a number named (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 One number rule for a typed figure: RP.kit.typedNumber (FE-Kit), the twin of the server's rules/rates.py typed_number. A plain decimal, commas only as real grouping (Indian 1,23,456.50 or Western 123,456.50); never "1,45", "0x10", "1e2" or Infinity. A box holding such a figure is marked (red edge, aria-invalid) and Save refuses it, naming the card, the column and the row; nothing is sent. A mill sheet's % figure typed back to Standard's shown value counts as Standard's and sends Standard's exact stored figure. A % figure stored as text is read as a number before it shows. A column's readonly may be a function of the row.

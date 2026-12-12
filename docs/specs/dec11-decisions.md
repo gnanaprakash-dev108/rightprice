@@ -104,3 +104,12 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
 - The browser check of Freight's Save sends the page's Save to the server as a check (nothing written): any freight rate,
   even a later-dated one, changes the purchase comparisons that later check sections read, and none can be taken back.
   The server checks save them for real.
+
+## Stage 1 review fixes (12 Dec 2026)
+- Freight: a supplier code with rates kept under its factory location keeps that location. Changing or clearing it on the
+  sheet is refused, naming the code and the location ("put it back on its lanes"); otherwise those rates would silently stop
+  counting. Only the sheet's Save (the batch) refuses; the template upload and the assistant's set_supplier_location are as before.
+- Leaving a sheet with unsaved boxes by an address change asks Stay / Discard / Save (until the router's own question
+  arrives with track 1). A tap beside the question is Stay. Clicking the page already open in the side menu asks too (it would draw the
+  page again).
+- A mill's sheet refuses its Save (409) when Standard rates were saved after the sheet was read: reload, then type again.
