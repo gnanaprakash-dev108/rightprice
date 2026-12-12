@@ -1526,15 +1526,15 @@ def package_e(browser, p, app, check):
 
     # 3. the shared bottom sheet: Sort and filter on the same phone; Back closes only it; a tap above it closes it
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet .bshead h2"); page.wait_for_timeout(400)
-    sh = page.evaluate("""() => { const s = document.querySelector('.bsheet'), r = s.getBoundingClientRect(), x = s.querySelector('.bsx').getBoundingClientRect(), hd = s.querySelector('.bshandle').getBoundingClientRect(), body = s.querySelector('.bsbody');
+    sh = page.evaluate("""() => { const s = document.querySelector('.bsheet'), r = rpUI.box(s), x = s.querySelector('.bsx').getBoundingClientRect(), hd = s.querySelector('.bshandle').getBoundingClientRect(), body = s.querySelector('.bsbody');
         return { title: s.querySelector('.bshead h2').textContent, box: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
           x: [Math.round(x.width), Math.round(x.height)], handle: [Math.round(hd.width), Math.round(hd.height)], scrolls: getComputedStyle(body).overflowY,
-          held: getComputedStyle(document.documentElement).overflow === 'hidden', dim: getComputedStyle(document.body, '::after').backgroundColor, modal: s.getAttribute('aria-modal'),
+          held: getComputedStyle(document.documentElement).overflow === 'hidden', dim: rpUI.dim(s), modal: rpUI.modal(s),
           btns: Math.min(...[...s.querySelectorAll('.bsbody .btn, .bsbody select, .bsfoot .btn')].map(e => e.getBoundingClientRect().height)) } }""")
     page.go_back(); page.wait_for_timeout(600)
     by_back = [page.locator(".bsheet").count(), page.url.split("#")[1], page.evaluate("document.documentElement.classList.contains('sheet-open')")]
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)          # its slide in done
-    top = page.locator(".bsheet").bounding_box()["y"]
+    top = page.evaluate("() => rpUI.box(document.querySelector('.bsheet')).top")          # the panel a person sees (rp_ui)
     page.touchscreen.tap(30, top - 6); page.wait_for_timeout(700)
     by_tap = [page.locator(".bsheet").count(), page.url.split("#")[1]]
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet")

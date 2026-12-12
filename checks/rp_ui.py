@@ -52,6 +52,10 @@ UI_JS = r"""(() => {
     dialog: () => first(".scrim .dialog"), sheet: () => first(".bsheet"), toast: () => { const t = document.getElementById("toast"); return t && shown(t) ? t : null; },
     toastText: () => { const t = document.getElementById("toast"); if (!t || t.hidden) return ""; const m = t.querySelector(".tmsg"); return (m ? m.textContent : t.textContent || "").trim(); },
     tip: () => first(".pgtip"),
+    // whether a piece holds the page (aria-modal, or a Web Awesome part opened as a modal <dialog>): "true" or null
+    modal: el => !el ? null : el.getAttribute("aria-modal") === "true" || (seen(el) !== el && seen(el).matches(":modal")) ? "true" : null,
+    // the dimming behind an open sheet or pop-up: today's body::after, or the Web Awesome part's ::backdrop
+    dim: el => { const p = el && seen(el); return p && p !== el ? getComputedStyle(p, "::backdrop").backgroundColor : getComputedStyle(document.body, "::after").backgroundColor; },
     // a piece's role for a screen reader: its own, or its Web Awesome part's (wa-dialog's <dialog>)
     role: el => !el ? null : el.getAttribute("role") || (() => { const p = seen(el); return p !== el ? p.getAttribute("role") || (p.localName === "dialog" ? "dialog" : null) : null; })(),
     heads: sel => { const g = grid(sel); if (!g) return [];
