@@ -45,10 +45,10 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Rates and settings
 
-- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card · `#ratecard`, a chip `#ratecard/<chip>` (`#rates`, `#rates/<table>`, `#ratecard/<table>`, `#settings/Mill_Tier` and `#settings/Order_Slab` open the chip that holds the table) · Uses: BE-Rates
+- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card: one sheet, a sheet tab per mill (Standard, each mill's sheet with "N differ", + Create new) · `#ratecard` (Standard), `#ratecard/mill/<mill key>` (a mill's sheet); `#ratecard/<table or old chip>`, `#rates`, `#rates/<table>`, `#settings/<rate card table>` open Standard scrolled to that table · Uses: BE-Rates
 - `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets · `#costsheets` · Uses: BE-Rates
-- `FE-Rates-Freight` · Rates and settings › Freight charges · `#freight` · Uses: BE-Rates
-- `FE-Rates-Settings` · Rates and settings › Calculation settings · `#settings`, a chip `#settings/<chip>` (`#rates/Weaves`, `#rates/Content_Groups` open their chips) · Uses: BE-Rates, BE-Settings
+- `FE-Rates-Freight` · Rates and settings › Freight charges: one sheet for every mill (lanes; Default Rs/kg, Excel template, History) · `#freight` · Uses: BE-Rates
+- `FE-Rates-Settings` · Rates and settings › Calculation settings: one sheet (General, Tool unsure, Create cost checks' line; Weave list; Content groups; Supplier cost ratios below) · `#settings`, `#settings/<table or old chip>` scrolled to that card (`#rates/<Settings, Supplier_Benchmarks, Weaves or Content_Groups>` too) · Uses: BE-Rates, BE-Settings
 - `FE-Rates-CostChecks` · Rates and settings › Calculation settings › Create cost checks · `#settings/checks` (`#cost-checks` opens it) · Uses: BE-Settings
 
 ## Purchases
@@ -89,7 +89,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (the Uploads page itself: FE-Uploads) · every page · Uses: BE-RightCost, BE-Access
 - `FE-Kit` · What every page shares: tables, buttons, figures, dates · every page · Uses: BE-Engine, BE-Dashboard
 - `FE-RightCost-Shared` · Right cost's head and tabs, Download Excel's menu, Upload quotes · Right cost's pages · Uses: BE-Calculator
-- `FE-Rates-Shared` · The page's one line and its ⓘ, the Mill picker, the chips of rate tables with one Edit a chip · Rate card, Freight charges, Calculation settings, Mill cost sheets, Create cost checks · Uses: BE-Rates
+- `FE-Rates-Shared` · The page's one line and its ⓘ; the sheets' one editing engine (every figure a box for do:edit_rates, yellow when changed, amber edge and ⚠ on a Placeholder, "Save · N changes", Undo changes, the source line, the keys, the leaving question) and its small button, link, drop-down, box and pop-up helpers · Rate card, Freight charges, Calculation settings (the line and ⓘ also Mill cost sheets, Create cost checks) · Uses: BE-Rates (one Save: PUT /api/tables, a card's save, the freight batch)
 - `FE-Market-Shared` · The dated yarn rates card; Yarn forecast's and Fabric cost ahead's helpers · Yarn prices, Bring in prices, Yarn forecast, Fabric cost ahead · Uses: BE-Rates, BE-Forecast
 - `FE-Purchases-Shared` · Purchases' tabs, tiles, chart and helpers · Purchases' pages and the supplier pages · Uses: BE-Purchases
 - `FE-Admin-Shared` · What the four admin pages share · the admin pages · Uses: none

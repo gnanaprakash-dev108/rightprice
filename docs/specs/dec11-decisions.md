@@ -88,3 +88,19 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
 - A pure reorder of rows is saved (no source needed). check: true on every Save returns 200 with the refusals listed.
 - After the review (12 Dec 2026): a freight purchase dated before every rate of its code's lanes (location and no location)
   takes the first rate of the lane that starts earliest; a code with no rate at all, its mill group's lane (as before).
+
+## Track 3's choices (parts E, F, G, 12 Dec 2026)
+- A mill's sheet has its own address, `#ratecard/mill/<mill key>`; a key with no card opens Standard with a note.
+- Save and Undo changes are greyed while nothing has changed; the source line shows as soon as a change needs one.
+- Esc puts a box back to the last saved figure; figures of 1,000 or more show Indian commas in their boxes.
+- Versions (Standard and a mill's sheet) opens today's versions fold with Go back; Remove card sits before it.
+- + Create new sits at the end of the tab row, outside the tabs that scroll on a phone.
+- Freight: a rate typed on a lane whose From was not touched holds from today (From cleared to "today"); a lane read on
+  the Default shows an empty box and "Default" in grey, not the Default's figure.
+- Calculation settings: Content groups' headings shortened to fit (Spellings, With stretch, PLM codes, Order codes);
+  Tool unsure's units wrap under 8.5em; a setting's name is capped at 208 px with its ⓘ beside it (whole name on hover).
+- Phone: a table wider than the phone (Freight's History, Supplier cost ratios) scrolls inside its card, never the page;
+  Freight's lanes are short cards (mill; code and plant; location; Rs/kg, From and "Default").
+- The browser check of Freight's Save sends the page's Save to the server as a check (nothing written): any freight rate,
+  even a later-dated one, changes the purchase comparisons that later check sections read, and none can be taken back.
+  The server checks save them for real.

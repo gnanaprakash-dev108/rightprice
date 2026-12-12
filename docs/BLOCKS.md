@@ -581,13 +581,13 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-Freight
 
-**Purpose:** Rates and settings > Freight charges (`#freight`, part F1; IA v3 part E4: today's Freight rates page renamed, the Mill picker at the top right): each lane's rate in force, added per row or from the template. IA v3 part F4 (GP's answers 29 to 32): the picker lists every mill with a lane; a mill picked shows its lanes only; Standard rates show every lane and Standard's dated default Rs per kg with its history.
+**Purpose:** Rates and settings > Freight charges (`#freight`; Dec 11 part F, 12 Dec 2026): one sheet for every mill (no Mill picker). Left, the lanes of the bulk purchases with a search box: Factory location, Rs/kg and From as boxes for do:edit_rates (a location typed on one lane fills every lane of its supplier code), "Default" in grey on a lane with no rate while a Default is set; right, Default Rs/kg, Excel template (Download, Bring in) and History. One Save (FE-Rates-Shared's engine).
 
 **Files:**
 - `web/pages/freight.js`
 - `web/pages/freight.css`
 
-**Requests:** calls `GET /api/freight-rates` (`?mill=`), `POST /api/freight-rates/default`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `POST /api/freight-rates/upload`, `GET /api/freight-rates/template`.
+**Requests:** calls `GET /api/freight-rates`, `POST /api/freight-rates/batch` (with `check` first), `POST /api/freight-rates/upload`, `GET /api/freight-rates/template`.
 
 **Tables:** none.
 
@@ -618,13 +618,13 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-RateCard
 
-**Purpose:** Rates and settings > Mill rate card > Rate card (`#ratecard`, `#ratecard/<chip>`; IA v3 parts E1, E2): the 14 rate tables of the rate master in chips in costing order, several to a chip, one Edit a chip; who last saved the rates and Go back; the Mill picker at the top right. `#rates/<table>`, `#ratecard/<table>`, `#settings/Mill_Tier` and `#settings/Order_Slab` open the chip that holds the table. A rate card per mill (IA v3 part F): the picker's mills with a card and "+ Add a mill's card"; with a mill picked, each figure beside Standard's with the difference ("same" in grey), Edit on a mill's chip (one version a chip), Remove card, the card's versions and Go back, its Finishing shrinkage on the Finishing chip.
+**Purpose:** Rates and settings > Mill rate card > Rate card (`#ratecard`; Dec 11 part E, 12 Dec 2026): the 14 rate tables on one sheet in 3 columns (Class_Defaults as three cards), every figure a box for do:edit_rates, one Save, Versions and Go back; sheet tabs Standard and each mill with a card ("N differ"), + Create new (the supplier list, Copy from). A mill's sheet (`#ratecard/mill/<key>`): the same sheet, differing figures shaded aqua with "Std <figure>", its Finishing shrinkage on the Finishing card, Remove card. `#ratecard/<table or old chip>`, `#rates/<table>` and `#settings/<rate card table>` open Standard scrolled to that table.
 
 **Files:**
 - `web/pages/ratecard.js`
 - `web/pages/ratecard.css`
 
-**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions`, `POST /api/rates/restore` (through FE-Rates-Shared and RP.kit.savedLine); `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`.
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/tables` (with `check` first), `GET /api/rates/versions`, `POST /api/rates/restore` (through RP.kit.savedLine); `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/save` (with `check` first), `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`.
 
 **Tables:** none.
 
@@ -654,13 +654,13 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-Settings
 
-**Purpose:** Rates and settings > Calculation settings (`#settings`, `#settings/<chip>`; IA v3 part E5): chips General (shrinkage, reed space and the costing's settings) · Supplier cost ratios · Weave list · Content groups · Create cost checks (FE-Rates-CostChecks, drawn in its chip) · Tool unsure (Right cost's thresholds). No Mill picker (GP's answer 35). `#rates/Weaves`, `#rates/Content_Groups` and `#cost-checks` open their chips here.
+**Purpose:** Rates and settings > Calculation settings (`#settings`; Dec 11 part G, 12 Dec 2026): one sheet in 3 columns, General (choices as drop-downs, every digit as stored, the placeholder switches under "Details for an admin") and Tool unsure (Right cost's 7 thresholds) then the Create cost checks line (do:edit_rates); Weave list; Content groups (read only); Supplier cost ratios across the width below. One Save: the rate tables, then Tool unsure. No Mill picker (GP's answer 35). `#settings/<table or old chip>` and `#rates/<Settings, Supplier_Benchmarks, Weaves or Content_Groups>` open it scrolled to that card; `#settings/checks` (and `#cost-checks`) draw FE-Rates-CostChecks.
 
 **Files:**
 - `web/pages/settings.js`
 - `web/pages/settings.css`
 
-**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (through FE-Rates-Shared and RP.kit.savedLine), `GET /api/app-settings`, `POST /api/app-settings`.
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/tables` (with `check` first), `GET /api/rates/versions` (through RP.kit.savedLine), `GET /api/app-settings`, `POST /api/app-settings`, `GET /api/cost-checks` (do:edit_rates).
 
 **Tables:** none.
 
@@ -690,13 +690,13 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-Shared
 
-**Purpose:** What the pages of Rates and settings share (IA v3 part E): the page's one line with its ⓘ (CLAUDE.md rule 5), the Mill picker (part E6; the mill cards of part F plug into `RPRates.cards`, a page with mills of its own passes them in `picker`'s options), and the chips of rate tables with one Edit a chip (Rate card, Calculation settings). Not a page.
+**Purpose:** What the pages of Rates and settings share (Dec 11 parts E, F, G): the page's one line with its ⓘ (CLAUDE.md rule 5); the sheets' one editing engine `RPRates.sheet` / `RPRates.actions` (every figure a box for do:edit_rates, yellow when changed, a Placeholder's amber edge and ⚠, "Save · N changes", Undo changes, the source line, the keys, a Save checked first, the leaving question through `RPRates.guard` / `confirmLeave`); `RPRates.ui`'s small button, link, drop-down, box and pop-up helpers. Not a page.
 
 **Files:**
 - `web/pages/rates-shared.js`
 - `web/pages/rates-shared.css`
 
-**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`; `GET /api/rates/versions` and `POST /api/rates/restore` through RP.kit.savedLine.
+**Requests:** none of its own: each page's Save is sent by the page (`send`); `GET /api/rates/versions` and `POST /api/rates/restore` through RP.kit.savedLine.
 
 **Tables:** none.
 
