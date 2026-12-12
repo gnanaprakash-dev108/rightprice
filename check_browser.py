@@ -2083,7 +2083,7 @@ SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 2
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
-            "market": 25,           # IA v3 part D: Market prices (checks/market_browser.py)
+            "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "g-rc": 7,              # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
             "speed": 60}            # track 5: the pages' own looks, the worker's cap and fonts (checks/speed_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
@@ -3384,7 +3384,9 @@ def main():
                 open_at(page, "yarn")
                 off = type_on_paper(page, [".main .title", ".pg .rpt .count"])          # IA v3 D2: the table's count
                 check("Yarn prices prints its type at the size it has on screen", not off, "; ".join(off))
-                first = app.api("/api/table/Yarn_Rates")["rows"][0][0]
+                # the first yarn as the table shows it since part K (GP, 12 Dec 2026): its Composition, then its Count (the Yarn key hidden)
+                yt_ = app.api("/api/table/Yarn_Rates")
+                first = f"{yt_['rows'][0][yt_['columns'].index('Blend')]}\n{yt_['rows'][0][yt_['columns'].index('Count')]}\n"
                 doc = _pdf(page.pdf())
                 check("Yarn prices on paper: the yarn master's table starts on page 1 (a card with a table is not pushed whole to the next page)",
                       first in doc[0].get_text(), f"{doc.page_count} pages; page 1: {doc[0].get_text()[-160:]!r}")

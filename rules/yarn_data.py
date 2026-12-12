@@ -422,6 +422,8 @@ def _today_compute():
     want, rows = {}, {}
     for _, r in yr.iterrows():
         key = str(r["Yarn key"])
+        if not masters.has_price(r["Rate Rs/kg"]):      # a yarn with no price yet (D14): nothing picks it
+            continue
         rows[key] = r
         scope, site = scope_of(fibre_of(r["Blend"]), st)
         if scope == 3:
@@ -529,7 +531,7 @@ def prices(scope="mills"):
                      "entered_by": p["entered_by"], "entered_at": p["entered_at"]})
     rows.sort(key=lambda r: (r["month"], r["entered_at"]), reverse=True)
     yarns = _yarn_rows()
-    return {"scope": src, "rows": rows, "yarns": [{"key": k, "fibre": fibre_of(r["Blend"]), "rate": float(r["Rate Rs/kg"])} for k, r in yarns.items()],
+    return {"scope": src, "rows": rows, "yarns": [{"key": k, "fibre": fibre_of(r["Blend"]), "rate": common.clean(r["Rate Rs/kg"])} for k, r in yarns.items()],
             "sites": [s["name"] for s in sites()]}
 
 

@@ -163,6 +163,24 @@ ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Settings", "Warp
               "Fibre dyeing add": "Fibre_Factors"}
 
 
+def has_price(v):
+    """A yarn's Rs/kg is there (a number): a yarn with no price yet (D14, 12 Dec 2026) has it blank, read as NaN."""
+    try:
+        return v is not None and str(v).strip() != "" and float(v) == float(v)
+    except (TypeError, ValueError):
+        return False
+
+
+def no_price_words(key):
+    return f"No price yet for {key}: add its Rs/kg on Market prices › Yarn prices"
+
+
+def no_price(row, key):
+    """Refuse a costing on a yarn with no price yet (D14): nothing is costed on a guessed or zero figure."""
+    if not has_price(row["Rate Rs/kg"]):
+        raise ValueError(no_price_words(key))
+
+
 def method_settings(m):
     """GP's two method settings (PPI is, Overhead on) in the Settings table read, at their defaults, where they are missing.
     Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save.
@@ -447,6 +465,7 @@ def resolve(sel, masters, on=None, dated=None):
         rate = _num(sel.get(f"{side} yarn price override"))
         basis = "Typed override"
         if rate is None:
+            no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
             rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
             hit = scoped.get(key)
             # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose

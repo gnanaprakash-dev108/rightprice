@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: `checks/yarn_list_checks.py` (check_server's part "yarnlist", check 16: a made-up yarn list in GP's format built in the check; a yarn with no price yet, Not costed, no NaN; the master put back after), check_engine.py's check of the counts GP's list writes (K8), checks/market_browser.py's yarn_format (check 14).
+
 ## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. Every check figure that moved carries that reason, with the old figure beside it: check_engine.py, the golden set (`python checks/golden_costing.py --update --reason ...`), `checks/fixtures/made_up.py` (QLTY1 173.30 and its groups; the made-up purchases' base prices about 2.2% lower, as the should-costs went, so the fit and the verdicts on them stay as they were), check_server.py (Mill row T-1 164.67; S-2's counter Rs 170 and Q-4's sheet Rs 170, inside the range now), checks/negotiate_checks.py, checks/calculator_v2_checks.py, checks/millcards_checks.py (the shrinkage card moves nothing with PPI Finished; a Finishing rate card moves Mill A's codes up), check_browser.py and checks/p2_browser.py (words, 7 tiles).

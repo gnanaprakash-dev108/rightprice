@@ -95,7 +95,7 @@ window.RPDated = (() => {
       const charts = d.series.length ? el("div", { class: "dr-multiples" }, d.series.map(s => yarnChart(s, d.months)))
         : el("p", { class: "dr-empty" }, "No dated yarn rates yet. Type one below, bring prices in (Bring in prices, then Add as dated yarn rates), or load the market history in hand.");
       // the form: one yarn, one month, a rate (or a low and a high, counted as their midpoint)
-      const yarn = el("select", { id: "dr-yarn" }, el("option", { value: "" }, "Choose a yarn"), d.yarns.map(y => el("option", { value: y.key }, `${y.key} · today Rs ${money(y.rate)}${String(y.basis).startsWith("Placeholder") ? " · placeholder" : ""}`)));
+      const yarn = el("select", { id: "dr-yarn" }, el("option", { value: "" }, "Choose a yarn"), d.yarns.filter(y => y.rate !== null && y.rate !== undefined).map(y => el("option", { value: y.key }, `${y.key} · today Rs ${money(y.rate)}${String(y.basis).startsWith("Placeholder") ? " · placeholder" : ""}`)));
       const month = el("input", { id: "dr-month", type: "month", min: d.first_month, max: d.this_month, value: d.this_month, required: true });
       const rate = el("input", { id: "dr-rate", type: "number", step: "0.01", min: String(d.limits[0]), max: String(d.limits[1]), inputmode: "decimal", placeholder: "Rs a kilo" });
       const low = el("input", { id: "dr-low", type: "number", step: "0.01", inputmode: "decimal", placeholder: "optional" });

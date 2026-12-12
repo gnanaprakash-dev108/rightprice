@@ -71,8 +71,9 @@ def rows(m):
         if _is_cotton(r["Blend"]):
             continue
         out.append({"key": r["Yarn key"], "family": str(r["Blend"]), "count": str(r["Count"]), "ne": round(float(r["Count Ne (resultant)"]), 2),
-                    "rate": float(r["Rate Rs/kg"]), "date": common.clean(r["Rate date"]), "basis": str(r["Basis"]),
-                    "confirmed": not str(r["Basis"]).startswith(blends.PH), "kind": "Filament" if blends._is_filament(r["Count"]) else "Spun"})
+                    "rate": common.clean(pd.to_numeric(r["Rate Rs/kg"], errors="coerce")), "date": common.clean(r["Rate date"]), "basis": str(r["Basis"]),
+                    # a yarn with no price yet (D14) has nothing confirmed
+                    "confirmed": not str(r["Basis"]).startswith(blends.PH) and pd.notna(pd.to_numeric(r["Rate Rs/kg"], errors="coerce")), "kind": "Filament" if blends._is_filament(r["Count"]) else "Spun"})
     return out
 
 

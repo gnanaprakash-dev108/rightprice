@@ -111,7 +111,10 @@ def of_sel(sel):
 
 
 # ------------------------------------------------------------------ a count as the PLM writes it
-STRETCH_WORDS = re.compile(r"spx|spdx|spandex|lycra|elast|(?<![a-z])sp(?![a-z])|spd", re.I)
+STRETCH_WORDS = re.compile(r"spx|spdx|spandex|lycra|elast|(?<![a-z])sp(?![a-z])|spd|(?<![a-z])ly(?![a-z])", re.I)      # "LY": Lycra (D11)
+# a second denier after "/" (140 D or finer, as after "+"): a covered stretch yarn, "N40D/30D" (D11); "100D/144F" is a filament
+_SECOND_DENIER = re.compile(r"\d\s*d(?:en(?:ier)?)?\s*/\s*[a-z]*\s*(\d{2,3})\s*d(?:en(?:ier)?)?(?![a-z])")
+MIN_DENIER = 10              # a denier reads from 10 D (Ne 531.5) up, finer than Ne 200 (D11); every other system Ne 2 to 200
 
 
 def read_count(text):
@@ -119,7 +122,10 @@ def read_count(text):
     ('Spun' | 'Filament'), 'ply', 'stretch' (a stretch yarn shows in it)}; None when no count reads.
     '60S LEA' lea; '33 NM', '2/48 Nm', '26NML' metric (a ply divides); '75D', 'T75D', '100D/144F', '150/72' denier (filament);
     '2/40', '40/2', '50S/2' two-ply (Ne 20); '30/1', 'TEL40S', 'CPT40', '42CVC' singles; '+40D', 'spx', 'lycra' a stretch yarn.
-    Only the first yarn of a side ('20S+21S', '30/1+26NML') sets its count."""
+    Only the first yarn of a side ('20S+21S', '30/1+26NML') sets its count.
+    As GP's yarn list writes counts (D11, 12 Dec 2026): '2/80/NM' two-ply Nm 80 (a '/' before NM); '1/48SNM' Nm 48 (an 'S'
+    before NM); a denier finer than Ne 200, from 10 D ('20 D' Ne 265.75; '8D' does not read); 'LY' (Lycra) a stretch word;
+    a second denier after '/' (140 D or finer) a stretch yarn ('N40D/30D' reads 40 D)."""
     t = str(text or "").strip().lower()
     if not t:
         return None
@@ -129,20 +135,23 @@ def read_count(text):
     base = parts[0]
     stretch = bool(STRETCH_WORDS.search(t)) or any(re.fullmatch(r"[a-z]*\s*\d{2,3}\s*d(en(ier)?)?[a-z]*", p) and
                                                    _num(re.search(r"\d+", p).group()) <= 140 for p in parts[1:])
+    second = _SECOND_DENIER.search(base)
+    stretch = stretch or bool(second and _num(second.group(1)) <= 140)
     ply = 1
     hit = re.search(r"(\d+(?:\.\d+)?)\s*s?\s*lea", base)
     if hit:
         value, system = _num(hit.group(1)), "Lea (linen)"
     else:
         # '2/48 Nm' and '48/2 Nm' (two-ply 48), '100/4 Nm', '36 Nm', '26NML': a ply divides
-        hit = (re.search(r"(?<![\d.])([1-4])\s*/\s*(\d+(?:\.\d+)?)\s*nm", base)
-               or re.search(r"(\d+(?:\.\d+)?)\s*/\s*([1-4])\s*nm", base))
+        # ('2/80/NM': a '/' before NM; '1/48SNM': an 'S' before NM, D11)
+        hit = (re.search(r"(?<![\d.])([1-4])\s*/\s*(\d+(?:\.\d+)?)\s*s?\s*/?\s*nm", base)
+               or re.search(r"(\d+(?:\.\d+)?)\s*/\s*([1-4])\s*s?\s*/?\s*nm", base))
         if hit:
             a_, b_ = _num(hit.group(1)), _num(hit.group(2))
             ply, n = (int(a_), b_) if a_ <= 4 and b_ > 4 else (int(b_), a_)
             hit = True
         else:
-            hit = re.search(r"(\d+(?:\.\d+)?)\s*/?\s*nm", base)
+            hit = re.search(r"(\d+(?:\.\d+)?)\s*s?\s*/?\s*nm", base)
             if hit:
                 n = _num(hit.group(1))
         if hit:
@@ -166,7 +175,10 @@ def read_count(text):
     if value is None or value <= 0:
         return None
     ne = engine.to_ne(value, system)
-    if not 2 <= ne <= 200 or (system == "English count (Ne)" and value < 4):
+    if system == "Denier":
+        if value < MIN_DENIER or ne < 2:
+            return None
+    elif not 2 <= ne <= 200 or (system == "English count (Ne)" and value < 4):
         return None
     return {"value": round(value, 4), "system": system, "ne": ne, "kind": "Filament" if system == "Denier" else "Spun",
             "ply": ply > 1, "plies": ply, "stretch": stretch}
@@ -272,8 +284,10 @@ def cotton_ref(m, ne):
     'basis'}. The reference every placeholder ratio is taken against, and the count curve a yarn is scaled by."""
     yr = m["Yarn_Rates"]
     import masters
+    # a cotton yarn with no price yet (D14) is never a reference
     rows = masters._once((yr,), "cotton singles", None, lambda: yr[(yr["Blend"].astype(str) == "Cotton")
-                                                                   & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")].to_dict("records"))
+                                                                   & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")
+                                                                   & pd.to_numeric(yr["Rate Rs/kg"], errors="coerce").notna()].to_dict("records"))
     if not rows:
         raise ValueError("The yarn master has no cotton singles yarn to price a blend against")
     best = min(rows, key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
@@ -289,8 +303,11 @@ def _blended_yarns(m):
 
 
 def _blended_yarns_now(yr):
+    import masters
     out = []
     for r in yr.to_dict("records"):
+        if not masters.has_price(r["Rate Rs/kg"]):          # a yarn with no price yet never prices a blend (D14)
+            continue
         words = [grouping.FIBRE.get(re.sub(r"[^a-z]", "", w.lower())) for w in str(r["Blend"]).split()]
         shares = re.search(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)", str(r["Yarn key"]))
         if len(words) == 2 and all(words) and words[0] != words[1] and shares:
@@ -343,7 +360,8 @@ def fibre_rate(m, fibre, ne, kind, ply, rate_of, fac=None):
     filament = kind == "Filament" and float(f.get("Filament ratio to cotton") or 0) > 0
     yr = m["Yarn_Rates"]
     import masters
-    rows = list(masters._once((yr,), "family yarns", family, lambda: yr[yr["Blend"].astype(str) == family].to_dict("records")))
+    rows = list(masters._once((yr,), "family yarns", family, lambda: yr[(yr["Blend"].astype(str) == family)
+                                                                       & pd.to_numeric(yr["Rate Rs/kg"], errors="coerce").notna()].to_dict("records")))
     if fibre != "Elastane":
         rows = [r for r in rows if _is_filament(r["Count"]) == filament] or ([] if filament else rows)
     if rows:
@@ -446,6 +464,7 @@ def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, 
         # a yarn of the master as masters.resolve reads a cotton yarn: the master's rate, the scope's today (stage 6) where
         # the master is as it is, or its month's dated rate (rule 4: one with no data behind it stays a Placeholder)
         row = yr.loc[key]
+        masters.no_price(row, key)
         rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
         hit = scoped.get(key)
         if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
@@ -497,6 +516,8 @@ def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, 
         # a two-ply count (2/40) is priced on a ply yarn of the family where it has one ('Warp yarn ply': Yes, or a ply yarn chosen)
         ply = ("/" in str(yr.loc[key]["Count"])) if key is not None else str(sel.get(f"{side} yarn ply") or "").strip().lower() in ("yes", "true", "1")
         rate = num(sel.get(f"{side} yarn price override"))
+        if rate is None and key is not None:
+            masters.no_price(yr.loc[key], key)      # the yarn named has no price yet: Not costed, unless an override (D14)
         if rate is None:
             rate, basis, parts = side_rate(m, blend, count, kind, ply, stretch, cotton_key, lambda k, s=side: yarn_rate(k, s))
         else:

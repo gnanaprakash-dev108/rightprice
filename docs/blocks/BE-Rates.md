@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K (GP, 12 Dec 2026). A yarn with no price yet (D14, K11-K15): Yarn_Rates' Rate Rs/kg may be blank (`rules/rates.py`, only that column; a word or 0 still refused), its Basis then "No price yet" and no Rate date; `masters.py` refuses to cost on it unless an override is typed; it goes out as null, never NaN (`costsheet.py`, `rules/blend_rates.py`: not confirmed). Bringing in GP's yarn list (K16-K17, GP's answer Q13a): `rules/yarn_list.py`, `POST /api/yarn-list/upload` (do:edit_rates, on `rules/blend_routes.py`): the yarns the master has not got are added (key = Composition + Count, the resultant count the file's or read from the count), with no price yet where the file has none; a Rs/kg in the file is kept with the source typed as its Basis, or "Placeholder: from <file name>" when none is typed; one rate version for the file, a row on the Uploads page (Yarn prices), the rows not added named with the reason. Checked: checks/yarn_list_checks.py (check_server's part "yarnlist").
+
 ## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. `masters.py`: the "PPI is" note reworded (a Settings row holding the old words is read with the new ones, no rate version written); the shrinkage line of a costing's sources and notes appears only with PPI Greige. `rules/mill_cards.py`: a comment. A mill card's shrinkage figure now moves a costing only with PPI Greige (checks/millcards_checks.py checks that, and moves a Finishing rate instead).

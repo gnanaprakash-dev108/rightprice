@@ -282,6 +282,12 @@ def blend_checks(m):
          [(21.43, "Spun", False, False), (14.17, "Spun", True, False), (19.49, "Spun", False, False), (70.87, "Filament", False, False),
           (53.15, "Filament", False, False), (35.43, "Filament", False, False), (20.0, "Spun", True, False), (40.0, "Spun", True, False),
           (30.0, "Spun", False, False), (40.0, "Spun", False, False), (20.0, "Spun", False, True), (40.0, "Spun", False, True), None]),
+        ("Counts as GP's yarn list writes them (part K8, 12 Dec 2026): 2/80/NM two-ply 80 Nm, 1/48SNM 48 Nm, 20 D a space before the D, "
+         "15D LY a stretch yarn, N40D/30D a covered stretch yarn (its second denier under 140); 100D/144F and 150/72 as before; 8D, below 10 "
+         "denier, not read",
+         [rc(t) for t in ("2/80/NM", "1/48SNM", "20 D", "15D LY", "N40D/30D", "100D/144F", "150/72", "8D")] ==
+         [(23.62, "Spun", True, False), (28.35, "Spun", False, False), (265.75, "Filament", False, False), (354.33, "Filament", False, True),
+          (132.88, "Filament", False, True), (53.15, "Filament", False, False), (35.43, "Filament", False, False), None]),
         ("Ply metric counts either way round (the cold review of 3 Dec 2026): 48/2 Nm, 60/2 NM, 100/4 Nm are two-ply 48, two-ply 60, "
          "four-ply 100; written as the master writes them",
          [(rc(t), blends.norm_count(blends.read_count(t))) for t in ("48/2 Nm", "60/2 NM", "100/4 Nm", "2/48 Nm", "40s", "40/2", "60 lea", "75D")] ==

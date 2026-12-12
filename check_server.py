@@ -141,6 +141,8 @@ CHECK_TAGS = {
     # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
+    # part K (12 Dec 2026, checks/yarn_list_checks.py): a yarn with no price yet, bringing in a yarn list in GP's format
+    "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
@@ -1121,6 +1123,9 @@ def main():
             import millcards_checks
             millcards_checks.run(c, check, server, _ready_costs)
             lap = _lap("millcards_checks", lap)
+        if TAGS.unit("yarnlist"):       # part K (12 Dec 2026): a yarn with no price yet, a yarn list brought in (checks/yarn_list_checks.py)
+            __import__("checks.yarn_list_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("yarn_list_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: a yarn with no price yet is left out of the master-against-market rows (`rules/dashboard.py`), never NaN.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `table(sheet)` (GET /api/table/{sheet}) also gives `rate_version`, the rate version the table was read at, which the pages send back with a save (BE-Rates).

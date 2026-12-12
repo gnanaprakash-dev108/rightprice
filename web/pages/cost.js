@@ -199,7 +199,7 @@
     };
     const chipset = (name, values, label) => h("div", { class: "field wide" }, h("span", { class: "lbl", id: idOf(name) + "-l" }, label),
       h("div", { class: "chips", role: "group", "aria-labelledby": idOf(name) + "-l" }, values.map(v => h("button", { type: "button", class: "chip", "aria-pressed": String(sel[name] === v), "data-v": v, onclick: () => set(name, v) }, v))));
-    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
+    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: y.rate === null || y.rate === undefined ? `${y.key} · no price yet` : `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
 
     const bodies = {
       fabric: () => [chipset("Content", M.contents, "Fabric content"),

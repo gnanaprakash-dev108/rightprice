@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K (GP, 12 Dec 2026): the table reads Composition (pinned) · Count · Resultant count in Ne · Rs/kg, in that order (Yarn, Rate date, Basis and Confirmed in Columns, hidden at first); a placeholder's rate has a ⚠ before it (its Basis on hover); a yarn with no price yet has Rs/kg blank, sorted last, and "No price yet" in grey on a phone's card; ⋮ Export as shown (POST /api/lists/yarn-prices/download). Edit on All: Bring in a yarn list (a file, and the source of its prices), and after it one line of what it did and the rows not added. Checked: checks/market_browser.py (check 14 and check 16 on the screen).
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Its one-left-edge workaround is gone (FE-Kit's shared rule does it for every page).

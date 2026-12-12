@@ -29,7 +29,10 @@ def dashboard():
             continue
         hit = cc[cc["Count"].astype(str).str.lower() == str(y["Count"]).lower()]
         lo, hi = (float(hit["Low Rs/kg"].iloc[0]), float(hit["High Rs/kg"].iloc[0])) if len(hit) else (None, None)
-        rate = float(y["Rate Rs/kg"])
+        rate = common.clean(pd.to_numeric(y["Rate Rs/kg"], errors="coerce"))
+        if rate is None:            # a yarn with no price yet (D14): left out
+            continue
+        rate = float(rate)
         pos = None if lo is None else ("inside" if lo <= rate <= hi else ("above" if rate > hi else "below"))
         yarns.append({"key": y["Yarn key"], "rate": rate, "date": common.clean(y["Rate date"]), "basis": str(y["Basis"]),
                       "market_low": lo, "market_high": hi, "position": pos})

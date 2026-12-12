@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: a yarn with no price yet stays in Create cost's yarn lists as "<yarn key> · no price yet"; costing it says why it is not costed (`web/pages/cost.js`).
+
 ## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. Create cost's constants are 7 tiles (8 with PPI Greige, when Finishing shrinkage is used); the print's warp steps are a-e. Words only in `web/pages/cost.js`; the figures are the server's. Checked: check_browser's print check (no "/ (1 - finishing shrinkage)" on the warp, 7 tiles).

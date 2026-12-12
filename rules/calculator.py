@@ -1709,7 +1709,7 @@ def _yarn_today():
     yr = common.get_masters()["Yarn_Rates"]
     for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"]):
         v = common._num_or_none(r)
-        if v:
+        if v and v == v:            # a yarn with no price yet (NaN, D14) is left out
             out[str(k)] = {"rate": float(v)}
     for k, v in yarn_data.today_rates().items():
         if v.get("rate") is not None:
