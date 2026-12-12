@@ -16,6 +16,11 @@ EXCEL_MAX = purchase_lines.EXCEL_MAX
 METRE_UNITS = tuple(purchases.TO_METRES)
 _METRE = "(l.qty_m IS NOT NULL AND upper(coalesce(nullif(l.unit, ''), 'M')) IN " + store._in(len(METRE_UNITS)) + ")"
 
+# an order's number as the rows are grouped and counted (one rule for _groups, the count and _details): the lines with no
+# order number are one row of their own, its number blank (review fix: the count and the rows disagreed on them)
+_PO = "coalesce(l.po_number, '')"
+_COUNT = f"SELECT count(DISTINCT {_PO}) FROM purchase_line l WHERE "
+
 # the columns sorted on the server (a blank last either way), then the newest order first
 SORTS = {"order": "g.po", "date": "g.d", "mill": "mm.name", "lines": "g.n", "metres": "g.metres"}
 
@@ -36,7 +41,7 @@ def _sort(p):
 
 def _groups(c, where, args, order, limit=None, offset=0):
     """The orders the filters keep, one row each, sorted: [{po, date, lines, metres, mills, mill}]."""
-    q = (f"WITH k AS (SELECT l.po_number AS po, l.mill_id, l.doc_date, CASE WHEN {_METRE} THEN l.qty_m END AS m "
+    q = (f"WITH k AS (SELECT {_PO} AS po, l.mill_id, l.doc_date, CASE WHEN {_METRE} THEN l.qty_m END AS m "
          f"FROM purchase_line l WHERE {where}), "
          "pm AS (SELECT po, mill_id, sum(m) AS m, count(*) AS n FROM k GROUP BY po, mill_id), "
          "top AS (SELECT DISTINCT ON (po) po, mill_id FROM pm ORDER BY po, m DESC NULLS LAST, n DESC, mill_id), "
@@ -57,10 +62,12 @@ def _details(c, where, args, groups):
     out = {}
     for i in range(0, len(pos), 2000):
         part = pos[i:i + 2000]
-        rows = c.all(f"SELECT l.po_number, l.item, l.doc_date, l.qty_po, l.qty_m, l.price_po, l.price, l.currency, l.unit, "
+        named = [x for x in part if x]          # the blank order's lines by their blank number, never IN (NULL)
+        which = " OR ".join(([f"l.po_number IN {store._in(len(named))}"] if named else []) + ([f"{_PO} = ''"] if len(named) < len(part) else []))
+        rows = c.all(f"SELECT {_PO}, l.item, l.doc_date, l.qty_po, l.qty_m, l.price_po, l.price, l.currency, l.unit, "
                      f"(SELECT f.code FROM fabric f WHERE f.id = l.fabric_id), CASE WHEN {_METRE} THEN 1 ELSE 0 END "
-                     f"FROM purchase_line l WHERE {where} AND l.po_number IN {store._in(len(part))} ORDER BY l.po_number, l.item, l.id",
-                     list(METRE_UNITS) + list(args) + part)
+                     f"FROM purchase_line l WHERE {where} AND ({which}) ORDER BY l.po_number, l.item, l.id",
+                     list(METRE_UNITS) + list(args) + named)
         for po, item, d, qty_po, qty_m, price_po, price, cur, unit, code, metre in rows:
             out.setdefault(po, []).append({"item": item, "doc_date": d, "qty_po": qty_po, "qty_m": qty_m, "price_po": price_po,
                                            "price": price, "currency": cur, "unit": unit, "code": code, "metre": bool(metre)})
@@ -118,7 +125,7 @@ def listing(params):
     rates = fx.table()
     with st.tx() as c:
         where, args = purchase_lines._where(p, purchases.order_types(c))
-        total = c.one(f"SELECT count(DISTINCT l.po_number) FROM purchase_line l WHERE {where}", args)[0]
+        total = c.one(_COUNT + where, args)[0]          # the rows _groups makes, the blank order's included
         exact = table_tool.match_of(p) == "exact"
         found = purchase_lines.exact_found(c, where, args) if exact and str(p.get("q") or "").strip() else []
         groups = _groups(c, where, args, order, limit=size, offset=offset)
@@ -150,7 +157,7 @@ def download(params):
     fmt, order = tt.fmt_of(p), _sort(p)
     with st.tx() as c:
         where, args = purchase_lines._where(p, purchases.order_types(c))
-        total = c.one(f"SELECT count(DISTINCT l.po_number) FROM purchase_line l WHERE {where}", args)[0]
+        total = c.one(_COUNT + where, args)[0]          # the rows _groups makes, the blank order's included
         if total > EXCEL_MAX:
             raise common.Refused(413, f"{total:,} orders are more than one download holds ({EXCEL_MAX:,}, what an Excel sheet holds): filter by month or by order type first.")
         groups = _groups(c, where, args, order)

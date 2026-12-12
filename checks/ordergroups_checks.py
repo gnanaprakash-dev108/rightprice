@@ -59,6 +59,7 @@ def run(c, check, server):
     finally:
         with st.tx(write=dp.KIND) as db:
             db.run("DELETE FROM purchase_line WHERE id IN (%s, %s) AND item = %s", added + [ITEM])
+    _blank_order(c, check, k, a)
     check(f"{k} the routes are page:purchase_lines's, and that page reads them (access.ROUTES, PAGE_USES)",
           all(access.ROUTES.get(x) == "page:purchase_lines" and x in access.PAGE_USES["page:purchase_lines"] for x in (f"GET {ORDERS}", f"GET {ORDERS}/download")))
 
@@ -175,3 +176,32 @@ def _checks(c, check, k, a, b):
           f"{r.status_code} {rows[:2]} {len(rows) - 1} of {len(shown)}")
     x = c.get(f"{ORDERS}/download", params={"cols": cols, "fmt": "xlsx"})
     check(f"{k} the download as Excel too", x.status_code == 200 and x.content[:2] == b"PK", str(x.status_code))
+
+
+def _blank_order(c, check, k, a):
+    """Review fix (12 Dec 2026): a line with no order number is one row of its own, counted in "Showing X of Y" as _groups
+    makes it, and its details (codes, value) read by its blank number, never IN (NULL). A made-up copy of one of order a's
+    lines with its number blank, taken out again at the end."""
+    import data_purchases as dp
+    import store
+    st = store.get()
+    with st.tx(write=dp.KIND) as db:
+        blank = db.one("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, qty_po, "
+                       "price_po, currency, unit, state_upload_id, state_from, state_to, state_saved) SELECT upload_id, '', %s, doc_date, doc_type, "
+                       "fabric_id, mill_id, supplier, qty_m, price, qty_po, price_po, currency, unit, state_upload_id, state_from, state_to, state_saved "
+                       "FROM purchase_line WHERE po_number = %s ORDER BY id LIMIT 1 RETURNING id", [ITEM, a])[0]
+    try:
+        orders, total = _every(c, ORDERS, "orders", {}, 7)
+        row = next((o for o in orders if o["po"] == ""), {})
+        n_po = len({r["po"] for r in _every(c, LINES, "rows", {}, 500)[0]})
+        dl = c.get(f"{ORDERS}/download", params={"cols": "order,lines,codes", "fmt": "csv"})
+        rows = list(csv.reader(io.StringIO(dl.content.decode("utf-8-sig")))) if dl.status_code == 200 else []
+    finally:
+        with st.tx(write=dp.KIND) as db:
+            db.run("DELETE FROM purchase_line WHERE id = %s AND po_number = '' AND item = %s", [blank, ITEM])
+    check(f"{k} (review fix) a line with no order number: one row of its own, counted in the total as the rows are (Showing X of Y), "
+          "its Lines 1 with its fabric code and Value Rs read (no IN (NULL)); the download holds it too",
+          total == len(orders) == n_po and row.get("lines") == 1 and row.get("codes") and row.get("value_rs") is not None
+          and sum(1 for x in rows[1:] if x[0] == "") == 1,
+          f"total {total}, rows {len(orders)}, orders in the lines {n_po}; blank row {row}")
+
