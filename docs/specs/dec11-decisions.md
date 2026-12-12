@@ -111,5 +111,6 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
   counting. Only the sheet's Save (the batch) refuses; the template upload and the assistant's set_supplier_location are as before.
 - Leaving a sheet with unsaved boxes by an address change asks Stay / Discard / Save (until the router's own question
   arrives with track 1). A tap beside the question is Stay. Clicking the page already open in the side menu asks too (it would draw the
-  page again).
+  page again). The sheet's address comes back as a step of its own (pushState, not replaceState), so after Stay the
+  next Back asks again instead of doing nothing.
 - A mill's sheet refuses its Save (409) when Standard rates were saved after the sheet was read: reload, then type again.

@@ -111,6 +111,8 @@ def run(data, check, cb):
             page.wait_for_timeout(200)
             kept = page.locator(f".pg .rc-mill[data-mill='{key}']").count() == 1 and mill_box(page).input_value() == f"{new:g}"
             page.fill(".pg .rs-source", "Mill A's letter (made up)")
+            posted = []           # what the page sends (review, 12 Dec 2026): only the changed row, and the rate version it read
+            page.on("request", lambda q: posted.append(json.loads(q.post_data or "{}")) if q.method == "POST" and q.url.endswith("/save") else None)
             page.click(".pg [data-act=save]")
             page.wait_for_function("() => document.querySelector('.scrim.confirm') || /1 differ/.test((document.querySelector('.pg .rs-stab.on') || {}).textContent || '')")
             if page.locator(".scrim.confirm").count():
@@ -124,6 +126,10 @@ def run(data, check, cb):
             line = page.inner_text(".pg .rc-line").strip()
             t_a, t_b, t_n = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
             f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 180.19) <= 0.01
+            sent_rows = [{t: len(rows) for t, rows in (b_.get("tables") or {}).items()} for b_ in posted]
+            check(f"{k} the mill's sheet sends only the row with a changed figure (Weaving_Rates: 1 row) and the rate version it read",
+                  bool(posted) and all(x == {"Weaving_Rates": 1} for x in sent_rows) and all(b_.get("base_version") is not None for b_ in posted),
+                  f"{sent_rows} {[b_.get('base_version') for b_ in posted]}")
             check(f"{k} item 3: on Mill A's sheet one figure typed (Dobby/Matt, Yarn Dyed {std_:g} to {new:g}) is shaded aqua with \"Std {std_:g}\" "
                   "under it; another sheet tab asks first (Stay keeps it); Save keeps one card version holding that figure only, its source as "
                   "Basis; the tab reads \"1 differ\", the line \"Mill A · 1 rate differs from Standard\"; Qlty-1 for Mill A 180.19, no mill and "

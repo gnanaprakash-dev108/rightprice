@@ -396,7 +396,9 @@
     const to = location.hash;
     if (passHash !== null && decodeURIComponent(to) === decodeURIComponent(passHash)) { passHash = null; return false; }
     if (onlyPopup(guardHash, to) || !guardFn()) return false;          // the same address too: a click on the page already open draws it again
-    history.replaceState(history.state, "", guardHash || location.pathname + location.search);          // the sheet's address back, nothing drawn
+    // the sheet's address back as a step of its own, nothing drawn: after Back it is the step Back left, so Back asks again
+    // (a replaced step would leave two of the sheet's steps, and the next Back would do nothing)
+    if (to !== guardHash) history.pushState(null, "", guardHash || location.pathname + location.search);
     if (asking && document.querySelector(".dialog.rs-leave")) return true;          // the question is already up
     asking = true;
     confirmLeave().then(ok => { asking = false; if (ok) go(to); }, () => { asking = false; });
