@@ -95,7 +95,8 @@ async def calculator_check(request: Request, file: UploadFile = File(...)):
 @router.post("/api/calculator/upload")
 async def calculator_upload(request: Request, file: UploadFile = File(...)):
     data, form = await _sheet(file), await request.form()
-    return await asyncio.to_thread(calculator.accept, file.filename, data, _form_terms(form), _who(request))
+    from rules import quote_job        # I9: only the complete, costed lines, as the caller's own (no screen calls it now)
+    return await asyncio.to_thread(quote_job.keep_passed, file.filename, data, _form_terms(form), _who(request))
 
 
 @router.post("/api/calculator/download")

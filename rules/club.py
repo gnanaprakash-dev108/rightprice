@@ -89,11 +89,12 @@ def _cost(ch, r, m, table, field, label, memo=None):
     return got
 
 
-def clubs(group="", mill=""):
-    """Every club that saves: [{items_group, mill, field, codes: [...], metres, saving_sure, saving_unsure, ...}]."""
+def clubs(group="", mill="", viewer=None):
+    """Every club that saves: [{items_group, mill, field, codes: [...], metres, saving_sure, saving_unsure, ...}], of the
+    viewer's own lines (H6, H10; None: viewer_now()). The costings memo (_memo) holds engine costings only: it stays shared."""
     import data_dated
     m = common.get_masters()
-    lt = [r for r in walkaway.latest() if r.get("price") is not None or r.get("should") is not None]
+    lt = [r for r in walkaway.latest(viewer=viewer) if r.get("price") is not None or r.get("should") is not None]
     if group:
         lt = [r for r in lt if r.get("items_group") == group]
     if mill:
@@ -184,9 +185,9 @@ def _words(codes, band, total, field):
             + ". The upcharge is on conversion only, never on yarn.")
 
 
-def view(group="", mill=""):
+def view(group="", mill="", viewer=None):
     """GET /api/club?group=&mill=: the clubs that save, the most sure rupees first."""
-    got = clubs(group or "", mill or "")
+    got = clubs(group or "", mill or "", viewer)
     return {"clubs": got, "count": len(got), "saving_sure": sum(x["saving_sure"] for x in got),
             "saving_unsure": sum(x["saving_unsure"] for x in got), "group": group or None,
             "how": ("Fabrics of one Items group from one mill, each costed alone at the band of its own metres and together at the "

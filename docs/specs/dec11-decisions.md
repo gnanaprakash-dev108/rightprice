@@ -70,6 +70,44 @@ Builders add any later choice here, and in their PR.
 - A resultant count given in the yarn-list file is taken as given (not checked against the count read).
 - Order group's "no metres" and "no exchange rate" notes: the check adds a kg line and a no-rate line itself.
 
+## Track 4, server side (12 Dec 2026): choices taken while building
+- The request's viewer is held by a small middleware in server.py (ViewerContext) and read by rightcost.viewer_now();
+  Claude's caller comes first; no request at all (a background job, start-up) is everyone's.
+- costs_view by key answers 404 only for a line that exists and is not the person's; a key with no line answers as today
+  (no rows).
+- Club orders show the person's own lines (the club memo stays one for everyone); a meeting sheet links a desk row only
+  when the person sees it.
+- The re-quote flags are worked out over every owner's latest quote of each code and mill, then shown per viewer.
+- Item status: a browser's one-time move of its own values drops the fabrics the person no longer sees; a typed change on
+  another person's line is 404.
+- "Bring every alert back" for someone who does not see everyone brings back their own seen alerts only.
+- Home's money tiles stay on the purchases (shared); a mill's name is read from the rows the person sees.
+- Through Claude, remove_fabric_list_rows lists another person's key as "not on the list" (nothing removed), and
+  add_fabric_to_list with another's replaces_key answers "No fabric with that key".
+- Uploads' "Uploaded by" column keeps the change record's words in `uploaded_by`; `owner_email` and `owner_name` are added
+  beside it for whoever sees everyone (the screen builder shows owner_name in that column).
+- A new batch keeps no file after its lines are added (as a completed batch today); its summary marks `added_at_once`.
+- The checks that used a not-costed line kept on the list (the NYD row, a not-reliable code, a construction unclear) keep
+  it the way rows were kept before part I (calculator.accept with every row, in-process), as such rows are on the site; the
+  new rule for the addresses is checked in checks/per_person_checks.py. Reason in the checks: "GP, 12 Dec 2026: part I".
+- The template from GET /api/template names no Supplier, so its example line is "Not added: Supplier missing" through
+  POST /api/list/upload (which has no Mill box); the check now fills a Supplier for the line that is added.
+
+## Track 4, screens (12 Dec 2026): choices taken while building
+- Bulk upload's result line is the server's `result.words` after "<batch> · Done", coloured part by part; a file with no line
+  added reads "12 lines · 12 not added · 0 added to Right cost" (the server's words). The old "No row passed the check" is gone.
+- See on Uploads opens `#all-uploads/<batch>` (the Uploads page's side panel); the server's `result.uploads` ("#uploads/...")
+  names Quote uploads' address and is not used.
+- "Fix the N rows and drop the file again: only they are added." shows beside Open Right cost when lines were not added.
+- Right cost's empty state "No lines of yours yet" for everyone with no line (an admin of an empty site too); its one line and
+  Bulk upload only for whoever may upload.
+- The "Uploaded by" filter lists Mine first, each person by name, Nobody's last, Mine and Nobody's even at 0 (as the Uploads
+  page's server list does).
+- The Uploads page's "Uploaded by" column and filter follow do:see_everyone and the server's answer (uploaded_by null: neither);
+  a kept "Uploaded by" filter of someone who no longer sees everyone is dropped without a word.
+- Quote uploads (FE-RightCost-Uploads) keeps its "Uploaded by" column as today (the calc upload's own words; behind the
+  Calculator switch, admins first).
+
 ## Check reasons (part L)
 Every check whose figure or words move with L is changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden

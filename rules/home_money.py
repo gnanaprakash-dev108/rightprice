@@ -165,7 +165,8 @@ def by_mill_bought():
 def figures():
     """Everything Home's money row shows (see the module's note)."""
     d = rightcost.costs()
-    every = d["rows"]
+    v = rightcost.viewer_now()              # H6: the figures are on purchases; a mill's name from the rows the person sees
+    every = [r for r in d["rows"] if v.sees_row(r)]
     po = [r for r in every if r["source"] == "Purchase orders" and r.get("price") is not None]
     push = [r for r in po if r["band"] == "Push"]
     firm_push = [r for r in push if rightcost.firm(r)]

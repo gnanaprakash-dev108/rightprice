@@ -87,7 +87,10 @@ def first(c, check):
           and by_ck.get(held_code, {}).get("status") == "kept" and by_ck.get("MUF2BAD1", {}).get("status") in ("left out", "not costed")
           and by_ck["MUF2BAD1"]["messages"] and "GST" in ck["terms_words"] and now_n == rows_before, str(ck)[:600])
     wrong = c.post("/api/calculator/upload", files={"file": ("f2_quotes.xlsx", data)}, data=dict(terms, sha256="0" * 64))
-    up = c.post("/api/calculator/upload", files={"file": ("f2_quotes.xlsx", data)}, data=dict(terms, sha256=ck["sha256"])).json()
+    # GP, 12 Dec 2026: part I9: the address adds only the complete, costed lines (checks/per_person_checks.py); these
+    # rows are kept the way every row was kept before part I (calculator.accept, every row: the not-reliable code and the
+    # row with no EPI and PPI too, as rows from before are on the site), so the checks of such rows stay as they were
+    up = calculator.accept("f2_quotes.xlsx", data, dict(terms, sha256=ck["sha256"]), who="AI assistant", owner="")
     uid = up.get("upload_id")
     check(f"{k} a file other than the one checked is refused (409); the checked one is kept with its rows", wrong.status_code == 409
           and up.get("added", 0) >= 3 and uid is not None, str(up)[:300])
@@ -454,7 +457,10 @@ def additions(c, check):
           and mill_sheet.count_parts("40+2/80 (98/2)") == ["40s", "2/80s"] and mill_sheet.count_parts("40x40") is None, str([r4, r2])[:500])
     check(f"{k} the sheet's status and comments are shown on the check, as information", "Status: Approved" in (r1.get("info") or "")
           and "Rahul's comment: Plz confirm hand feel before bulk" in (r1.get("info") or ""), str(r1.get("info")))
-    up = c.post("/api/calculator/upload", files={"file": ("mu_mill_sheet.xlsx", data)}, data={"sha256": ck.get("sha256") or ""}).json()
+    # GP, 12 Dec 2026: part I9: the address now adds only the costed rows (checks/per_person_checks.py); kept here the way every
+    # row was kept before part I (calculator.accept, MUAR004 too), so the checks of a row whose construction is unclear stay
+    from rules import calculator as _calc_rules
+    up = _calc_rules.accept("mu_mill_sheet.xlsx", data, {"sha256": ck.get("sha256") or ""}, who="AI assistant", owner="")
     uid = up.get("upload_id")
     with st.tx() as cur:
         cards = dc.cards(cur, mills.mill_key(made_up.MILL_SHEET_MILL))

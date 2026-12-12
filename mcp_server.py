@@ -330,7 +330,8 @@ def _row(r):
 
 
 def _find(key):
-    return next((r for r in _s().rightcost.costs()["rows"] if f"{r['source']}|{r.get('id') or r['code']}" == key), None)
+    rc = _s().rightcost          # H6/H9: a line the person may not see is no fabric with that key
+    return next((r for r in rc.costs_for(rc.viewer_now())["rows"] if f"{r['source']}|{r.get('id') or r['code']}" == key), None)
 
 
 def _fields():
@@ -410,7 +411,7 @@ def find_fabrics(search: str = "", mill: str = "", verdict: str = "", source: st
     Below, Ask break-up, Check quote. source: "Purchase orders" or "Fabric list". Sorted by rupees above should-cost,
     largest first. Returns each fabric's key, needed by the other tools."""
     s = _s()
-    d = s.rightcost.costs()
+    d = s.rightcost.costs_for(s.rightcost.viewer_now())        # H6: the person's own quote lines
     rows, words = d["rows"], [w for w in search.lower().split() if w]
     if mill:
         rows = [r for r in rows if r["mill"] == s.mills.mill_key(mill)]
@@ -479,7 +480,7 @@ def fabric_brief(key: str) -> dict:
             out["quote_alerts"] = {"state": a["state"], "flags": [f["text"] for f in a["flags"]],
                                    "note": "These flags are on the price of the mill's sheet" + (f" (Rs {r['price']:,.2f}); the tracker has since moved to Rs {price:,.2f}, so read them as history." if r.get("price") and abs(price - r["price"]) >= 0.005 else ".")}
     if r.get("duplicate_of"):
-        twin = next((x for x in s.rightcost.costs()["rows"] if x["source"] == r["source"] and x["code"] == r["duplicate_of"] and not x.get("duplicate_of")), None)
+        twin = next((x for x in s.rightcost.costs_for(s.rightcost.viewer_now())["rows"] if x["source"] == r["source"] and x["code"] == r["duplicate_of"] and not x.get("duplicate_of")), None)
         tk = _track(f"{twin['source']}|{twin.get('id') or twin['code']}") if twin else None
         out["repeats_order_of"] = {"code": r["duplicate_of"], "key": f"{twin['source']}|{twin.get('id') or twin['code']}" if twin else None, "tracker": tk,
                                    "note": "This row is the same order as that one: answer from that fabric's brief and negotiation, and do not count this row's rupees as well."}
@@ -529,7 +530,7 @@ def negotiation_pack(mill: str = "", keys: list[str] | None = None) -> dict:
     its verdict, open and aim prices, rupees at stake, the mill's own sums done again, and the questions per row.
     Give a mill name, or the keys of fabric-list rows from find_fabrics."""
     s = _s()
-    rows = [r for r in s.rightcost.costs()["rows"] if r["source"] == "Fabric list"]
+    rows = [r for r in s.rightcost.costs_for(s.rightcost.viewer_now())["rows"] if r["source"] == "Fabric list"]      # H6
     want = set(keys or [])
     ids = [r["id"] for r in rows if (f"Fabric list|{r['id']}" in want if want else (mill and r["mill"] == s.mills.mill_key(mill)))]
     if not ids:
@@ -641,6 +642,7 @@ def remove_my_tracker_step(key: str, kind: str, price_per_m: float, date: str = 
     CHANGES DATA EVERYONE SHARES: confirm with the person first. The removal is kept in the fabric's Log. A step a person
     recorded is removed with remove_tracker_step, as an admin can on the fabric's Negotiation tab."""
     s = _s()
+    s.rightcost.owned_or_404([key])         # H9: another person's line is not found
     rec = s.tracker._negos().get(key) or {}
     me, my_email = caller_name(), caller_email()
     mine = [e for e in rec.get("events", []) if e.get("by") == me and (e.get("by_email") or "") == my_email and e["kind"] == kind and abs(e["price"] - float(price_per_m)) < 0.005 and (not date or e["date"] == date)]
@@ -810,7 +812,7 @@ def fabric_list(search: str = "", limit: int = 50, yarn_move_pct: dict | None = 
     what a yarn price move would do (nothing is saved): then should-cost, gap, verdict and rupees are on the moved yarn rates,
     as Bulk upload shows them, and on_todays_yarn_rates gives today's."""
     s = _s()
-    v = s.fabric_list.list_view({"yarn_pct": yarn_move_pct} if yarn_move_pct else {})
+    v = s.fabric_list.list_view({"yarn_pct": yarn_move_pct} if yarn_move_pct else {}, s.rightcost.viewer_now())     # H6
     words = [w for w in str(search or "").lower().split() if w]
     out = []
     for i in v["rows"]:
@@ -1234,10 +1236,12 @@ def intake_add_dated_rates(rows: list, read_token: str = "", source: str = "", m
 @tool(mirrors="POST /api/list/upload", writes=True)
 def upload_to_fabric_list(file_base64: str, file_name: str) -> dict:
     """Upload a mill's price sheet as it comes, or a filled RightPrice template, to the fabric list (Bulk upload): an .xlsx
-    file sent as base64 with its name. THIS ADDS ROWS EVERYONE SEES (Right cost, the negotiation pack, quote alerts); the
-    person must confirm the file and the mill first. A row already on the list is not added twice. Each row is costed on
-    today's rates; the answer gives the rows added, those already there, those that could not be costed (they are kept,
-    with the reason), and the quote alerts raised at once. Recorded as "AI assistant" on the database."""
+    file sent as base64 with its name. THIS ADDS ROWS TO THE PERSON'S OWN RIGHT COST (with the fixed key: rows only admins
+    see) (Right cost, the negotiation pack, quote alerts); the person must confirm the file and the mill
+    first. Only complete lines that cost are added; a line with an input missing or that could not be costed is not added,
+    with the reason in plain words. A row already in the person's own Right cost is not added twice. Each row is costed on
+    today's rates; the answer gives the rows added, those already there, those not added, and the quote alerts raised at
+    once. Recorded as "AI assistant" on the database."""
     out = _s().fabric_list.list_upload(file_name, _file_bytes(file_base64, file_name), who=caller_name())
     return {"added": out["added"], "already_on_the_list": out["already"], "read_as": out["kind"], "not_costed": out["not_costed"],
             "alerts": [{"key": f"Fabric list|{a['id']}", "code": a["code"], "flags": [f["text"] for f in a["flags"]]} for a in out["alerts"]],
@@ -1273,9 +1277,10 @@ def _check_choices(choices, values=True):
 @tool(mirrors="POST /api/list/add", writes=True)
 def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
     """Add one fabric to the fabric list, as Cost a fabric's "Add to list" does: `choices` as for cost_fabric (with
-    "Fabric code", "Supplier", "Quoted price (Rs/m)" and "Order quantity (m)" for a quote). THIS ADDS A ROW EVERYONE SEES;
-    the person must confirm the fabric, the mill and the price first. replaces_key: a fabric-list row's key to put this
-    in its place (its mill columns stay), as editing a row on the screen does. The fabric must cost, or nothing is added
+    "Fabric code", "Supplier", "Quoted price (Rs/m)" and "Order quantity (m)" for a quote). THIS ADDS ROWS TO THE PERSON'S
+    OWN RIGHT COST (with the fixed key: rows only admins see); the person must confirm the fabric, the
+    mill and the price first. replaces_key: a fabric-list row's key, one of the person's own lines, to put this in its place
+    (its mill columns stay), as editing a row on the screen does. The fabric must cost, or nothing is added
     (the costing's own refusal says why). Recorded as "AI assistant" on the database."""
     s = _s()
     words = _check_choices(choices, values=False)        # a misspelt field would be kept on the row and never costed
@@ -1283,6 +1288,8 @@ def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
         return {"error": words.replace("Nothing was costed.", "Nothing was added.")}
     sel = dict(choices)
     old = _id_of(replaces_key) if replaces_key else ""
+    if old and _find(f"Fabric list|{old}") is None and old in s.rightcost.line_owners():
+        return {"error": "No fabric with that key. Use find_fabrics to get the key."}      # H9: another person's line
     log = s.common.read_log()
     had = bool(old) and "Id" in log.columns and old in set(log["Id"].astype(str))
     if old:
@@ -1294,16 +1301,24 @@ def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
 
 @tool(mirrors="POST /api/list/remove", writes=True)
 def remove_fabric_list_rows(keys: list[str]) -> dict:
-    """Remove rows from the fabric list, as Bulk upload and Right cost do. THIS REMOVES ROWS FOR EVERYONE (and their quote
-    alerts); the person must confirm which rows first (say each code and mill). keys: from find_fabrics, fabric_list or
+    """Remove rows from the fabric list, as Bulk upload and Right cost do. THIS REMOVES THE PERSON'S OWN ROWS (whoever sees
+    everyone: anyone's), for everyone, with their quote alerts; the person must confirm which rows first (say each code
+    and mill). A key of a line the person may not see is not removed: it is listed as not on the list. keys: from find_fabrics, fabric_list or
     quote_alerts ("Fabric list|<id>"). A removed row is kept in the database, marked removed by "AI assistant"."""
     s = _s()
     ids = [_id_of(k) for k in keys or [] if _id_of(k)]
     log = s.common.read_log()
     on = {i: (c, sp) for i, c, sp in zip(log["Id"].astype(str), log["Fabric code"], log["Supplier"])} if "Id" in log.columns else {}
+    v, own = s.rightcost.viewer_now(), s.rightcost.line_owners()       # H6/H9: only the lines the person sees
+    on = {i: x for i, x in on.items() if v.sees(own.get(i, ""))}
+    ids = [i for i in ids if i in on] + [i for i in ids if i not in on]
+    if ids and not any(i in on for i in ids):
+        return {"removed": 0, "rows": [], "not_on_the_list": [f"Fabric list|{i}" for i in ids], "recorded_as": _recorded()}
+    gone = [i for i in ids if i not in on]
+    ids = [i for i in ids if i in on]
     out = s.fabric_list.list_remove({"ids": ids}, who=caller_name())
     return {"removed": out["removed"], "rows": [{"key": f"Fabric list|{i}", "code": s.common.clean(on[i][0]), "supplier": s.common.clean(on[i][1])} for i in ids if i in on],
-            "not_on_the_list": [f"Fabric list|{i}" for i in ids if i not in on], "recorded_as": _recorded()}
+            "not_on_the_list": [f"Fabric list|{i}" for i in gone], "recorded_as": _recorded()}
 
 
 @tool(mirrors="POST /api/costsheet/upload", writes=True)
@@ -1426,6 +1441,7 @@ def remove_tracker_step(key: str, step_id: str) -> dict:
     makes its next quote the first. The person must confirm the fabric and the step (kind, price, date, who recorded it)
     first. The step is kept in the fabric's Log, marked removed by "AI assistant"."""
     s = _s()
+    s.rightcost.owned_or_404([key])         # H9
     rec = s.tracker._negos().get(key) or {}
     step = next((e for e in rec.get("events", []) if str(e.get("id")) == str(step_id)), None)
     s.tracker.negotiation_remove({"key": key, "id": step_id}, who=caller_name())

@@ -292,9 +292,10 @@ def _run(c, check, server, access, connector, fetched):
     step = call(at, "record_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
     not_theirs = call(twin, "remove_my_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
     own = call(at, "remove_my_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
+    # GP, 12 Dec 2026: part H9: the line is Bea's own, so to another person it is not found at all
     check("Claude sign-in: a step recorded through Claude is kept with the person's sign-in address beside \"<name> via Claude\": "
-          "another person of the same name cannot remove it as their own; its own person can",
-          step.get("recorded") is True and "No step" in not_theirs.get("error", "") and own.get("removed") is True,
+          "another person of the same name cannot remove it as their own (the line is not theirs: not found); its own person can",
+          step.get("recorded") is True and "not found" in str(not_theirs.get("error", "")).lower() and own.get("removed") is True,
           str([step, not_theirs, own])[:400])
 
     # ---- refresh: rotated every time, the same pair within a minute, taken as stolen after

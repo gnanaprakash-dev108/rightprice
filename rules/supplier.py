@@ -24,16 +24,18 @@ def _mill_names(rows):
     return names
 
 
-def suppliers():
-    """Every mill bought from or quoted by, one line each (a mill written two ways is one mill)."""
-    d = rightcost.costs()
+def suppliers(viewer=None):
+    """Every mill bought from or quoted by, one line each (a mill written two ways is one mill). The purchases are everyone's;
+    the quotes the viewer's (H6; None: viewer_now())."""
+    viewer = rightcost.viewer_now() if viewer is None else viewer
+    d = rightcost.costs_for(viewer)
     by = {}
     for r in d["rows"]:
         k = mills.mill_key(r["supplier"])
         if not k:
             continue
         by.setdefault(k, []).append(r)
-    won = {mills.mill_key(b["supplier"]): b for b in tracker.negotiations_summary()["suppliers"]}
+    won = {mills.mill_key(b["supplier"]): b for b in tracker.negotiations_summary(viewer)["suppliers"]}
     out = []
     for k, rows in by.items():
         # a code bought only on ZLOI orders is not counted as bought (GP, 27 Nov 2026: ZLOI in no figure)
@@ -226,11 +228,13 @@ def _side(rows):
             "no_metres": sum(1 for r in live if r.get("price") and not r.get("metres"))}
 
 
-def supplier(mill: str):
+def supplier(mill: str, viewer=None):
     """One mill, for the meeting with it: what was bought and what is quoted, each fabric's verdict, the money above
-    the usual range, its sheets' sums that are off, where each negotiation stands, and the questions to take along."""
+    the usual range, its sheets' sums that are off, where each negotiation stands, and the questions to take along. The
+    quotes, negotiations and questions on them are the viewer's (H6; None: viewer_now())."""
+    viewer = rightcost.viewer_now() if viewer is None else viewer
     key = mills.mill_key(mill)
-    d = rightcost.costs()
+    d = rightcost.costs_for(viewer)
     rows = [dict(r) for r in d["rows"] if mills.mill_key(r["supplier"]) == key]         # copies: the page changes its rows
     zl = _outliers(key) if key else []       # a mill of the purchase history with ZLOI lines only has a page too: 0 bought
     from rules import purchases
@@ -245,7 +249,7 @@ def supplier(mill: str):
     m = mill_cards.masters_for(mill)        # IA v3 F5 (as named or by its card key, mill_cards.to_key): the mill's own card when it has one, else Standard rates
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
     fl = [r for r in rows if r["source"] == "Fabric list"]
-    negos = {k: tracker.nego_summary(v) for k, v in tracker._negos().items() if v.get("events")}
+    negos = {k: tracker.nego_summary(v) for k, v in tracker._negos(viewer).items() if v.get("events")}
 
     # a quoted fabric with a price from the mill in the tracker is judged on that price: the agreed price, or the
     # mill's latest. Its verdict, its money above the range and its questions all follow it.
@@ -281,7 +285,7 @@ def supplier(mill: str):
     moved = {r["id"]: (r, b, same) for r, b, same in live_q}
     if fl:
         try:
-            p = pack.pack({"ids": [r["id"] for r in fl]})
+            p = pack.pack({"ids": [r["id"] for r in fl]}, viewer)
             not_costed = [{"code": n["code"], "why": n["why"]} for n in p["not_costed"]]
             sheets = sum(1 for r in p["rows"] if r.get("has_sheet"))
             for r in sorted(p["rows"], key=lambda r: -(r["above_range_money"] or 0)):
@@ -376,9 +380,9 @@ def supplier(mill: str):
                         + (f"; and {len(high) - 3} more" if len(high) > 3 else "") + ". Please send the cost break-up (yarn count and rate, wastage, weaving per pick, dyeing per kilo, finish, margin).")
 
     # the tracker: where each negotiation with this mill stands
-    dups = tracker._list_duplicates(blocking=True)
+    dups = tracker._list_duplicates(blocking=True, viewer=viewer)
     track, won, lost, agreed, open_ = [], 0, 0, 0, 0
-    for k, v in tracker._negos().items():
+    for k, v in tracker._negos(viewer).items():
         if not v.get("events") or mills.mill_key(v.get("supplier")) != key:
             continue
         s_ = tracker.nego_summary(v)

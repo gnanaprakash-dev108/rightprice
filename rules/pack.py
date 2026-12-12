@@ -70,14 +70,17 @@ def _ordered(r):
     return q if q and q > 0 else (r["quantity"] or 0)
 
 
-def pack(options: dict = None):
+def pack(options: dict = None, viewer=None):
     """The negotiation pack for a whole mill sheet (or the rows asked for): every row with its stance, the
     money at stake, the mill's sums that are off and the questions to ask, plus the sheet's totals.
     options: ids (the rows; default every row), yarn_pct (a yarn move, as on the list).
-    With a yarn move, every figure of a row, its questions included, comes from the brief on the moved costs."""
+    With a yarn move, every figure of a row, its questions included, comes from the brief on the moved costs.
+    viewer (H6): the person's own lines only (None: viewer_now()); its repeats are judged among them."""
+    from rules import rightcost
     options = options or {}
     m = common.get_masters()
-    v = fabric_list.list_view({"yarn_pct": options.get("yarn_pct")} if options.get("yarn_pct") else {})
+    v = fabric_list.list_view({"yarn_pct": options.get("yarn_pct")} if options.get("yarn_pct") else {},
+                              rightcost.viewer_now() if viewer is None else viewer)
     ids = {str(i) for i in (options.get("ids") or [])}
     chosen = [r for r in v["rows"] if not ids or r["id"] in ids]
     if not chosen:

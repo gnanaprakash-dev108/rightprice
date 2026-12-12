@@ -13,15 +13,18 @@ def _seen():
 ALERT_MIN_ABOVE = 0.005        # a quote less than half a per cent of should-cost above its range is not worth an alert
 
 
-def _alerts_all():
-    """Every flagged row of the fabric list; whether seen or agreed is marked, not filtered. Worked out afresh each
-    time from the list as it stands, so a corrected sheet or a changed rate changes the alerts."""
+def _alerts_all(viewer=None):
+    """Every flagged row of the fabric list the viewer sees (H6; None: viewer_now()), its repeats judged among those lines;
+    whether seen or agreed is marked, not filtered. Worked out afresh each time from the list as it stands, so a corrected
+    sheet or a changed rate changes the alerts."""
+    from rules import rightcost
+    viewer = rightcost.viewer_now() if viewer is None else viewer
     try:
-        p = pack.pack({})
+        p = pack.pack({}, viewer)
     except common.Refused:
         return []
-    listed = {r["id"]: r for r in fabric_list.list_view({})["rows"]}
-    negos = {k: tracker.nego_summary(v) for k, v in tracker._negos().items() if v.get("events")}
+    listed = {r["id"]: r for r in fabric_list.list_view({}, viewer)["rows"]}
+    negos = {k: tracker.nego_summary(v) for k, v in tracker._negos(viewer).items() if v.get("events")}
     newest = {r["code"]: r for r in reversed(p["rows"]) if not r["duplicate_of"]}       # the row an older one is measured against
     seen, found = _seen(), {}
     for r in p["rows"]:
@@ -88,15 +91,15 @@ def _alerts_all():
     return out
 
 
-def alerts():
-    """_alerts, each kind's version read once for the whole answer (store.same_versions)."""
+def alerts(viewer=None):
+    """_alerts, each kind's version read once for the whole answer (store.same_versions). The viewer's lines (H6)."""
     with store.same_versions():
-        return _alerts()
+        return _alerts(viewer)
 
 
-def _alerts():
+def _alerts(viewer=None):
     """The alerts still to look at, grouped by mill and the upload they came in with; and every flag, for the fabric pages."""
-    every = _alerts_all()
+    every = _alerts_all(viewer)
     live = [a for a in every if not a["seen"] and not a["agreed"]]
     groups = {}
     for a in live:
@@ -104,7 +107,7 @@ def _alerts():
     count = {k: sum(1 for a in live if k in a["kinds"]) for k in ALERT_KINDS}
     money = lambda kind: [f for a in live for f in a["flags"] if f["kind"] == kind and f["counted"]]
     from rules import quote_totals          # part P1: Home's money sentence is Right cost's tiles' own figure (one definition)
-    t = quote_totals.view()
+    t = quote_totals.view(viewer)
     return {"count": len(live), "kinds": ALERT_KINDS, "by_kind": count,
             "totals": {k: t[k] for k in ("quoted", "above", "above_sure", "above_unsure", "rs_above_range_sure", "rs_above_range_unsure",
                                          "rs_above_should_sure", "rs_above_should_unsure", "older",
@@ -126,5 +129,14 @@ def _alerts():
 def alerts_seen(payload: dict, who: str = ""):
     """Mark alerts seen (ids), bring some back (ids with undo: true) or all back (restore: true). Shared: seen by one is seen by all."""
     ids = {str(i) for i in payload.get("ids") or []}
-    store.get().change_seen(ids, undo=bool(payload.get("undo")), restore=bool(payload.get("restore")), who=who)
+    from rules import rightcost
+    rightcost.owned_or_404(ids)             # H9: another person's line is not found
+    undo, restore = bool(payload.get("undo")), bool(payload.get("restore"))
+    v = rightcost.viewer_now()
+    if restore and not v.all:               # H6: "bring every one back" brings back the person's own seen alerts only
+        own = rightcost.line_owners()
+        ids, undo, restore = {i for i in _seen() if own.get(str(i)) is not None and v.sees(own[str(i)])}, True, False
+        if not ids:
+            return alerts()
+    store.get().change_seen(ids, undo=undo, restore=restore, who=who)
     return alerts()

@@ -14,6 +14,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
 
+## do:see_everyone (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+New permission "See everyone's Right cost: every person's lines and uploads, the desk rows that mix people's lines, and the
+'Uploaded by' filter". Admin has it; not in FIXED (GP can tick it for any role); removed by name from Rates editor's
+defaults; Buyer and Viewer not. rules/uploads.py viewer() reads it in place of do:manage_users.
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 `GET /api/costs/status` on page:rightcost (ROUTES), and in PAGE_USES for page:rightcost (web/rightcost.js asks it).

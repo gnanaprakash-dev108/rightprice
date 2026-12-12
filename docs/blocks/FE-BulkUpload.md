@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part I: the lines that pass are added when the check ends (12 Dec 2026, dec11-t4-screens; GP's answers D1, D2; picture 10)
+
+No Import for a new batch. Left open, the pop-up shows the live count, then picture 10's result: "U-0007 · Done · 9 lines ·
+2 not added · 7 added to Right cost" (the server's `result.words`, coloured; "· 7 already in your Right cost" when some were
+held already), the lines not added (Line, Fabric, Not added because: the plain reason), "and N more on Uploads", Download the
+failed rows, Open Right cost (closes the pop-up on Right cost) and See on Uploads (the batch's side panel), with "Fix the 2
+rows and drop the file again: only they are added." Right cost's list is read again once lines were added. While the check
+runs: "This window may be closed" and "The lines that pass are added to Right cost when the check ends." Checked:
+checks/all_uploads_browser.py (I5, the pop-up closed while the check runs) and checks/calculator_browser.py (section 2-calc).
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 Type only: 13.5 px and 12.5 px sizes moved to 14, 13 and 12 px.

@@ -465,6 +465,29 @@ app.add_middleware(Compressed)
 SIGN_IN_SKIPPED = ("/mcp", "/.well-known/oauth-", "/oauth/token", "/oauth/revoke")
 
 
+class ViewerContext:
+    """Part H (12 Dec 2026): each screen request's sign-in headers, held for rightcost.viewer_now() while the request runs,
+    so every address that shows quote lines sends the person's own (one rule, in BE-RightCost: costs_for)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        headers = {}
+        for k, v in scope.get("headers") or []:
+            headers.setdefault(k.decode("latin1").lower(), v.decode("latin1"))
+        mark = rightcost.set_request(headers)
+        try:
+            return await self.inner(scope, receive, send)
+        finally:
+            rightcost.reset_request(mark)
+
+
+app.add_middleware(ViewerContext)       # inside NoSignInHeadersWhereSkipped (added after it): the headers it leaves
+
+
 class NoSignInHeadersWhereSkipped:
     def __init__(self, inner):
         self.inner = inner
@@ -602,7 +625,7 @@ async def list_upload(request: Request, file: UploadFile = File(...)):
 
 @app.post("/api/list")
 def list_view(options: dict = Body(default={})):
-    return fabric_list.list_view(options)
+    return fabric_list.list_view(options, rightcost.viewer_now())     # part H: the person's own lines
 
 
 @app.post("/api/list/remove")
@@ -636,13 +659,14 @@ def costs(source: str = "", key: str = ""):
     # kept with it, so a page asking every few seconds while the costings are worked out does not turn it into JSON each
     # time (on a slow machine that took the background work's time: the CI run of 4e1f6f0)
     full = rightcost.costs()
+    viewer = rightcost.viewer_now()     # part H: the person's own quote lines (the JSON kept per viewer)
     if key:
-        return rightcost.costs_view(key=key)
+        return rightcost.costs_view(key=key, viewer=viewer)
     kept, body = _costs_body[0]
     # the answer it was made from is held (not its id: a new answer could take a freed one's id and serve the old JSON)
-    if kept is None or kept[0] is not full or kept[1] != source:
-        body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None))).body
-        _costs_body[0] = ((full, source), body)
+    if kept is None or kept[0] is not full or kept[1] != source or kept[2] != viewer:
+        body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None, viewer=viewer))).body
+        _costs_body[0] = ((full, source, viewer), body)
     return Response(body, media_type="application/json")
 
 
