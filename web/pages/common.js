@@ -497,9 +497,12 @@ window.RP = (function () {
       if (!pop.hidden) return close();
       if (pop.localName !== "wa-tooltip" && waOn()) {
         const t = h("wa-tooltip", { class: "pginfo-pop", role: "note", trigger: "manual", placement: "bottom-start", distance: "6", "without-arrow": true, hidden: true });
-        t.append(...pop.childNodes); t.anchor = btn; pop.replaceWith(t); pop = t;
+        t.append(...pop.childNodes); pop.replaceWith(t); pop = t;
       }
-      pop.hidden = false; if (pop.localName === "wa-tooltip") pop.open = true;
+      pop.hidden = false;
+      // its anchor is set once it has drawn (its first update clears an anchor set before: it has no `for`, which would
+      // also name the ⓘ by the words), then it opens
+      if (pop.localName === "wa-tooltip") { const t = pop; t.updateComplete.then(() => { if (t.hidden) return; t.anchor = btn; t.open = true; }); }
       btn.setAttribute("aria-expanded", "true");
       document.addEventListener("click", outside, true); document.addEventListener("keydown", esc, true);
     });
