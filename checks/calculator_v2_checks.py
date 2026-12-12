@@ -88,24 +88,26 @@ def production(check):
         p5 = wi.compute({"yarn_pct": 5, "claim_pct": 8}, rows, today, m={"_": 1})
         p20 = wi.compute({"yarn_rs_kg": 20, "claim_pct": 8}, rows, today, m={"_": 1})
         r5, r20 = {r["code"]: r for r in p5["rows"]}, {r["code"]: r for r in p20["rows"]}
-        wb1 = {"S-01": (4.08, 42601), "S-02": (4.07, 22096), "S-03": (4.06, 18851), "S-04": (3.65, 11897), "S-05": (3.25, 56451)}
+        # GP, 12 Dec 2026: no finishing shrinkage on the warp: the figures of this part moved (were 3.47; 4.08, 4.07, 4.06, 3.65, 3.25; 42,601 ... 56,451; the clause 2.15;
+        # conversion 69.36, 88.14, 76.73, +14.9%)
+        wb1 = {"S-01": (3.97, 43135), "S-02": (3.97, 22397), "S-03": (3.98, 19054), "S-04": (3.55, 12009), "S-05": (3.17, 56761)}
         bad = [(cd, r20[cd]["change"], r20[cd]["extra_on_order"]) for cd, (j, ex) in wb1.items() if abs(r20[cd]["change"] - j) > 0.006 or abs(r20[cd]["extra_on_order"] - ex) > 1]
-        check(f"{k} compute: +5% justifies Rs 3.47 on S-01; + Rs 20 a kilo 4.08, 4.07, 4.06, 3.65, 3.25 with the 8% claim's excess 42,601 ... 56,451; "
+        check(f"{k} compute: +5% justifies Rs 3.38 on S-01; + Rs 20 a kilo 3.97, 3.97, 3.98, 3.55, 3.17 with the 8% claim's excess 43,135 ... 56,761; "
               "the S-01 claim field Rs 12.60 from claim_check; moves_of puts + Rs 20 a kilo on every count",
-              abs(r5["S-01"]["change"] - 3.47) < 0.006 and not bad and r20["S-01"]["claim"] == 12.60
+              abs(r5["S-01"]["change"] - 3.38) < 0.006 and not bad and r20["S-01"]["claim"] == 12.60
               and all(abs(today[key]["rate"] * mv[key] / 100 - 20) < 1e-4 for key in today), str(bad))
-        # the index clause through clause() on S-01's What-if row: whole 2.18 at +3.1% (iFactory's), beyond 0.07
+        # the index clause through clause() on S-01's What-if row: whole 2.09 at +3.1% (iFactory's), beyond 0.07
         wrow = [x for x in p5["rows"] if x["code"] == "S-01"]
         cw = wi.clause({"index": {"base_index": 100, "index_now": 103.1, "band_pct": 3, "mode": "whole"}}, wrow)["rows"][0]
         cb = wi.clause({"index": {"base_index": 100, "index_now": 103.1, "band_pct": 3, "mode": "beyond"}}, wrow)["rows"][0]
         s01 = engine.compute(if_inputs("S-01"))
-        check(f"{k} clause: +3.1% at ±3% moves S-01 by Rs 2.15 (the whole move) or yarn x 0.1% x carry (beyond the band, GP's default: Rs 0.07)",
-              abs(cw["change"] - 2.15) < 0.006 and abs(cb["change"] - round(yc.bucket(s01, "Yarn") * 0.001 * 1.02, 2)) < 0.006 and abs(cb["change"] - 0.07) < 0.006,
+        check(f"{k} clause: +3.1% at ±3% moves S-01 by Rs 2.09 (the whole move) or yarn x 0.1% x carry (beyond the band, GP's default: Rs 0.07)",
+              abs(cw["change"] - 2.09) < 0.006 and abs(cb["change"] - round(yc.bucket(s01, "Yarn") * 0.001 * 1.02, 2)) < 0.006 and abs(cb["change"] - 0.07) < 0.006,
               f"{cw} {cb}")
         cv = {x["code"]: x for x in wi.conversion_rows(rows, m={"_": 1})}
-        check(f"{k} conversion_rows: S-01 yarn in it Rs 69.36, the mill's conversion Rs 88.14 against the should-cost's 76.73 (+14.9%); a quote with "
-              "freight in and no lane set is marked (incl. freight)", abs(cv["S-01"]["yarn_in"] - 69.36) < 0.006 and abs(cv["S-01"]["conversion"] - 88.14) < 0.006
-              and abs(cv["S-01"]["should_conversion"] - 76.73) < 0.006 and cv["S-01"]["incl_freight"] is True, str(cv.get("S-01")))
+        check(f"{k} conversion_rows: S-01 yarn in it Rs 67.54, the mill's conversion Rs 89.96 against the should-cost's 75.14 (+19.7%); a quote with "
+              "freight in and no lane set is marked (incl. freight)", abs(cv["S-01"]["yarn_in"] - 67.54) < 0.006 and abs(cv["S-01"]["conversion"] - 89.96) < 0.006
+              and abs(cv["S-01"]["should_conversion"] - 75.14) < 0.006 and cv["S-01"]["incl_freight"] is True, str(cv.get("S-01")))
         # conversion: the latest quote of a mill per construction by id; the unsure never marked lowest
         two = [dict(if_row("S-02"), id="2", items_group="G", mill="mill a", price=150.0, ex_mill=150.0),
                dict(if_row("S-02"), id="1", items_group="G", mill="mill a", price=120.0, ex_mill=120.0, added="2027-01-01"),
@@ -124,7 +126,7 @@ def production(check):
         y_only = engine.compute(if_inputs("S-02", small_oh=0.09, pct=5))
         o0 = if_costed(oh[0])[1]
         check(f"{k} switch off with order-size points (9 on conversion): yarn +5% and conversion +10% justify exactly the engine's re-cost "
-              "of the moved case; a yarn move's full factor is (1 + wastage + overhead) x (1 + margin), the points not on it (the shrinkage is in the warp kg)",
+              "of the moved case; a yarn move's full factor is (1 + wastage + overhead) x (1 + margin), the points not on it (no shrinkage on the warp)",
               abs(off["justified"] - real) < 1e-3 and abs(yc.justified_delta(yc.bucket(y_only, "Yarn") - yc.bucket(o0, "Yarn"), o0, keep=False)
                                                            - (y_only["total_per_m"] - o0["total_per_m"])) < 1e-9
               and abs(yc.full_factor(o0) - 1.10 * 1.08) < 1e-12, f"{off['justified']} {real}")
@@ -278,7 +280,7 @@ def parity(check):
     check(f"{k} the claim: 8% on S-01 at +5% asks Rs 9.13 a metre more than justified, Rs 45,661 on 5,000 m; the red line Rs 1.6 lakh on 5 of 5",
           abs(claims[0]["extra"] - 9.13) < 0.006 and abs(claims[0]["extra_on_order"] - 45661) < 1 and abs(sm["total"] / 1e5 - 1.6) < 0.05
           and sm["fabrics_over"] == 5 and sm["fabrics"] == 5, f"{claims[0]} {sm}")
-    wb1 = {"S-01": (4.08, 42601), "S-02": (4.07, 22096), "S-03": (4.06, 18851), "S-04": (3.65, 11897), "S-05": (3.25, 56451)}
+    wb1 = {"S-01": (3.97, 43135), "S-02": (3.97, 22397), "S-03": (3.98, 19054), "S-04": (3.55, 12009), "S-05": (3.17, 56761)}
     bad = []
     for code, (just, excess) in wb1.items():
         jj = j(code, rs_kg=20)
@@ -334,7 +336,7 @@ def small_lot(check):
     a, a10 = engine.compute(if_inputs("S-02", small_lot=0.10)), engine.compute(if_inputs("S-02", small_lot=0.10, rs_kg=20))
     b, b10 = engine.compute(if_inputs("S-02")), engine.compute(if_inputs("S-02", rs_kg=20))
     line = next(l for bk in a["buckets"] for l in bk["lines"] if l["name"] == "Small-lot upcharge")
-    yarn_in = (a["buckets"][0]["amount"]) * (1 + 0.02 + 0.08) * (1 + 0.08)      # the yarn lines hold the shrinkage (warp kg)
+    yarn_in = (a["buckets"][0]["amount"]) * (1 + 0.02 + 0.08) * (1 + 0.08)      # the yarn lines (no shrinkage on the warp since 12 Dec 2026)
     check(f"{k} it is 10% of the conversion part of the price (the price less the yarn in it, with its wastage, overhead and margin), "
           "and a yarn move does not change it", abs(line["amount"] - 0.10 * (b["total_per_m"] - yarn_in)) < 1e-9
           and abs((a10["total_per_m"] - a["total_per_m"]) - (b10["total_per_m"] - b["total_per_m"])) < 1e-9 and "of conversion" in line["basis"],

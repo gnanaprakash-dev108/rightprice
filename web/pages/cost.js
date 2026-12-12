@@ -527,7 +527,8 @@
     h("colgroup", {}, cols.map(([, w]) => h("col", { style: `width:${w}%` }))),
     h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
-  // the 8 constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage
+  // the constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage;
+  // a name the costing does not list is left out: 7 tiles, 8 when PPI is Greige (Finishing shrinkage; GP, 12 Dec 2026)
   const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Process wastage", "Overhead", "Margin", "Finishing shrinkage"];
   // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
   const BLUE = [11, 102, 204], PALE = [212, 228, 246];

@@ -4,8 +4,8 @@ The seven fabrics keep the shape of the V1 workbook's 'Earlier Qualities' exampl
 50s, a fine 50s, mixed counts, an extra charge a metre) but every input and target is MADE UP (GP, 4 Dec 2026, "Repo
 clean-up": real costings are data, not code). The targets were worked by the engine on that day, after it had matched the
 workbook's own seven to the paisa, so a change to the engine's arithmetic shows here. GP's method of 8 Dec 2026 (CLAUDE.md
-section 12: EPI and PPI finished, shrinkage on the warp kg only, wastage and overhead on the base) moved every target; the
-figures below are that method's. Run: python check_engine.py
+section 12: EPI and PPI finished, wastage and overhead on the base) moved every target, and so did "GP, 12 Dec 2026: no finishing shrinkage on the warp" (the warp kg is
+no longer divided by (1 - shrinkage)); the figures below are that method's. Run: python check_engine.py
 """
 import os
 import sys
@@ -18,14 +18,15 @@ import masters
 F = ["warp_ne", "weft_ne", "warp_rate", "weft_rate", "warp_dye", "weft_dye", "epi", "ppi", "width_in", "reed_in",
      "warp_crimp", "warp_wastage", "weft_wastage", "weaving_rate", "sizing_rate", "finishing_rate",
      "piece_dye_rate", "extra_per_m", "process_wastage", "overhead", "margin"]
-CASES = {  # made-up inputs (see above); target = the engine's figure on GP's method of 8 Dec 2026
-    "Qlty-7PD": ([30, 40, 300, 330, 0, 0, 104, 88, 58, 66, .05, .05, .03, .18, 14, 0, 150, 0, .06, .04, .07], 142.90),
-    "Qlty-1":   ([40, 40, 340, 340, 140, 140, 132, 84, 58, 67, .05, .03, .02, .40, 21, 35, 0, 0, .03, .04, .07], 166.46),
-    "Qlty-5":   ([40, 40, 370, 370, 145, 145, 128, 92, 59, 68, .05, .03, .02, .30, 24, 38, 0, 0, .03, .04, .07], 174.09),
-    "Qlty-6":   ([50, 50, 440, 440, 180, 180, 150, 94, 59, 67, .04, .03, .02, .42, 36, 55, 0, 0, .03, .04, .07], 198.64),
-    "Qlty-2":   ([50, 50, 780, 780, 170, 170, 160, 112, 58, 67, .05, .05, .03, .42, 45, 55, 0, 0, .05, .05, .08], 321.65),
-    "Qlty-3":   ([41, 60, 600, 450, 140, 140, 168, 84, 58, 67, .05, .05, .03, .30, 28, 45, 0, 0, .05, .05, .08], 228.47),
-    "Qlty-4":   ([40, 40, 380, 380, 80, 80, 96, 150, 58, 66, .05, .05, .03, .38, 28, 45, 0, 10, .05, .05, .08], 227.67),
+CASES = {  # made-up inputs (see above); target = the engine's figure on GP's method (GP, 12 Dec 2026: no finishing shrinkage on the warp: 142.90, 166.46, 174.09, 198.64,
+    # 321.65, 228.47 and 227.67 before)
+    "Qlty-7PD": ([30, 40, 300, 330, 0, 0, 104, 88, 58, 66, .05, .05, .03, .18, 14, 0, 150, 0, .06, .04, .07], 139.92),
+    "Qlty-1":   ([40, 40, 340, 340, 140, 140, 132, 84, 58, 67, .05, .03, .02, .40, 21, 35, 0, 0, .03, .04, .07], 163.34),
+    "Qlty-5":   ([40, 40, 370, 370, 145, 145, 128, 92, 59, 68, .05, .03, .02, .30, 24, 38, 0, 0, .03, .04, .07], 170.77),
+    "Qlty-6":   ([50, 50, 440, 440, 180, 180, 150, 94, 59, 67, .04, .03, .02, .42, 36, 55, 0, 0, .03, .04, .07], 194.84),
+    "Qlty-2":   ([50, 50, 780, 780, 170, 170, 160, 112, 58, 67, .05, .05, .03, .42, 45, 55, 0, 0, .05, .05, .08], 315.37),
+    "Qlty-3":   ([41, 60, 600, 450, 140, 140, 168, 84, 58, 67, .05, .05, .03, .30, 28, 45, 0, 0, .05, .05, .08], 222.25),
+    "Qlty-4":   ([40, 40, 380, 380, 80, 80, 96, 150, 58, 66, .05, .05, .03, .38, 28, 45, 0, 10, .05, .05, .08], 225.28),
 }
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "checks", "fixtures"))
 from made_up import QLTY1 as QLTY1_MADE_UP  # noqa: E402     Qlty-1 through the drop-downs on the made-up rate master (the checks' one copy)
@@ -45,38 +46,46 @@ def gp_method_checks():
     on_pw = engine.compute(dict(GP_QLTY1, overhead_on="Base + wastage"))
     s = 0.96
     checks = [
+        # GP, 12 Dec 2026: no finishing shrinkage on the warp: step 2 is step 1 (was 0.1272 = 0.1221 / (1 - 4%)), and every figure after it moves (was 43.89, 19.08, 3.82,
+        # 8.48, 154.98, 4.65, 6.20, 11.61, 177.43)
         ("1. warp kg/m finished 0.1221", r["warp_kg_finished"], 0.1221, 0.00005),
-        ("2. warp kg per finished m on the greige length 0.1272 (step 1 / (1 - 4%))", r["warp_kg"], 0.1272, 0.00005),
+        ("2. warp kg 0.1221: step 1, not divided by (1 - shrinkage)", r["warp_kg"], 0.1221, 0.00005),
         ("3. weft kg/m 0.0847 (not divided by the shrinkage)", r["weft_kg"], 0.0847, 0.00005),
-        ("4. warp yarn 43.89", line(r, "Warp yarn")["amount"], 43.89, 0.005),
+        ("4. warp yarn 42.13", line(r, "Warp yarn")["amount"], 42.13, 0.005),
         ("4. weft yarn 29.21", line(r, "Weft yarn")["amount"], 29.21, 0.005),
-        ("5. warp dyeing 19.08", line(r, "Warp yarn dyeing")["amount"], 19.08, 0.005),
+        ("5. warp dyeing 18.32", line(r, "Warp yarn dyeing")["amount"], 18.32, 0.005),
         ("5. weft dyeing 12.70", line(r, "Weft yarn dyeing")["amount"], 12.70, 0.005),
-        ("6. sizing 3.82", line(r, "Sizing")["amount"], 3.82, 0.005),
+        ("6. sizing 3.66", line(r, "Sizing")["amount"], 3.66, 0.005),
         ("6. weaving 37.80 (84 x 0.45)", line(r, "Weaving")["amount"], 37.80, 0.005),
-        ("7. finishing 8.48 ((0.1272 + 0.0847) x 40)", line(r, "Finishing")["amount"], 8.48, 0.005),
-        ("8. base 154.98", r["base"], 154.98, 0.005),
-        ("9. process wastage 4.65 (3% x base)", r["process_wastage"], 4.65, 0.005),
-        ("10. overhead 6.20 (4% x base)", r["overhead"], 6.20, 0.005),
-        ("11. margin 11.61 (7% x base + wastage + overhead)", r["margin"], 11.61, 0.005),
-        ("12. should-cost 177.43", r["total_per_m"], 177.43, 0.01),
+        ("7. finishing 8.27 ((0.1221 + 0.0847) x 40)", line(r, "Finishing")["amount"], 8.27, 0.005),
+        ("8. base 152.10", r["base"], 152.10, 0.005),
+        ("9. process wastage 4.56 (3% x base)", r["process_wastage"], 4.56, 0.005),
+        ("10. overhead 6.08 (4% x base)", r["overhead"], 6.08, 0.005),
+        ("11. margin 11.39 (7% x base + wastage + overhead)", r["margin"], 11.39, 0.005),
+        ("12. should-cost 174.14", r["total_per_m"], 174.14, 0.01),
         ("No Losses group; subtotal is the base", (not any(b["name"] == "Losses" for b in r["buckets"])) and r["subtotal"] == r["base"]
          and [b["name"] for b in r["buckets"]] == engine.BUCKETS, True, 0),
-        ("Every line says its working, e.g. '0.1272 kg x Rs 345/kg', '3% x base 154.98'",
-         line(r, "Warp yarn")["calc"] == "0.1272 kg x Rs 345/kg" and line(r, "Weaving")["calc"] == "84 picks x Rs 0.45/pick"
-         and line(r, "Process wastage")["calc"] == "3% x base 154.98" and line(r, "Mill overhead")["calc"] == "4% x base 154.98"
-         and line(r, "Mill margin")["calc"] == "7% x 165.83 (base + wastage + overhead)", True, 0),
-        ("The yarn's steps: warp a-f ending at the warp kg, weft a-d ending at the weft kg",
-         [x["step"] for x in r["yarn_steps"]["warp"]] == list("abcdef") and r["yarn_steps"]["warp"][0]["calc"] == "132 x 58"
-         and r["yarn_steps"]["warp"][-1]["result"] == r["warp_kg"] and r["yarn_steps"]["warp"][-2]["result"] == r["warp_kg_finished"]
+        ("Every line says its working, e.g. '0.1221 kg x Rs 345/kg', '3% x base 152.10' (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
+         line(r, "Warp yarn")["calc"] == "0.1221 kg x Rs 345/kg" and line(r, "Weaving")["calc"] == "84 picks x Rs 0.45/pick"
+         and line(r, "Process wastage")["calc"] == "3% x base 152.10" and line(r, "Mill overhead")["calc"] == "4% x base 152.10"
+         and line(r, "Mill margin")["calc"] == "7% x 162.75 (base + wastage + overhead)", True, 0),
+        ("The yarn's steps: warp a-e ending at the warp kg (no step f, GP, 12 Dec 2026: no finishing shrinkage on the warp), weft a-d ending at the weft kg",
+         [x["step"] for x in r["yarn_steps"]["warp"]] == list("abcde") and r["yarn_steps"]["warp"][0]["calc"] == "132 x 58"
+         and r["yarn_steps"]["warp"][-1]["result"] == r["warp_kg"] == r["warp_kg_finished"]
+         and not any("shrinkage" in x["label"] for x in r["yarn_steps"]["warp"])
          and [x["step"] for x in r["yarn_steps"]["weft"]] == list("abcd") and r["yarn_steps"]["weft"][-1]["result"] == r["weft_kg"], True, 0),
-        ("GSM on the same rule: warp / (1 - s), weft not",
-         r["gsm"], (132 * 58 * 0.00059 * 1.05 / 40 / s + 84 * 67 * 0.00059 / 40) * 1000 / (58 * 0.0254), 1e-9),
+        ("Finishing shrinkage is a constant only when PPI is Greige (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
+         "Finishing shrinkage" not in [c["name"] for c in r["constants"]]
+         and "Finishing shrinkage" in [c["name"] for c in greige["constants"]], True, 0),
+        ("GSM on the same rule: neither warp nor weft / (1 - s) (GP, 12 Dec 2026: no finishing shrinkage on the warp; the warp was)",
+         r["gsm"], (132 * 58 * 0.00059 * 1.05 / 40 + 84 * 67 * 0.00059 / 40) * 1000 / (58 * 0.0254), 1e-9),
+        ("PPI is Greige GSM: the weft / (1 - s), the warp not",
+         greige["gsm"], (132 * 58 * 0.00059 * 1.05 / 40 + 84 * 67 * 0.00059 / 40 / s) * 1000 / (58 * 0.0254), 1e-9),
         ("PPI is Greige: weft kg and weaving / (1 - s) too", greige["weft_kg"] - r["weft_kg"] / s + line(greige, "Weaving")["amount"] - 37.8 / s,
          0, 1e-9),
-        ("PPI is Greige: Qlty-1 181.40", greige["total_per_m"], 181.40, 0.01),
-        ("Overhead on Base + wastage: 4% x (base + wastage)", on_pw["overhead"], (154.97847533 + 4.64935426) * 0.04, 1e-6),
-        ("Overhead on Base + wastage: Qlty-1 177.63", on_pw["total_per_m"], 177.63, 0.01),
+        ("PPI is Greige: Qlty-1 178.11 (181.40 before; GP, 12 Dec 2026: no finishing shrinkage on the warp)", greige["total_per_m"], 178.11, 0.01),
+        ("Overhead on Base + wastage: 4% x (base + wastage)", on_pw["overhead"], (152.103344085 + 4.56310032255) * 0.04, 1e-6),
+        ("Overhead on Base + wastage: Qlty-1 174.34 (177.63 before; GP, 12 Dec 2026: no finishing shrinkage on the warp)", on_pw["total_per_m"], 174.34, 0.01),
         ("A setting not on its list is refused", _refused(lambda: engine.compute(dict(GP_QLTY1, ppi_is="Loom")))
          and _refused(lambda: engine.compute(dict(GP_QLTY1, overhead_on="Margin"))), True, 0),
     ]
@@ -262,6 +271,8 @@ def blend_checks(m):
     yr.loc[yr["Yarn key"].isin(["Polyester 30S", "Polyester 40S", "Viscose 30S", "Viscose 40S"]), "Basis"] = "Quote, made up for the check"
     m2["Yarn_Rates"] = yr
     pv2 = cost(bl("65% Polyester 35% Viscose", "40s", "30s"), m2)
+    # GP, 12 Dec 2026: no finishing shrinkage on the warp: the six blend figures below moved down (were 197.7434, 640.3434,
+    # 531.5471, 139.8901, 138.5735, 77.7901)
     checks = [
         ("Compositions read into a blend", blends.parse("65%Polyester35%Viscose") == {"Polyester": 65.0, "Viscose": 35.0}
          and blends.parse("97% Cotton 3% Spandex") == {"Cotton": 97.0, "Elastane": 3.0} and blends.parse("100%Linen") == {"Linen": 100.0}
@@ -281,22 +292,22 @@ def blend_checks(m):
          and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
         ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
         ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
-        ("PV 65/35 2/40 piece dyed: Rs 197.7434", round(pv["total_per_m"], 4) == 197.7434),
+        ("PV 65/35 2/40 piece dyed: Rs 192.8736", round(pv["total_per_m"], 4) == 192.8736),
         ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 281)", round(pv["inputs"]["warp_rate"], 4) == 205.501),
         ("...1 point of viscose wastage x 35% on warp and weft", abs(pv["inputs"]["warp_wastage"] - 0.0335) < 1e-12),
         ("...disperse dyeing Rs 30 x 65% on piece dyeing", pv["inputs"]["piece_dye_rate"] == 161.5),
         ("...a placeholder costing that names its fibres", "Warp yarn" in pv["placeholders"] and pv["fibres"]["summary"]["not_confirmed"] == ["Polyester"]
          and pv["fibres"]["summary"]["confirmed"] == ["Viscose"]),
-        ("100% linen 60 lea: Rs 640.3434, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
-         round(linen["total_per_m"], 4) == 640.3434 and linen["inputs"]["warp_rate"] == 1182 and abs(linen["inputs"]["warp_wastage"] - 0.07) < 1e-12
+        ("100% linen 60 lea: Rs 623.6315, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
+         round(linen["total_per_m"], 4) == 623.6315 and linen["inputs"]["warp_rate"] == 1182 and abs(linen["inputs"]["warp_wastage"] - 0.07) < 1e-12
          and linen["fibres"]["summary"]["not_confirmed"] == ["Linen"]),
-        ("Cotton linen 55/45 40 lea: Rs 531.5471 (55% x Rs 886 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 531.5471
+        ("Cotton linen 55/45 40 lea: Rs 517.718 (55% x Rs 886 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 517.718
          and round(cl["inputs"]["warp_rate"], 4) == 595.75 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
-        ("Cotton elastane 97/3 40s: Rs 139.8901; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 139.8901
+        ("Cotton elastane 97/3 40s: Rs 136.6647; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 136.6647
          and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 349.6),
-        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 138.5735", round(pc["total_per_m"], 4) == 138.5735
+        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 135.3081", round(pc["total_per_m"], 4) == 135.3081
          and pc["inputs"]["warp_rate"] == 209),
-        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 77.7901", round(poly["total_per_m"], 4) == 77.7901
+        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 76.6264", round(poly["total_per_m"], 4) == 76.6264
          and poly["inputs"]["warp_rate"] == 126 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
         ("Polyester confirmed: the fibres say so, the yarn lines are no placeholders; the fibre factors still are",
          pv2["fibres"]["summary"]["confirmed"] == ["Polyester", "Viscose"] and "Warp yarn" not in pv2["placeholders"]

@@ -1656,7 +1656,7 @@ def conversion():
     rows = [r for r in _rows() if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     out = wi.conversion_rows(rows)
     return {"rows": out, "constructions": len({x["items_group"] for x in out}),
-            "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; the finishing shrinkage is already in the warp kg); the mill's "
+            "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; no finishing shrinkage on the warp); the mill's "
                     "conversion = its quote ex-mill (the lane's freight taken out) less the yarn in it. Where no lane is set the "
                     "quote is taken as it is, freight and all: marked (incl. freight)."}
 

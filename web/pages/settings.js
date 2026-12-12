@@ -1,7 +1,8 @@
 /* Rates and settings > Calculation settings (IA v3 part E5; GP, 9 Dec 2026): chips General (Settings) · Supplier cost
    ratios · Weave list · Content groups · Create cost checks (an admin's or a rates editor's: web/pages/costchecks.js, drawn
    in its chip) · Tool unsure. Mill tiers and Order size slabs moved to the Rate card. No Mill picker here (GP's answer 35:
-   a mill's Finishing shrinkage is edited on its Rate card, Finishing chip). #settings/<chip or table> opens that chip; an
+   a mill's Finishing shrinkage is edited on its Rate card, Finishing chip; it is used only when PPI is Greige,
+   GP 12 Dec 2026). #settings/<chip or table> opens that chip; an
    old #rates/Weaves or #rates/Content_Groups opens its chip here (GP's answer 16). Tool unsure: Right cost's thresholds
    (GP, 30 Nov 2026: "keep all as in setting"), settings of the app, not rates (rules/app_settings.py), changed by an admin
    or a rates editor. Screens only: no rate, setting or rule changes. */

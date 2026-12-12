@@ -8,7 +8,8 @@
    (the mill chosen from the supplier list; do:edit_rates). With a mill picked, each chip shows its tables with Standard's
    figure, the mill's and the difference; a figure the same as Standard reads a grey "same". Edit on a mill's chip saves
    only the figures that differ from Standard, each with its Basis (its source), one version a chip; Remove card; the
-   card's versions and Go back (do:restore_rates). Its Finishing chip holds the mill's Finishing shrinkage (answer 35).
+   card's versions and Go back (do:restore_rates). Its Finishing chip holds the mill's Finishing shrinkage (answer 35;
+   used only when PPI is Greige, never on the warp: GP, 12 Dec 2026).
    Screens only: the server keeps the one rule (rules/mill_cards.py); no rate changes here. */
 (function () {
   "use strict";

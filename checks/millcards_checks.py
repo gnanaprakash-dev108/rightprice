@@ -291,7 +291,24 @@ def run(c, check, server, ready_costs):
     shr = c.get(f"/api/mill-cards/{pk}", params={"chip": "finishing"}).json()
     st = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Settings")
     val = float(st["standard"][0][st["columns"].index("Value")]) if st.get("standard") else 0.045
-    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
+    sh = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
+                                                              "source": "the mill's finishing figures (made up)"})
+    # GP, 12 Dec 2026: no finishing shrinkage on the warp. With PPI is Finished (the default) a card's Finishing shrinkage moves
+    # nothing; "only that mill's codes move" is shown below with the card's Finishing rates instead
+    from rules import common as _common
+    ex_std = masters.cost(ex, _common.get_masters())["total_per_m"]
+    ex_card = masters.cost(ex, mill_cards.masters_for_key(pk))["total_per_m"]
+    ds = ready_costs(c)
+    still = [r["code"] for r in ds["rows"] if r.get("source") == "Purchase orders" and _key(r) in before["rows"]
+             and r.get("should") is not None and before["rows"][_key(r)][0] is not None and abs(r["should"] - before["rows"][_key(r)][0]) > 0.005]
+    check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35) moves nothing while PPI is Finished (GP, 12 Dec 2026: no "
+          "finishing shrinkage on the warp): Create cost on the card and every purchase's should-cost as before",
+          sh.status_code == 200 and abs(ex_card - ex_std) < 1e-9 and not still, f"{sh.status_code} {ex_card} {ex_std} {still[:5]}")
+    fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Rates")
+    fcols = [x for x in fin["figures"] if x.startswith("Rs per kg")]
+    frows = [dict({kc: r["standard"][fin["columns"].index(kc)] for kc in fin["keys"]},
+                  **{x: round(float(r["standard"][fin["columns"].index(x)] or 0) + 5, 4) for x in fcols}) for r in fin["rows"]]
+    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Finishing_Rates": {"rows": frows}},
                                                               "source": "the mill's finishing figures (made up)"})
     d1 = ready_costs(c, until=lambda d_: any(r.get("rates_card") == label and r.get("should") is not None
                                              and r["should"] != before["rows"].get(_key(r), (None,))[0] for r in d_["rows"]))
@@ -301,8 +318,9 @@ def run(c, check, server, ready_costs):
     moved = {code for code, r in po_rows.items() if was.get(code) is not None and abs(r["should"] - was[code]) > 0.005}
     only = {code for code in po_rows if code in from_mill and code not in others}
     mixed = {code for code in po_rows if code in from_mill and code in others}
-    check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35): only codes bought from that mill "
-          "move (up: more warp a metre); every code never bought from it keeps its should-cost to the paisa",
+    check(f"{k} Finishing rates on {pm.split(None, 1)[-1]}'s card (answer 35's chip; GP, 12 Dec 2026: no finishing shrinkage on the "
+          "warp): only codes bought from that mill move (up: Rs 5 a kg more finishing); every code never bought from it keeps its "
+          "should-cost to the paisa",
           sv.status_code == 200 and moved and moved <= from_mill and all(po_rows[x]["should"] > was[x] for x in moved)
           and all(abs(po_rows[x]["should"] - was[x]) <= 0.005 for x in po_rows if x not in from_mill),
           f"moved {len(moved)}, from the mill {len(from_mill & set(po_rows))}, outside {sorted(moved - from_mill)[:5]}")

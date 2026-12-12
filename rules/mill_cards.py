@@ -30,7 +30,7 @@ from rules import common, mills
 
 STANDARD = masters_mod.STANDARD_RATES
 STANDARD_KEY = "standard"
-SHRINK = "Finishing shrinkage"          # the one Calculation setting a card holds (F3)
+SHRINK = "Finishing shrinkage"          # the one Calculation setting a card holds (F3); used only when PPI is Greige (GP, 12 Dec 2026)
 AUDIT = "mill_card"
 
 # the Rate card's chips in costing order (E2), each table once; Finishing also holds the card's Finishing shrinkage (answer 35)
