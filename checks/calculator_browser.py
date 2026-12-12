@@ -126,14 +126,20 @@ def section(ns):
 
     # a sheet in the mill's own layout: which column is which, then read through them
     import pandas as pd
-    own = io.BytesIO()
-    pd.DataFrame([["Quote of 3 Dec", None, None, None, None, None, None, None, None],
-                  ["Article", "Rate Rs/m", "Warp Count", "Weft Count", "Ends", "Picks", "Width cm", "Weave", "Mtrs"],
-                  ["OWN-1", 182, 40, 40, 136, 90, 145, "2/1 RHT", 3000]]).to_excel(own, index=False, header=False)
-    own_path = os.path.join(data, "own layout.xlsx")
-    with open(own_path, "wb") as f:
-        f.write(own.getvalue())
+    def own_sheet(price_heading, name):
+        own = io.BytesIO()
+        pd.DataFrame([["Quote of 3 Dec", None, None, None, None, None, None, None, None],
+                      ["Article", price_heading, "Warp Count", "Weft Count", "Ends", "Picks", "Width cm", "Weave", "Mtrs"],
+                      ["OWN-1", 182, 40, 40, 136, 90, 145, "2/1 RHT", 3000]]).to_excel(own, index=False, header=False)
+        path = os.path.join(data, name)
+        with open(path, "wb") as f:
+            f.write(own.getvalue())
+        return path
+    # dec11 part I: the computer's lines are added when its check ends, which keeps its layout as a template; the phone's sheet
+    # has a heading of its own ("Price Rs/m") so no template fits it and the column form is asked again
+    own_paths = {None: own_sheet("Rate Rs/m", "own layout.xlsx"), "iPhone 13": own_sheet("Price Rs/m", "own layout 2.xlsx")}
     for dev in (None, "iPhone 13"):
+        own_path = own_paths[dev]
         page = tab("light") if dev is None else device(dev)
         if dev:             # a phone: New cost > Bulk upload (IA v3: Upload quotes left ⋮ for the New cost popup's tab)
             open_at(page, "rightcost?new=bulk", None)

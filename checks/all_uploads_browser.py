@@ -225,11 +225,13 @@ def uploads_page(page, app, check):
     page.check("#drawer .attr[data-attr='status'] input[value='Partly added']")
     page.click("#drawer .ft button:has-text('Apply')")
     page.wait_for_function("t => { const r = [...document.querySelectorAll(t + ' table.grid tbody td[data-col=status]')]; return r.length && r.every(td => td.textContent.trim() === 'Partly added'); }", arg=T, timeout=30000)
+    # the server's own words, row by row (other sections may have left files of their own on a shared run)
+    want_partly = sorted(r["filename"] for r in app.api("/api/uploads?limit=200", who=ADMIN)["rows"] if r.get("status_words") == "Partly added")
     partly = sorted(page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=filename]')].map(td => td.textContent.trim())", T))
     asked_s = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)).get("status") for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
-    check("The Uploads page, I6: the Status filter offers Added, Partly added and Not added; Partly added asks the server and keeps the two quote "
-          "files with lines not added", all(w in words for w in ("Added", "Partly added", "Not added")) and "Partly added" in asked_s
-          and partly == ["MU bulk quotes.xlsx", "MU closed early.xlsx"], f"{words} {asked_s[-2:]} {partly}")
+    check("The Uploads page, I6: the Status filter offers Added, Partly added and Not added; Partly added asks the server and keeps the files "
+          "with lines not added (the two quote files among them), as the server words each row", all(w in words for w in ("Added", "Partly added", "Not added")) and "Partly added" in asked_s
+          and partly == want_partly and {"MU bulk quotes.xlsx", "MU closed early.xlsx"} <= set(partly), f"{words} {asked_s[-2:]} {partly}")
     page.evaluate("() => localStorage.removeItem('rp-table:all-uploads:v1')")
     go(page, app, "all-uploads")
     drawn(page)
@@ -270,7 +272,7 @@ def side_panel(page, app, check, cb):
     # changed the made-up rates, so not a fixed figure; 177.16 on the fresh made-up master)
     ex = app.api("/api/meta", who=ADMIN)["example"]
     ex_cost = f"{app.api('/api/cost', ex, who=ADMIN)['total_per_m']:.2f}"
-    page.locator(f"{T} table.grid tbody tr:has(td[data-col=batch]:text-is('{batch}'))").locator("td[data-col=filename]").click()
+    go(page, app, "all-uploads/" + batch)          # its address opens its side panel (the list may still hold the exact search before)
     page.wait_for_selector(".upl-side .upl-table tbody tr")
     head = page.inner_text(".upl-side h2")
     count = page.inner_text(".upl-side .upl-count").replace("\n", " ")
@@ -431,8 +433,9 @@ def owners_uploads(page, app, check):
         page.evaluate("() => localStorage.removeItem('rp-table:all-uploads:v1')")
         go(page, app, "all-uploads")
         drawn(page)
-    api = app.api("/api/uploads?limit=1", who=ADMIN)
-    mine_n = api["total"] - 1
+    every_ = app.api("/api/uploads?limit=500", who=ADMIN)["rows"]
+    mine_n = sum(1 for r in every_ if r.get("owner_email") == ADMIN)
+    nobody_n = sum(1 for r in every_ if not r.get("owner_email"))          # the setup's files, brought in with no one signed in
     page.asked.clear()
     page.click(f"{T} .rctool button[aria-label='Filters']")
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr='uploaded_by']")
@@ -446,8 +449,7 @@ def owners_uploads(page, app, check):
     check("H11 on the Uploads page (GP's answers 9a, D4): an admin has the \"Uploaded by\" column (hidden at first, offered in Columns: the owner's "
           "name, \"Bea Bulk\") and the \"Uploaded by\" filter (Mine first with its count, each person, Nobody's last); Bea Bulk picked asks the "
           "server for her uploads and shows hers alone",
-          shown0 == 0 and "uploaded_by" in cols and bea == ["Bea Bulk"] and vals[:1] == [f"Mine ({mine_n})"] and "Bea Bulk (1)" in vals
-          and vals[-1:] == ["Nobody's (0)"] and BUYER in asked and any(c.startswith("Uploaded by: Bea Bulk") for c in chips) and not page.errors,
+          shown0 == 0 and "uploaded_by" in cols and bea == ["Bea Bulk"] and vals == [f"Mine ({mine_n})", "Bea Bulk (1)", f"Nobody's ({nobody_n})"] and BUYER in asked and any(c.startswith("Uploaded by: Bea Bulk") for c in chips) and not page.errors,
           f"{shown0} {cols} {bea} {vals} {asked[-2:]} {chips} {page.errors[:3]}")
     page.evaluate("() => localStorage.removeItem('rp-table:all-uploads:v1')")
     page.context.close()
@@ -487,6 +489,7 @@ def right_cost_people(person, app, check):
     every = rows(page)
     mine_n = sum(1 for r in app.costs(who=ADMIN) if r["source"] == "Fabric list" and (r.get("owner_email") or "") == ADMIN)
     names = {r["code"]: r.get("owner_name") for r in app.costs(who=ADMIN) if r["source"] == "Fabric list"}
+    nobody_n = sum(1 for r in app.costs(who=ADMIN) if r["source"] == "Fabric list" and not r.get("owner_email"))          # the setup's rows
     cols = columns_offered(page)
     page.click(".rctool button[aria-label='Filters']")
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr='uploaded_by_who']")
@@ -499,7 +502,7 @@ def right_cost_people(person, app, check):
     check("H11, H13 on Right cost (picture 14, D4): the admin sees everyone's lines (hers and the Buyer's), the \"Uploaded by\" column offered in "
           "Columns, and the \"Uploaded by\" filter (Mine with its count first, Bea Bulk (2), Nobody's last); Bea Bulk picked leaves her two lines",
           every == own(ADMIN) and set(own(BUYER)) < set(every) and names.get("MUBB001") == "Bea Bulk" and "uploaded_by" in cols
-          and vals[:1] == [f"Mine ({mine_n})"] and "Bea Bulk (2)" in vals and vals[-1:] == ["Nobody's (0)"] and picked == own(BUYER) and not page.errors,
+          and vals == [f"Mine ({mine_n})", "Bea Bulk (2)", f"Nobody's ({nobody_n})"] and picked == own(BUYER) and not page.errors,
           f"{len(every)} {names.get('MUBB001')} {cols[-6:]} {vals} {picked} {page.errors[:3]}")
     page.evaluate("() => { localStorage.removeItem('rc-filters'); }")
     page.context.close()

@@ -86,7 +86,7 @@
       { id: "records", header: "Records Processed", width: 136, num: true, sort: true, cell: records, value: r => r.records_shown },
       { id: "summary", header: "Summary", width: 150, num: true, sort: false, cell: summary, value: r => r.summary_shown || null },
       // H11: the owner, only for whoever sees everyone (the server sends owner_name to them alone)
-      { id: "uploaded_by", header: "Uploaded by", width: 160, sort: true, firstDir: "asc", hidden: true, can: seesAll, value: r => r.owner_name || null },
+      { id: "uploaded_by", header: "Uploaded by", width: 160, sort: true, firstDir: "asc", hidden: true, can: seesAll, cell: r => r.owner_name || "", value: r => r.owner_name || null },
     ],
     source: RP.grid.server("/api/uploads"),
     search: { placeholder: "Search by ID or Name", label: "Search the uploads", like: "Search: the batch ID or the file name contains the words",
@@ -96,7 +96,7 @@
       return [{ id: "object", label: "Object", values: L => ((L.data || {}).objects || []).map(o => [o, o, null]) },
         { id: "status", label: "Status", values: L => ((L.data || {}).statuses || []).map(s => [s, s, null]) },
         // H11: Mine, each person, Nobody's, with the server's counts (of the rows the other filters keep)
-        ...(seesAll() ? [{ id: "uploaded_by", label: "Uploaded by", values: L => ((L.data || {}).uploaded_by || []).map(o => [o.value, o.label, o.count]) }] : [])];
+        ...(seesAll() ? [{ id: "uploaded_by", label: "Uploaded by", values: L => ((L.data || {}).uploaded_by || []).filter(o => !isMe(o.value)).map(o => [o.value, o.label, o.count]) }] : [])];
     },
     rowClass: r => "upl-r upl-r-" + r.id + (P.batch === r.batch ? " upl-open" : ""),
     card: r => ({ code: r.batch, side: r.status_words, icon: "upload", lines: [h("span", { class: "upl-cfile" }, r.filename)],
@@ -106,6 +106,8 @@
   }));
   // H11: whoever sees everyone's Right cost (their role's do:see_everyone; the server's answer says so too)
   function seesAll() { return can("do:see_everyone") && !(T.L && T.L.data && T.L.data.uploaded_by === null); }
+  // the viewer's own e-mail among the people: they are "Mine" (picture 12), not listed a second time by name
+  const isMe = v => { const me = typeof RPA === "object" && RPA && RPA.me && RPA.me.email; return !!me && String(v).toLowerCase() === String(me).toLowerCase(); };
   // an "Uploaded by" filter kept in this browser by someone who no longer sees everyone: dropped without a word
   function dropOwner(L) {
     if (!L.data || L.data.uploaded_by !== null || !L.filters.uploaded_by) return;
