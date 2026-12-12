@@ -163,6 +163,42 @@ def run(c, check):
     again = c.post("/api/mill-cards", json={"mill": m2["key"], "copy_from": key1})
     check(f"{k} a mill that has a card already is refused", again.status_code == 409, again.text[:200])
 
+    # a column not sent keeps the card's figure (merged, not replaced); Qlty-1 moves on its own card only
+    cd2 = dict(crow, Overhead=round(float(crow["Overhead"]) + 0.01, 6))
+    vnow_c = c.get(f"/api/mill-cards/{key1}").json()["version"]
+    s1 = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Class_Defaults": [cd2]}, "source": "Made-up letter", "in_use_id": vnow_c})
+    only = {x: crow[x] for x in ("Weave group", "Route")}
+    only["Margin"] = round(float(crow["Margin"]) + 0.01, 6)
+    s2_ = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Class_Defaults": [only]}, "source": "Made-up letter",
+                                                       "in_use_id": s1.json().get("version")})
+    check(f"{k} card: a row sent without a column keeps the card's figure for it (Overhead kept, Margin added: 3 differ)",
+          s1.status_code == 200 and s1.json()["differ"] == 2 and s2_.status_code == 200 and s2_.json()["differ"] == 3, s2_.text[:300])
+    weave_group = next(r[1] for r in table("Weaves")[1] if r[0] == masters.EXAMPLE_ROW["Weave"])
+    qrow = next({n: r[i] for n, i in wi.items()} for r in table("Weaving_Rates")[1]
+                if r[0] == weave_group and r[1] == masters.EXAMPLE_ROW["Route"])
+    vq = s2_.json()["version"]
+    up = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [dict(qrow, **{"Rs per pick": float(qrow["Rs per pick"]) + 0.05})]},
+                                                     "source": "Made-up letter", "in_use_id": vq})
+    on1, on2, std_ = q(Supplier=m1["name"]), q(Supplier=m2["name"]), q()
+    back = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [qrow]}, "source": "Made-up letter",
+                                                       "in_use_id": up.json().get("version")})
+    check(f"{k} card: a figure Qlty-1 uses changed on the card moves Qlty-1 on that card only; typed back, it is the made-up figure again",
+          up.status_code == 200 and on1 > QLTY1 and on2 == QLTY1 and std_ == QLTY1 and back.status_code == 200
+          and q(Supplier=m1["name"]) == QLTY1, f"{on1} {on2} {std_} {back.text[:120]}")
+    m3 = sup[2] if len(sup) > 2 else None
+    if m3:
+        s3 = c.post("/api/mill-cards", json={"mill": m3["key"], "copy_from": "Standard"})
+        check(f"{k} copy_from 'Standard' (any case) is Standard: 0 differ", s3.status_code == 200 and s3.json()["differ"] == 0, s3.text[:200])
+        c.post(f"/api/mill-cards/{m3['key']}/remove", json={})
+
+    # ------------------------------------------------------------ PUT /api/tables takes only the three sheets' tables, as objects
+    yc, yr_, yv = table("Yarn_Rates")
+    ny = c.put("/api/tables", json={"tables": {"Yarn_Rates": {"columns": yc, "rows": yr_}}, "base_version": yv, "source": "x"})
+    nd = c.put("/api/tables", json={"tables": {"Weaves": [["Plain", "Plain"]]}, "base_version": yv})
+    check(f"{k} PUT /api/tables refuses a table not on the three sheets (Yarn master) and a table not sent as {{columns, rows}} (400)",
+          ny.status_code == 400 and "Yarn master" in ny.json()["detail"] and nd.status_code == 400 and table("Yarn_Rates")[2] == yv,
+          ny.text[:200] + nd.text[:200])
+
     # ------------------------------------------------------------ answer 4a: × on a Standard row a card holds figures for
     wc_, wr_, vnow = table("Weaving_Rates")
     gone = [r for r in wr_ if not (r[0] == wrow["Weave group"] and r[1] == wrow["Route"])]
@@ -199,6 +235,53 @@ def run(c, check):
     sup_l2 = next(r for r in fr2["rates"] if r["supplier_code"] == l2["supplier_code"] and r["rs_per_kg"] == 4.75)
     check(f"{k} freight: a purchase takes the rate in force on its order date", sup_l2["valid_from"] == "2026-01-01"
           and freight.rate_for(f"{l2['supplier_code']}    MADE UP MILL", l2["plant"], "2026-01-01")["rs_per_kg"] == 4.75, str(sup_l2))
+
+    nan1 = c.post("/api/freight-rates", json={"supplier_code": l1["supplier_code"], "plant": l1["plant"], "rs_per_kg": "nan"})
+    nan2 = c.post("/api/freight-rates/batch", json={"lanes": [{"supplier_code": l1["supplier_code"], "plant": l1["plant"], "rate": "NaN"}]})
+    nan3 = c.post("/api/freight-rates/default", json={"rs_per_kg": "nan"})
+    nan4 = c.post("/api/freight-rates/batch", json={"default": {"rate": "inf"}})
+    check(f"{k} freight: a rate that is not a finite number (NaN, inf) is refused on every address; nothing added",
+          [x.status_code for x in (nan1, nan2, nan3, nan4)] == [400] * 4 and len(c.get("/api/freight-rates").json()["rates"]) == n_rates + 2,
+          str([x.text[:80] for x in (nan1, nan2, nan3, nan4)]))
+    twice = c.post("/api/freight-rates/batch", json={"lanes": [dict(batch["lanes"][0], rate=5), dict(batch["lanes"][0], rate=6)]})
+    check(f"{k} freight: the same lane twice in one Save is refused", twice.status_code == 400 and "same lane" in twice.json()["detail"], twice.text[:200])
+    # a lane that gets a factory location: purchases dated before its first rate keep the code's own rate
+    used = {r["supplier_code"] for r in fr2["rates"]} | {x["supplier_code"] for x in fr2["locations"]}
+    l3 = next((x for x in lanes if x["supplier_code"] not in used and not x["location"]), None)
+    check(f"{k} freight: a made-up lane with no rate and no location", l3 is not None)
+    if l3:
+        one3 = lambda **kw: dict({"supplier_code": l3["supplier_code"], "plant": l3["plant"], "location": ""}, **kw)
+        sup3 = f"{l3['supplier_code']}    MADE UP MILL"
+        b1 = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3, **{"from": "2026-02-01"})]})
+        b2 = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3.5, location="Made-up Town C", **{"from": "2026-06-01"})],
+                                                       "locations": [{"supplier_code": l3["supplier_code"], "location": "Made-up Town C"}]})
+        old_p, new_p = freight.rate_for(sup3, l3["plant"], "2026-03-01"), freight.rate_for(sup3, l3["plant"], "2026-07-01")
+        check(f"{k} freight: a rate added for a factory location leaves older purchases on the code's own rate (3.00), newer take 3.50",
+              b1.status_code == 200 and b2.status_code == 200 and old_p["rs_per_kg"] == 3 and old_p["how"] == "supplier code"
+              and new_p["rs_per_kg"] == 3.5 and new_p["how"] == "supplier code and location", f"{b2.text[:200]} {old_p} {new_p}")
+        n3 = len(c.get("/api/freight-rates").json()["rates"])
+        s3a = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3, location="Made-up Town C", **{"from": "2026-04-01"})]})
+        s3b = c.post("/api/freight-rates/batch", json={"lanes": [one3(rate=3.5, location="Made-up Town C", **{"from": ""})]})
+        check(f"{k} freight: a rate equal to the one a purchase on that day takes (the code's own, or the location's) is not added again",
+              s3a.status_code == 200 and not s3a.json()["saved"] and s3b.status_code == 200 and not s3b.json()["saved"]
+              and len(c.get("/api/freight-rates").json()["rates"]) == n3, s3a.text[:200] + s3b.text[:200])
+
+    # ------------------------------------------------------------ a restricted role (a made-up Buyer) is refused the three Saves
+    import os
+    _, wv_rows, vb = table("Weaves")
+    tb = {"tables": {"Weaves": {"columns": vc, "rows": wv_rows}}, "base_version": vb, "check": True}
+    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
+    try:
+        gp_h, buyer = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}, {"X-MS-CLIENT-PRINCIPAL-NAME": "sheets.buyer@example.com"}
+        c.post("/api/users/add", json={"email": "sheets.buyer@example.com", "role": "Buyer", "name": "Made-up Buyer"}, headers=gp_h)
+        r403 = [c.put("/api/tables", json=tb, headers=buyer),
+                c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [wrow]}, "check": True}, headers=buyer),
+                c.post("/api/freight-rates/batch", json={"check": True}, headers=buyer)]
+        r200 = c.put("/api/tables", json=tb, headers=gp_h)
+        check(f"{k} a made-up Buyer gets 403 on the three Saves; an admin may", [x.status_code for x in r403] == [403] * 3
+              and r200.status_code == 200, str([x.status_code for x in r403]) + r200.text[:120])
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
 
     # ------------------------------------------------------------ put back: the cards removed, the rate master as found
     for key in (key1, bj.get("key")):

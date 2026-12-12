@@ -86,3 +86,5 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
 - Freight batch: a lane with Rs/kg blank is refused; the Default with Rs/kg blank is no new Default. A lane's rate is kept
   under its supplier code's location (the one given in this Save, else the one stored).
 - A pure reorder of rows is saved (no source needed). check: true on every Save returns 200 with the refusals listed.
+- After the review (12 Dec 2026): a freight purchase dated before every rate of its code's lanes (location and no location)
+  takes the first rate of the lane that starts earliest; a code with no rate at all, its mill group's lane (as before).
