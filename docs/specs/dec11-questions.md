@@ -68,3 +68,7 @@ code shows cannot work (CLAUDE.md rule 8). Reply "all R", or "all R except 3b". 
        "Placeholder: from <file name>". Rows with no Rs/kg are blank.
     b. Refuse rows with a Rs/kg and no source, as the blend template does.
     c. Ignore the file's prices: every added row is blank; prices are added later one by one.
+
+## GP's answer (12 Dec 2026)
+"ok start Build": the build goes on with every recommended answer (R) above, as rule B6 says. GP can change any of them
+before the merge. Azure "Always on" is already on (GP, 12 Dec 2026).
