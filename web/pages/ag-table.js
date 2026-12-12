@@ -289,13 +289,16 @@
   }
   // AG Grid adds a row's getRowClass classes when its data changes but never takes the old ones off: a row given a class it
   // should no longer have (a row unticked keeps "picked") is drawn again, its classes then only its own
+  // (the record of classes given is made again from the rows the grid holds now, so rows gone after a sort or a new page
+  // leave nothing behind in it)
   function restyle(hold, api, o) {
-    const stale = [];
+    const stale = [], kept = new Map();
     api.forEachNode(n => {
       const g = hold.given.get(n.id); if (!g) return;
       const want = new Set(words(o.rowClass && n.data ? o.rowClass(n.data.r) : ""));
-      for (const x of g) if (!want.has(x)) { stale.push(n); hold.given.delete(n.id); break; }
+      if ([...g].some(x => !want.has(x))) stale.push(n); else kept.set(n.id, g);
     });
+    hold.given = kept;
     if (stale.length) api.redrawRows({ rowNodes: stale });
   }
   // aria-sort on the sorted heading (AG Grid sets it only on its own sortable columns; the list sorts here)
