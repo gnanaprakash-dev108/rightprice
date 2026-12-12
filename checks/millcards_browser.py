@@ -13,6 +13,7 @@ own with user roles on, on the made-up data the run's setup loaded; the made-up 
 Nothing changes a rate of Standard's, nor the freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import json
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
@@ -37,7 +38,7 @@ def run(data, check, cb):
         key = next(s for s in cards0["suppliers"] if s["name"] == "Mill A")["key"]
         key_b = next(s for s in cards0["suppliers"] if s["name"] == "Mill B")["key"]
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who=ADMIN, size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

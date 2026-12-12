@@ -121,15 +121,10 @@ function openDrawer() {
 // dec11 H11 (D4): the "Uploaded by" filter (whoever sees everyone's Right cost; its attribute and value are FE-Shell's,
 // web/shell-base.js uploaded_by_who, whose value is the owner's e-mail, lower case): Mine first, each person by name, Nobody's
 // last, each with its count of the rows the other filters keep; Mine and Nobody's offered even at 0, as the Uploads page's.
-// People are told apart by e-mail, not by name (two people of one name stay two, each name then followed by its e-mail).
+// People are told apart by e-mail, not by name (two people of one name stay two: whoLabel adds the e-mail).
 const OWNER_MINE = "Mine", OWNER_NOBODY = "Nobody's";
-function ownerValues(counts) {
-  const names = {};
-  for (const r of state.rows || []) { const e = String(r.owner_email || "").toLowerCase(); if (e && !names[e]) names[e] = r.owner_name || r.owner_email; }
-  const people = Object.keys(counts).filter(v => v !== OWNER_MINE && v !== OWNER_NOBODY).map(v => [v, names[v.toLowerCase()] || v]);
-  const seen = {};
-  for (const [, n] of people) seen[n] = (seen[n] || 0) + 1;
-  const labelled = people.map(([v, n]) => [v, seen[n] > 1 && n !== v ? `${n} (${v})` : n])
+function ownerValues(counts) {          // each person's label is FE-Shell's whoLabel (web/shell-base.js): the one way
+  const labelled = Object.keys(counts).filter(v => v !== OWNER_MINE && v !== OWNER_NOBODY).map(v => [v, whoLabel(v)])
     .sort((x, y) => x[1].localeCompare(y[1], "en", { sensitivity: "base" }) || x[0].localeCompare(y[0]));
   return [[OWNER_MINE, OWNER_MINE], ...labelled, [OWNER_NOBODY, OWNER_NOBODY]].map(([v, l]) => [v, l, counts[v] || 0]);
 }

@@ -22,6 +22,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 API = "/api/fab-library/search"
 T = ".rpt[data-table='fab-library']"
@@ -44,7 +45,7 @@ def run(data, check, cb):
     try:
         rich = cb.rich_row(app)
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for look, size in (("1366 px", {"viewport": cb.DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
                 ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")
@@ -120,7 +121,7 @@ def act(page, fn):
 
 def more_menu(page, label, phone=False):
     page.click(f"{T} .rctool button[aria-label='More']")
-    page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{label}')")
+    page.click((".bsheet .menu" if phone else ".menu") + f" :is(button, wa-dropdown-item):has-text('{label}')")
 
 
 def read_file(dl):
@@ -265,8 +266,8 @@ def views(page, app, look, check, total):
     errors0 = len(page.errors)
     saved = f"{T} .rctool .selbtn[aria-haspopup=menu]:not([aria-label])"
     page.click(saved)
-    offered = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
-    act(page, lambda: page.click(".menu button:has-text('Not bought')"))
+    offered = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Not bought')"))
     q = last_query(page)
     nb = app.api(API + "?bought=no&limit=1")["total"]
     # the codes not bought (a code with only orders in no figure counts as not bought: said in its cell), the server's
@@ -275,7 +276,7 @@ def views(page, app, look, check, total):
     name = page.inner_text(saved)
     count = page.inner_text(f"{T} .rctool .count")
     page.click(saved)
-    act(page, lambda: page.click(".menu button:has-text('Default')"))
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Default')"))
     q0 = last_query(page)
     check(f"Fab library ({look}): the saved views (Default, Bought, Not bought): Not bought asks the server for bought=no, shows only "
           f"codes not bought ({nb}) and is named on its button; Default asks for every code again",
@@ -292,11 +293,11 @@ def views(page, app, look, check, total):
     page.goto(f"{app.base}/?at={time.time()}#fab-library")
     drawn(page)
     page.click(saved)
-    after = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
+    after = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
     page.keyboard.press("Escape")
-    act(page, lambda: (page.click(saved), page.click(".menu button:has-text('Default')")))
+    act(page, lambda: (page.click(saved), page.click(".menu :is(button, wa-dropdown-item):has-text('Default')")))
     page.click(saved)
-    act(page, lambda: page.click(".menu button:has-text('Twills')"))
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Twills')"))
     q2 = last_query(page)
     check(f"Fab library ({look}): a search saved under a name (Save this search) is offered among the saved views after a reload, and "
           "choosing it asks for that search again", "Twills" in after and q2.get("q") == "Twill" and page.input_value(f"{T} .rctool input.search") == "Twill"
@@ -324,8 +325,8 @@ def sort(page, app, look, check):
           and codes2 == want2 and unsortable is None and still and len(page.errors) == errors0, f"{q1} {aria1} {q2} {aria2} {codes1[:3]} {want1[:3]} {page.errors[errors0:][:3]}")
     # the toolbar's sort menu and its direction
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
-    offered = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
-    act(page, lambda: page.click(".menu button:has-text('Purchases')"))
+    offered = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Purchases')"))
     q3 = last_query(page)
     act(page, lambda: page.click(f"{T} .rctool button[aria-label^='Sort by'] >> xpath=preceding-sibling::button"))
     q4 = last_query(page)
@@ -383,7 +384,7 @@ def filters_and_export(page, app, look, check, total):
     picked = [first[i] for i in (0, 2, 4)]
     bar = page.inner_text("#selbar .n") if page.locator("#selbar:not([hidden])").count() else ""
     page.click(f"{T} .rctool button[aria-label='More']")
-    menu = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
+    menu = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
     page.keyboard.press("Escape")
     page.click("body", position={"x": 5, "y": 5})
     shown = {text(r[0]): [text(v) for v in r] for r in files["csv"][1]}

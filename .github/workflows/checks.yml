@@ -246,7 +246,8 @@ jobs:
       - name: Python faults (ruff, pyflakes level)
         run: ruff check .
       - name: Every front-end script parses
-        run: for f in $(git ls-files 'web/*.js' 'web/**/*.js'); do node --check "$f" || exit 1; done
+        # web/vendor/ (Web Awesome, AG Grid, as released): ES modules, which node --check refuses on Node 20 (dec11 C2)
+        run: for f in $(git ls-files 'web/*.js' 'web/**/*.js' ':(exclude)web/vendor/**'); do node --check "$f" || exit 1; done
       - name: Golden costing set within 0.5% and changed only with a reason
         run: python checks/golden_costing.py
       - name: Known security advisories in the packages (report only)

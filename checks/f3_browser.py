@@ -11,6 +11,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 # the lists on Right cost's table (RP.table, web/pages/rightcost-table.js; GP, 7 Dec 2026, "One table: Right cost's"): the same
 # checks on its DOM (.rpt[data-table=...], .rctool, the Filters panel, ⋮ Export, the Columns panel, rp-table:<id>:v1): each
@@ -32,7 +33,7 @@ def run(data, check, cb):
     app = App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for look, size in (("1366 px", {"viewport": DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
                 ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")  # the app's worker would fetch past page.route
@@ -106,7 +107,7 @@ def one_table(page, app, lst, look, phone, check):
 
     def more(label):
         page.click(f"{t} .rctool button[aria-label='More']")
-        page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{label}')")
+        page.click((".bsheet .menu" if phone else ".menu") + f" :is(button, wa-dropdown-item):has-text('{label}')")
 
     def changed(fn):
         before = n_asked(page, lst)
@@ -272,7 +273,7 @@ def right_cost(page, app, look, phone, check, openpyxl):
 
     def opener(fmt):
         page.click(".rctool button[aria-label='More']")
-        page.click((".bsheet .menu" if phone else ".menu") + " button:has-text('" + ("Export CSV, as shown" if fmt == "csv" else "Export Excel, as shown") + "')")
+        page.click((".bsheet .menu" if phone else ".menu") + " :is(button, wa-dropdown-item):has-text('" + ("Export CSV, as shown" if fmt == "csv" else "Export Excel, as shown") + "')")
     for fmt in ("csv", "xlsx"):
         fname, fh, frows = export(page, fmt, phone, opener)
         code_col = "Fabric code" if "Fabric code" in fh else "Fabric"          # IA v3 (part G9): the Costing view's Fabric column carries the code
@@ -286,7 +287,7 @@ def right_cost(page, app, look, phone, check, openpyxl):
     page.wait_for_function("() => !document.querySelector('.grid tbody tr.skel')")          # the new view's rows drawn (its outline gone)
     if phone:          # a phone's Columns… is in the More menu: the same panel
         page.click(".rctool button[aria-label='More']")
-        page.click(".bsheet .menu button:has-text('Columns')")
+        page.click(".bsheet .menu :is(button, wa-dropdown-item):has-text('Columns')")
     else:
         page.click(".colside button")
     page.wait_for_selector(".colpanel")

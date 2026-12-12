@@ -4,6 +4,7 @@ script, the console messages ignored, the "page ready" test), so this file needs
 import time
 import urllib.error
 import urllib.request
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 
 def run(data, check, cb):
@@ -21,7 +22,7 @@ def run(data, check, cb):
         except Exception:  # noqa: BLE001 - already added by an earlier run on this data
             pass
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who, size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

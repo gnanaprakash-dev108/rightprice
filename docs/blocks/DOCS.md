@@ -16,6 +16,11 @@ docs/specs/dec11-decisions.md: part L as built (the checks changed, the made-up 
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. README's formula and Qlty-1 (Rs 174.14); HANDOVER's note on shrinkage.
 
+## README: third-party code (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt C, track 1's first step; not merged)
+
+- README.md "Third-party code": Web Awesome 3.15.0 (MIT), AG Grid Community 36.3.0 (MIT) under web/vendor/, Font Awesome Free's
+  system icons (CC BY 4.0) under web/icons/wa/system/, the app's own icons; how web/vendor/ is served, versioned and kept offline.
+
 ## The checks' isolation and speed (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
 
 HANDOVER's CI section: four server jobs (the yarn forecast on its own), the isolation guard, and the condition waits.

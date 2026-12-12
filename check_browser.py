@@ -561,17 +561,94 @@ def smoke(browser, p, app, rich, check):
             page.errors = []
             page.on("console", lambda m, pg_=page: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
             page.on("pageerror", lambda e, pg_=page: pg_.errors.append(str(e)))
+            # dec11 check 12: no request to any other site (the libraries and their icons are the app's own files)
+            page.away = set()
+            page.on("request", lambda r, pg_=page: pg_.away.add(urllib.parse.urlsplit(r.url).netloc) if r.url.startswith("http") and not r.url.startswith(app.base) else None)
             page.set_default_timeout(30000)
             open_ready(page, app.base, addr, where)
             txt = page.inner_text(where) if page.locator(where).count() else ""
             if addr.endswith("new=pack") and "The list is empty" in txt:      # the pack of an empty list is refused (400), and the page says why
                 page.errors = [e for e in page.errors if "status of 400" not in e]
             wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-            good = not page.errors and wide <= 1 and "could not be loaded" not in txt and bool(txt.strip())
-            check(f"Smoke: {addr.split('|')[0] if addr.startswith('item/') else addr} opens on {label} ({block}): drawn, no error, nothing sideways", good,
-                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, text {txt[:120]!r}")
+            blank = page.evaluate(rp_ui.BLANK_ICONS_JS)          # every icon drawn (dec11 check 12)
+            good = not page.errors and wide <= 1 and "could not be loaded" not in txt and bool(txt.strip()) and not page.away and not blank
+            check(f"Smoke: {addr.split('|')[0] if addr.startswith('item/') else addr} opens on {label} ({block}): drawn, no error, nothing sideways, "
+                  "no request to another site, every icon drawn", good,
+                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, other sites {sorted(page.away)}, blank icons {blank[:5]}, text {txt[:120]!r}")
             page.close()
         ctx.close()
+    look_c12(browser, app, check)
+    uploaded_by_h11(browser, app, check)
+
+
+
+def uploaded_by_h11(browser, app, check):
+    """dec11 H11: Right cost's "Uploaded by" column and filter only for someone who may see everyone's rows; its values are
+    e-mails in lower case (people told apart by e-mail), the signed-in person's own rows "Mine", rows of nobody "Nobody's";
+    a filter's list and its chip show the person's name, not the e-mail. Made-up people on the rows in the page."""
+    ctx = browser.new_context(viewport={"width": 1366, "height": 900})
+    page = ctx.new_page()
+    open_ready(page, app.base, "rightcost", ".main")
+    got = page.evaluate("""() => { const allowed = (RPA.me.allowed || []).slice(); RPA.me.allowed = allowed.filter(x => x !== 'do:see_everyone');
+        const had = colOrder().some(c => c.id === 'uploaded_by') || CONFIG.modules.costs.filterAttrs.some(a => a.id === 'uploaded_by_who');
+        RPA.me.allowed = RPA.me.allowed.concat('do:see_everyone'); const was = RPA.me.email; RPA.me.email = 'Me@Made-Up.test';
+        const keep = state.rows.map(r => [r.owner_email, r.owner_name]);
+        state.rows.forEach((r, i) => { if (i % 3 === 0) { r.owner_email = 'me@made-up.test'; r.owner_name = 'Me'; } else if (i % 3 === 1) { r.owner_email = 'Asha@Made-Up.test'; r.owner_name = 'Asha (made up)'; } else { r.owner_email = ''; r.owner_name = ''; } });
+        const vals = [...new Set(state.rows.map(r => val(r, 'uploaded_by_who')))].sort();
+        const out = { had, shown: CONFIG.modules.costs.columns.some(c => c.id === 'uploaded_by') && colOrder().some(c => c.id === 'uploaded_by') !== undefined, filter: CONFIG.modules.costs.filterAttrs.some(a => a.id === 'uploaded_by_who'),
+          vals, label: whoLabel('asha@made-up.test') };
+        state.rows.forEach((r, i) => { [r.owner_email, r.owner_name] = keep[i]; }); RPA.me.allowed = allowed; RPA.me.email = was; return out; }""")
+    check("dec11 H11: Right cost's Uploaded by column and filter only with \"see everyone's\"; its values e-mails in lower case, your own "
+          "Mine, a row of nobody's Nobody's; the filter's chip shows the name",
+          not got["had"] and got["filter"] and got["shown"] and got["vals"] == ["Mine", "Nobody's", "asha@made-up.test"] and got["label"] == "Asha (made up)", str(got))
+    ctx.close()
+
+# the CSP header as it stood before the libraries came (dec11 C3, check 12): Web Awesome and AG Grid need nothing more
+CSP_BEFORE = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+              "font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; "
+              "form-action 'self'; frame-ancestors 'none'")
+LOOK_PAGES = ["rightcost", "purchase-lines", "fab-library", "groups", "suppliers", "dashboard", "yarn", "ratecard", "all-uploads"]
+
+
+def look_c12(browser, app, check):
+    """dec11 check 12 (C, the look): the CSP header unchanged; Web Awesome in (its components defined) with no console
+    error; on every list page and Home, light and dark, a computer (1366 x 900) and a phone (390 x 844), every word on
+    screen 4.5:1 or more against what is behind it, with a menu, a pop-up and a toast open too (checks/rp_ui.py)."""
+    with urllib.request.urlopen(app.base + "/", timeout=30) as r:
+        csp = r.headers.get("Content-Security-Policy", "")
+    check("dec11 check 12: the CSP header is unchanged by the libraries (Web Awesome and AG Grid from the app's own files)", csp == CSP_BEFORE, csp)
+    low = {}
+    for theme in ("light", "dark"):
+        for size, look in (({"width": 1366, "height": 900}, "computer"), ({"width": 390, "height": 844}, "phone")):
+            ctx = browser.new_context(viewport=size, device_scale_factor=1, color_scheme=theme)
+            ctx.add_init_script(f"try {{ localStorage.setItem('rp-theme', '{theme}'); }} catch (e) {{}}")
+            page = ctx.new_page(); page.errors = []
+            page.on("console", lambda m, pg_=page: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+            page.on("pageerror", lambda e, pg_=page: pg_.errors.append(str(e)))
+            for addr in LOOK_PAGES:
+                open_ready(page, app.base, addr, ".main")
+                page.wait_for_selector("html.wa-ready", state="attached", timeout=30000)
+                bad = page.evaluate(rp_ui.CONTRAST_JS)
+                if bad:
+                    low[f"{addr} {theme} {look}"] = bad[:4]
+            # the shared pieces open: Right cost's ⋮ menu, a confirm pop-up and a toast
+            open_ready(page, app.base, "rightcost", ".main")
+            page.click(".rctool button[aria-label=More]"); page.wait_for_timeout(500)
+            bad = page.evaluate(rp_ui.CONTRAST_JS)
+            if bad:
+                low[f"menu {theme} {look}"] = bad[:4]
+            page.keyboard.press("Escape"); page.wait_for_timeout(300)
+            page.evaluate("() => { toast('Saved'); confirmBox('Remove this?', 'It goes for everyone.', 'Remove'); }"); page.wait_for_timeout(600)
+            bad = page.evaluate(rp_ui.CONTRAST_JS)
+            if bad:
+                low[f"pop-up and toast {theme} {look}"] = bad[:4]
+            wa = page.evaluate("() => document.documentElement.classList.contains('wa-ready') && !!customElements.get('wa-dialog')")
+            if not wa or page.errors:
+                low[f"Web Awesome {theme} {look}"] = [wa, page.errors[:3]]
+            ctx.close()
+    check("dec11 check 12: light and dark, on a computer and a phone, every word on Right cost, Home, the list pages, the rate card and Yarn prices, "
+          "and in a menu, a pop-up and a toast, is 4.5:1 or more against what is behind it (3:1 large words); Web Awesome in, no console error",
+          not low, f"{low}")
 
 
 def phones_and_offline(browser, p, app, rich, check):
@@ -823,6 +900,11 @@ def phones_and_offline(browser, p, app, rich, check):
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(500)
     page.context.set_offline(True)
     page.reload(); until(page, OFF_BAR, "showing data from"); until(page, DRAWN, ".pgbox > .pg")            # the app opened afresh with no connection
+    # dec11 check 12: the libraries came from the worker's store too (/vendor/), their components defined and every icon drawn
+    until(page, "() => document.documentElement.classList.contains('wa-ready') && typeof agGrid === 'object'", timeout=15000)
+    vendor = page.evaluate("""async () => { const keys = []; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) keys.push(new URL(r.url).pathname);
+      return { wa: document.documentElement.classList.contains('wa-ready'), grid: typeof agGrid === 'object', kept: keys.filter(k => k.startsWith('/vendor/')).length }; }""")
+    vendor["blank"] = page.evaluate(rp_ui.BLANK_ICONS_JS)
     line = page.evaluate("(document.querySelector('#offline') && !document.querySelector('#offline').hidden) ? document.querySelector('#offline').innerText : ''")
     opened = page.locator(".rail .item").count() > 0 and page.locator(".pgbox > .pg").count() > 0
     said = page.evaluate("""async () => { try { await fetch('/api/rates/cell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return 'sent'; } catch (e) { return e.message; } }""")
@@ -840,6 +922,8 @@ def phones_and_offline(browser, p, app, rich, check):
     check("Offline: after one visit the app opens with its last data, says \"You're offline – showing data from ...\" with Retry, and a change says it needs a connection (the worker is the deployed version's)",
           worker.endswith("/sw.js?v=" + version) and opened and "showing data from" in line and "Retry" in line and "needs a connection" in said
           and "Failed to fetch" not in text, f"worker {worker!r} version {version!r} line {line!r} said {said!r}")
+    check("dec11 check 12: offline after one visit, the libraries open from the worker's store (Web Awesome's components and AG Grid in, "
+          "the /vendor/ files kept, every icon drawn)", vendor["wa"] and vendor["grid"] and vendor["kept"] >= 10 and not vendor["blank"], f"{vendor}")
     page.context.close()
     # the Dashboard opened first, before the worker took charge, is kept all the same (asked for again once it has); a page
     # with nothing kept says only "You're offline" (no time); the selection bar of Right cost sits above the offline line
@@ -961,25 +1045,37 @@ def frame_pass(tab, open_at, app, rich, check):
     if page_wanted("purchase-lines"):
         TABS = """() => { const rows = [...document.querySelectorAll('.main .purchtabs .tabs')], row = rows[0], h1 = document.querySelector('.main h1');
           const on = row && row.querySelector('.tab.on'), r = row && row.getBoundingClientRect(), o = on && on.getBoundingClientRect();
-          return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub, .main .purchtabs a').length,
+          const chips = [...document.querySelectorAll('.main .purchtabs .purchchips .pchip')], cr = chips.map(c => c.getBoundingClientRect());
+          return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub').length,
             tabs: row ? [...row.querySelectorAll('.tab')].map(t => t.textContent) : [], on: on ? on.textContent : null,
+            chips: chips.map(c => c.textContent), chipOn: chips.filter(c => c.classList.contains('on')).map(c => c.textContent),
+            chipsUnder: !!r && cr.every(c => c.top >= r.bottom - 1 && c.right <= innerWidth + 1),
+            upload: !!document.querySelector('.main .purchtabs .purchup'),
             under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
             sideways: document.documentElement.scrollWidth - innerWidth }; }"""
-        want = ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
+        # dec11 J2, J3, J5, J6, J8: the tabs Order · Fabric · Supplier, the picked tab's chips under them (Order group's once
+        # its page is registered), a page under a chip lights it, the pages left out of the tabs light their tab and no chip;
+        # "Upload purchase file" on Order › Order only
+        want = ["Order", "Fabric", "Supplier"]
         got = {}
         for size, look in ((DESK, "computer"), (PHONE, "phone")):
-            for addr, lit in (("purchase-lines", "Purchase lines"), ("samples", "Samples vs bulk"), ("plan", "Plan purchases"),
-                              (f"group/{rich['group']}" if rich else "groups", "Fab groups")):
+            for addr, lit, chip, upload in (("purchase-lines", "Order", "Order", True), ("purchase-files", "Order", None, False), ("plan", "Order", None, False),
+                                            ("samples", "Fabric", None, False), ("fab-library", "Fabric", "Fabric list", False),
+                                            (f"group/{rich['group']}" if rich else "groups", "Fabric", "Fabric group", False), ("suppliers", "Supplier", "Suppliers", False)):
                 page = tab("light", size)
                 open_at(page, addr, None)
                 page.wait_for_selector(".main .purchtabs .tab.on")
                 page.wait_for_timeout(600)          # the tab row settles the tab picked into view after a frame
                 t = page.evaluate(TABS)
-                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
+                reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
+                chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
+                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
+                                         and t["chipsUnder"] and t["upload"] == upload and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
-        check("Look v2 frame pass: Purchases has one tab row under the title (Purchase lines · Purchase files · Fab library · Fab groups · "
-              "Samples vs bulk · Supplier list · Plan purchases), no row of pills; the page shown is lit (a Fab group's page lights Fab groups), "
-              "in view on a phone, nothing sideways",
+        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row under the title (Order · Fabric · Supplier) and the picked tab's chips under it "
+              "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
+              "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
+              "nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
 
         # a table asked for while the browser is offline
@@ -1052,10 +1148,10 @@ def package_d(browser, p, app, check):
     page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
     old_lib = page.url.split("#")[1]
     check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Yarn prices, Cotton prices "
-          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases as before (part F1: Order: Purchase "
-          "lines, Purchase files; Fabric: Fab library, Fab groups, Samples vs bulk; Supplier: the supplier list); no setup lists kept in a browser (deleted), an old "
+          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
+          "nothing else (dec11 J1); no setup lists kept in a browser (deleted), an old "
           "address of one opens the Dashboard; the account menu shows nothing the menus have",
-          rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
+          rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Order", "Fabric", "Supplier"]
           and prices == ["Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
           and not any(x in prices + account for x in GONE) and old_lib == "dashboard" and not acc_order and not any(x in account for x in prices + rates_)
           and purch_title == "Purchases" and not page.errors,
@@ -1214,7 +1310,9 @@ def package_d(browser, p, app, check):
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
     tab_ratio = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
-        const t = document.querySelector('.framehead .tab:not(.on)'), a = lum(getComputedStyle(t).color), b = lum(getComputedStyle(t.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
+        // behind the words: the first box up with a background that is not see-through (dec11 C10: the tabs are underlined, on the page)
+        const t = document.querySelector('.framehead .tab:not(.on)'); let e = t.parentElement; while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+        const a = lum(getComputedStyle(t).color), b = lum(e ? getComputedStyle(e).backgroundColor : 'rgb(255, 255, 255)'); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
     strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
     page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date")          # IA v3 D5: the form is Cotton prices > Bring in prices
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
@@ -1429,14 +1527,14 @@ def package_e(browser, p, app, check):
     page.locator(".crows .crow .c2").nth(1).tap(); page.wait_for_selector(".dhead h1")
     opened = page.url
     page.go_back(); page.wait_for_selector(".crows .crow")
-    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
-    menu_rows = page.evaluate("[...document.querySelectorAll('.bsheet .menu button')].map(b => [b.textContent.replace('✓', '').trim(), Math.round(b.getBoundingClientRect().height)])")
-    page.tap(".bsheet .menu button:has-text('Detailed')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
+    menu_rows = page.evaluate("[...document.querySelectorAll('.bsheet .menu :is(button, wa-dropdown-item)')].map(b => [b.textContent.replace('✓', '').trim(), Math.round(b.getBoundingClientRect().height)])")
+    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Detailed')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
     kept = page.evaluate("localStorage.getItem('rc-density')")
     page.reload(); page.wait_for_selector(".cards .card, .crows .crow"); page.wait_for_timeout(500)
     after_reload = page.locator(".cards .card").count() > 0
-    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
-    page.tap(".bsheet .menu button:has-text('Compact')"); page.wait_for_selector(".crows .crow")
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
+    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Compact')"); page.wait_for_selector(".crows .crow")
     back = page.evaluate("localStorage.getItem('rc-density')")
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(300)
     sf_view = page.locator(".bsheet .seg button:has-text('Cards'), .bsheet .seg button:has-text('Compact')").count()          # one control, in ⋮
@@ -1451,15 +1549,15 @@ def package_e(browser, p, app, check):
 
     # 3. the shared bottom sheet: Sort and filter on the same phone; Back closes only it; a tap above it closes it
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet .bshead h2"); page.wait_for_timeout(400)
-    sh = page.evaluate("""() => { const s = document.querySelector('.bsheet'), r = s.getBoundingClientRect(), x = s.querySelector('.bsx').getBoundingClientRect(), hd = s.querySelector('.bshandle').getBoundingClientRect(), body = s.querySelector('.bsbody');
+    sh = page.evaluate("""() => { const s = document.querySelector('.bsheet'), r = rpUI.box(s), x = s.querySelector('.bsx').getBoundingClientRect(), hd = s.querySelector('.bshandle').getBoundingClientRect(), body = s.querySelector('.bsbody');
         return { title: s.querySelector('.bshead h2').textContent, box: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
           x: [Math.round(x.width), Math.round(x.height)], handle: [Math.round(hd.width), Math.round(hd.height)], scrolls: getComputedStyle(body).overflowY,
-          held: getComputedStyle(document.documentElement).overflow === 'hidden', dim: getComputedStyle(document.body, '::after').backgroundColor, modal: s.getAttribute('aria-modal'),
+          held: getComputedStyle(document.documentElement).overflow === 'hidden', dim: rpUI.dim(s), modal: rpUI.modal(s),
           btns: Math.min(...[...s.querySelectorAll('.bsbody .btn, .bsbody select, .bsfoot .btn')].map(e => e.getBoundingClientRect().height)) } }""")
     page.go_back(); page.wait_for_timeout(600)
     by_back = [page.locator(".bsheet").count(), page.url.split("#")[1], page.evaluate("document.documentElement.classList.contains('sheet-open')")]
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)          # its slide in done
-    top = page.locator(".bsheet").bounding_box()["y"]
+    top = page.evaluate("() => rpUI.box(document.querySelector('.bsheet')).top")          # the panel a person sees (rp_ui)
     page.touchscreen.tap(30, top - 6); page.wait_for_timeout(700)
     by_tap = [page.locator(".bsheet").count(), page.url.split("#")[1]]
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet")
@@ -1571,8 +1669,8 @@ def package_e(browser, p, app, check):
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)
     said = page.inner_text(".bsheet .sfrow:has-text('Filters') .btn.line")
     page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
-    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
-    page.tap(".bsheet .menu button:has-text('Table')"); page.wait_for_selector(".grid tbody tr td .code"); page.wait_for_timeout(500)
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
+    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Table')"); page.wait_for_selector(".grid tbody tr td .code"); page.wait_for_timeout(500)
     table = page.evaluate("""() => [[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
         Math.min(...[...document.querySelectorAll('.grid th .mark, .gridhead th .mark')].map(m => parseFloat(getComputedStyle(m).fontSize)).concat([99]))]""")
     page.tap(".grid tbody tr td .code >> nth=0"); page.wait_for_selector(".dhead h1")
@@ -1945,7 +2043,7 @@ def block_labels(data, check):
                 "<a Fab group>": urllib.parse.quote(po.get("fab_group") or "", safe="")}
         labels = "() => [...document.querySelectorAll('.rp-block')].map(e => [e.dataset.block, e.parentElement.id || e.parentElement.className])"
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who, on):
                 ctx = browser.new_context(viewport=DESK, extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
@@ -2064,7 +2162,7 @@ def block_labels(data, check):
         app.stop()
 
 
-SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 22, "2-fabric": 4, "2-supplier": 4, "2-prices": 25,
+SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 22, "2-fabric": 4, "2-supplier": 4, "2-prices": 25,
             "2-packageb": 16, "2-forecast": 9, "2-classic": 1, "2-groups": 5, "2-library": 3, "2-pilot": 5, "2-files": 11,
             "phones": 180, "package_d": 140, "package_e": 70, "3": 265, "admin": 11, "blocks": 45,
             "home_money": 10,       # part Home money (checks/home_money_browser.py)
@@ -2239,6 +2337,7 @@ import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1)
 sys.path.insert(0, os.path.join(HERE, "checks"))
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables (checks/rp_ui.py)
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
 import connector_browser  # noqa: E402     Claude's own sign-in: "Allow Claude?" and Claude connections
 import notify_browser  # noqa: E402     the Notifications sheet (IA v3 part I)
@@ -2451,7 +2550,7 @@ def main():
               f"{library.get('status')} {library.get('error') or ''} {library.get('codes_total')}")
         where = {"group": "group/" + rich["group"]}           # a fabric's page, a supplier's page and a Fab group, for the walks of section 3
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def tab(theme="light", size=DESK, who=None):
                 """A fresh tab: its own context (nothing kept from another tab), the console watched."""
@@ -2494,7 +2593,7 @@ def main():
                 page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode")
                 if page.locator(".cards .card, .crows .crow").count():
                     page.click(".rctool button[aria-label='More']")          # a phone: ⋮ > Rows > Table (package E)
-                    page.click(".bsheet .menu button:has-text('Table')")
+                    page.click(".bsheet .menu :is(button, wa-dropdown-item):has-text('Table')")
                     page.wait_for_function("() => !document.querySelector('.bsheet')")
 
             def right_cost_row(page, code, fresh=True):
@@ -2695,8 +2794,8 @@ def main():
                       and not page.errors, f"{lead(g['cols'])} {g['pinned']} {g['cut']} wide {g['wide']} {fit} {page.errors[:3]}")
                 asked_before = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
                 page.click(".rctool button:has-text('Costing view')")
-                in_menu = page.locator(".menu button").all_inner_texts()
-                page.click(".menu button:has-text('List view')")
+                in_menu = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
+                page.click(".menu :is(button, wa-dropdown-item):has-text('List view')")
                 page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0 && !document.querySelector('.grid tbody tr.skel')")
                 page.wait_for_timeout(300)
                 g2 = page.evaluate(GRID)
@@ -2800,7 +2899,7 @@ def main():
                     to_list(page)
                     page.wait_for_selector(".grid tbody tr td .code")
                     page.click(".rctool button[aria-label='More']")
-                    in_menu = page.locator(".menu button", has_text="Columns").count()
+                    in_menu = page.locator(rp_ui.MENU_ITEM, has_text="Columns").count()
                     page.keyboard.press("Escape")
                     page.mouse.wheel(0, 700)
                     page.wait_for_timeout(400)
@@ -3033,7 +3132,7 @@ def main():
                     bar = page.evaluate("() => [...document.querySelectorAll('#selbar button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; })")
                     sums = page.evaluate("() => { const s = document.querySelector('#selbar .selsum'), b = document.querySelector('#selbar').getBoundingClientRect(); return [s && s.getBoundingClientRect().width > 0 ? s.textContent : '', Math.round(b.height), Math.round(b.right)] }")
                     page.click("#selbar button[aria-label^='Actions']")
-                    acts = page.locator(".menu button").all_inner_texts()
+                    acts = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
                     page.keyboard.press("Escape")
                     check(f"Right cost on {dev}: the selection bar stays inside the screen and shows the selection's Gap Rs, Clear and the actions 44 px, "
                           f"Edit and Share in its menu" + ("; on a landscape phone the bar is no taller than 52 px" if land else ""),
@@ -3184,10 +3283,10 @@ def main():
                 page.click(".popup .seg button:has-text('All sub-costs')")
                 check("Create cost: the waterfall opens into every sub-cost", page.locator(".popup .wf .wf-label.step").count() >= 10)
                 page.locator(".popup .wf .wf-row").nth(1).hover()
-                shown = page.is_visible(".pgtip")
+                shown = rp_ui.wait_shown(page, rp_ui.TIP)
                 page.keyboard.press("Escape")
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
-                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == f"Rs {q1} / m")
+                      shown and not rp_ui.shown(page, rp_ui.TIP) and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == f"Rs {q1} / m")
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
@@ -4151,7 +4250,7 @@ def main():
                 mill = next(r["mill"] for r in app.costs(who="gp@example.com") if r.get("mill") and r.get("supplier"))
                 where.setdefault("supplier", "supplier/" + urllib.parse.quote(mill, safe=""))
             with sync_playwright() as p:
-                browser = p.chromium.launch()
+                browser = rp_ui.launch(p)
 
                 def person(who):
                     """A tab as this person, with every refusal of the server and every script error kept."""

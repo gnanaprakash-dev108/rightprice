@@ -1304,6 +1304,11 @@ class FreshFiles(StaticFiles):
     async def get_response(self, path, scope):
         r = await super().get_response(path, scope)
         r.headers["Cache-Control"] = "no-cache"
+        # the libraries copied into web/vendor/ (Web Awesome, AG Grid; dec11 C3): the folder's name carries the version, a
+        # new version is a new folder, so every file there never changes at its address, with or without ?v=
+        if r.status_code in (200, 304) and path.replace("\\", "/").startswith("vendor/"):
+            r.headers["Cache-Control"] = IMMUTABLE
+            return r
         if r.status_code in (200, 304) and path.endswith((".js", ".css")) and path != "sw.js":
             got = parse_qs((scope.get("query_string") or b"").decode("latin-1")).get("v", [])
             try:
@@ -1327,7 +1332,9 @@ def _web_version():
     time among the files in web/, and the build (BUILD, GitHub's commit id, written by every deploy). A deploy changes it,
     so the worker is replaced and its caches start afresh."""
     newest = 0
-    for folder, _, files in os.walk(WEB):
+    for folder, dirs, files in os.walk(WEB):
+        if folder == WEB and "vendor" in dirs:
+            dirs.remove("vendor")          # web/vendor/ (dec11 C3): 740 files that never change in place; walked on every load of "/"
         for f in files:
             try:
                 newest = max(newest, int(os.path.getmtime(os.path.join(folder, f))))
@@ -1336,12 +1343,17 @@ def _web_version():
     return hashlib.sha256(f"{BUILD_ID}|{_code_version()}|{newest}".encode()).hexdigest()[:12]
 
 
+# the file of web/vendor/ that web/rightcost.html names (dec11 C6): stamped as every page file; the rest of the folder
+# (Web Awesome's modules, AG Grid) is loaded by web/pages/wa-kit.js once the page is idle, under the folder's version
+VENDOR_STAMPED = ("vendor/webawesome-3.15.0/styles/themes/default.css",)
+
+
 @app.get("/")
 def index():
     """The app: one shell (left rail, Right cost, the "+" popup) with every page in it; each page is a file in web/pages/."""
     pages = sorted("pages/" + f for f in os.listdir(os.path.join(WEB, "pages")) if f.endswith((".js", ".css")))
     r = _page("rightcost.html", ("rightcost.css", "rightcost.js", "shell-base.js", "access.css", "access.js", "dated.css", "dated.js",
-                                 "fonts.css", "phone.css", "offline.js", "phone.js", *pages))
+                                 "fonts.css", "phone.css", "offline.js", "phone.js", *pages, *VENDOR_STAMPED))
     # the version the service worker is registered with (web/offline.js reads it from <html data-v>)
     r.body = r.body.replace(b'data-v=""', f'data-v="{_web_version()}"'.encode(), 1)
     r.headers["content-length"] = str(len(r.body))

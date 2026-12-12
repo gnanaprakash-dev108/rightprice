@@ -11,6 +11,7 @@ whatever the background work does. `cb` is check_browser itself (its App, DESK, 
    marked with the time it was kept."""
 import json
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 HELD = {"ready": False, "updating": True}
 
@@ -96,7 +97,7 @@ def run(data, check, cb):
     app = cb.App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             looks(browser, app, check, cb)
             worker(browser, app, check, cb)
             browser.close()

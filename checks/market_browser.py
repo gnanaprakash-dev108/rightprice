@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, VIEWER = "gp@example.com", "market.viewer@example.com"
 COUNT = """() => (document.querySelector(".rpt[data-table='yarn-prices'] .count") || {}).textContent || ''"""
@@ -31,7 +32,7 @@ def run(data, check, cb):
         except Exception:  # noqa: BLE001 - kept from an earlier run on the same database: the role is checked below
             pass
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             yarn_table(browser, app, check, cb)
             blend_edit(browser, app, check, cb)
             cost_ahead(browser, app, check, cb)

@@ -13,6 +13,7 @@ import csv
 import io
 import json
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 T = ".rpt[data-table='ltcheck']"
 KEY = "rp-table:ltcheck:v1"
@@ -62,7 +63,7 @@ def run(data, check, cb):
     app = cb.App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             desk(browser, app, check, cb)
             phone(browser, p.devices["iPhone 13"], app, check, cb)
             browser.close()
@@ -105,7 +106,7 @@ def search(page, text, mode):
 
 def more_item(page, text, phone=False):
     page.click(f"{T} .rctool button[aria-label='More']")
-    page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{text}')")
+    page.click((".bsheet .menu" if phone else ".menu") + f" :is(button, wa-dropdown-item):has-text('{text}')")
 
 
 def download(page, opener):
