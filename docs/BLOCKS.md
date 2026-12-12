@@ -1181,7 +1181,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, sheets, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1668,7 +1668,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, millcards, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, millcards, sheets, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1873,6 +1873,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)
+- `checks/sheets_save_checks.py` (check_server.py's part "sheets", Dec 11 part D: PUT /api/tables, a mill's sheet's one Save, copy_from, the freight batch, on made-up data)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
 - `checks/negotiate_checks.py` (check_server.py's parts "walkaway", "meeting", "quote_history" and "club", part F2.5)
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)

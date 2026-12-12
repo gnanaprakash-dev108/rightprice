@@ -333,6 +333,114 @@ def upload(filename, data, who=""):
     return {"added": len(good), "rejected": rejected, "locations": len(locs), "page": page()}
 
 
+def _day(v):
+    vf = str(v or "").strip()[:10] or clock.today_iso()         # From blank: today's India date (D4)
+    dt.date.fromisoformat(vf)
+    return vf
+
+
+def batch(payload, who=""):
+    """Freight charges' one Save (D4, GP 11 Dec 2026; POST /api/freight-rates/batch): every change in one transaction, all
+    or none. payload: {lanes: [{supplier_code, location, plant, rate, from}] (or mill_group for a lane with no code),
+    default: {rate, from}, locations: [{supplier_code, location}], check}. Each rate is checked as one typed today
+    (_check); From blank is today's India date. A rate is never written over: each is added beside the ones before. A rate
+    equal to the one in force for that lane (the lane's own, not the Default) on its From date is not added again; the
+    Default likewise. A factory location is kept per supplier code (GP's answer 3a): a location on a lane is its code's,
+    two different locations for one code in one Save are refused, and a lane's rate is kept under its code's location.
+    check: true: everything checked, nothing written; the answer lists every refusal and what would be added."""
+    p = payload or {}
+    check = bool(p.get("check"))
+    lanes, locs_in, dflt = p.get("lanes") or [], p.get("locations") or [], p.get("default")
+    if isinstance(dflt, dict) and str(dflt.get("rate") if dflt.get("rate") is not None else "").strip() == "":
+        dflt = None                 # the Default's box left blank: no new Default
+    if not isinstance(lanes, list) or not isinstance(locs_in, list) or (dflt is not None and not isinstance(dflt, dict)):
+        raise common.Refused(400, "Send lanes and locations as lists, and default as {rate, from}. Nothing was saved.")
+    known, refusals = _known(), []
+    with store.get().tx() as c:
+        stored = {k: v["location"] for k, v in df_.locations(c).items()}
+    # every location this Save gives a supplier code: from its locations list, and from its lanes
+    want = {}
+    for n, x in enumerate(locs_in, start=1):
+        code = str((x or {}).get("supplier_code") or "").strip()
+        if not code or not code.isdigit():
+            refusals.append({"lane": None, "detail": f"Location {n}: give the supplier code (its number in SAP)."})
+            continue
+        want.setdefault(code, set()).add(str(x.get("location") or "").strip()[:80])
+    for x in lanes:
+        code, loc = str((x or {}).get("supplier_code") or "").strip(), str((x or {}).get("location") or "").strip()[:80]
+        if code and loc:
+            want.setdefault(code, set()).add(loc)
+    for code, got in sorted(want.items()):
+        if len(got) > 1:
+            refusals.append({"lane": code, "detail": f"Supplier code {code} is given {len(got)} factory locations in one Save "
+                                                     f"({', '.join(sorted(repr(g) for g in got))}): a location is kept per supplier code. Give it one."})
+    loc_now = dict(stored)
+    for code, got in want.items():
+        if len(got) == 1:
+            loc_now[code] = next(iter(got))
+    loc_changes = {code: loc for code, loc in loc_now.items() if code in want and loc != stored.get(code, "")}
+    h = held()
+    by = h[0]
+    good, same = [], []
+    for n, x in enumerate(lanes, start=1):
+        x = x or {}
+        code, plant = str(x.get("supplier_code") or "").strip(), str(x.get("plant") or "").strip()
+        name = f"Lane {n} ({code or x.get('mill_group') or '?'} to {plant or '(no plant)'})"
+        if x.get("rate") in (None, "") or str(x.get("rate")).strip() == "":
+            refusals.append({"lane": n, "detail": f"{name}: Rs/kg is blank."})
+            continue
+        row = {"supplier_code": code, "mill_group": x.get("mill_group") or "", "plant": plant, "rs_per_kg": x.get("rate"),
+               "valid_from": x.get("from"), "location": loc_now.get(code, "") if code else "", "note": x.get("note") or ""}
+        ok, why = _check(row, known)
+        if why:
+            refusals.append({"lane": n, "detail": f"{name}: {why}."})
+            continue
+        lane = ("code", ok["supplier_code"], ok["location"], ok["plant"]) if ok["supplier_code"] else ("group", ok["mill_group"], "", ok["plant"])
+        now = _in_force(by.get(lane, []), ok["valid_from"])
+        if now is not None and abs(float(now["rs_per_kg"]) - float(ok["rs_per_kg"])) < 1e-9:
+            same.append(dict(ok, lane=n))
+            continue
+        good.append(ok)
+    dflt_row = None
+    if dflt:
+        try:
+            rate = float(str(dflt.get("rate")).replace(",", "").strip())
+            if rate != rate or rate < 0 or rate > 500:
+                raise ValueError
+        except (TypeError, ValueError):
+            rate = None
+            refusals.append({"lane": "default", "detail": "Default Rs/kg must be a number, 0 or more (and under 500)."})
+        try:
+            vf = _day(dflt.get("from"))
+        except ValueError:
+            vf = None
+            refusals.append({"lane": "default", "detail": f"Default: From {dflt.get('from')!r} is not a date (YYYY-MM-DD)."})
+        if rate is not None and vf is not None:
+            now = _in_force(by.get(DEFAULT_LANE, []), vf)
+            if now is not None and abs(float(now["rs_per_kg"]) - rate) < 1e-9:
+                same.append({"lane": "default", "rs_per_kg": rate, "valid_from": vf})
+            else:
+                dflt_row = {"rs_per_kg": rate, "valid_from": vf, "note": str(dflt.get("note") or "").strip()[:200]}
+    out = {"rates": good, "default": dflt_row, "locations": [{"supplier_code": k, "location": v} for k, v in sorted(loc_changes.items())],
+           "not_added_same": same}
+    if check:
+        return dict(out, ok=not refusals, refusals=refusals)
+    if refusals:
+        raise common.Refused(400, "Not saved: " + " ".join(r["detail"] for r in refusals) + " Nothing was saved.")
+    if not good and dflt_row is None and not loc_changes:
+        return dict(page(), saved=False, **out, words="Nothing has changed: nothing was saved.")
+    with store.get().tx(write=df_.KIND) as c:
+        for code, loc in loc_changes.items():
+            df_.set_location(c, code, loc, who, _now())
+        df_.add_rates(c, good, who, _now())
+        if dflt_row:
+            df_.add_default(c, dflt_row, who, _now())
+        audit.record("freight_rate", "Freight charges", "saved", None,
+                     {"rates_added": good, "default_added": dflt_row, "locations": loc_changes}, who=who, c=c)
+    _kick()                 # one costing again after the Save
+    return dict(page(), saved=True, **out)
+
+
 def _kick():
     from rules import brain
     brain.ensure("freight rates")       # every purchase's comparison follows its lane's rate (part F1)

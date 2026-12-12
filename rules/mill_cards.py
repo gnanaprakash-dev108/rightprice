@@ -432,11 +432,37 @@ def _seen_or_409(cur, in_use_id):
                              + ". Look again before saving. Nothing was changed.")
 
 
+def copied_figures(figures, src_name, m=None):
+    """A card's figures to copy onto a new card (D3, GP 11 Dec 2026): only those that differ from Standard now (a figure
+    Standard has since come to equal, or a row Standard no longer has, is left out: the card rule), each copied row's
+    source "Copied from <mill>". Finishing shrinkage too."""
+    m = m if m is not None else common.get_masters()
+    out = {}
+    for sheet, rows in (figures or {}).items():
+        if sheet not in m or sheet not in KEYS:
+            continue
+        at = {row_key(sheet, r): r for _, r in _rows_of(sheet, m[sheet]).iterrows()}
+        mine = {}
+        for k, ov in (rows or {}).items():
+            r = at.get(k)
+            if r is None:
+                continue
+            values = {col: v for col, v in (ov.get("values") or {}).items() if col in r.index and not _same(v, common.clean(r[col]))}
+            if values:
+                mine[k] = {"values": values, "basis": f"Copied from {src_name}"}
+        if mine:
+            out[sheet] = mine
+    return out
+
+
 def add(payload, who=""):
-    """+ Add a mill's card (F2): the mill, chosen from the supplier list, gets a card copied from Standard rates that day:
-    it holds no figure of its own yet, so every costing for it stays the same until a figure is changed on it."""
+    """+ Create new (F2; D3, GP 11 Dec 2026): the mill, chosen from the supplier list, gets a card. copy_from empty (or
+    "standard"): copied from Standard rates that day, holding no figure of its own yet, so every costing for it stays the
+    same until a figure is changed on it. copy_from a mill with a card: that card's figures that differ from Standard,
+    its Finishing shrinkage too, as the new card's first version, each row's source "Copied from <mill>"."""
     from foundation import audit
-    mill = str((payload or {}).get("mill") or "").strip()
+    payload = payload or {}
+    mill = str(payload.get("mill") or "").strip()
     if not mill:
         raise common.Refused(400, "Choose the mill from the supplier list")
     known = {x["key"]: x for x in supplier_list()}
@@ -444,12 +470,33 @@ def add(payload, who=""):
     if key not in known:
         raise common.Refused(400, f"{mill} is not on the supplier list (a mill bought from or quoted by). Nothing was added.")
     name = known[key]["name"]
+    src = str(payload.get("copy_from") or "").strip()
+    figures, words, src_id = {}, "Standard rates", None
+    if src and src != STANDARD_KEY:
+        have = cards()
+        sk = to_key(src, have)
+        sc = have.get(sk)
+        if sc is None:
+            raise common.Refused(400, f"{src} has no card to copy from. Nothing was added.")
+        if sk == key:
+            raise common.Refused(400, f"{name} cannot be copied from its own card. Nothing was added.")
+        m = common.get_masters()
+        figures, words, src_id = copied_figures(sc["figures"], sc["mill_name"], m), f"{sc['mill_name']}'s card", sc["id"]
+        try:
+            masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), apply(m, figures, key))
+        except Exception as e:
+            raise common.Refused(400, f"Not added: {words} can no longer cost a fabric on today's Standard rates ({str(e)[:200]})")
     with store.get().tx(write=dmc.KIND) as c:
-        cur = dmc.latest(c).get(key)
+        latest = dmc.latest(c)
+        cur = latest.get(key)
         if cur is not None and not cur["removed"]:
             raise common.Refused(409, f"{name} has a card already. Nothing was added.")
-        vid = dmc.add(c, key, name, {}, False, "added", "", f"Card added for {name}, copied from Standard rates", _rates_version(c), who, _now())
-        audit.record(AUDIT, key, "card added", None, {"mill": name, "version": vid}, who=who, c=c)
+        if src_id is not None:
+            now = latest.get(to_key(src, latest))
+            if now is None or now["removed"] or now["id"] != src_id:
+                raise common.Refused(409, f"{words} was saved again meanwhile: try again. Nothing was added.")
+        vid = dmc.add(c, key, name, figures, False, "added", "", f"Card added for {name}, copied from {words}", _rates_version(c), who, _now())
+        audit.record(AUDIT, key, "card added", None, {"mill": name, "version": vid, "copied_from": words}, who=who, c=c)
     _after(f"a rate card added for {name}")
     return dict(view(key), added=True)
 
@@ -466,26 +513,29 @@ def _rows_payload(t):
 
 
 def _value(sheet, std, col, v, n):
+    """A figure sent for a card, checked (Indian commas allowed). n: the row as named in a refusal (its number, or
+    "row 3 (Plain / Yarn Dyed)")."""
     from rules import rates
+    n = n if isinstance(n, str) else f"row {n}"
     if v is None or str(v).strip() == "":
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' is blank in row {n}: a mill's card changes figures, it leaves none out")
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' is blank in {n}: a mill's card changes figures, it leaves none out")
     numeric = (sheet == "Settings") or _num_col(std, col)
     if not numeric:
         return str(v).strip()
     try:
-        x = float(str(v).replace(",", ""))
+        x = float(str(v).replace(",", "").replace(" ", ""))
     except ValueError:
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in row {n}")
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in {n}")
     if x != x or x in (float("inf"), float("-inf")):
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in row {n}")
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in {n}")
     if sheet == "Settings":
         if not 0 <= x < 0.5:
             raise common.Refused(400, "Finishing shrinkage is a share of the length: 0 or more and under 0.5 (0.045 is 4.5%)")
         return x
     if col in rates.NOT_BELOW_ZERO.get(sheet, ()) and x < 0:
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' cannot be below zero (row {n})")
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' cannot be below zero ({n})")
     if col in rates.ABOVE_ZERO.get(sheet, ()) and x <= 0:
-        raise common.Refused(400, f"{_label(sheet)}: '{col}' must be above zero (row {n}): a rate of 0 cannot be right")
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' must be above zero ({n}): a rate of 0 cannot be right")
     return int(x) if x.is_integer() and pd.api.types.is_integer_dtype(std[col]) else x
 
 
@@ -579,6 +629,142 @@ def save_chip(key, chip, payload, who=""):
                      {"version": vid, "chip": chip, "tables": {t: figures.get(t) for t in tables}}, who=who, c=c)
     _after(f"{cur['mill_name']}'s rate card")
     return dict(view(mk, chip), saved=True, version=vid)
+
+
+SAVE_TABLES = TABLES + ["Settings"]        # the sheet's Save (D2): every card table, and Finishing shrinkage
+
+
+def _row_words(k):
+    return " / ".join(json.loads(k))
+
+
+def save(key, payload, who=""):
+    """The mill's sheet saved (D2, GP 11 Dec 2026; POST /api/mill-cards/{key}/save): every changed table in one card
+    version, all or none. payload: {tables: {sheet: rows}, source, in_use_id, check}; rows: [{column: value}] or {columns,
+    rows}. Settings: the Finishing shrinkage row only. Each row is Standard's row by its key; a figure equal to Standard's
+    is not kept (the row follows Standard); a figure changed from what the card held needs the source, written as the
+    row's Basis (a Basis typed on the row, other than Standard's and the card's, is its own source); a row not changed
+    keeps its source. A Placeholder row so changed is no longer one (GP's answer 2a): the answer lists those rows
+    (placeholders_cleared). A newer save of the card since in_use_id: 409, as today. check: true: everything checked,
+    nothing saved; the answer lists every refusal."""
+    from foundation import audit
+    payload = payload or {}
+    check = bool(payload.get("check"))
+    if key in (None, "", STANDARD_KEY):
+        raise common.Refused(400, "Standard rates are saved with PUT /api/tables")
+    mk = to_key(key)
+    cur = cards().get(mk)
+    if cur is None:
+        raise common.Refused(404, f"{key} has no card of its own. Add the mill's card first.")
+    tables = payload.get("tables") or {}
+    if not isinstance(tables, dict) or not tables:
+        raise common.Refused(400, "Send the sheet's tables: {tables: {sheet: rows}}")
+    source = str(payload.get("source") or "").strip()[:300]
+    m = common.get_masters()
+    figures = json.loads(json.dumps(cur["figures"]))
+    refusals, cleared, changed = [], [], []
+
+    def refuse(sheet, words):
+        refusals.append({"table": sheet, "label": _label(sheet) if sheet else "", "detail": words})
+
+    for sheet, t in tables.items():
+        if sheet not in SAVE_TABLES or sheet not in m:
+            refuse(sheet, f"{sheet} is not a table of a mill's card")
+            continue
+        try:
+            rows = _rows_payload(t if isinstance(t, dict) else {"rows": t})
+            std = m[sheet]
+            at = {row_key(sheet, r): r for _, r in _rows_of(sheet, std).iterrows()}
+            figs = figure_columns(sheet, std)
+            mine = dict(figures.get(sheet) or {})
+            for n, row in enumerate(rows, start=1):
+                if not isinstance(row, dict):
+                    raise common.Refused(400, "Send each table's rows with their columns")
+                if any(c not in row for c in KEYS[sheet]):
+                    raise common.Refused(400, f"{_label(sheet)}: row {n} does not say which row it is ({' / '.join(KEYS[sheet])})")
+                k = row_key(sheet, row)
+                r = at.get(k)
+                if r is None:
+                    if sheet == "Settings":
+                        raise common.Refused(400, f"A mill's card holds one setting, {SHRINK}: '{_row_words(k)}' stays one for every mill")
+                    raise common.Refused(400, f"{_label(sheet)}: '{_row_words(k)}' is not a row of Standard rates. A mill's card "
+                                              "changes Standard's figures; a new row is added to Standard rates.")
+                name = f"row {n} ({_row_words(k)})"
+                values = {}
+                for col in figs:
+                    if col not in row:
+                        continue
+                    v = _value(sheet, std, col, row[col], name)
+                    if not _same(v, common.clean(r[col])):
+                        values[col] = v
+                was = mine.get(k)
+                if not values:
+                    mine.pop(k, None)           # every figure as Standard's: the row follows Standard
+                    continue
+                std_basis = str(r["Basis"]).strip() if "Basis" in r.index else ""
+                was_basis = (was or {}).get("basis") or ""
+                if was and was.get("values") == values:
+                    continue                    # as the card holds it: its source kept
+                sent = str(row.get("Basis") or "").strip()[:300]
+                if sent and sent not in (std_basis, was_basis):
+                    basis = sent
+                elif source:
+                    basis = source
+                else:
+                    raise common.Refused(400, f"Say where the new figure for {_label(sheet)}, '{_row_words(k)}' comes from "
+                                              "(its source: the mill's letter, a cost sheet, a meeting). Nothing was saved.")
+                if (was_basis or std_basis).startswith("Placeholder") and not basis.startswith("Placeholder"):
+                    cleared.append({"table": sheet, "label": _label(sheet), "row": _row_words(k), "basis_was": was_basis or std_basis})
+                mine[k] = {"values": values, "basis": basis}
+            if mine:
+                figures[sheet] = mine
+            else:
+                figures.pop(sheet, None)
+            if figures.get(sheet) != cur["figures"].get(sheet):
+                changed.append(sheet)
+        except common.Refused as e:
+            refuse(sheet, e.detail)
+    for sheet in changed:                       # each changed table alone on the card, then all together
+        if any(r["table"] == sheet for r in refusals):
+            continue
+        alone = dict(cur["figures"])
+        if figures.get(sheet):
+            alone[sheet] = figures[sheet]
+        else:
+            alone.pop(sheet, None)
+        try:
+            trial = apply(m, alone, mk)
+            masters_mod.lists(trial)
+            masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), trial)
+        except Exception as e:
+            refuse(sheet, f"{_label(sheet)}: with this change the example fabric can no longer be costed on the card ({e})")
+    if not refusals and len(changed) > 1:
+        try:
+            trial = apply(m, figures, mk)
+            masters_mod.lists(trial)
+            masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), trial)
+        except Exception as e:
+            refuse(None, f"{', '.join(_label(t) for t in changed)} together: the example fabric can no longer be costed on the card ({e})")
+    if check:
+        return {"ok": not refusals, "refusals": refusals, "placeholders_cleared": cleared, "changed": changed,
+                "in_use_id": cur["id"], "differ": differ(figures, m)["total"]}
+    if refusals:
+        raise common.Refused(400, "Not saved: " + " ".join(r["detail"].replace(" Nothing was saved.", "").rstrip(".") + "." for r in refusals)
+                             + " Nothing was saved.")
+    if not changed:
+        return dict(view(mk), saved=False, placeholders_cleared=[], words="Nothing differs from what the card holds: nothing was saved.")
+    with store.get().tx(write=dmc.KIND) as c:
+        now = dmc.latest(c).get(mk)
+        _seen_or_409(now, payload.get("in_use_id"))
+        if now is None or now["removed"]:
+            raise common.Refused(409, "The card was removed since you looked. Nothing was changed.")
+        _seen_or_409(now, cur["id"])          # saved meanwhile (since this save read the card): refused, never written over
+        reason = f"Card saved for {cur['mill_name']}: {', '.join(changed)}"
+        vid = dmc.add(c, mk, cur["mill_name"], figures, False, "card saved", "", reason, _rates_version(c), who, _now())
+        audit.record(AUDIT, mk, "card saved", {"version": now["id"], "tables": {t: now["figures"].get(t) for t in changed}},
+                     {"version": vid, "tables": {t: figures.get(t) for t in changed}}, who=who, c=c)
+    _after(f"{cur['mill_name']}'s rate card")
+    return dict(view(mk), saved=True, version=vid, tables=changed, placeholders_cleared=cleared)
 
 
 def card_drafts_ok(d):

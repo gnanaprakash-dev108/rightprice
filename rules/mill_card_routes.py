@@ -37,6 +37,12 @@ def chip_route(key: str, chip: str, payload: dict = Body(...), request: Request 
     return mill_cards.save_chip(key, chip, payload, who=_who(request))
 
 
+@router.post("/api/mill-cards/{key}/save", "do:edit_rates")
+def save_route(key: str, payload: dict = Body(...), request: Request = None):
+    """The mill's sheet's one Save (D2): every changed table in one card version, all or none (check: true, nothing saved)."""
+    return mill_cards.save(key, payload, who=_who(request))
+
+
 @router.post("/api/mill-cards/{key}/remove", "do:edit_rates")
 def remove_route(key: str, payload: dict = Body(default={}), request: Request = None):
     return mill_cards.remove(key, payload, who=_who(request))
@@ -58,3 +64,9 @@ def restore_route(key: str, payload: dict = Body(...), request: Request = None):
 def freight_default_route(payload: dict = Body(...), request: Request = None):
     """Standard rates' default freight (F4): a dated Rs per kg for every line whose lane has no rate."""
     return freight.add_default(payload, who=_who(request))
+
+
+@router.post("/api/freight-rates/batch", "do:edit_rates")
+def freight_batch_route(payload: dict = Body(...), request: Request = None):
+    """Freight charges' one Save (D4): lanes, the Default and factory locations in one transaction, all or none."""
+    return freight.batch(payload, who=_who(request))
