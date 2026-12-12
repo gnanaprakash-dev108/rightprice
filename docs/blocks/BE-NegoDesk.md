@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fix: a quote kept with no owner (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+rules/quote_history.py keep / keep_in send dqh.add a quote kept with no owner whose line now has one; data_quote_history.add fills a blank owner_email then (a kept owner is never changed or blanked). Checked: check_server per_person.
+
 ## The desk, meeting sheets, club orders, walk-away and quote history per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 Confirm review fixes (12 Dec 2026): for whoever does not see everyone, the desk's history also leaves out every change

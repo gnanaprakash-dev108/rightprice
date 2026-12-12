@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fix: a line and its owner in one transaction (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+rules/fabric_list.py list_add writes the line inside calculator.add_one's transaction (keep()), so a desk sync never sees a line from New cost without its owner. Checked: check_server per_person (a failure writing the owner row leaves no line).
+
 ## Right cost per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 Confirm review fixes (12 Dec 2026): `said_by`/`by_viewer` tell whether a "who" text is the viewer by e-mail ("<name> via

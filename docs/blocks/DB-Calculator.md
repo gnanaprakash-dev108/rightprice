@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fix (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+data_quote_history.py: add() fills a blank owner_email when the line has one (ON CONFLICT ... DO UPDATE only where it was ''); kept_owners() replaces kept_ids(). No table changed. Checked: check_server per_person.
+
 ## db/180_line_owner.sql (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 calc_row.owner_email and quote_history.owner_email (lower case, '' nobody's), an index on calc_row's. The lines already there

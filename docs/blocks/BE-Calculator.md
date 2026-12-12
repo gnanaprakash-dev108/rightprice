@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fixes (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+rules/calculator.py: add_one takes keep(), the fabric-list write, inside its own transaction (the line and its owner row together). upload_file: an upload number that is not a whole number above zero (a word, a blank, out of range) is 404, not 500. Checked: check_server per_person.
+
 ## Right cost per person; one plain-words reason (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 Confirm review fixes (12 Dec 2026): an upload's `uploaded_by` is compared with the viewer by e-mail (rightcost.by_viewer);

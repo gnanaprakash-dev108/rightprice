@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fix: the blank order (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+rules/order_groups.py: one rule for an order's number (`coalesce(po_number, '')`) in _groups, the count and _details, so a line with no order number is one row and "Showing X of Y" counts it; that row's details are read by its blank number (never IN (NULL)). Checked: check_server ordergroups (a made-up blank-order line).
+
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - rules/order_groups.py (new): GET /api/purchases/orders and its download, one row per purchase order over purchase_lines._where's filters (Order group, J9-J12). rules/purchase_lines.py: the exact order filter po (l.po_number IN ...) and rupees(), the one rule for a line's price and value in rupees, now used by Order › Order and Order group alike (no figure changed).
