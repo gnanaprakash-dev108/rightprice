@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADMIN, VIEWER = "gp@example.com", "vera.viewer@example.com"
@@ -96,7 +97,7 @@ def run(data, check, cb):
             pass
         app.api("/api/users/permissions", {"changes": [{"role": "Viewer", "permission": "page:prices", "allowed": False}]}, who=ADMIN)
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who, size, theme="light", ua=None, push=True):
                 kw = {"viewport": size, "device_scale_factor": 1, "extra_http_headers": {"X-MS-CLIENT-PRINCIPAL-NAME": who}}

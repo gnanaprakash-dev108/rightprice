@@ -17,6 +17,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 PAGE = 20           # rows a page in these checks (the app's own is 100): paging proved on the small made-up data
 T = ".rpt[data-table='purchase-lines']"
@@ -38,7 +39,7 @@ def run(data, check, cb):
     app = cb.App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for look, size in (("1366 px", {"viewport": cb.DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
                 ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")   # the app's worker would fetch past page.route
@@ -239,9 +240,9 @@ def views(page, app, check):
     errors0 = len(page.errors)
     first = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts"), page.url.split("#")[1], page.inner_text(".plshown")]
     page.click(f"{T} .rctool .selbtn >> nth=0")
-    offered = page.locator(".menu button").all_inner_texts()
+    offered = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     before = len(asked(page))
-    page.click(".menu button:has-text('All lines')")
+    page.click(".menu :is(button, wa-dropdown-item):has-text('All lines')")
     settle(page, before)
     page.wait_for_function("() => /Showing all lines/.test(document.querySelector('.plshown').textContent)")
     every = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts"), page.url.split("#")[1]]
@@ -255,7 +256,7 @@ def views(page, app, check):
     back = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), page.url.split("#")[1]]
     page.click(f"{T} .rctool .selbtn >> nth=0")
     before = len(asked(page))
-    page.click(".menu button:has-text('Default')")
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Default')")
     settle(page, before)
     dflt = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts")]
     check("Purchase lines: the saved views are Default, Lines that count and All lines; the page opens on Lines that count (the default: the same "
@@ -283,7 +284,7 @@ def sort(page, app, check):
         got.append([q.get("sort"), q.get("dir"), page.get_attribute(f"{T} th[data-col='qty']", "aria-sort"), page.evaluate(CELLS, "code") == want])
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
     before = len(asked(page))
-    page.click(".menu button:has-text('Fabric code')")
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Fabric code')")
     settle(page, before)
     q = last_query(page)
     want = [r["code"] or "" for r in app.api(API + "?" + urllib.parse.urlencode({"sort": "code", "dir": q.get("dir"), "limit": PAGE}))["rows"]]
@@ -353,13 +354,13 @@ def export(page, app, check):
     first = page.evaluate(CELLS, "order")
     n = total_said(page)
     more_menu(page)
-    offered = page.locator(".menu button").all_inner_texts()
+    offered = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     page.mouse.click(700, 5)
     files = {}
     for fmt, words in (("csv", "Export CSV, as shown"), ("xlsx", "Export Excel, as shown")):
         more_menu(page)
         with page.expect_download(timeout=120000) as dl:
-            page.click(f".menu button:has-text('{words}')")
+            page.click(f".menu :is(button, wa-dropdown-item):has-text('{words}')")
         files[fmt] = read_file(dl.value, fmt)
     bad = [f"{fmt}: {name} {fh[:5]} vs {heads[:5]}; {len(rows)} rows vs {n}; {[r[heads.index('Order')] for r in rows[:3]]} vs {first[:3]}"
            for fmt, (name, fh, rows) in files.items()
@@ -370,9 +371,9 @@ def export(page, app, check):
         boxes.nth(i).check()
     picked = [first[i] for i in (0, 2, 5)]
     more_menu(page)
-    offered2 = page.locator(".menu button").all_inner_texts()
+    offered2 = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     with page.expect_download(timeout=120000) as dl:
-        page.click(".menu button:has-text('Export the 3 ticked, CSV')")
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Export the 3 ticked, CSV')")
     name, th, trows = read_file(dl.value, "csv")
     bar = page.locator("#selbar:not([hidden]) .n").all_inner_texts()
     check("Purchase lines: ⋮ offers Columns…, Export CSV and Excel as shown, and with rows ticked their export; as shown is a file of the columns shown in "

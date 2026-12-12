@@ -9,6 +9,7 @@ setup loaded; the made-up mills "Mill A" and "Mill B" quoted here. Nothing chang
 freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
@@ -33,7 +34,7 @@ def run(data, check, cb):
         mill_a = next(s for s in cards0["suppliers"] if s["name"] == "Mill A")
         key = mill_a["key"]
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who=ADMIN, size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})

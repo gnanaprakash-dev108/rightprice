@@ -4,6 +4,24 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Web Awesome and AG Grid in, the theme, the shared pieces drawn with Web Awesome (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt part C 1-14 and 17, track 1's first step; not merged)
+
+- **Libraries, the app's own files:** web/vendor/webawesome-3.15.0/ (the release's dist-cdn as released, less react/, ssr/, types/,
+  skills/, .ts/.json/.html and llms.txt; its LICENSE.md) and web/vendor/ag-grid-community-36.3.0/ (the minified script and its
+  licence). No request to another site; the CSP header unchanged. AG Grid is loaded (deferred) and used by nothing yet.
+- **web/pages/wa-kit.js (new, RP_WA):** sets Web Awesome's base path, registers its icon libraries "default" and "system" on
+  same-origin SVGs in web/icons/wa/ (the app's own icons; Font Awesome Free's chevron, check, xmark, minus, circle-xmark, eye,
+  eye-slash under CC BY 4.0, their licence comments kept), loads the components the shared pieces use, marks html.wa-ready, and
+  hands the service worker every /vendor/ and /icons/ file it loaded (offline after one visit).
+- **Theme (C6, C9):** every --wa-* the pieces read set from the --rp-* variables (light and dark follow the theme: wa-light /
+  wa-dark on html); cards a border and a soft shadow; the picked tab underlined in aqua with #0a777b words; primary buttons aqua
+  with navy words (--rp-primary); verdict pills soft.
+- **Shared pieces (C11):** RP.kit's showTip / hideTip (wa-tooltip on a hidden anchor at x, y) and infoBtn's pop-up (wa-tooltip on
+  its button), same names and arguments; until the components are in, or where they fail, today's markup. Phone: form boxes 16 px.
+- **Uploaded by (H11):** Right cost's columns may carry need (a permission): colOrder leaves such a column out for anyone without
+  it (the list and the Columns panel).
+- Checked: node --check, ruff, blocks_check; the browser shards (see CHECKS); check 12's new checks (smoke and look_c12).
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - **One left edge:** one shared rule, `.main .pgbox > .pg { padding-left: 0; padding-right: 0 }` (web/pages/common.css): a page in the

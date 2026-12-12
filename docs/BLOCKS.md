@@ -1900,6 +1900,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/suppliers_browser.py` (check_browser.py's section "suppliers": the Supplier list on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/plines_browser.py` (check_browser.py's section "plines": Purchase lines on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/localtable_browser.py` (check_browser.py's section "localtable": Right cost's table with its rows in the browser, RP.table's local mode, on made-up rows)
+- `checks/rp_ui.py` (dec11 C17, 12 Dec 2026: the browser checks' readers of the shared pieces, today's or Web Awesome's, and of any table, today's or AG Grid's; the browser every check launches with them; the look's readers for check 12: contrast and blank icons)
 - `checks/desk_browser.py` (called from checks/f3b_browser.py, section "f3b": the Negotiation desk on Right cost's table, a computer and an iPhone 13)
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/market_browser.py` (check_browser.py's section "market": IA v3 part D, Market prices: Yarn prices' rows and chips, a blend rate confirmed in Edit, Fabric cost ahead, what a Viewer sees, the old addresses)

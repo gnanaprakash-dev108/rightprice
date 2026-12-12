@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## /vendor/ immutable, out of the version (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt C, track 1's first step; not merged)
+
+- server.py FreshFiles: a file under web/vendor/ (a library's released files, the version in the folder's name) is sent immutable;
+  _web_version() leaves web/vendor/ out (a library changes its folder name instead); index() stamps the theme's CSS and AG Grid's
+  script like the app's own files.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `rules/common.py`: `get_masters_at()` gives the rate master with the rate_version id it was read at (both of one version: read again if a save came between). The re-read after a change is under a lock, so requests at the same moment wait for one read instead of each making its own. `get_masters()` is unchanged for its callers.

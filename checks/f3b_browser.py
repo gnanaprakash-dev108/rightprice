@@ -23,6 +23,7 @@ import time
 import urllib.parse
 
 import desk_browser
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 MILL_A, MILL_B = "MU Grid Weaving Co", "MU Grid Looms"
 G1, G2 = dict(EPI=132, PPI=76), dict(EPI=144, PPI=88)
@@ -176,7 +177,7 @@ def one_small(page, app, lst, look, phone, check):
             page.click(f".bsheet .rpg-sheet button[data-fmt='{fmt}']")
         else:
             page.click(f".rpg[data-grid='{gid}'] .rpg-exp")
-            page.click(".menu button:has-text('" + ("CSV, as shown" if fmt == "csv" else "Excel, as shown") + "')")
+            page.click(".menu :is(button, wa-dropdown-item):has-text('" + ("CSV, as shown" if fmt == "csv" else "Excel, as shown") + "')")
 
     def matches_shown(fmt):
         heads = [x for x in page.evaluate(HEADS, gid) if x != "Actions"]
@@ -489,7 +490,7 @@ def run(data, check, cb):
         key = f"Fabric list|{next(r['id'] for r in rows if r['code'] == 'MUG1')}"          # MILL_A's quote of MUG1 (uploaded first)
         small = lists(app, key)
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for look, size in (("1366 px", {"viewport": DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
                 ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")  # the app's worker would fetch past page.route

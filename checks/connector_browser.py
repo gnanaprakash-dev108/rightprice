@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLIENT = "https://claude.ai/oauth/mcp-oauth-client-metadata"
@@ -67,7 +68,7 @@ def run(data, check, cb):
         except Exception:  # noqa: BLE001 - already added by an earlier run on this data
             pass
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             sizes = (("desktop", {"viewport": DESK, "device_scale_factor": 2}),
                      ("iphone13", dict(p.devices["iPhone 13"], device_scale_factor=2)))
 

@@ -19,6 +19,7 @@ section "uploads" with one line. An app of its own with users and roles on (an a
 - no error in the browser's console. `cb` is check_browser itself."""
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, BUYER = "gp@example.com", "bea.bulk@example.com"
 MILL = "MU Bulk Mill"           # a made-up mill name
@@ -62,7 +63,7 @@ def run(data, check, cb):
         with open(path, "wb") as f:
             f.write(quote_file(12, "MUBU", no_ppi=2, no_code=5))
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who, theme="light", dev=None):
                 ctx = browser.new_context(**(p.devices[dev] if dev else {"viewport": cb.DESK, "device_scale_factor": 1}),

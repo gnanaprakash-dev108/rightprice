@@ -3,6 +3,7 @@ money row and "Negotiate first" (web/pages/home-money.js) on a computer and an i
 loaded. `cb` is check_browser itself (its App, the desktop size, the start-up script, the console messages ignored), so
 this file needs nothing else from it."""
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 
 def _money(v):
@@ -28,7 +29,7 @@ def run(data, check, cb):
             time.sleep(1)
         t = d["tiles"]
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}))

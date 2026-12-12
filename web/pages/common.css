@@ -383,10 +383,12 @@ wa-dropdown.menu wa-dropdown-item { min-height: 36px; font-size: var(--rp-fs-bod
 wa-dropdown.menu wa-dropdown-item.on { color: var(--rp-link); font-weight: 600; }
 wa-dropdown.menu .mh { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-label); padding: 6px 12px 2px; }
 wa-dropdown.menu wa-divider { --spacing: 4px; }
-.scrim.wa { display: contents; }          /* Web Awesome's pop-up draws its own backdrop */
+.scrim.wa { background: none; animation: none; pointer-events: none; }          /* Web Awesome's pop-up draws its own backdrop; the box stays (a pop-up open: .scrim, as today) */
+.scrim.wa > * { pointer-events: auto; }
 wa-dialog.dialog { --width: min(460px, 92vw); --spacing: 20px; }
 wa-dialog.dialog::part(dialog) { border-radius: 16px; background: var(--rp-card); color: var(--rp-text); box-shadow: 0 16px 48px rgba(0, 0, 0, .28); max-height: 90vh; }
 wa-dialog.dialog::part(title) { font-size: 16px; font-weight: 600; }
+wa-dialog.dialog > h2[slot="label"] { margin: 0; font: inherit; font-size: 16px; font-weight: 600; }
 wa-dialog.dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 wa-drawer.bsheet { --size: auto; }
 wa-drawer.bsheet::part(dialog) { max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px)); height: auto; border-radius: 18px 18px 0 0; background: var(--rp-card); color: var(--rp-text);

@@ -505,7 +505,7 @@ function waMenu(anchor, items, opts) {
 /* A pop-up (wa-dialog; dec11 C11): the same title, body and buttons (.acts, its foot); a click beside it or Escape closes
    it. It returns the element the callers hold (.scrim, in #layer), whose removal closes it. The first field has the focus. */
 function waDialog(title, body, actions) {
-  const d = h("wa-dialog", { class: "dialog", label: title, "light-dismiss": true }, body, h("div", { class: "acts", slot: "footer" }, actions));
+  const d = h("wa-dialog", { class: "dialog", "light-dismiss": true }, h("h2", { slot: "label" }, title), body, h("div", { class: "acts", slot: "footer" }, actions));          // the title in its label slot: an h2, as today's
   const s = h("div", { class: "scrim wa" }, d);
   d.addEventListener("wa-after-hide", e => { if (e.target === d) s.remove(); });
   if (!d.querySelector("[autofocus]")) { const f = d.querySelector("input, select, textarea, button"); if (f) f.setAttribute("autofocus", ""); }
@@ -536,7 +536,8 @@ function confirmBox(title, body, yes, opts) {
     s.classList.add("confirm");
     s.dataset.confirm = "1";
     const d = s.querySelector(".dialog");
-    if (d.localName !== "wa-dialog") d.setAttribute("role", "alertdialog");          // Web Awesome's holds its own dialog
+    if (d.localName !== "wa-dialog") d.setAttribute("role", "alertdialog");
+    else d.updateComplete.then(() => { const x = d.shadowRoot && d.shadowRoot.querySelector('[part~="dialog"]'); if (x) x.setAttribute("role", "alertdialog"); });          // Web Awesome's own <dialog> inside
     d.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); end(false); } });
     s.addEventListener("mousedown", e => { if (e.target === s) end(false); });
     // Escape handled by the shell (focus outside the box) removes the scrim: answered as Cancel
