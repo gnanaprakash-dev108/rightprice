@@ -67,12 +67,15 @@ def list_add(sel: dict, who: str = ""):
         old = log[log["Id"].astype(str) == replace].iloc[0]
         mill, old_id = common._loads(old.get("Mill"), None), replace
     row = _list_row(sel, m, mill=mill)
-    if old_id is not None:
-        store.get().replace_list_row(old_id, row, who=who)
-    else:
-        store.get().append_list([row], who=who)
+
+    def keep():                         # within add_one's transaction (store.tx joins it): the line and its owner at once
+        if old_id is not None:
+            store.get().replace_list_row(old_id, row, who=who)
+        else:
+            store.get().append_list([row], who=who)
     from rules import calculator        # part F2: the row's upload (the day's rows added one at a time) and Items group
-    calculator.add_one(row["Id"], sel, who=who, like=old_id, owner=rightcost.owner_of(who))
+    # one transaction for the line and its owner row: a desk sync in between would record the quote with no owner (review fix)
+    calculator.add_one(row["Id"], sel, who=who, like=old_id, owner=rightcost.owner_of(who), keep=keep)
     return {"saved": True, "id": row["Id"]}
 
 

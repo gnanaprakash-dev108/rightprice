@@ -63,6 +63,12 @@ def snapshot(r):
                       "sure": calculator.sure(r) and not nr, "left_out": nr}}
 
 
+def _to_keep(r, have):
+    """Whether a quote goes to dqh.add: not kept yet, or kept with no owner while its line now has one (dqh.add fills it)."""
+    kept = have.get(str(r["id"]))
+    return kept is None or (kept == "" and bool(str(r.get("owner_email") or "").strip()))
+
+
 def keep(rows, who=""):
     """Every quote of Right cost not kept yet, kept (once each). Called by desk.sync: after an upload is kept, after a quote is
     added, and before Clear. Answers how many were added."""
@@ -71,8 +77,8 @@ def keep(rows, who=""):
         return 0
     st = store.get()
     with st.tx() as c:
-        have = dqh.kept_ids(c)
-    new = [r for r in qs if str(r["id"]) not in have]
+        have = dqh.kept_owners(c)
+    new = [r for r in qs if _to_keep(r, have)]
     if not new:
         return 0
     at = _now()
@@ -84,11 +90,11 @@ def keep(rows, who=""):
 
 def keep_in(c, rows, who=""):
     """keep(), inside a transaction of the caller's (Clear's own: the quotes it removes are kept in the history in the same
-    transaction, or nothing is cleared). Each quote once (quote_id is unique: ON CONFLICT DO NOTHING)."""
-    have = dqh.kept_ids(c)
+    transaction, or nothing is cleared). Each quote once (quote_id is unique: a kept quote only takes its line's owner when it had none)."""
+    have = dqh.kept_owners(c)
     at, n = _now(), 0
     for r in rows:
-        if r.get("price") is not None and r.get("code") not in (None, "", "(no code)") and r.get("id") is not None and str(r["id"]) not in have:
+        if r.get("price") is not None and r.get("code") not in (None, "", "(no code)") and r.get("id") is not None and _to_keep(r, have):
             dqh.add(c, snapshot(r), who or "the Calculator", at)
             n += 1
     return n

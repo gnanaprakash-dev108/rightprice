@@ -1375,14 +1375,18 @@ def upload_label(filename, at):
     return f"{filename} · {at:%d %b %H:%M:%S}"
 
 
-def add_one(row_id, sel, who="", like=None, owner=""):
+def add_one(row_id, sel, who="", like=None, owner="", keep=None):
     """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
     like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload, and keeps that
-    row's owner (an admin's Update of someone's line, H2). owner: whose line a new one is ('' nobody's)."""
+    row's owner (an admin's Update of someone's line, H2). owner: whose line a new one is ('' nobody's). keep(): writes the
+    fabric-list line itself, called inside this transaction so the line and its owner row land together (a desk sync never
+    sees the line without its owner)."""
     label = f"{ONE_AT_A_TIME} · {clock.today_india():%d %b %Y}"          # the day's upload: stored, its form as before
     placed = place({row_id: (sel.get("Fabric code"), sel)})
     with store.get().tx(write=dc.LIST) as c:
         old = dc.rows(c).get(str(like)) if like else None
+        if keep is not None:
+            keep()
         if old:
             uid, plant = old["upload_id"], old["plant"]
             owner = old.get("owner_email") or ""
