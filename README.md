@@ -144,25 +144,6 @@ block names (off at first, kept in that browser). Each block lists its checks ("
 blocks runs only theirs and the smoke test (above, "The checks"). Each block's history (what changed and why, newest first) is its note
 in `docs/blocks/`; the scripts run by hand (TOOLS) are in `tools/`.
 
-## Third-party code
-
-Copied into the repository, served by the app itself (no CDN, no request to another site; the Content-Security-Policy is
-unchanged), each exactly as released in a folder named with its version (a new version is a new folder):
-- **Web Awesome 3.15.0** (MIT, npm `@awesome.me/webawesome`): its `dist-cdn` folder, without `react/`, `ssr/`, `types/`,
-  `skills/`, the `.ts`, `.json` and `.html` files and `llms.txt`, with its `LICENSE.md`, in `web/vendor/webawesome-3.15.0/`.
-  Loaded by `web/pages/wa-kit.js` (the components the app uses, not the autoloader); the theme is
-  `styles/themes/default.css`. Free parts only, no licence key.
-- **AG Grid Community 36.3.0** (MIT, npm `ag-grid-community`): `dist/ag-grid-community.min.js` and its `LICENSE.txt`, in
-  `web/vendor/ag-grid-community-36.3.0/`. Community features only, no licence key.
-- **Font Awesome Free** icons (CC BY 4.0): the few system icons Web Awesome's components draw (a tick, a chevron, a close
-  ×), as SVG files in `web/icons/wa/system/`, each keeping its licence comment. The app's own icons in `web/icons/wa/` are
-  ours.
-
-Both libraries load once the page has drawn and the browser is idle, so a page's first draw is no later than before.
-`web/vendor/` is served as never changing (immutable), skipped by the version walk on each load and by CI's parse step
-(its files are ES modules), and kept by the service worker for offline use. These files arrive with stage 2 of the Dec 11
-job (docs/HANDOVER.md).
-
 ## The foundation (part F0)
 
 For admins (those who may see Users and roles), under the user icon: **Change record** (every admin change: who, when,
