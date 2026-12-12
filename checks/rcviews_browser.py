@@ -73,13 +73,13 @@ def server_side(app, q1, check):
 
 def desktop(page, app, theme, check, cb):
     page.goto(f"{app.base}/?at={time.time()}#rightcost")
-    page.wait_for_selector(".grid tbody tr td .code", timeout=60000)
-    page.wait_for_function("() => !!document.querySelector('.grid tbody tr td.rc-should b') && !!cgMemo")
+    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=60000)
+    page.wait_for_function("() => !!document.querySelector('.grid :is(tbody tr, .ag-row) td.rc-should b') && !!cgMemo")
     page.wait_for_timeout(500)
     page.evaluate("() => { state.shown = 100000; render(); }")
-    row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid tbody tr')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
-        const at = id => [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
-        if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => (tr.children[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
+    row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
+        const at = id => [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
+        if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ((tr.cells || tr.querySelectorAll('.ag-cell'))[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
     head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
     want = [f"{x:.2f}" for x in QLTY1 + [SHOULD]]
     check(f"Right cost's Costing view ({theme}): Qlty-1's row reads {', '.join(want[:8])} and should-cost {want[8]} (Create cost's figures); "
@@ -111,7 +111,7 @@ def desktop(page, app, theme, check, cb):
           "Compare and Negotiation pack not in it", any(t.startswith("Quote uploads (") for t in items_more) and "Download Excel" in items_more and not gone
           and any(t.startswith("The range table") for t in dl), f"{items_more} {dl[:3]}")
     # the ticked rows' bar: two ticked, Compare the two ticked (GP's answer 6)
-    boxes = page.locator(".grid tbody tr td input.cb")
+    boxes = page.locator(".grid :is(tbody tr, .ag-row) td input.cb")
     boxes.nth(0).check()
     boxes.nth(1).check()
     page.wait_for_timeout(300)

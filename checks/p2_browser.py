@@ -118,11 +118,11 @@ def run(data, check, cb):
 
             # the cost-group columns: IA v3 part G9, the Costing view shows the eight from the start, filled from the server
             page.goto(f"{app.base}/?at={time.time()}#rightcost")
-            page.wait_for_selector(".grid.rc tbody tr")
-            first_head = page.locator(".grid.rc thead th[data-col=cg0]").count()
+            page.wait_for_selector(".grid.rc :is(tbody tr, .ag-row)")
+            first_head = page.locator(".grid.rc :is(thead th, .ag-header-cell)[data-col=cg0]").count()
             groups = api("/api/costs/groups")["rows"]
             want_yarn = f"{groups[ka][0]:,.2f}"
-            page.wait_for_function("t => [...document.querySelectorAll('.grid.rc tbody')].some(b => b.textContent.includes(t))", arg=want_yarn)
+            page.wait_for_function("t => [...document.querySelectorAll('.grid.rc :is(tbody, .ag-grid-viewport)')].some(b => b.textContent.includes(t))", arg=want_yarn)
             check("P2 cost-group columns: Right cost's Costing view shows the cost groups (Yarn first), filled from the server for every quote (IA v3 part G9)",
                   first_head == 1 and not page.errors, f"{first_head} {want_yarn} {page.errors[:3]}")
 
@@ -130,7 +130,7 @@ def run(data, check, cb):
             sup = api("/api/suppliers")["suppliers"]
             banded = [s for s in sup if s.get("band_hi") is not None and s.get("gap") is not None and (s.get("bought") or s.get("quoted"))]
             page.goto(f"{app.base}/?at={time.time()}#suppliers")
-            page.wait_for_selector(".suptab tbody td[data-col=name] .code")          # part F3-C: Right cost's table (a skeleton row is no mill)
+            page.wait_for_selector(".suptab :is(tbody, .ag-row) td[data-col=name] .code")          # part F3-C: Right cost's table (a skeleton row is no mill)
             bars = page.locator(".suptab .bandbar")
             above = page.locator(".suptab .bandbar.above").count()
             check("P2 Supplier list: a bar for each mill's gap against its own band, red above it, with the same in words",

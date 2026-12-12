@@ -4,6 +4,20 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The browser checks read AG Grid's tables (12 Dec 2026, branch dec11-integration; Dec 11 C15/C17, track 1's second step; not merged)
+
+- check_browser.py and checks/*_browser.py read today's table and AG Grid's both: `:is(tbody tr, .ag-row)`,
+  `:is(thead th, .ag-header-cell)`, `:is(table, .rpag).grid`, `:is(.gridscroll, .ag-grid-viewport)`, a row's cells by
+  `.ag-cell` where `tr.children` was read, the pinned columns by AG Grid's pinned part, a cell's box by `.rpag-in` (a page's
+  `<td>` has no box inside AG Grid's cell). checks/rp_ui.py: the table readers for AG Grid v36 and FIT (a table's columns
+  against their content). Waits added where AG Grid draws a moment after the list (a dataGrid probe's sorts, Uploads' open
+  row, Home's own requests before the Supplier list counts its own). No check dropped or loosened.
+- After merging stage 1: checks/rates_browser.py's leave check (side menu, Back, Discard) reads the router's question
+  (`.scrim.leave`) too, and expects the address asked for while the router asks (stage 1's holdRoute: the sheet's);
+  checks/millcards_browser.py keeps part L's 176.34 beside stage 1's sent-rows check.
+- New check (market, Yarn prices): each column within 24 px of its widest heading or cell, no heading cut, the table
+  narrower than its card (Dec 11 C20-C27).
+
 ## Part "sheets" (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `checks/sheets_save_checks.py`, check_server's part "sheets" (BE-Rates, DB-Rates; needs stage2): the three sheets' one Save each, on made-up data (see docs/blocks/BE-Rates.md).

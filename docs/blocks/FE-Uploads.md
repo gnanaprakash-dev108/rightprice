@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15, track 1's second step; not merged)
+
+- A row's click and the open batch's highlight read AG Grid's rows too; all-uploads.css centres the icon column and
+  colours the open batch's row on AG Grid's table.
+
 ## Parts I and H11: Added / Partly added / Not added; "Uploaded by" for whoever sees everyone (12 Dec 2026, dec11-t4-screens; pictures 11, 12; GP's answers 9a, 43, D4)
 
 - I6: a finished quote batch reads the server's Added, Partly added or Not added; the Status filter offers them. Its side panel

@@ -23,13 +23,13 @@ SIG = """sel => { const t = document.querySelector(sel); return t ? [...t.childr
   + (['Cards', 'List', 'Filters', 'More', 'Search'].includes(e.getAttribute('aria-label')) ? '[' + e.getAttribute('aria-label') + ']' : '')
   + (e.tagName === 'SPAN' && e.querySelector('button') ? '(' + [...e.querySelectorAll('button')].map(b => b.getAttribute('aria-haspopup') || 'flip').join(',') + ')' : '')) : null; }"""
 # what can be cut short in the table: a cell, a name, a header's two lines, a band's words (scrolled past or hidden)
-CUT = """sel => [...document.querySelectorAll(`${sel} table.suptab th[data-col], ${sel} table.suptab td, ${sel} table.suptab td .code, ${sel} table.suptab th .hl, ${sel} table.suptab .bb-words > span`)]
+CUT = """sel => [...document.querySelectorAll(`${sel} :is(table, .rpag).suptab :is(th, .ag-header-cell)[data-col], ${sel} :is(table, .rpag).suptab td, ${sel} .rpag.suptab .rpag-in, ${sel} :is(table, .rpag).suptab td .code, ${sel} :is(table, .rpag).suptab :is(th, .ag-header-cell) .hl, ${sel} :is(table, .rpag).suptab .bb-words > span`)]
   .filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1
-    || (e.closest('td') && e.getBoundingClientRect().right > e.closest('td').getBoundingClientRect().right + 1))
+    || (e.closest('td') && e.getBoundingClientRect().right > (e.closest('.rpag-in') || e.closest('td')).getBoundingClientRect().right + 1))
   .map(e => (e.dataset.col || e.className || e.tagName) + ': ' + e.textContent.slice(0, 40))"""
-HEADS = f"""() => [...document.querySelectorAll("{T} table.suptab thead th[data-col]")].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
-COLS = f"""() => [...document.querySelectorAll("{T} table.suptab thead th[data-col]")].map(t => t.dataset.col)"""
-NAMES = f"""() => [...document.querySelectorAll("{T} table.suptab tbody td[data-col=name] .code")].map(t => t.textContent.trim())"""
+HEADS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)[data-col]")].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
+COLS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)[data-col]")].map(t => t.dataset.col)"""
+NAMES = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).suptab :is(tbody, .ag-row) td[data-col=name] .code")].map(t => t.textContent.trim())"""
 
 
 def run(data, check, cb):
@@ -59,13 +59,14 @@ def tab(browser, cb, size):
 
 def drawn(page):
     page.wait_for_function("""T => typeof supList !== 'undefined' && supList.L && supList.L.loaded && !supList.L.loading && !!document.querySelector(T)
-        && !document.querySelector(T + ' .skel') && !!document.querySelector(T + ' tbody tr, ' + T + ' .card, ' + T + ' .crow, ' + T + ' .estate')""", arg=T)
+        && !document.querySelector(T + ' .skel') && !!document.querySelector(T + ' :is(tbody tr, .ag-row), ' + T + ' .card, ' + T + ' .crow, ' + T + ' .estate')""", arg=T)
     page.wait_for_timeout(300)
 
 
 def open_list(page, app, fresh=False):
     if fresh:
         page.goto(f"{app.base}/?at={time.time()}#dashboard")
+        page.wait_for_load_state("networkidle")          # Home's own requests for the mills done before counting (dec11 C15: AG Grid loads with Home's lists now)
         page.evaluate("k => localStorage.removeItem(k)", KEY)
     page.asked.clear()
     page.goto(f"{app.base}/?at={time.time()}#suppliers")
@@ -138,11 +139,11 @@ def desk(browser, app, check, cb):
     open_list(page, app, fresh=True)
     errors0 = len(page.errors)
     sp = page.evaluate(SIG, f"{T} .toolbar.rctool")
-    head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} table.grid.rc.suptab thead th.pin input.cb[aria-label='Select all loaded rows']"),
-        first: (document.querySelector("{T} table.suptab thead th") || {{}}).dataset ? !document.querySelector("{T} table.suptab thead th").dataset.col : false,
-        rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} table.suptab thead th.pin")].map(t => t.dataset.col || 'select'),
-        boxes: document.querySelectorAll("{T} table.suptab tbody td.pin input.cb").length, rows: document.querySelectorAll("{T} table.suptab tbody tr").length,
-        old: !!document.querySelector('.rpg, .rpg-bar, table.rpg-t, .supscroll, .supcards') }})""")
+    head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} :is(table, .rpag).grid.rc.suptab :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell) input.cb[aria-label='Select all loaded rows']"),
+        first: (document.querySelector("{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)") || {{}}).dataset ? !document.querySelector("{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)").dataset.col : false,
+        rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} :is(table, .rpag).suptab :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell)")].map(t => t.dataset.col || 'select'),
+        boxes: document.querySelectorAll("{T} :is(table, .rpag).suptab :is(tbody, .ag-row) td.pin input.cb").length, rows: document.querySelectorAll("{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").length,
+        old: !!document.querySelector('.rpg, .rpg-bar, :is(table.rpg-t, .rpag.rpg-ag), .supscroll, .supcards') }})""")
     want_sig = ["button.ib", "button.ib", "span.vdiv", "input.search", "button.ib[Search]", "span.count", "span.spacer", "button.ib[Cards]", "button.ib[List]",
                 "button.selbtn", "span.(flip,menu)", "button.ib[Filters]", "button.ib[More]"]
     check("Suppliers F3-C at 1280 px: the toolbar is Right cost's, its pieces in the same order (like search, exact search, the search box, Search, "
@@ -152,18 +153,18 @@ def desk(browser, app, check, cb):
           and not head["old"] and len(page.errors) == errors0, f"Right cost {rc}\nSuppliers {sp}\n{head} {page.errors[errors0:][:3]}")
 
     # ---- the next page, on the reader's own scroll only (pages of 5)
-    first = [len(page.asked), page.locator(f"{T} table.suptab tbody tr").count(), page.inner_text(f"{T} .rctool .count")]
+    first = [len(page.asked), page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.inner_text(f"{T} .rctool .count")]
     page.wait_for_timeout(1500)
     alone = len(page.asked)
-    page.hover(f"{T} .gridscroll")
+    page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
     page.mouse.wheel(0, 5000)
     try:
-        page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} table.suptab tbody tr", min(total, 10)], timeout=20000)
+        page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)", min(total, 10)], timeout=20000)
     except Exception:  # noqa: BLE001 - said by the check
         pass
     page.wait_for_timeout(800)
     q, _ = last(page)
-    second = [len(page.asked), page.locator(f"{T} table.suptab tbody tr").count(), page.inner_text(f"{T} .rctool .count"), q.get("offset")]
+    second = [len(page.asked), page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.inner_text(f"{T} .rctool .count"), q.get("offset")]
     check(f"Suppliers F3-C: pages of 5 (window.RP_TABLE_PAGE_SIZE): opened and left alone, only the first 5 of the {total} mills are asked for "
           "(\"Showing 5 of N records\"); the reader's own scroll to the end asks for the next page, added under them",
           total > 5 and first[:2] == [1, 5] and first[2] == f"Showing 5 of {total} records" and alone == 1 and second[0] == 2 and second[1] == min(total, 10)
@@ -173,9 +174,9 @@ def desk(browser, app, check, cb):
     page.evaluate("() => scrollTo(0, 0)")
     cut = page.evaluate(CUT, T)
     heads = page.evaluate(HEADS)
-    bands = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.suptab td[data-col=band] .bandbar")].map(b => [b.querySelector('.bb-words').textContent,
-        b.getBoundingClientRect().right <= b.closest('td').getBoundingClientRect().right + 1, b.getBoundingClientRect().bottom <= b.closest('td').getBoundingClientRect().bottom + 1])""")
-    banded = [m for m in mills if m.get("gap") is not None][: page.locator(f"{T} table.suptab tbody tr").count()]
+    bands = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).suptab td[data-col=band] .bandbar")].map(b => [b.querySelector('.bb-words').textContent,
+        b.getBoundingClientRect().right <= (b.closest('.rpag-in') || b.closest('td')).getBoundingClientRect().right + 1, b.getBoundingClientRect().bottom <= (b.closest('.rpag-in') || b.closest('td')).getBoundingClientRect().bottom + 1])""")
+    banded = [m for m in mills if m.get("gap") is not None][: page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count()]
     check("Suppliers F3-C at 1280 px: a header for every column, nothing cut short (names, headers on their two lines, figures, the band bar's "
           "words in \"Gap against its own band\"), the page not sideways, Purchases' tabs with Supplier lit",
           heads and all(heads) and not cut and bands and all(b[1] and b[2] for b in bands) and all(re.search(r"band", b[0]) for b in bands)
@@ -184,15 +185,15 @@ def desk(browser, app, check, cb):
 
     # ---- the sort: a header (largest first, then the other way), the sort menu and its direction
     before = len(page.asked)
-    page.click(f"{T} table.suptab thead th[data-col=metres]")
+    page.click(f"{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)[data-col=metres]")
     q1, _ = changed(page, before)
-    aria1 = page.get_attribute(f"{T} th[data-col=metres]", "aria-sort")
+    aria1 = page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col=metres]", "aria-sort")
     shown1 = page.evaluate(NAMES)
     want1 = [m["name"] for m in server(app, sort="metres", dir="desc")["suppliers"]][:len(shown1)]
     before = len(page.asked)
-    page.click(f"{T} table.suptab thead th[data-col=metres]")
+    page.click(f"{T} :is(table, .rpag).suptab :is(thead th, .ag-header-cell)[data-col=metres]")
     q2, _ = changed(page, before)
-    aria2 = page.get_attribute(f"{T} th[data-col=metres]", "aria-sort")
+    aria2 = page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col=metres]", "aria-sort")
     before = len(page.asked)
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
     page.click(".menu :is(button, wa-dropdown-item):text-is('Supplier')")
@@ -218,22 +219,22 @@ def desk(browser, app, check, cb):
     page.fill(f"{T} input.search", part)
     page.press(f"{T} input.search", "Enter")
     ql, _ = changed(page, before)
-    like = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count()]
+    like = [page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.locator(f"{T} .chips .chip.bad").count()]
     before = len(page.asked)
     page.click(f"{T} .rctool .ib:nth-child(2)")          # exact search, on the words typed
     qe, _ = changed(page, before)
-    exact_part = [page.locator(f"{T} table.suptab tbody tr").count(), page.inner_text(f"{T} .chips") if page.locator(f"{T} .chips .chip.bad").count() else ""]
+    exact_part = [page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.inner_text(f"{T} .chips") if page.locator(f"{T} .chips .chip.bad").count() else ""]
     before = len(page.asked)
     page.fill(f"{T} input.search", two.upper())
     page.press(f"{T} input.search", "Enter")
     qw, _ = changed(page, before)
-    exact_whole = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count(), page.inner_text(f"{T} .rctool .count")]
+    exact_whole = [page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.locator(f"{T} .chips .chip.bad").count(), page.inner_text(f"{T} .rctool .count")]
     key = next(m["key"] for m in mills if m["name"] == two)          # the server finds a mill by its key too: no "No Results For" for it
     before = len(page.asked)
     page.fill(f"{T} input.search", key)
     page.press(f"{T} input.search", "Enter")
     qk, _ = changed(page, before)
-    exact_key = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count()]
+    exact_key = [page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count(), page.locator(f"{T} .chips .chip.bad").count()]
     # the server's own word on which entries found nothing (exact_missing, when its answer gives it) wins over the browser's
     def told(route):
         r = route.fetch()
@@ -292,7 +293,7 @@ def desk(browser, app, check, cb):
     qf, _ = changed(page, before)
     f_want = server(app, against="inside\nbelow")
     chip = page.inner_text(f"{T} .chips")
-    shown_f = page.locator(f"{T} table.suptab tbody tr").count()
+    shown_f = page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count()
     count_f = page.inner_text(f"{T} .rctool .count")
     page.click(f"{T} .chips .chiplink:has-text('Save this search')")
     page.fill("[role=dialog] input[type=text], .dialog input[type=text]", "Not above")
@@ -326,10 +327,10 @@ def desk(browser, app, check, cb):
     changed(page, before)
 
     # ---- the ticked rows: ⋮ Export the N ticked (CSV), and the selection bar's Export (Excel): the rows ticked, as shown
-    boxes = page.locator(f"{T} table.suptab tbody td.pin input.cb")
+    boxes = page.locator(f"{T} :is(table, .rpag).suptab :is(tbody, .ag-row) td.pin input.cb")
     boxes.nth(0).check()
     boxes.nth(2).check()
-    ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.suptab tbody tr.picked")].map(tr => [...tr.querySelectorAll('td[data-col]')].map(td => td.dataset.col + '=' + td.textContent.trim()))""")
+    ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row).picked")].map(tr => [...tr.querySelectorAll('td[data-col]')].map(td => td.dataset.col + '=' + td.textContent.trim()))""")
     keys = page.evaluate("() => [...supList.L.selection.keys()]")
     sel = [page.locator("#selbar").is_visible(), page.inner_text("#selbar .n")]
     by_key = {m["key"]: m for m in mills}
@@ -388,9 +389,9 @@ def desk(browser, app, check, cb):
     hash1 = page.evaluate("decodeURIComponent(location.hash)")
     open_list(page, app)
     page.click(f"{T} .rctool button[aria-label='List']")
-    page.wait_for_selector(f"{T} table.suptab tbody tr")
+    page.wait_for_selector(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)")
     key2 = page.evaluate("() => supList.L.rows[0].key")
-    page.click(f"{T} table.suptab tbody tr:first-child td[data-col=name] .code")
+    page.click(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row):first-child td[data-col=name] .code")
     page.wait_for_function("() => location.hash.startsWith('#supplier/')")
     hash2 = page.evaluate("decodeURIComponent(location.hash)")
     check("Suppliers F3-C: the card view: a card per mill loaded with its name, Paid Rs/m, Should-cost, Push, firm and its band bar, kept as the "
@@ -407,7 +408,7 @@ def desk(browser, app, check, cb):
         page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, bad])
         open_list(page, app)
         q, _ = last(page)
-        bad_ok.append(page.locator(f"{T} table.suptab tbody tr").count() == 5 and q.get("sort") == "bought" and "against" not in q and len(page.errors) == errors0)
+        bad_ok.append(page.locator(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)").count() == 5 and q.get("sort") == "bought" and "against" not in q and len(page.errors) == errors0)
     check("Suppliers F3-C: a damaged or older saved view in this browser gives the default view (sorted by Fabrics bought, no filter), without an error",
           all(bad_ok), f"{bad_ok} {page.errors[errors0:][:3]}")
 
@@ -507,8 +508,8 @@ def phone(browser, device, app, check, cb):
     page.wait_for_selector(f"{T} .cards .card")
     det = page.evaluate(f"""() => [...document.querySelectorAll("{T} .cards .card")].map(c => [!!c.querySelector('.bandbar'), c.getBoundingClientRect().right <= innerWidth + 1])""")
     more_item(page, "Table", phone=True)
-    page.wait_for_selector(f"{T} table.suptab tbody tr")
-    pinned = page.evaluate(f"""() => [...document.querySelectorAll("{T} .gridhead th.pin")].map(t => t.dataset.col)""")
+    page.wait_for_selector(f"{T} :is(table, .rpag).suptab :is(tbody tr, .ag-row)")
+    pinned = page.evaluate(f"""() => [...document.querySelectorAll("{T} .gridhead :is(th.pin, .ag-grid-pinned-left-cells .ag-header-cell)")].map(t => t.dataset.col)""")
     name, fh, frows = download(page, lambda: more_item(page, "Export CSV, as shown", phone=True))
     check("Suppliers F3-C on an iPhone 13: ⋮ Rows > Detailed shows the cards (band bar inside the screen), Table the table with only the supplier "
           "pinned, and ⋮ Export CSV, as shown gives every mill the filter keeps",

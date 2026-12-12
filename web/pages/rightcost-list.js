@@ -435,7 +435,7 @@ const RC_BREAKUP_HELP = "Cost break-up, Rs per metre";
 const rcGroupCols = () => RC_GROUP_HEADS.map((g, i) => ({ id: "cg" + i, header: g, width: RC_GROUP_WIDTHS[i], type: "num", fmt: n2, keep: true, band: true, value: r => rcGroup(r, i), help: RC_BREAKUP_HELP }));
 const rcShouldHelp = () => "Should-cost: what the fabric should cost ex-mill, Rs a metre (the sum of the cost break-up). " +
   (CALC.data && CALC.data.basis ? CALC.data.basis.line : "Each quote is set against should-cost + freight.");
-const rcVerdictCol = () => Object.assign({}, rcBase("band"), { header: "Verdict", width: 132, keep: true, cell: rcVerdictCell });
+const rcVerdictCol = () => Object.assign({}, rcBase("band"), { header: "Verdict", width: 132, cap: 132, keep: true, cell: rcVerdictCell });          // dec11 C24: the pill puts its words on two lines inside 132 px
 const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 64, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
 const rcRest = (taken, skip) => RC_BASE.filter(c => !taken.has(c.id) && !skip.has(c.id) && c.type !== "status").map(c => Object.assign({}, c, { pinned: false, hidden: true }));
 const rcStatusCol = () => Object.assign({}, rcBase("rowstatus"), { width: 18 });
@@ -456,7 +456,7 @@ function rcColumns(view) {
   } else {
     own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 162, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
         help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the route. A click on the code opens the fabric" },
-      ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
+      ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, cap: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
     Object.defineProperty(own[1], "width", { get: () => phone() ? 136 : 162, enumerable: true });          // a phone's frozen Fabric column stays narrow (package E)
   }
   const taken = new Set(own.map(c => c.id));

@@ -118,10 +118,10 @@
     if (L.el.dataset.clicks) return;
     L.el.dataset.clicks = "1";
     L.el.addEventListener("click", e => {
-      const tr = e.target.closest("tr.upl-r");
+      const tr = e.target.closest("tr.upl-r, .ag-row.upl-r");          // today's table or AG Grid's (Dec 11 C15)
       if (!tr || e.target.closest("input, button, a, label, .ck")) return;
       // a tap beside a row's tick box, in its cell (44 px on a phone: all-uploads.css), ticks it (look v2, 10 Dec 2026)
-      const cell = e.target.closest("td"), cb = cell && cell.firstElementChild;
+      const cell = e.target.closest("td, .ag-cell"), cb = cell && (cell.matches("td") ? cell.firstElementChild : cell.querySelector("input.cb"));
       if (cb && cb.matches("input.cb")) return cb.click();
       const id = Number((/upl-r-(\d+)/.exec(tr.className) || [])[1]), r = L.rows.find(x => x.id === id);
       if (r) openBatch(r.batch);
@@ -156,7 +156,7 @@
     clearTimeout(P.t);
     if (P.el) P.el.remove();
     P.el = null; P.batch = null; P.data = null; P.lines = [];
-    document.querySelectorAll("tr.upl-open").forEach(tr => tr.classList.remove("upl-open"));
+    document.querySelectorAll("tr.upl-open, .ag-row.upl-open").forEach(tr => tr.classList.remove("upl-open"));
   }
   addEventListener("keydown", e => { if (e.key === "Escape" && P.el && !document.querySelector(".scrim")) { e.stopPropagation(); closePanel(); } }, true);
   addEventListener("hashchange", () => { if (P.el && !/^#all-uploads(\/|$)/.test(location.hash)) closePanel(); });
@@ -167,7 +167,7 @@
       document.body.append(P.el);
       fill(P.el, h("div", { class: "upl-side-head" }, h("h2", {}, `${batch} · line by line`), closeBtn()), h("p", { class: "upl-wait" }, "Loading…"));
     }
-    document.querySelectorAll("tr.upl-r").forEach(tr => tr.classList.toggle("upl-open", T.L && T.L.rows.some(r => r.batch === batch && tr.classList.contains("upl-r-" + r.id))));
+    document.querySelectorAll("tr.upl-r, .ag-row.upl-r").forEach(tr => tr.classList.toggle("upl-open", T.L && T.L.rows.some(r => r.batch === batch && tr.classList.contains("upl-r-" + r.id))));
     await loadPanel(true);
   }
   const closeBtn = () => h("button", { type: "button", class: "upl-x", "aria-label": "Close", title: "Close", onclick: closePanel, html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' });

@@ -10,7 +10,7 @@ MOVED = "Someone saved the rates since you opened this page"
 
 def run(page, api, at, check):
     at(page, "ratecard")
-    first_box = lambda s: page.locator(f".pg .rs-table[data-table='{s}'] tbody tr").first.locator("input.rs-in").first
+    first_box = lambda s: page.locator(f".pg .rs-table[data-table='{s}'] :is(tbody tr, .ag-row)").first.locator("input.rs-in").first
     held0 = {s: api(f"/api/table/{s}") for s in ("Dobby_Charges", "Weaving_Rates")}
     d_was, w_was = first_box("Dobby_Charges").input_value(), first_box("Weaving_Rates").input_value()
     d_new, w_new = f"{float(d_was.replace(',', '')) + 2.5:g}", f"{float(w_was.replace(',', '')) + 0.01:g}"
