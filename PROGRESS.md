@@ -82,6 +82,11 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 9. **GitHub Support request** (optional, only if others are invited to the repository): remove the old pull request refs
    #1-#70 that still hold the pre-clean-up history.
 
+**Dec 11-12 job, status (12 Dec 2026; spec docs/specs/dec11.md, details in docs/HANDOVER.md):**
+- Part A (CLAUDE.md) merged, PR 87. Stage 1, the rate sheets (one Save, one version), merged and live, PR 88.
+- Stages 2, 3 and 4 are built or being built and wait for GP's go-ahead, one stage at a time.
+- Waiting on GP: OK to merge PR 84; the iPhone notification test; the meeting sheet; the 68 IA v3 questions.
+
 ## Open decisions for GP
 
 1. **Users:** add yourself as Admin on Users and roles (so a change to the app setting never locks you out), then each

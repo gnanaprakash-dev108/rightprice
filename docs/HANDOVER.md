@@ -115,6 +115,31 @@ standing instructions), then this file, then
   5. The PR 74 questions above.
   6. Which page GP rebuilds next (docs/PAGES.md).
 
+## Dec 11-12 job (spec docs/specs/dec11.md, parts A-L)
+
+- **Merged and live:**
+  - Part A (GP's standing instructions in CLAUDE.md): PR 87.
+  - Stage 1, the rate sheets (parts D, E, F, G: one Save writes one rate version; edit and save a rate): PR 88, squash
+    5dcd0c0. Live check 12 Dec: build header 5dcd0c0, `/mcp/health` ok with 131 tools, `deep_health` ok with 30
+    migrations (newest 170), recent errors 0.
+- **Staged merges (GP, 12 Dec 2026):** each stage merges only on GP's go-ahead.
+  - Stage 2: look step 1, Purchases and the Order group (J4, J9-J13), Right cost per person and Bulk upload (parts H, I;
+    migration `180_line_owner.sql`).
+  - Stage 3: yarn prices (part K) and part L (no finishing shrinkage on the warp: made-up Qlty-1 177.16 to 173.30).
+  - Stage 4: tables fitted to their content (AG Grid inside `RP.table` / `RP.grid`), the other pages in the new look,
+    and an elephant-goldfish look review.
+- **Built, not merged:** local branches `dec11-t1-step1`, `dec11-t2-save`, `dec11-t3-sheets`, `dec11-t4-server`,
+  `dec11-t4-screens`, `dec11-t5-purchases` and `dec11-t6-yarn`, combined in `dec11-integration`. The table step (track 1
+  step 2) is being built now.
+- **Migrations:** 180 is used (stage 2); the next free number is 190.
+- **New third-party code (stage 2):** Web Awesome and AG Grid Community, both loaded once the page is idle (README, "Third-party code").
+- **Waiting on GP:**
+  - OK to merge PR 84 (the docs of 10 Dec);
+  - the iPhone notification test;
+  - the meeting sheet;
+  - the 68 IA v3 questions;
+  - GP's OK for stages 2, 3 and 4, and the choices their agents made.
+
 ## Next work
 
 The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
