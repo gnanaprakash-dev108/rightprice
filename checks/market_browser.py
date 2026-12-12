@@ -250,7 +250,7 @@ def yarn_format(browser, app, check, cb):
           f"{shown} pinned {pinned} rows {len(rows)} off {off[:3]} {page.errors[:3]}")
     page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
     with page.expect_download(timeout=120000) as dl:
-        page.click(".menu button:has-text('Export Excel, as shown')")
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Export Excel, as shown')")          # dec11 C17: a desktop menu's rows are wa-dropdown-item
     ws = load_workbook(io.BytesIO(open(dl.value.path(), "rb").read()), read_only=True).active
     got = [list(x) for x in ws.iter_rows(values_only=True)]
     head_row = next((x for x in got if x and "Composition" in [str(v) for v in x]), [])
