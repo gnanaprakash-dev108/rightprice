@@ -6,6 +6,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Right cost per person; one plain-words reason (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
+Cold review fixes (12 Dec 2026): GET /api/calculator gives an upload's `uploaded_by` to someone who does not see everyone
+only when it is them (their e-mail, or "<name> via Claude"); else blank (the shared "Added from Create cost" upload).
+accept(label_at=): Bulk upload keeps a batch's lines under a label made from the batch's upload time, so a batch finished
+again after a restart tells its own lines ("again_rows") from lines kept earlier.
+
 `calculator._rows(viewer)`, `view`, `upload_file` (an upload holding one of the person's lines, else 404), `conversion`,
 `whatif` and `download` read the viewer's lines; `accept(owner=...)` writes each line's owner (the caller's, or the batch
 owner's for the job), its "already" test against the owner's own lines (`_known(owner)`, `_preview`); the alerts it returns

@@ -242,7 +242,7 @@ def _people(c, check, server, k, qlty):  # noqa: C901
           one9.get("words") == "9 lines · 2 not added · 7 added to Right cost" and (one9.get("result") or {}).get("added") == 7
           and (one9.get("result") or {}).get("not_added") == 2 and reasons == ["Fabric code missing", "PPI missing"]
           and len(_fl(d9, "MUP9")) == 7 and len(fdf) == 2 and sorted(fdf["Reason"]) == ["Fabric code missing", "PPI missing"]
-          and one9.get("status_words") == "Partly added",
+          and one9.get("status_words") == "Partly added" and (one9.get("result") or {}).get("uploads") == f"#all-uploads/{b9['batch']}",
           str([one9.get("words"), one9.get("result"), reasons, len(_fl(d9, "MUP9")), len(fdf)]))
     again = wait(c, start(c, data9, name="MU nine again.xlsx", headers=h(A)).json().get("batch"), headers=h(A))
     again1 = c.get(f"/api/uploads/{again['batch']}", headers=h(A)).json()
@@ -300,6 +300,10 @@ def _people(c, check, server, k, qlty):  # noqa: C901
     check(f"{k} H11: a Buyer gets no owner fields and no 'Uploaded by' choices; the filter is ignored for them (their own rows only)",
           up_a.get("uploaded_by") is None and up_a.get("rows") and all("owner_email" not in x and "owner_name" not in x for x in up_a["rows"])
           and len(up_gp_all.get("rows") or []) > len(up_a["rows"]), str([len(up_a.get("rows") or []), up_a.get("uploaded_by")]))
+    from rules import uploads as _up
+    ch = _up.owner_choices([{"owner_email": A, "owner_name": "Ann Buyer"}, {"owner_email": B, "owner_name": "Ben Buyer"}], A)
+    check(f"{k} H11 (screens): the 'Uploaded by' choices list the viewer once, as Mine (never again by e-mail)",
+          [x["value"] for x in ch] == [_up.MINE, B, _up.NOBODYS] and ch[0]["count"] == 1, str(ch))
     rc_adm = c.get("/api/costs", headers=h(ADM)).json()
     rc_a = c.get("/api/costs", headers=h(A)).json()
     a_row = next(r for rs in _fl(rc_adm, "MUP7A002").values() for r in rs)
@@ -310,8 +314,105 @@ def _people(c, check, server, k, qlty):  # noqa: C901
     # ---------------------------------------------------------------- H3: the migration's backfill, on made-up rows (rolled back)
     check(f"{k} H3: db/180's backfill gives each line its owner: its Uploads batch's, else its quote's added_by, else its upload's uploaded_by, "
           "only when an e-mail; a quote history row takes its line's", *_backfill(a_ids, b_ids))
+    _review(c, check, server, k, a_ids, b_ids, mixed[0]["id"] if mixed else None)
     check(f"{k} no rate changed: Qlty-1 is still Rs {qlty:.2f}, as Create cost gave it before",
           abs(c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(GP)).json()["total_per_m"] - qlty) < 0.001)
+
+
+def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
+    """The cold review of 12 Dec 2026: nobody's line by key, a desk row's history and remarks and Plan purchases once another
+    person's line has left the row, and who kept a shared upload."""
+    import masters
+    adm_k = [str(r["id"]) for rs in _fl(c.get("/api/costs", headers=h(ADM)).json(), "MUP9K").values() for r in rs]
+    nobody = {
+        "status": c.post("/api/item-status", json={"changes": {f"Fabric list|{adm_k[0]}": {"status": "Dropped"}}}, headers=h(A)).status_code,
+        "remove": c.post("/api/list/remove", json={"ids": [adm_k[0]]}, headers=h(A)).status_code,
+        "step": c.post("/api/negotiations/event", json={"key": f"Fabric list|{adm_k[0]}", "kind": "Mill's quote", "price": 200}, headers=h(A)).status_code,
+        "no_line": c.post("/api/item-status", json={"changes": {"Fabric list|999999999999": {"status": "Dropped"}}}, headers=h(A)).status_code,
+    }
+    adm_ok = c.post("/api/item-status", json={"changes": {f"Fabric list|{adm_k[0]}": {"status": "To negotiate"}}}, headers=h(ADM)).status_code
+    check(f"{k} H9 (review): a line that is nobody's (the fixed key's), or no line at all, is not found (404) for a Buyer acting by key, as "
+          "reads answer; the Admin acts on it", set(nobody.values()) == {404} and adm_ok == 200
+          and len(_fl(c.get("/api/costs", headers=h(ADM)).json(), "MUP9K")) == 2, str([nobody, adm_ok]))
+
+    # the mixed desk row (A's and B's lines): the Admin writes B's code in its remarks and agrees it; then B removes B's lines
+    rem = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MUP7B001 at Rs 199.50: MU note"}, headers=h(ADM))
+    agr = c.post("/api/desk/agree", json={"id": mixed_id}, headers=h(ADM))
+    plan_adm = {r["fabric_code"] for r in c.get("/api/plan", headers=h(ADM)).json().get("rows") or [] if r.get("desk_id") == mixed_id}
+    gone = c.post("/api/list/remove", json={"ids": b_ids}, headers=h(B))
+    row_a = next((x for x in c.get("/api/desk", headers=h(A)).json().get("rows") or [] if x["id"] == mixed_id), None)
+    log_a = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(A)).json().get("changes") or []
+    log_adm = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(ADM)).json().get("changes") or []
+    plan_a = {r["fabric_code"] for r in c.get("/api/plan", headers=h(A)).json().get("rows") or [] if r.get("desk_id") == mixed_id}
+    said = lambda xs: " ".join(f"{x.get('old')} {x.get('new')}" for x in xs)
+    check(f"{k} item 9 (review): once B's lines leave the row, A sees it with A's codes only: no remarks naming B's code, no history entry "
+          "made while B's line was in it, Plan purchases without B's code; the Admin's history and plan keep them",
+          rem.status_code == 200 and agr.status_code == 200 and gone.status_code == 200 and row_a is not None
+          and "MUP7B001" not in str(row_a) and row_a.get("remarks") == "" and "MUP7B001" not in said(log_a) and "199.5" not in said(log_a)
+          and row_a.get("changes") == len(log_a) and "MUP7B001" in said(log_adm) and "MUP7B001" in plan_adm
+          and plan_a and "MUP7B001" not in plan_a and plan_a <= {"MUP7A001", "MUP7A002", "MUP7A003"},
+          str([rem.status_code, agr.status_code, gone.status_code, row_a and row_a.get("remarks"), said(log_a)[:200], plan_adm, plan_a]))
+    one = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A one", "stamp": (row_a or {}).get("stamp")}, headers=h(A))
+    two = c.post("/api/desk/change", json={"id": mixed_id, "remarks": "MU A two"}, headers=h(A))
+    log_a2 = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(A)).json().get("changes") or []
+    check(f"{k} item 9 (review): A changes the remarks with the row's stamp as shown (accepted); A's later changes show in A's history, the "
+          "one replacing the remarks that named B's code does not", one.status_code == 200 and two.status_code == 200
+          and "MU A two" in said(log_a2) and "MUP7B001" not in said(log_a2), str([one.status_code, two.status_code, said(log_a2)[:200]]))
+
+    # who kept a shared upload: the one-at-a-time upload ("Added from Create cost" of the day) carries whoever added its first line
+    row = lambda code: dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": MILL7, "Quoted price (Rs/m)": 181, "Order quantity (m)": 1000})
+    ad_a = c.post("/api/list/add", json=row("MUP7R001"), headers=h(A))
+    ad_b = c.post("/api/list/add", json=row("MUP7R002"), headers=h(B))
+    up_of = lambda who, code: next((r.get("upload_id") for rs in _fl(c.get("/api/costs", headers=h(who)).json(), code).values() for r in rs), None)
+    ua, ub = up_of(A, "MUP7R001"), up_of(B, "MUP7R002")
+    import store
+    with store.get().tx() as cx:
+        was = (cx.one("SELECT uploaded_by FROM calc_upload WHERE id = %s", (ua,)) or [""])[0]
+    with store.get().tx(write="list") as cx:      # as on the site: A added the day's first line from Create cost
+        cx.run("UPDATE calc_upload SET uploaded_by = %s WHERE id = %s", (A, ua))
+    try:
+        cv = {x: {u["id"]: u for u in c.get("/api/calculator", headers=h(x)).json().get("uploads") or []} for x in (A, B, ADM)}
+    finally:
+        with store.get().tx(write="list") as cx:
+            cx.run("UPDATE calc_upload SET uploaded_by = %s WHERE id = %s", (was, ua))
+    raw = (cv[ADM].get(ua) or {}).get("uploaded_by")
+    check(f"{k} H9 (review): the Calculator's uploads name who kept them only to that person and whoever sees everyone: on the shared "
+          "'Added from Create cost' upload B sees no one's name; A sees A's own only; every upload B is shown names B or no one",
+          ad_a.status_code == 200 and ad_b.status_code == 200 and ua is not None and ua == ub and raw == A
+          and cv[B][ub]["uploaded_by"] == "" and cv[A][ua]["uploaded_by"] == A
+          and all(u["uploaded_by"] in ("", B) for u in cv[B].values()) and all(u["uploaded_by"] in ("", A) for u in cv[A].values()),
+          str([ad_a.status_code, ad_b.status_code, ua, ub, raw, (cv[B].get(ub) or {}).get("uploaded_by"), (cv[A].get(ua) or {}).get("uploaded_by")]))
+
+    # a batch that added its lines and stopped before it was marked done (a restart): finished again, its lines are Added
+    import threading
+    import time
+    from rules import quote_job, uploads
+    real, hit = quote_job._add_passed, threading.Event()
+
+    def stops_after(*a, **kw):
+        real(*a, **kw)
+        hit.set()
+        raise store.StoreUnavailable("made up for the check: the server stopped after adding the lines")
+    quote_job._add_passed = stops_after
+    try:
+        rr = start(c, _book(quote_rows(n=3, prefix="MUP7Q", no_ppi=0, no_code=0, supplier=MILL7)), name="MU restart.xlsx", headers=h(A))
+        hit.wait(120)
+    finally:
+        quote_job._add_passed = real
+    i = uploads.id_of(rr.json().get("batch"))
+    t0 = time.time()
+    while i in quote_job._running and time.time() - t0 < 30:
+        time.sleep(0.1)
+    mid = c.get(f"/api/uploads/{rr.json()['batch']}", headers=h(A)).json()
+    quote_job._finish(i)
+    end = c.get(f"/api/uploads/{rr.json()['batch']}", headers=h(A)).json()
+    lines_q = _fl(c.get("/api/costs", headers=h(A)).json(), "MUP7Q")
+    check(f"{k} I1 (review): a batch that added its lines and stopped before it was marked done is finished again with its lines Added "
+          "(not 'Already in your Right cost'), each line once",
+          hit.is_set() and mid.get("status") not in ("completed", None) and end.get("status_words") == "Added" and (end.get("result") or {}).get("added") == 3
+          and not (end.get("result") or {}).get("already") and [x["status_words"] for x in end.get("lines") or []] == ["Added"] * 3
+          and sorted(len(v) for v in lines_q.values()) == [1, 1, 1],
+          str([hit.is_set(), mid.get("status"), end.get("status_words"), end.get("result"), [x.get("status_words") for x in end.get("lines") or []]]))
 
 
 class _Undo(Exception):

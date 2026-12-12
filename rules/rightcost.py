@@ -475,7 +475,8 @@ def line_or_404(key, viewer=None):
 
 def owned_or_404(quote_ids, viewer=None):
     """Quote line ids a viewer acts on by key (Update, Remove, tracker steps, status and remarks, mark seen: H9): refused 404
-    when any one is a line they may not see. Ids with no line now are let through (the action says what it says today)."""
+    when any one is a line they may not see. For whoever does not see everyone, an id with no owned line (nobody's, or no
+    line now) is not theirs either: 404, as reads answer (the review of 12 Dec 2026)."""
     viewer = viewer_now() if viewer is None else viewer
     if viewer.all:
         return
@@ -484,7 +485,7 @@ def owned_or_404(quote_ids, viewer=None):
     if not want:
         return
     own = line_owners()
-    if any(q in own and not viewer.sees(own[q]) for q in want):
+    if any(not viewer.sees(own.get(q, "")) for q in want):
         raise common.Refused(404, NOT_FOUND)
 
 

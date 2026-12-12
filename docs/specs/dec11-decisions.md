@@ -93,6 +93,12 @@ Builders add any later choice here, and in their PR.
 - The template from GET /api/template names no Supplier, so its example line is "Not added: Supplier missing" through
   POST /api/list/upload (which has no Mill box); the check now fills a Supplier for the line that is added.
 
+- Cold review fixes (12 Dec 2026): a desk row's history for someone who does not see everyone hides every change made
+  up to the last time another person's quote came into the row (quote_history's time; when that line was removed is not
+  kept) and every change naming another person's code; remarks naming such a code are shown blank; Plan purchases shows
+  only the person's own codes. A Bulk upload's lines are kept under a label made from the batch's upload time (not the
+  moment they are added), so a batch finished again after a restart knows its own lines.
+
 ## Check reasons (part L)
 Every check whose figure or words move with L is changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on
 the warp" (checks listed in the prompt's L9). Verified in a scratch copy: the L7 figures all match; all 32 golden

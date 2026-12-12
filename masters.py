@@ -696,6 +696,10 @@ EXAMPLE_ROW = {"Fabric code": "Qlty-1", "Description": "100% Cotton 40x40 / 132x
                "Weft yarn dyeing": "Medium", "EPI": 132, "PPI": 84, "Finished width (in)": 58,
                "Reed space (in)": 67}
 
+# the template's example row: Qlty-1 with a made-up supplier, so the example passes Bulk upload as it is (a line needs a
+# Supplier: GP's Dec 11 job, part I; 12 Dec 2026). EXAMPLE_ROW itself (Create cost, the checks) stays as it was.
+TEMPLATE_EXAMPLE = dict(EXAMPLE_ROW, Supplier="MU Example Mills")
+
 
 def make_template(masters):
     """Excel upload template whose drop-downs match the current rate master."""
@@ -726,8 +730,8 @@ def make_template(masters):
             dv.showErrorMessage = True
             ws.add_data_validation(dv)
             dv.add(f"{letter}2:{letter}2000")
-        if col in EXAMPLE_ROW:
-            ws.cell(row=2, column=c, value=EXAMPLE_ROW[col])
+        if col in TEMPLATE_EXAMPLE:
+            ws.cell(row=2, column=c, value=TEMPLATE_EXAMPLE[col])
     ws.freeze_panes = "B2"
     notes = wb.create_sheet("Read me")
     for r, t in enumerate([

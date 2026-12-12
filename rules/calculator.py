@@ -923,7 +923,7 @@ def _check_rows(rows, m, known, mill=""):
             r["status"], r["messages"] = "left out", errors + msgs
         elif r["_key"] in seen:
             r["status"], r["messages"] = "left out", [f"the same as row {seen[r['_key']]} of this sheet"]
-        elif (r["mill"] is not None and json.dumps(r["mill"]) in known) or (r["mill"] is None and (json.dumps(_list_sel(sel)) in known or json.dumps(_list_sel(dict(sel, Supplier=sel.get("Supplier") or mill))) in known)):
+        elif _held(r, known, mill):
             r["status"], r["messages"] = "already", ["kept already from an earlier upload: not added twice"]
         elif r["problems"]:
             r["status"], r["messages"] = "not costed", ["kept, not costed: " + "; ".join(r["problems"])] + r["notes"] + msgs
@@ -1030,10 +1030,20 @@ def _list_sel(sel):
     return {k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items() if v not in ("", None)}
 
 
-def _known(owner=None):
+def _held(r, known, mill=""):
+    """Whether a checked row is one of the lines held (known: their Mill or Inputs text)."""
+    sel = r["sel"]
+    if r["mill"] is not None:
+        return json.dumps(r["mill"]) in known
+    return json.dumps(_list_sel(sel)) in known or json.dumps(_list_sel(dict(sel, Supplier=sel.get("Supplier") or mill))) in known
+
+
+def _known(owner=None, label=None):
     """The lines held already (their Mill or Inputs text), to tell a line kept already. owner (I4, 12 Dec 2026): only that
-    person's own lines ('' the fixed key's: nobody's); None every line."""
+    person's own lines ('' the fixed key's: nobody's); None every line. label: only the lines of that upload."""
     log = common.read_log()
+    if label is not None:
+        log = log[(log["Upload"] == label).astype(bool)] if "Upload" in log.columns else log.iloc[0:0]
     if owner is not None and "Id" in log.columns:
         own = _owners()
         log = log[log["Id"].map(lambda i: own.get(str(i).split(".")[0], "") == str(owner).lower()).astype(bool)]
@@ -1165,7 +1175,7 @@ def start_placing(source="start"):
 
 @upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, owner=None):
+def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, owner=None, label_at=None):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
     owner (H2, I1): whose lines they become ('' nobody's); None: the caller's own (rightcost.owner_of(who)). The bulk job runs
     with no one signed in, so it always passes the batch's owner.
@@ -1173,18 +1183,21 @@ def accept(filename, data, payload=None, who="", template_by="", only=None, reas
     under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it.
     only: the rows (their Excel row numbers) that passed Bulk upload's check (rules/quote_job.py, 10 Dec 2026): only those
     are kept, and only when costed; every other row is not imported and is said in "not_imported" (its why from reasons,
-    {row: why}, when the caller knows it); "already_rows" names the rows kept already."""
+    {row: why}, when the caller knows it); "already_rows" names the rows kept already.
+    label_at (Bulk upload, the review of 12 Dec 2026): the upload's label is made from this time (the batch's), not now, so a
+    batch finished again after a restart keeps its lines under the same upload; "again_rows" names the rows that upload holds
+    already (added by the batch itself, so not "kept already from an earlier upload")."""
     start_placing("upload")
     try:
         if owner is None:
             from rules import rightcost
             owner = rightcost.owner_of(who)
-        return _accept(filename, data, payload, who, template_by, only, reasons, str(owner or "").lower())
+        return _accept(filename, data, payload, who, template_by, only, reasons, str(owner or "").lower(), label_at)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, line_owner=""):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, line_owner="", label_at=None):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -1222,10 +1235,16 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None, rea
            "not_imported": [{"n": r["n"], "code": r["code"] or "(no code)",
                              "why": (reasons or {}).get(r["n"]) or "; ".join(r["problems"]) or "did not pass the check"} for r in not_imported],
            "already_rows": [r["n"] for r in rows if r["status"] == "already"]}
+    label = upload_label(clean_name(filename) or "sheet.xlsx", label_at or clock.utc_naive())
+    if label_at is not None:
+        again = _known(line_owner, label=label)
+        out["again_rows"] = [r["n"] for r in rows if r["status"] == "already" and _held(r, again, mill)]
+        if out["again_rows"]:
+            with store.get().tx() as c:
+                out["upload_id"] = dc.upload_by_label(c, label)
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"
-    label = upload_label(filename, clock.utc_naive())
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -1646,6 +1665,14 @@ def view(viewer=None):
         count[r.get("upload_id")] = count.get(r.get("upload_id"), 0) + 1
     if not viewer.all:
         ups = [u for u in ups if count.get(u["id"])]
+        # the review of 12 Dec 2026: who kept an upload only when it is the person, by e-mail or as "<name> via Claude" (a
+        # shared one, such as "Added from Create cost", kept first by someone else: blank)
+        from rules import access
+        name = rightcost.people_names().get(viewer.email) or viewer.email
+        mine = {viewer.email, access.VIA_CLAUDE.format(name=name)[:120].lower()} if viewer.email else set()
+        for u in ups:
+            if str(u.get("uploaded_by") or "").strip().lower() not in mine:
+                u["uploaded_by"] = ""
     for u in ups:
         u["rows_now"] = count.get(u["id"], 0)
         u["terms_words"] = terms_words(u)

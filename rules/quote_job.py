@@ -363,6 +363,15 @@ def _book_of(i, data, sheet, kind, failed):
         return None
 
 
+def _batch_time(r):
+    """The batch's upload time (UTC, naive), the label of the upload its lines are added under (the same on every try)."""
+    import datetime as _dt
+    try:
+        return _dt.datetime.fromisoformat(str(r.get("uploaded_at"))).replace(tzinfo=None)
+    except (TypeError, ValueError):
+        return None
+
+
 def _add_passed(r, data, held, who, template_by):
     """The batch's lines that passed (costed), added to the batch owner's Right cost at once (calculator.accept, its SHA-256
     checked, answer 49's mill rule), quietly (the batch is the one row on Uploads). Returns (accept's answer, {line: (status,
@@ -372,8 +381,11 @@ def _add_passed(r, data, held, who, template_by):
     p = {k: v for k, v in (r["payload"] or {}).items() if k != "_who"}
     p.update(sha256=r["sha256"], bulk=True)
     with uploads.quiet():
-        out = calculator.accept(r["filename"], data, p, who, template_by=template_by, only=passed, owner=r["owner_email"] or "")
-    moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed}
+        out = calculator.accept(r["filename"], data, p, who, template_by=template_by, only=passed, owner=r["owner_email"] or "",
+                                label_at=_batch_time(r))
+    again = {n for n in out.get("again_rows") or [] if n in passed}     # added by this batch before a restart: Added
+    out["added"] = out.get("added", 0) + len(again)
+    moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed and n not in again}
     moved.update({x["n"]: ("not_costed", calculator.plain_reason(x.get("why") or "")) for x in out.get("not_imported") or [] if x["n"] in passed})
     moved.update({x["n"]: ("left_out", calculator.plain_reason(x.get("why") or "")) for x in out.get("left_out") or [] if x["n"] in passed})
     return out, moved

@@ -14,6 +14,7 @@ is never a figure here or in a draft: that code is named apart, with no number.
 The drafts (an e-mail and a short WhatsApp) are in GP's voice: the ask first, short, "Plz", "Kindly", "will validate
 internally", a time for the answer, a table only for the figures; e-mails end "Regards, Gnanaprakash M"; nothing is sent."""
 import json
+import re
 import threading
 
 import pandas as pd
@@ -248,6 +249,34 @@ def _row_seen(c, desk_id, viewer=None):
     return d
 
 
+def _changes_seen(c, changes, viewer, rows):
+    """H9 (the review of 12 Dec 2026): a desk row's history for whoever does not see everyone, without what came from another
+    person's line: no change made up to the last time another person's quote came into the row, and none naming another
+    person's fabric code. Only the rows given (the ones they see)."""
+    by_id = {d["id"]: (d["items_group"], d["mill_key"]) for d in rows}
+    if viewer.all:
+        return [x for x in changes if x["desk_id"] in by_id]
+    import data_quote_history as dqh
+    others = dqh.others_by_row(c, viewer.email)
+    out = []
+    for x in changes:
+        gk = by_id.get(x["desk_id"])
+        if gk is None:
+            continue
+        codes, last = others.get(gk, (set(), ""))
+        if last and str(x["at"] or "") <= last:
+            continue
+        if _names_any(f"{x['old']} {x['new']}", codes):
+            continue
+        out.append(x)
+    return out
+
+
+def _names_any(text, codes):
+    """Whether text names one of these fabric codes (as a word of its own)."""
+    return any(re.search(rf"(?<![\w-]){re.escape(code)}(?![\w-])", str(text or "")) for code in codes)
+
+
 # ------------------------------------------------------------------ the desk
 def view(viewer=None):
     """GET /api/desk: every desk row this viewer sees (sees()), with its figures (now, or as last seen after Clear), its
@@ -260,7 +289,12 @@ def view(viewer=None):
     owners = None if viewer.all else live_owners()
     with store.get().tx() as c:
         rows = [d for d in dc.desk(c) if viewer.all or sees(viewer, d, owners)]
-        changes = dc.desk_changes(c)
+        changes = _changes_seen(c, dc.desk_changes(c), viewer, rows)
+        if not viewer.all:          # remarks naming another person's code (written while their line was in the row): not shown
+            import data_quote_history as dqh
+            others = dqh.others_by_row(c, viewer.email)
+            rows = [dict(d, remarks="", _stamp=stamp(d)) if _names_any(d["remarks"], others.get((d["items_group"], d["mill_key"]), (set(), ""))[0]) else d
+                    for d in rows]
     count = {}
     for ch in changes:
         count[ch["desk_id"]] = count.get(ch["desk_id"], 0) + 1
@@ -275,7 +309,7 @@ def view(viewer=None):
         out.append({"id": d["id"], "items_group": d["items_group"], "group_name": (names.get(d["items_group"]) or {}).get("name"),
                     "mill_key": d["mill_key"], "mill": (f.get("mill") or d["mill"]) if now else d["mill"], "step": d["step"], "status": d["status"], "remarks": d["remarks"],
                     "agreed_price": d["agreed_price"], "updated_at": d["updated_at"], "updated_by": d["updated_by"],
-                    "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now, "stamp": stamp(d),
+                    "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now, "stamp": d.get("_stamp") or stamp(d),
                     "codes": f.get("codes") or [], "codes_text": ", ".join(str(c["code"]) for c in f.get("codes") or []),
                     "quote": f.get("quote"), "should_delivered": f.get("should_delivered"), "gap": f.get("gap"), "metres": f.get("metres"),
                     "stake": f.get("stake"), "stake_unsure": f.get("stake_unsure"), "rs_above_range": f.get("rs_above_range"), "rs_above_range_unsure": f.get("rs_above_range_unsure"), "not_reliable": f.get("not_reliable") or [], "blend_unsure": f.get("blend_unsure") or [], "freight_not_set": f.get("freight_not_set") or [],
@@ -431,9 +465,8 @@ def log(desk_id=None, viewer=None):
         if desk_id not in (None, ""):
             _row_seen(c, desk_id, viewer)
         got = dc.desk_changes(c, int(desk_id) if desk_id not in (None, "") else None)
-    seen = None if viewer.all else seen_ids(viewer)
-    if seen is not None:
-        got = [x for x in got if x["desk_id"] in seen]
+        owners = None if viewer.all else live_owners()
+        got = _changes_seen(c, got, viewer, [d for d in dc.desk(c) if viewer.all or sees(viewer, d, owners)])
     return {"changes": list(reversed(got))}
 
 
@@ -507,13 +540,18 @@ def draft(payload, viewer=None):
 # ------------------------------------------------------------------ Plan purchases
 def plan_view(viewer=None):
     """GET /api/plan: Plan purchases: every agreed fabric code and mill (one row each), its price and metres, its Items group,
-    who agreed it and when, and its history. Only the rows of desk rows the viewer sees (H10)."""
+    who agreed it and when, and its history. Only the rows of desk rows the viewer sees (H10), and of those, the fabric codes
+    whose quotes were theirs (the review of 12 Dec 2026: never another person's code agreed in the row earlier)."""
+    viewer = _viewer(viewer)
     seen = seen_ids(viewer)
     with store.get().tx() as c:
         rows = dc.plan(c)
         ch = dc.plan_changes(c)
+        if seen is not None:
+            import data_quote_history as dqh
+            mine = dqh.own_codes_by_row(c, viewer.email)
     if seen is not None:
-        rows = [r for r in rows if r.get("desk_id") in seen]
+        rows = [r for r in rows if r.get("desk_id") in seen and str(r.get("fabric_code")) in mine.get((r.get("items_group"), r.get("mill_key")), set())]
     hist = {}
     for x in ch:
         hist.setdefault(x["plan_id"], []).append(x)
