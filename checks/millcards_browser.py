@@ -2,13 +2,13 @@
 Freight charges' one Save (part F; check and safeguard items 3 and 4), in a browser, called from check_browser.py's section
 "millcards" with one line: + Create new (the supplier list searched, a mill with a card not pickable, Copy from), a made-up
 mill's sheet from Standard at "0 differ", one figure changed there (aqua, "Std <figure>" under it, "1 differ", one card
-version holding that figure only with the source as Basis, Qlty-1 for that mill 180.19), the leaving question on another
+version holding that figure only with the source as Basis, Qlty-1 for that mill 176.34, 180.19 before part L), the leaving question on another
 sheet tab, the mill's Finishing shrinkage on its Finishing card (GP's answer 35), a second made-up mill copied from the first
 ("Copied from Mill A"), a Buyer seeing the sheets as text, Remove card; then Freight charges: two lanes, a factory location
 and the Default changed in one Save. That Save is sent to the server as a check (everything checked, nothing written: a
 freight rate, even a later-dated one, changes the comparisons of the purchases the sections after this one read, and none
 can be taken back); the server's answer must add the two lanes' rates and the Default, none written over (the server checks
-save them for real). The example fabric (Qlty-1 on the made-up master) 177.16 with no card before and after. An app of its
+save them for real). The example fabric (Qlty-1 on the made-up master) 173.30 (177.16 before part L) with no card before and after. An app of its
 own with user roles on, on the made-up data the run's setup loaded; the made-up mills "Mill A" and "Mill B" quoted here.
 Nothing changes a rate of Standard's, nor the freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import json
@@ -18,7 +18,7 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
 QLTY1 = __import__("made_up").QLTY1          # Qlty-1 on the fresh made-up master (checks/fixtures, on check_browser's path): every
-# section before this one leaves it so (check_browser's isolation), and GP's F8 figure 180.19 rests on it
+# section before this one leaves it so (check_browser's isolation), and GP's F8 figure 176.34 rests on it
 
 
 def run(data, check, cb):
@@ -125,11 +125,11 @@ def run(data, check, cb):
             after = page.evaluate("() => [...document.querySelectorAll('.pg td.rs-differ')].map(td => [td.querySelector('input').value, td.querySelector('.rs-std').textContent.trim()])")
             line = page.inner_text(".pg .rc-line").strip()
             t_a, t_b, t_n = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
-            f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 180.19) <= 0.01
+            f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 176.34) <= 0.01          # 180.19 until GP, 12 Dec 2026: no finishing shrinkage on the warp
             check(f"{k} item 3: on Mill A's sheet one figure typed (Dobby/Matt, Yarn Dyed {std_:g} to {new:g}) is shaded aqua with \"Std {std_:g}\" "
                   "under it; another sheet tab asks first (Stay keeps it); Save keeps one card version holding that figure only, its source as "
-                  "Basis; the tab reads \"1 differ\", the line \"Mill A · 1 rate differs from Standard\"; Qlty-1 for Mill A 180.19, no mill and "
-                  "Mill B on Standard",
+                  "Basis; the tab reads \"1 differ\", the line \"Mill A · 1 rate differs from Standard\"; Qlty-1 for Mill A 176.34 (180.19 until GP, 12 Dec 2026: "
+                  "no finishing shrinkage on the warp), no mill and Mill B on Standard",
                   shaded == [f"Std {std_:g}"] and "Save" in asked and "Discard" in asked and kept and vs["count"] == v1 + 1
                   and changed == [("Weaving_Rates", ["Dobby/Matt", "Yarn Dyed"], "Mill A's letter (made up)")] and after == [[f"{new:g}", f"Std {std_:g}"]]
                   and line.startswith("Mill A · 1 rate differs from Standard") and f8 and abs(t_b - t0) < 0.005 and abs(t_n - t0) < 0.005 and not page.errors,
