@@ -143,11 +143,15 @@ def save(masters, reason="Rate master saved", who="", backup=None, backup_if_abs
 
 PPI_SETTING, OVERHEAD_SETTING = "PPI is", "Overhead on"      # GP's two method settings (CLAUDE.md section 12)
 METHOD_SETTINGS = [
-    (PPI_SETTING, engine.PPI_IS[0], "Finished = EPI and PPI are counts of the finished fabric: finishing shrinkage divides the "
-                                    "warp kg only. Greige = the PPI is the loom's: the weft kg and weaving are divided by it too"),
+    (PPI_SETTING, engine.PPI_IS[0], "Finished = EPI and PPI are counts of the finished fabric; finishing shrinkage is not used. "
+                                    "Greige = the PPI is the loom's: the weft kg and weaving are divided by (1 - finishing shrinkage)"),
     (OVERHEAD_SETTING, engine.OVERHEAD_ON[0], "Base = mill overhead is a share of the base (yarn, dyeing, sizing, weaving, "
                                               "finishing). Base + wastage = a share of the base and the process wastage"),
 ]
+# the PPI is Note as it was written before 12 Dec 2026 (no finishing shrinkage on the warp): shown with the new words in the
+# table read (method_settings), nothing written on a read; an admin's next Save of Settings keeps the new words
+OLD_PPI_NOTE = ("Finished = EPI and PPI are counts of the finished fabric: finishing shrinkage divides the warp kg only. "
+                "Greige = the PPI is the loom's: the weft kg and weaving are divided by it too")
 # the rate master table each rate of a costing comes from (rates_used 'table'), by its item
 ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Settings", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
               "Warp yarn dyeing": "Yarn_Dyeing", "Weft yarn dyeing": "Yarn_Dyeing", "Weft dyeing, flat charge": "Weft_Options",
@@ -159,10 +163,35 @@ ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Settings", "Warp
               "Fibre dyeing add": "Fibre_Factors"}
 
 
+def has_price(v):
+    """A yarn's Rs/kg is there (a number): a yarn with no price yet (D14, 12 Dec 2026) has it blank, read as NaN."""
+    try:
+        return v is not None and str(v).strip() != "" and float(v) == float(v)
+    except (TypeError, ValueError):
+        return False
+
+
+def no_price_words(key):
+    return f"No price yet for {key}: add its Rs/kg on Market prices › Yarn prices"
+
+
+def no_price(row, key):
+    """Refuse a costing on a yarn with no price yet (D14): nothing is costed on a guessed or zero figure."""
+    if not has_price(row["Rate Rs/kg"]):
+        raise ValueError(no_price_words(key))
+
+
 def method_settings(m):
     """GP's two method settings (PPI is, Overhead on) in the Settings table read, at their defaults, where they are missing.
-    Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save."""
+    Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save.
+    A PPI is Note word for word the old one (OLD_PPI_NOTE) reads with the new words, the same way: no version, no write."""
     st = m["Settings"]
+    if "Note" in st.columns:
+        old = (st["Setting"].astype(str) == PPI_SETTING) & (st["Note"].astype(str) == OLD_PPI_NOTE)
+        if old.any():
+            st = st.copy()
+            st.loc[old, "Note"] = METHOD_SETTINGS[0][2]
+            m["Settings"] = st
     have = set(st["Setting"].astype(str))
     new = [{"Setting": n, "Value": v, "Note": note} for n, v, note in METHOD_SETTINGS if n not in have]
     if not new:
@@ -405,9 +434,10 @@ def resolve(sel, masters, on=None, dated=None):
     inp["ppi_is"] = engine.PPI_IS[1] if engine.ppi_greige(inp["ppi_is"]) else engine.PPI_IS[0]
     inp["overhead_on"] = engine.OVERHEAD_ON[1] if engine.overhead_with_wastage(inp["overhead_on"]) else engine.OVERHEAD_ON[0]
     # where each constant of the costing came from: the table and its row (engine.compute's 'constants')
-    sources = {"k": "Settings: Yarn weight constant K", "shrinkage": "Settings: Finishing shrinkage (applied to warp only)",
+    sources = {"k": "Settings: Yarn weight constant K", "shrinkage": "Settings: Finishing shrinkage (used only when PPI is Greige)",
                "ppi_is": f"Settings: {PPI_SETTING}", "overhead_on": f"Settings: {OVERHEAD_SETTING}"}
-    note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
+    if engine.ppi_greige(inp["ppi_is"]):    # not on the warp (GP, 12 Dec 2026): only the Greige PPI uses it
+        note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
 
     for f in ("EPI", "PPI", "Finished width (in)"):
         if _num(sel.get(f)) is None or _num(sel.get(f)) <= 0:
@@ -435,6 +465,7 @@ def resolve(sel, masters, on=None, dated=None):
         rate = _num(sel.get(f"{side} yarn price override"))
         basis = "Typed override"
         if rate is None:
+            no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
             rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
             hit = scoped.get(key)
             # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose

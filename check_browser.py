@@ -2083,7 +2083,7 @@ SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 2
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
-            "market": 25,           # IA v3 part D: Market prices (checks/market_browser.py)
+            "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "g-rc": 7,              # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
             "speed": 60}            # track 5: the pages' own looks, the worker's cap and fonts (checks/speed_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
@@ -3253,15 +3253,15 @@ def main():
                       and rep["nowrap"] == "nowrap" and "tabular-nums" in (rep["num"] or ""),
                       str({k: rep[k] for k in ("thead", "row", "group", "sec", "head", "layout", "cols", "nowrap", "num")}))
                 check("Print / PDF: the cost lines with their calculation and running total, each group named on its first line, the base after the direct costs, "
-                      "then wastage, overhead and margin, and the should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; the yarn weight step by step",
+                      "then wastage, overhead and margin, and the should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; the yarn weight step by step, the warp in steps a-e with no '/ (1 - finishing shrinkage)' (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
                       "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Process wastage") < names.index("Mill overhead")
                       < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == fig and "Piece dyeing" not in names
                       and "Extra charge" not in names and "Volume discount" not in names and any(x[2].startswith("84 picks x Rs ") and x[2].endswith("/pick") for x in rep["lines"])
                       and rep["groups"][:3] == ["Yarn", "Yarn dyeing", "Sizing and weaving"] and "Margin" in rep["groups"]
-                      and rep["ph"] == ["Placeholder"] and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
+                      and rep["ph"] == ["Placeholder"] and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" not in rep["yarn"] and "x (1 + warp wastage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
                       f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
-                check("Print / PDF: the constants as 8 tiles, value and name only (GP, 9 Dec 2026); the share strip above the cost lines, a segment and a legend entry a group",
-                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin", "Finishing shrinkage"]
+                check("Print / PDF: the constants as 7 tiles, value and name only (GP, 9 Dec 2026; no Finishing shrinkage tile with PPI Finished, GP, 12 Dec 2026: no finishing shrinkage on the warp); the share strip above the cost lines, a segment and a legend entry a group",
+                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin"]
                       and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
                       and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
                       f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")
@@ -3384,7 +3384,9 @@ def main():
                 open_at(page, "yarn")
                 off = type_on_paper(page, [".main .title", ".pg .rpt .count"])          # IA v3 D2: the table's count
                 check("Yarn prices prints its type at the size it has on screen", not off, "; ".join(off))
-                first = app.api("/api/table/Yarn_Rates")["rows"][0][0]
+                # the first yarn as the table shows it since part K (GP, 12 Dec 2026): its Composition, then its Count (the Yarn key hidden)
+                yt_ = app.api("/api/table/Yarn_Rates")
+                first = f"{yt_['rows'][0][yt_['columns'].index('Blend')]}\n{yt_['rows'][0][yt_['columns'].index('Count')]}\n"
                 doc = _pdf(page.pdf())
                 check("Yarn prices on paper: the yarn master's table starts on page 1 (a card with a table is not pushed whole to the next page)",
                       first in doc[0].get_text(), f"{doc.page_count} pages; page 1: {doc[0].get_text()[-160:]!r}")

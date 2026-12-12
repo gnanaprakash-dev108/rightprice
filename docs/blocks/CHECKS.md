@@ -7,6 +7,21 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## Part "sheets" (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `checks/sheets_save_checks.py`, check_server's part "sheets" (BE-Rates, DB-Rates; needs stage2): the three sheets' one Save each, on made-up data (see docs/blocks/BE-Rates.md).
+## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
+
+checks/yarn_list_checks.py: the Siro row priced at Rs 300 keeps 2/60 on Cotton 60/2 on both paths; the dated intake leaves a no-price row out; the 403 check asserts the made-up users were added and uses a list that would add yarns. checks/market_browser.py: deleting a priced row and blanking another asks first, Cancel saves nothing.
+
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+The cold review's checks: the 2/60 lookup after "Cotton 60/2 Siro" with no price, a dated rate on a no-price yarn refused, the yarn list's 403 for a Buyer and a Viewer with user roles on (checks/yarn_list_checks.py); a card's Finishing shrinkage moving the weft with Greige (checks/millcards_checks.py).
+
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: `checks/yarn_list_checks.py` (check_server's part "yarnlist", check 16: a made-up yarn list in GP's format built in the check; a yarn with no price yet, Not costed, no NaN; the master put back after), check_engine.py's check of the counts GP's list writes (K8), checks/market_browser.py's yarn_format (check 14).
+
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. Every check figure that moved carries that reason, with the old figure beside it: check_engine.py, the golden set (`python checks/golden_costing.py --update --reason ...`), `checks/fixtures/made_up.py` (QLTY1 173.30 and its groups; the made-up purchases' base prices about 2.2% lower, as the should-costs went, so the fit and the verdicts on them stay as they were), check_server.py (Mill row T-1 164.67; S-2's counter Rs 170 and Q-4's sheet Rs 170, inside the range now), checks/negotiate_checks.py, checks/calculator_v2_checks.py, checks/millcards_checks.py (the shrinkage card moves nothing with PPI Finished; a Finishing rate card moves Mill A's codes up), check_browser.py and checks/p2_browser.py (words, 7 tiles).
 
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 

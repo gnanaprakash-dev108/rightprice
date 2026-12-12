@@ -324,6 +324,8 @@ def yarn_view(run=None):
     pairs = []
     scoped = yarn_data.today_rates()        # today's rate: the scope's price in rupees a kilo where it holds one
     for _, r in yr.iterrows():
+        if pd.isna(pd.to_numeric(r["Rate Rs/kg"], errors="coerce")):      # a yarn with no price yet (D14): left out
+            continue
         key, fibre = str(r["Yarn key"]), yarn_data.fibre_of(r["Blend"])
         scope, site = yarn_data.scope_of(fibre, st)
         cands = candidates(key, r["Blend"], r["Count"], fibre, scope, site, meta, st)

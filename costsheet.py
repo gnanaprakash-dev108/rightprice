@@ -259,7 +259,7 @@ def _target(key, sel, inp, m, group, used, basis, key_cd, cd_row):
         yk = sel["Warp yarn"] if key == "warp_rate" else sel["Weft yarn"]
         yr = m["Yarn_Rates"].set_index("Yarn key")
         return {"id": f"Yarn_Rates|{yk}", "table": "Yarn_Rates", "match": {"Yarn key": yk}, "col": "Rate Rs/kg",
-                "label": f"Yarn {yk}", "now": float(yr.loc[yk, "Rate Rs/kg"]), "basis": str(yr.loc[yk, "Basis"]), "pct": False}
+                "label": f"Yarn {yk}", "now": float(yr.loc[yk, "Rate Rs/kg"]) if masters.has_price(yr.loc[yk, "Rate Rs/kg"]) else None, "basis": str(yr.loc[yk, "Basis"]), "pct": False}
     if key == "weaving_rate":
         wr = m["Weaving_Rates"]
         hit = wr[(wr["Weave group"] == g) & (wr["Route"] == route)]

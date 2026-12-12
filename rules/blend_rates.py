@@ -71,8 +71,9 @@ def rows(m):
         if _is_cotton(r["Blend"]):
             continue
         out.append({"key": r["Yarn key"], "family": str(r["Blend"]), "count": str(r["Count"]), "ne": round(float(r["Count Ne (resultant)"]), 2),
-                    "rate": float(r["Rate Rs/kg"]), "date": common.clean(r["Rate date"]), "basis": str(r["Basis"]),
-                    "confirmed": not str(r["Basis"]).startswith(blends.PH), "kind": "Filament" if blends._is_filament(r["Count"]) else "Spun"})
+                    "rate": common.clean(pd.to_numeric(r["Rate Rs/kg"], errors="coerce")), "date": common.clean(r["Rate date"]), "basis": str(r["Basis"]),
+                    # a yarn with no price yet (D14) has nothing confirmed
+                    "confirmed": not str(r["Basis"]).startswith(blends.PH) and pd.notna(pd.to_numeric(r["Rate Rs/kg"], errors="coerce")), "kind": "Filament" if blends._is_filament(r["Count"]) else "Spun"})
     return out
 
 
@@ -163,7 +164,7 @@ def _apply(changes, how, who, based_on, filename="", refused=()):
     so two editors never overwrite each other, and the rate version named is the one this save made. Returns its id."""
     import masters
     st = store.get()
-    version = None
+    version, existed = None, set()
     with st.tx(write="rates" if changes else "blend_yarn_entry") as c:
         if changes:
             row = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
@@ -174,6 +175,7 @@ def _apply(changes, how, who, based_on, filename="", refused=()):
                 basis = f"{ch['source']} (entered {how} by {who or 'unknown'}, {clock.today_iso()})"
                 hit = yr["Yarn key"] == ch["key"]
                 if hit.any():
+                    existed.add(ch["key"])          # a yarn of the master (one with no price yet too: its price is set, not a yarn added)
                     yr.loc[hit, "Rate Rs/kg"] = ch["new"]
                     yr.loc[hit, "Rate date"] = ch["date"]
                     yr.loc[hit, "Basis"] = basis
@@ -187,7 +189,8 @@ def _apply(changes, how, who, based_on, filename="", refused=()):
               "VALUES (%s, %s, %s, %s, %s, %s, %s)", (how, filename or "", json.dumps(changes, default=str), json.dumps(list(refused)), version,
                                                        who or "", _now()))
         for ch in changes:          # the change record (part F0): each price, with the rate version it made
-            audit.record(AUDIT, ch["key"], "yarn added" if ch.get("old") is None else "rate set",
+            label = "rate set" if ch.get("old") is not None else "price set" if ch["key"] in existed else "yarn added"
+            audit.record(AUDIT, ch["key"], label,
                          None if ch.get("old") is None else {"rate": ch["old"]},
                          {"rate": ch["new"], "date": ch["date"], "source": ch["source"], "rate_version": version}, who=who, c=c,
                          detail={"how": how, "file": filename or ""})

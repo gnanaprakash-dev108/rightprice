@@ -497,7 +497,7 @@ rows ticked, with the questions to ask.
 - `web/pages/yarn.js`
 - `web/pages/yarn.css`
 
-**Requests:** calls `GET /api/table/{sheet}` (Yarn_Rates, Fibre_Factors, Market_Yarn), `PUT /api/table/{sheet}` (RP.kit.editTable, tableCard), `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/dashboard` (master against market); the dated rates card's (FE-Market-Shared).
+**Requests:** calls `GET /api/table/{sheet}` (Yarn_Rates, Fibre_Factors, Market_Yarn), `PUT /api/table/{sheet}` (RP.kit.editTable, tableCard), `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/dashboard` (master against market), `POST /api/yarn-list/upload` (Edit on All: Bring in a yarn list, part K), `POST /api/lists/yarn-prices/download` (Export as shown, part K); the dated rates card's (FE-Market-Shared).
 
 **Tables:** none.
 
@@ -505,7 +505,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), market ("Market prices, Yarn prices: 45 rows", "a blend rate confirmed in Edit"); check_server suite ("Yarn rate edit").
 
-**Check tags:** check_server: rates, rightcost, dated, blends, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, market
+**Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, market
 
 ### FE-Market-Cotton
 
@@ -1127,7 +1127,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, yarnlist, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
 
 ### BE-Engine
 
@@ -1147,7 +1147,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, millcards, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, millcards, yarnlist, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -1169,11 +1169,12 @@ drafts, the bulk costing template.
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
 - `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
+- `rules/yarn_list.py` (part K, 12 Dec 2026: GP's yarn list in its own format brought in: the yarns the master has not got added, with no price yet where the file has none, one rate version; `POST /api/yarn-list/upload` on `rules/blend_routes.py`)
 - `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
 - `rules/mill_cards.py` (IA v3 part F: a rate card per mill, the one rule every costing follows for the rates of a mill: its card's figures over Standard rates, else Standard; its versions, going back, removing; Mill cost sheets' drafts onto a card)
 - `rules/mill_card_routes.py` (IA v3 part F: the mill cards' addresses and Standard's default freight, a part's Router, each with its permission; Dec 11 part D: a mill's sheet's one Save, the freight batch)
 
-**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`.
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `POST /api/yarn-list/upload` (part K: GP's yarn list, rules/yarn_list.py), `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`.
 
 **Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, mill_card_version, freight_default).
 
@@ -1181,7 +1182,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, sheets, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, sheets, yarnlist, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1206,7 +1207,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, millcards, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, millcards, yarnlist, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
 
 ### BE-Calculator
 
@@ -1571,7 +1572,7 @@ search, sort and paging), DB-Uploads, DB-Store.
 **Checks:** check_server uploads part (`checks/uploads_checks.py`, "IA v3 part H, Uploads:"), and its assistant part
 (uploads_log, upload_batch).
 
-**Check tags:** check_server: uploads, assistant; check_browser: uploads
+**Check tags:** check_server: uploads, yarnlist, assistant; check_browser: uploads
 
 ---
 
@@ -1668,7 +1669,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, millcards, sheets, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, millcards, sheets, yarnlist, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1874,6 +1875,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)
 - `checks/sheets_save_checks.py` (check_server.py's part "sheets", Dec 11 part D: PUT /api/tables, a mill's sheet's one Save, copy_from, the freight batch, on made-up data)
+- `checks/yarn_list_checks.py` (check_server.py's part "yarnlist", part K: a yarn with no price yet, a made-up yarn list in GP's format brought in)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
 - `checks/negotiate_checks.py` (check_server.py's parts "walkaway", "meeting", "quote_history" and "club", part F2.5)
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)
