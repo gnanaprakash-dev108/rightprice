@@ -43,9 +43,11 @@ PLANT = "F011 MADE UP PLANT ONE"            # a receiving plant: what a stock tr
 
 # the seven fabric types: (dye method, weave, base price Rs/m), each in three constructions (warp, weft, EPI, PPI)
 # (each type's typical price of its 40s cloth, near the tool's should-cost on the rate master that comes with the code; a
-# finer cloth dearer by the factor in CONSTRUCTIONS). Made up, chosen so most fabrics land within 10% of should-cost
-TYPES = [("Yarn Dyed", "Plain", 177), ("Yarn Dyed", "Twill", 168), ("Yarn Dyed", "Oxford", 177), ("Yarn Dyed", "Dobby", 181),
-         ("Piece Dyed", "Plain", 173), ("Piece Dyed", "Twill", 152), ("Piece Dyed", "Satin", 156)]
+# finer cloth dearer by the factor in CONSTRUCTIONS). Made up, chosen so most fabrics land within 10% of should-cost.
+# About 2.2% lower since GP, 12 Dec 2026 (no finishing shrinkage on the warp), as the should-costs went: until then
+# 177, 168, 177, 181, 173, 152, 156
+TYPES = [("Yarn Dyed", "Plain", 173), ("Yarn Dyed", "Twill", 164), ("Yarn Dyed", "Oxford", 173), ("Yarn Dyed", "Dobby", 177),
+         ("Piece Dyed", "Plain", 169), ("Piece Dyed", "Twill", 149), ("Piece Dyed", "Satin", 153)]
 CONSTRUCTIONS = [("40", "40", 132, 84, 1.0), ("2/80", "2/80", 144, 100, 1.73), ("30", "30", 110, 76, 1.06)]
 PER_TYPE = 24           # fabric codes of each type (8 colours of each construction)
 

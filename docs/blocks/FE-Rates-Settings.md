@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. A header comment only (`web/pages/settings.js`).
+
 ## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
 
 Readable text kept to about 960 px on a wide screen (the page's line, the General chip's settings and notes, Tool unsure's thresholds; the other chips' wide tables keep the card's width). On a phone the General chip's settings are stacked: the setting's name above its value, the note as a caption, a line between them (no card in the chip's card). The table headers' own text-transform override was dropped (in FE-Rates-Shared): the header style is step 1's shared rule. Screens only: no request, rate, rule or figure changes. Checked: blocks_check, ruff, node --check, check_browser for the Rates blocks; screenshots before and after at 1280, 1440, 1920 and on an iPhone 13 on a throwaway app with made-up data.

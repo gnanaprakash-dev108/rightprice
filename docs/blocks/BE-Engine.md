@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. EPI and PPI are finished counts; the warp's process wastage holds the loss, so the warp kg is no longer divided by (1 - finishing shrinkage) (`engine.py`: warp steps a-e, step f gone; the fabric weight's warp likewise). Finishing shrinkage is used only when "PPI is" says Greige (the weft kg and the weaving picks), and the constants list it only then. `ARITHMETIC` moved, so every kept costing is worked out again. Qlty-1 on the made-up rates: Rs 173.30 (was 177.16); GP's Qlty-1 on GP's rates: Rs 174.14 (was 177.43). Checked: check_engine.py ALL OK (figures moved with the reason), the golden set updated with the reason (every should-cost 1.4% to 2.6% lower).
+
 ## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
 
 `blends.py`: a blend's lookups (the fibre factors, the blended yarns, the cotton singles, each family's yarns, the

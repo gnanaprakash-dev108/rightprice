@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. `masters.py`: the "PPI is" note reworded (a Settings row holding the old words is read with the new ones, no rate version written); the shrinkage line of a costing's sources and notes appears only with PPI Greige. `rules/mill_cards.py`: a comment. A mill card's shrinkage figure now moves a costing only with PPI Greige (checks/millcards_checks.py checks that, and moves a Finishing rate instead).
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 Two people saving the rates at nearly the same moment lost one change without a word: each save read the rate master, changed one sheet and wrote the whole master back as a new version. Now every save of the rate master (`rules/rates.py` save_table, add_cotton, intake_add; `rules/costsheets.py` costsheet_apply) goes through `save_masters(m, base=...)`, which writes inside the rates' write transaction only if the latest rate_version id is still the one `m` was read at (`common.get_masters_at`); otherwise 409 and nothing is written. A page may send `base_version` (the rate_version it read; GET /api/table/{sheet} gives it): a save since is refused at once with "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again." Without it (cotton prices, Bring in prices, cost sheet drafts, older pages, the assistant) the save is still refused if the rates change between its own read and its write. Each save answers with its new `rate_version`. Blend yarn prices (stamp, checked in the transaction) and Go back (in_use_id) were already guarded; freight, exchange rates, dated yarn rates, the app settings and Create cost checks do not write the rate master.

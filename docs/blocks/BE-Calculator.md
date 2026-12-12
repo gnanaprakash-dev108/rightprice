@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. `rules/calculator.py`: the note on a line's carry no longer says the shrinkage is in the warp kg. Checked: checks/calculator_v2_checks.py figures moved with the reason.
+
 ## accept(only=...): Bulk upload keeps only the rows that passed (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
 `calculator.accept` takes `only` (the Excel row numbers that passed Bulk upload's check, BE-Uploads' rule): only those rows are

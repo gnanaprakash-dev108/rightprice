@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. Create cost's constants are 7 tiles (8 with PPI Greige, when Finishing shrinkage is used); the print's warp steps are a-e. Words only in `web/pages/cost.js`; the figures are the server's. Checked: check_browser's print check (no "/ (1 - finishing shrinkage)" on the warp, 7 tiles).
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 The active step's number reads white on navy (`--on-accent`). On a phone, Paid for similar cloth, the table of every
