@@ -3093,7 +3093,7 @@ def main():
                 check("Cold review, Right cost at a realistic size: 6,000 fabric-list rows draw their first rows within 2 s of the answer (the list pages them), "
                       "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
                       "loaded shows the error with Try again",
-                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No quotes yet" in empty_words and skel == 0
+                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No lines of yours yet" in empty_words and skel == 0          # dec11 H12 (GP, 12 Dec 2026): the empty state's words
                       and "Bulk upload" in empty_words and "Try again" in failed_words,
                       f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
                 sm = app.api("/api/purchases/samples")
