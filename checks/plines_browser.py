@@ -370,14 +370,16 @@ def export(page, app, check):
     boxes = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row) input.cb")
     # dec11 table step review: AG Grid keeps the grid and updates its rows in place; a row ticked then unticked loses "picked"
     picked_n = f"""() => document.querySelectorAll("{T} .rpag .ag-row.picked").length"""
-    boxes.nth(1).check()
-    page.wait_for_function(f"() => ({picked_n})() > 0")
-    on = page.evaluate(picked_n)
-    boxes.nth(1).uncheck()
-    page.wait_for_function(f"""() => !document.querySelector("{T} .rpag:not([data-drawn])")""")
-    page.wait_for_timeout(300)
-    off = page.evaluate(picked_n)
-    ag = page.locator(f"{T} .rpag").count() > 0
+    ag = page.locator(f"{T} .rpag").count() > 0          # AG Grid's table, else today's (AG Grid could not load): nothing to wait for then
+    on = off = 0
+    if ag:
+        boxes.nth(1).check()
+        page.wait_for_function(f"() => ({picked_n})() > 0")
+        on = page.evaluate(picked_n)
+        boxes.nth(1).uncheck()
+        page.wait_for_function(f"""() => !document.querySelector("{T} .rpag:not([data-drawn])")""")
+        page.wait_for_timeout(300)
+        off = page.evaluate(picked_n)
     check("Purchase lines (Order): a row ticked then unticked loses \"picked\" (the table drawn again in place)",
           not ag or (on >= 1 and off == 0), f"{ag} {on} {off}")
     for i in (0, 2, 5):
