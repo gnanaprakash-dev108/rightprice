@@ -11,6 +11,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 - H11: the "Uploaded by" filter's values (FE-Shell's attribute uploaded_by_who, web/shell-base.js) are listed Mine first,
   each person by name, Nobody's last, each with its count of the rows the other filters keep (Mine and Nobody's even at 0).
   The rows are the server's as sent (owner_email, owner_name pass through untouched); the column is FE-Shell's CONFIG.
+  A person is their e-mail (the attribute's value, lower case), shown by name; two people of one name stay two, each
+  name then followed by its e-mail (cold review, 12 Dec 2026).
 - H13: counts and totals are the server's (only the person's lines are sent).
 Checked: checks/all_uploads_browser.py (Right cost for a Buyer, a Viewer and the admin), check_browser.py's empty-state words.
 

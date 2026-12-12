@@ -13,6 +13,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
   and Right cost; a Buyer has neither), H12 (a Viewer's "No lines of yours yet", no upload button), H13 (a Buyer's own lines).
 - checks/calculator_browser.py (section 2-calc): Bulk upload's result instead of Import (the same two rows added, B-3 not).
 - check_browser.py: Right cost's empty state now reads "No lines of yours yet" (H12).
+- After the cold review: the file closed early has 40 lines and the check asserts it is still Queued or In Progress when the
+  pop-up closes; a second Buyer named "Bea Bulk" proves Right cost's filter keeps two people of one name apart; the phone pass
+  checks the result (picture 10) for sideways scrolling and 44 px controls; the own-layout upload checks its line is added
+  (in /api/list), the phone's sheet with a heading of its own so the column form is asked again.
 
 ## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
 

@@ -29,6 +29,8 @@ import time
 import urllib.parse
 
 ADMIN, BUYER, VIEWER = "gp@example.com", "bea.bulk@example.com", "vic.view@example.com"
+BUYER2 = "bea.other@example.com"          # a second Buyer of the same name, "Bea Bulk": the Uploaded by filter keeps them apart
+CE_LINES = 40                             # the file closed early: lines enough that its check is still running when closed
 MILL = "MU Bulk Mill"           # a made-up mill name
 PAGE = 5          # the table's smallest page (RP_TABLE_PAGE_SIZE is held at 5 or more)
 T = ".rpt[data-table='all-uploads']"
@@ -62,7 +64,7 @@ def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data, {"RIGHTPRICE_ADMINS": ADMIN})
     try:
-        for email, role, name in ((BUYER, "Buyer", "Bea Bulk"), (VIEWER, "Viewer", "Vic View")):
+        for email, role, name in ((BUYER, "Buyer", "Bea Bulk"), (BUYER2, "Buyer", "Bea Bulk"), (VIEWER, "Viewer", "Vic View")):
             try:
                 app.api("/api/users/add", {"email": email, "role": role, "name": name}, who=ADMIN)
             except Exception:  # noqa: BLE001 - already added by an earlier run on this data
@@ -97,8 +99,8 @@ def run(data, check, cb):
             page.context.close()
             buyer(person(BUYER), app, check, cb)
             owners_uploads(person(ADMIN), app, check)
-            right_cost_people(person, app, check)
-            phone(person(ADMIN, "dark", "iPhone 13"), app, check, cb)
+            right_cost_people(person, app, check, cb)
+            phone(person(ADMIN, "dark", "iPhone 13"), app, check, cb, data)
             browser.close()
     finally:
         app.stop()
@@ -183,24 +185,28 @@ def closed_early(page, app, check, data):
     import os
     path = os.path.join(data, "MU closed early.xlsx")
     with open(path, "wb") as f:
-        f.write(quote_file(3, "MUCE", no_ppi=3))
+        f.write(quote_file(CE_LINES, "MUCE", no_ppi=3))          # big enough that the check still runs when the pop-up is closed
     go(page, app, "rightcost?new=bulk")
     page.wait_for_selector(".popup .bulk-zone")
     page.set_input_files(".popup .bulk input[type=file]", path)
     page.wait_for_selector(".popup .bulk-read:has-text('lines')")
     page.click(".popup .bulk-check")
     page.wait_for_selector(".popup .bulk-batch")
+    done_at_close = page.locator(".popup .bulk-done").count()
     page.keyboard.press("Escape")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')", timeout=30000)
     b = next(r for r in app.api("/api/uploads?limit=50", who=ADMIN)["rows"] if r["filename"] == "MU closed early.xlsx")
+    at_close = app.api(f"/api/uploads/{b['batch']}?limit=1", who=ADMIN).get("status")          # still being checked once closed
     ready(app, b["batch"], ADMIN)
     go(page, app, "all-uploads/" + b["batch"])
     page.wait_for_selector(".upl-side .upl-table tbody tr")
     count = page.inner_text(".upl-side .upl-count").replace("\n", " ")
     kept = sorted(str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"] if str((r.get("mill") or {}).get("Fab Code") or "").startswith("MUCE"))
-    check("Bulk upload, I5: the pop-up closed while the check runs, the batch finishes all the same: its 2 complete lines added, its result on "
-          "Uploads (\"3 of 3 lines · 2 added · 1 not added\")", "3 of 3 lines" in count and "2 added" in count and "1 not added" in count
-          and kept == ["MUCE001", "MUCE002"], f"{count!r} {kept}")
+    want = [f"MUCE{k:03d}" for k in range(1, CE_LINES + 1) if k != 3]
+    check(f"Bulk upload, I5: the pop-up closed while the check runs (the batch still Queued or In Progress then), the batch finishes all the "
+          f"same: its {CE_LINES - 1} complete lines added, its result on Uploads (\"{CE_LINES} of {CE_LINES} lines · {CE_LINES - 1} added · 1 not added\")",
+          done_at_close == 0 and at_close in ("queued", "working") and f"{CE_LINES} of {CE_LINES} lines" in count and f"{CE_LINES - 1} added" in count
+          and "1 not added" in count and kept == want, f"{done_at_close} {at_close!r} {count!r} {len(kept)}")
     page.keyboard.press("Escape")
 
 
@@ -212,11 +218,11 @@ def uploads_page(page, app, check):
     api_first = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]
     crumb = page.inner_text(".main .title")
     check("The Uploads page: picture 07's columns in its order (the status icon, Batch ID, Status, File Name, Object, Imported On, Completed On, "
-          "Records Processed, Summary), the newest first; I6: the quote file with a line not added reads \"Partly added\", 3 | 3, Summary "
-          "\"1 failed · 2 passed\", India time",
+          "Records Processed, Summary), the newest first; I6: the quote file with a line not added reads \"Partly added\", "
+          f"{CE_LINES} | {CE_LINES}, Summary \"1 failed · {CE_LINES - 1} passed\", India time",
           crumb == "Uploads" and heads == HEADS and first.get("batch") == api_first["batch"] and first.get("status") == "Partly added"
-          and first.get("filename") == "MU closed early.xlsx" and first.get("object") == "Right cost quotes" and first.get("records") == "3 | 3"
-          and first.get("summary") == "1 failed · 2 passed" and first.get("imported_on", "")[-2:] in ("AM", "PM"), f"{crumb!r} {heads} {first}")
+          and first.get("filename") == "MU closed early.xlsx" and first.get("object") == "Right cost quotes" and first.get("records") == f"{CE_LINES} | {CE_LINES}"
+          and first.get("summary") == f"1 failed · {CE_LINES - 1} passed" and first.get("imported_on", "")[-2:] in ("AM", "PM"), f"{crumb!r} {heads} {first}")
     # I6: the Status filter offers the new words; Partly added keeps the two quote files with a line not added
     page.click(f"{T} .rctool button[aria-label='Filters']")
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr='status']")
@@ -455,7 +461,7 @@ def owners_uploads(page, app, check):
     page.context.close()
 
 
-def right_cost_people(person, app, check):
+def right_cost_people(person, app, check, cb):
     """H11, H12, H13 on Right cost (picture 13, 14): each person their own lines; a Viewer with none sees "No lines of yours yet" and
     no upload button; the admin sees everyone's, with the "Uploaded by" column and filter (FE-Shell's CONFIG, web/shell-base.js)."""
     def rows(page):
@@ -483,7 +489,8 @@ def right_cost_people(person, app, check):
     check("H12: a Viewer (no line of theirs) sees \"No lines of yours yet\" on Right cost, with no upload button",
           "No lines of yours yet" in words and btn == 0 and not own(VIEWER) and not page.errors, f"{words!r} {btn} {page.errors[:3]}")
     page.context.close()
-    # the admin: everyone's lines, the "Uploaded by" column (hidden at first) and filter
+    # the admin: everyone's lines, the "Uploaded by" column (hidden at first) and filter; a second Buyer of the same name has a line
+    ready(app, start(app, cb, quote_file(1, "MUBC"), "MU bea other.xlsx", BUYER2)["batch"], BUYER2)
     page = person(ADMIN)
     go(page, app, "rightcost")
     every = rows(page)
@@ -495,26 +502,44 @@ def right_cost_people(person, app, check):
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr='uploaded_by_who']")
     page.click("#drawer .attr[data-attr='uploaded_by_who'] > button")
     vals = [x.strip() for x in page.locator("#drawer .attr[data-attr=uploaded_by_who] label").all_inner_texts()]
-    page.check("#drawer .attr[data-attr='uploaded_by_who'] input[value='Bea Bulk']")
+    page.check(f"#drawer .attr[data-attr='uploaded_by_who'] input[value='{BUYER}']")          # a person is their e-mail, shown by name
     page.click("#drawer .ft button:has-text('Apply')")
     page.wait_for_function("() => filtered().filter(r => r.source === 'Fabric list').length === 2", timeout=30000)
     picked = page.evaluate("() => filtered().filter(r => r.source === 'Fabric list').map(r => r.code).sort()")
     check("H11, H13 on Right cost (picture 14, D4): the admin sees everyone's lines (hers and the Buyer's), the \"Uploaded by\" column offered in "
-          "Columns, and the \"Uploaded by\" filter (Mine with its count first, Bea Bulk (2), Nobody's last); Bea Bulk picked leaves her two lines",
+          "Columns, and the \"Uploaded by\" filter (Mine with its count first, each person by name, two people both named Bea Bulk kept apart by "
+          "e-mail, Nobody's last); the first Bea Bulk picked leaves her two lines",
           every == own(ADMIN) and set(own(BUYER)) < set(every) and names.get("MUBB001") == "Bea Bulk" and "uploaded_by" in cols
-          and vals == [f"Mine ({mine_n})", "Bea Bulk (2)", f"Nobody's ({nobody_n})"] and picked == own(BUYER) and not page.errors,
+          and vals == [f"Mine ({mine_n})", f"Bea Bulk ({BUYER}) (2)", f"Bea Bulk ({BUYER2}) (1)", f"Nobody's ({nobody_n})"]
+          and own(BUYER2) == ["MUBC001"] and picked == own(BUYER) and not page.errors,
           f"{len(every)} {names.get('MUBB001')} {cols[-6:]} {vals} {picked} {page.errors[:3]}")
     page.evaluate("() => { localStorage.removeItem('rc-filters'); }")
     page.context.close()
 
 
-def phone(page, app, check, cb):
+def phone(page, app, check, cb, data):
+    import os
+    # the controls (a link inside a sentence, as the form's "see Uploads", is text, not a control); the result's own links counted
+    small_js = """() => [...document.querySelectorAll('.popup .bulk button, .popup .bulk input, .popup .bulk .bulk-tick, .popup .bulk .bulk-open, .popup .bulk .bulk-more')].filter(e => e.offsetParent && !['checkbox', 'file'].includes(e.type))
+        .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))"""
     go(page, app, "rightcost?new=bulk")
     page.wait_for_selector(".popup .bulk-zone")
     page.click(".popup .bulk-tick:has-text('Freight included') input")
     wide_b = page.evaluate(cb.SIDEWAYS, ".popup .pgbox")
-    small_b = page.evaluate("""() => [...document.querySelectorAll('.popup .bulk button, .popup .bulk input, .popup .bulk .bulk-tick')].filter(e => e.offsetParent && !['checkbox', 'file'].includes(e.type))
-        .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""")
+    small_b = page.evaluate(small_js)
+    page.click(".popup .bulk-tick:has-text('Freight included') input")
+    # the result (picture 10) on the phone too: a file with a line not added, so the failed table, the hint and the links show
+    path = os.path.join(data, "MU phone.xlsx")
+    with open(path, "wb") as f:
+        f.write(quote_file(3, "MUPH", no_ppi=2))
+    page.set_input_files(".popup .bulk input[type=file]", path)
+    page.wait_for_selector(".popup .bulk-read:has-text('lines')")
+    page.click(".popup .bulk-check")
+    page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)
+    wide_r = page.evaluate(cb.SIDEWAYS, ".popup .pgbox")
+    small_r = page.evaluate(small_js)
+    parts_r = [page.locator(".popup .bulk-done " + q).count() for q in (".bulk-ftable", ".bulk-rc", ".bulk-open")]
+    page.keyboard.press("Escape")
     go(page, app, "all-uploads")
     drawn(page)
     wide_p = page.evaluate(cb.SIDEWAYS, ".main")
@@ -527,7 +552,9 @@ def phone(page, app, check, cb):
         inside = False
     small_p = page.evaluate("""() => [...document.querySelectorAll('.upl-side button')].filter(e => e.offsetParent).filter(e => e.getBoundingClientRect().height < 44)
         .map(e => e.textContent || e.getAttribute('aria-label'))""")
-    check("An iPhone 13: Bulk upload and the Uploads page nothing sideways, a batch's side panel inside the screen, every control at least 44 px tall",
-          wide_b[0] <= 1 and wide_p[0] <= 1 and inside and not small_b and not small_p and not page.errors,
-          f"{wide_b} {wide_p} {inside} small {small_b[:4]} {small_p[:4]} {page.errors[:3]}")
+    check("An iPhone 13: Bulk upload (its form and its result, picture 10) and the Uploads page nothing sideways, a batch's side panel inside "
+          "the screen, every control at least 44 px tall",
+          wide_b[0] <= 1 and wide_r[0] <= 1 and wide_p[0] <= 1 and inside and not small_b and not small_r and not small_p
+          and parts_r == [1, 1, 1] and not page.errors,
+          f"{wide_b} {wide_r} {wide_p} {inside} small {small_b[:4]} {small_r[:4]} {small_p[:4]} {parts_r} {page.errors[:3]}")
     page.context.close()

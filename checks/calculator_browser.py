@@ -157,11 +157,15 @@ def section(ns):
             .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""") if dev else []
         page.click(".popup .bulk-cols button:has-text('Check with these columns')")
         page.wait_for_selector(".popup .bulk-done", timeout=120000)          # dec11 part I: the result once the check ends
-        read_ok = "Done · 1 line" in page.inner_text(".popup .bulk-batch") and page.locator(".popup .bulk-cols .calc-map").count() == 0
+        own_txt = page.inner_text(".popup .bulk-batch")
+        # the computer's line is added; the phone's sheet holds the same fabric, so its line is added again or already in Right cost
+        added_ok = "1 added to Right cost" in own_txt or (dev is not None and "1 already in your Right cost" in own_txt)
+        in_list = any((r.get("mill") or {}).get("Fab Code") == "OWN-1" for r in app.api("/api/list", {})["rows"])
+        read_ok = "Done · 1 line" in own_txt and added_ok and in_list and page.locator(".popup .bulk-cols .calc-map").count() == 0
         check(f"Bulk upload on {dev or 'a computer'}: a sheet in the mill's own layout asks which column is which when dropped (the tool's guess "
-              "chosen), then is checked through them" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
+              "chosen), then is checked through them and its line added to Right cost" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
               picks >= 9 and guessed == "Article" and read_ok and wide[0] <= 1 and not small and not page.errors,
-              f"{picks} {guessed!r} {read_ok} {wide} small {small[:4]} {page.errors[:3]}")
+              f"{picks} {guessed!r} {read_ok} {own_txt!r} {in_list} {wide} small {small[:4]} {page.errors[:3]}")
         page.context.close()
 
     # a phone: the desk as cards, the tiles and actions inside the screen, tap targets of 44 px, text of 12 px or more
