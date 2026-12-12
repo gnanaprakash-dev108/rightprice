@@ -10,6 +10,35 @@ Confirm review: the phone's menu sheet (rail item and menu link) asks before it 
 
 web/rightcost.js route(): one line first: when RP.beforeLeave is not there and RP.holdRoute() (FE-Rates-Shared) says hold, nothing is drawn (a sheet with unsaved boxes asks first). Track 1's RP.beforeLeave replaces it: with it there the line does nothing.
 
+## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
+
+- Track 5's lines only: web/access.js PAGE_NEEDS "order-groups" (page:purchase_lines), web/sw.js LIST_PATHS /api/purchases/orders (checks/f3b_checks.py), web/rightcost.html the Order group page's script and style lines, web/pages/blocks.js its block. The tab row's "Order group" chip is track 1's (shell-base.js PURCH_TABS).
+
+Checked: check_server ordergroups and access, check_browser ordergroups (and the title and crumb checks moved to the new names), blocks_check, ruff, node --check.
+
+## The shared pieces in Web Awesome, the side panel's look, Purchases' menu, tabs and chips, ask before leaving, Uploaded by (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt C, J1-J3, J5-J8, E15, H11, track 1's first step; not merged)
+
+- **Shared pieces (C11):** web/shell-base.js menu(), dialog(), confirmBox(), bottomSheet() and toast() draw wa-dropdown, wa-dialog
+  (title in its label slot, an h2), wa-drawer (from the bottom) and wa-toast once Web Awesome is in (RP_WA.on()), with the same names,
+  arguments and results, and the same class names (.menu, .scrim .dialog, .scrim.confirm, .bsheet, #toast); today's markup until then.
+  A confirm box keeps Cancel focused and its role alertdialog.
+- **Side panel (C14, picture 02):** ink navy, 48 px folded as before; the picked menu an aqua-tinted pill with a short aqua bar at its
+  left and an aqua icon; the initials ringed in aqua; the phone's bottom bar in the same colours.
+- **Purchases (J1-J3, J5-J8):** the menu offers Order, Fabric, Supplier only (each to its tab's first chip this person may open);
+  every Purchases page has the tabs Order · Fabric · Supplier and under them the picked tab's chips (Order, Order group once its page
+  is registered; Fabric list, Fabric group; Suppliers); a code's, a group's and a mill's page light their chip; Purchase files, Plan
+  purchases and Samples vs bulk light their tab and no chip (they open by address only). A chip shows only with its page's
+  permission; a tab with none goes, the menu item too. "Upload purchase file" right of the tabs on Order › Order (do:upload_purchases
+  and page:purchase_files) opens Purchase files. Phone: the tabs slide, the chips wrap.
+- **Ask before leaving (E15):** RP.beforeLeave(fn) adds a guard (returns its remover); fn() gives null, or { label, save }. Every
+  change of address asks the guards first; anything unsaved: one box, Save (stays if a save answers false), Discard, Stay (the old
+  address put back with replaceState). RP.confirmLeave() asks the same for a page's own switches (a promise of true to go on).
+  Closing the tab asks as before, and also when a guard reports unsaved changes.
+- **Uploaded by (H11):** Right cost's hidden column "Uploaded by" (the owner's name, else e-mail, else Nobody's) and the filter
+  "Uploaded by" (Mine, each person, Nobody's), both only for do:see_everyone; no server change here.
+- web/sw.js: /vendor/ saved first like the fonts and icons; a page's loaded /vendor/ and /icons/ files kept on its word ("keep").
+- Checked: node --check; the browser shards; the Purchases tab check rewritten for J (check_browser.py).
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - **Purchases' one tab row** (`purchTabs`): the segmented Order/Fabric/Supplier/Plan bar and its row of pills are one tab row, a tab a

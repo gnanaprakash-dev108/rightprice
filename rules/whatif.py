@@ -452,7 +452,7 @@ def breakup_view(key):
     """The should-cost's lines of one fabric-list row and the mill's break-ups saved for it (the latest first)."""
     from rules import rightcost
     r = next((x for x in rightcost.costs()["rows"] if f"{x['source']}|{x.get('id') or x['code']}" == key), None)
-    if r is None or not r.get("choices"):
+    if r is None or not r.get("choices") or not rightcost.viewer_now().sees_row(r):     # H9: another person's line: not found
         raise common.Refused(404, "No costed fabric with that key")
     from rules import mill_cards
     res = masters.cost(dict(r["choices"]), mill_cards.masters_for_row(r))      # on the row's mill's card (IA v3 F5)

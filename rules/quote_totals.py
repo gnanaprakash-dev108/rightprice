@@ -119,10 +119,10 @@ def by_mill(rows):
     return {k: totals(v) for k, v in out.items()}
 
 
-def view():
-    """The totals of every quote in Right cost now (rightcost.costs)."""
-    from rules import calculator
-    return totals(calculator._rows())
+def view(viewer=None):
+    """The totals of the quotes in Right cost now that the viewer sees (H6; None: viewer_now(): rightcost.costs_for)."""
+    from rules import calculator, rightcost
+    return totals(calculator._rows(rightcost.viewer_now() if viewer is None else viewer))
 
 
 WORDS = {

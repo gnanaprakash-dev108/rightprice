@@ -465,6 +465,29 @@ app.add_middleware(Compressed)
 SIGN_IN_SKIPPED = ("/mcp", "/.well-known/oauth-", "/oauth/token", "/oauth/revoke")
 
 
+class ViewerContext:
+    """Part H (12 Dec 2026): each screen request's sign-in headers, held for rightcost.viewer_now() while the request runs,
+    so every address that shows quote lines sends the person's own (one rule, in BE-RightCost: costs_for)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        headers = {}
+        for k, v in scope.get("headers") or []:
+            headers.setdefault(k.decode("latin1").lower(), v.decode("latin1"))
+        mark = rightcost.set_request(headers)
+        try:
+            return await self.inner(scope, receive, send)
+        finally:
+            rightcost.reset_request(mark)
+
+
+app.add_middleware(ViewerContext)       # inside NoSignInHeadersWhereSkipped (added after it): the headers it leaves
+
+
 class NoSignInHeadersWhereSkipped:
     def __init__(self, inner):
         self.inner = inner
@@ -602,7 +625,7 @@ async def list_upload(request: Request, file: UploadFile = File(...)):
 
 @app.post("/api/list")
 def list_view(options: dict = Body(default={})):
-    return fabric_list.list_view(options)
+    return fabric_list.list_view(options, rightcost.viewer_now())     # part H: the person's own lines
 
 
 @app.post("/api/list/remove")
@@ -636,13 +659,14 @@ def costs(source: str = "", key: str = ""):
     # kept with it, so a page asking every few seconds while the costings are worked out does not turn it into JSON each
     # time (on a slow machine that took the background work's time: the CI run of 4e1f6f0)
     full = rightcost.costs()
+    viewer = rightcost.viewer_now()     # part H: the person's own quote lines (the JSON kept per viewer)
     if key:
-        return rightcost.costs_view(key=key)
+        return rightcost.costs_view(key=key, viewer=viewer)
     kept, body = _costs_body[0]
     # the answer it was made from is held (not its id: a new answer could take a freed one's id and serve the old JSON)
-    if kept is None or kept[0] is not full or kept[1] != source:
-        body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None))).body
-        _costs_body[0] = ((full, source), body)
+    if kept is None or kept[0] is not full or kept[1] != source or kept[2] != viewer:
+        body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None, viewer=viewer))).body
+        _costs_body[0] = ((full, source, viewer), body)
     return Response(body, media_type="application/json")
 
 
@@ -1130,6 +1154,20 @@ def purchase_lines_download(request: Request):
     return _file(purchase_lines.download(dict(request.query_params)))
 
 
+# Purchases › Order › Order group (Dec 11 J12, 12 Dec 2026): one row per purchase order, its lines added up, on the same filters
+from rules import order_groups  # noqa: E402
+
+
+@app.get("/api/purchases/orders")
+def purchase_orders_page(request: Request):
+    return order_groups.listing(dict(request.query_params))
+
+
+@app.get("/api/purchases/orders/download")
+def purchase_orders_download(request: Request):
+    return _file(order_groups.download(dict(request.query_params)))
+
+
 @app.get("/api/purchases/order-types")
 def order_types_page():
     return purchases.order_types_page()
@@ -1266,6 +1304,11 @@ class FreshFiles(StaticFiles):
     async def get_response(self, path, scope):
         r = await super().get_response(path, scope)
         r.headers["Cache-Control"] = "no-cache"
+        # the libraries copied into web/vendor/ (Web Awesome, AG Grid; dec11 C3): the folder's name carries the version, a
+        # new version is a new folder, so every file there never changes at its address, with or without ?v=
+        if r.status_code in (200, 304) and path.replace("\\", "/").startswith("vendor/"):
+            r.headers["Cache-Control"] = IMMUTABLE
+            return r
         if r.status_code in (200, 304) and path.endswith((".js", ".css")) and path != "sw.js":
             got = parse_qs((scope.get("query_string") or b"").decode("latin-1")).get("v", [])
             try:
@@ -1289,7 +1332,9 @@ def _web_version():
     time among the files in web/, and the build (BUILD, GitHub's commit id, written by every deploy). A deploy changes it,
     so the worker is replaced and its caches start afresh."""
     newest = 0
-    for folder, _, files in os.walk(WEB):
+    for folder, dirs, files in os.walk(WEB):
+        if folder == WEB and "vendor" in dirs:
+            dirs.remove("vendor")          # web/vendor/ (dec11 C3): 740 files that never change in place; walked on every load of "/"
         for f in files:
             try:
                 newest = max(newest, int(os.path.getmtime(os.path.join(folder, f))))
@@ -1298,12 +1343,17 @@ def _web_version():
     return hashlib.sha256(f"{BUILD_ID}|{_code_version()}|{newest}".encode()).hexdigest()[:12]
 
 
+# the file of web/vendor/ that web/rightcost.html names (dec11 C6): stamped as every page file; the rest of the folder
+# (Web Awesome's modules, AG Grid) is loaded by web/pages/wa-kit.js once the page is idle, under the folder's version
+VENDOR_STAMPED = ("vendor/webawesome-3.15.0/styles/themes/default.css",)
+
+
 @app.get("/")
 def index():
     """The app: one shell (left rail, Right cost, the "+" popup) with every page in it; each page is a file in web/pages/."""
     pages = sorted("pages/" + f for f in os.listdir(os.path.join(WEB, "pages")) if f.endswith((".js", ".css")))
     r = _page("rightcost.html", ("rightcost.css", "rightcost.js", "shell-base.js", "access.css", "access.js", "dated.css", "dated.js",
-                                 "fonts.css", "phone.css", "offline.js", "phone.js", *pages))
+                                 "fonts.css", "phone.css", "offline.js", "phone.js", *pages, *VENDOR_STAMPED))
     # the version the service worker is registered with (web/offline.js reads it from <html data-v>)
     r.body = r.body.replace(b'data-v=""', f'data-v="{_web_version()}"'.encode(), 1)
     r.headers["content-length"] = str(len(r.body))

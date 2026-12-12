@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part H: Right cost per person (12 Dec 2026, dec11-t4-screens; pictures 13, 14; GP's answers 9a, D4)
+
+- H12: with no line of theirs, the empty state reads "No lines of yours yet"; the upload line and the Bulk upload button only
+  for whoever may upload (do:upload).
+- H11: the "Uploaded by" filter's values (FE-Shell's attribute uploaded_by_who, web/shell-base.js) are listed Mine first,
+  each person by name, Nobody's last, each with its count of the rows the other filters keep (Mine and Nobody's even at 0).
+  The rows are the server's as sent (owner_email, owner_name pass through untouched); the column is FE-Shell's CONFIG.
+  A person is their e-mail (the attribute's value, lower case), shown by name; two people of one name stay two, each
+  name then followed by its e-mail (cold review, 12 Dec 2026).
+- H13: counts and totals are the server's (only the person's lines are sent).
+Checked: checks/all_uploads_browser.py (Right cost for a Buyer, a Viewer and the admin), check_browser.py's empty-state words.
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 An empty list draws the ⋮ alone at the right (`.rctool.rc-bare`), not an empty bar. Type: the title takes the shared

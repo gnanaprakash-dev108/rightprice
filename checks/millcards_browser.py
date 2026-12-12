@@ -13,6 +13,7 @@ own with user roles on, on the made-up data the run's setup loaded; the made-up 
 Nothing changes a rate of Standard's, nor the freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import json
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
@@ -37,7 +38,7 @@ def run(data, check, cb):
         key = next(s for s in cards0["suppliers"] if s["name"] == "Mill A")["key"]
         key_b = next(s for s in cards0["suppliers"] if s["name"] == "Mill B")["key"]
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(who=ADMIN, size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
@@ -105,9 +106,10 @@ def run(data, check, cb):
             shaded = page.evaluate("() => [...document.querySelectorAll('.pg td.rs-differ')].map(td => td.querySelector('.rs-std').textContent.trim())")
             # another sheet tab with a figure typed asks first; Stay keeps the sheet and what was typed
             page.click(".pg .rs-stab[data-mill='']")
-            page.wait_for_selector(".rs-leave")
-            asked = page.inner_text(".rs-leave .dialog") if page.locator(".rs-leave .dialog").count() else page.inner_text(".rs-leave")
-            page.click(".rs-leave button:has-text('Stay')")
+            leave = ".rs-leave, .scrim.leave"          # the router's question when there is one (track 1's RP.confirmLeave, dec11 E15), else the page's
+            page.wait_for_selector(leave)
+            asked = page.inner_text(f":is({leave}) .dialog") if page.locator(f":is({leave}) .dialog").count() else page.inner_text(leave)
+            page.click(f":is({leave}) button:has-text('Stay')")
             page.wait_for_timeout(200)
             kept = page.locator(f".pg .rc-mill[data-mill='{key}']").count() == 1 and mill_box(page).input_value() == f"{new:g}"
             page.fill(".pg .rs-source", "Mill A's letter (made up)")

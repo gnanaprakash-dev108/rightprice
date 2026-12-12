@@ -23,6 +23,48 @@ Part K: `checks/yarn_list_checks.py` (check_server's part "yarnlist", check 16: 
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. Every check figure that moved carries that reason, with the old figure beside it: check_engine.py, the golden set (`python checks/golden_costing.py --update --reason ...`), `checks/fixtures/made_up.py` (QLTY1 173.30 and its groups; the made-up purchases' base prices about 2.2% lower, as the should-costs went, so the fit and the verdicts on them stay as they were), check_server.py (Mill row T-1 164.67; S-2's counter Rs 170 and Q-4's sheet Rs 170, inside the range now), checks/negotiate_checks.py, checks/calculator_v2_checks.py, checks/millcards_checks.py (the shrinkage card moves nothing with PPI Finished; a Finishing rate card moves Mill A's codes up), check_browser.py and checks/p2_browser.py (words, 7 tiles).
 
+## Parts H and I, the screens (12 Dec 2026, dec11-t4-screens)
+
+- checks/all_uploads_browser.py (section "uploads") follows part I (reason "GP, 12 Dec 2026: part I"): the lines that pass are
+  added when the check ends (no Import); new checks for I5 (picture 10's result, Open Right cost, the pop-up closed while the
+  check runs), I6 (Partly added, the Status filter's words, the side panel's Added / Not added: reason), I8 (a batch set back to
+  Ready to import in the run's database keeps Import and Discard), H11 (an admin's "Uploaded by" column and filter on Uploads
+  and Right cost; a Buyer has neither), H12 (a Viewer's "No lines of yours yet", no upload button), H13 (a Buyer's own lines).
+- checks/calculator_browser.py (section 2-calc): Bulk upload's result instead of Import (the same two rows added, B-3 not).
+- check_browser.py: Right cost's empty state now reads "No lines of yours yet" (H12).
+- After the cold review: the file closed early has 40 lines and the check asserts it is still Queued or In Progress when the
+  pop-up closes; a second Buyer named "Bea Bulk" proves Right cost's filter keeps two people of one name apart; the phone pass
+  checks the result (picture 10) for sideways scrolling and 44 px controls; the own-layout upload checks its line is added
+  (in /api/list), the phone's sheet with a heading of its own so the column form is asked again.
+
+## Parts H and I: Right cost per person, Bulk upload adding only complete lines (12 Dec 2026, dec11-t4-server)
+
+Cold review checks (12 Dec 2026, per_person part): a nobody's line by key is 404 for a Buyer; a desk row's history,
+remarks and Plan purchases once another person's line left it; who kept a shared upload; a batch finished again after a
+restart.
+
+- New `checks/per_person_checks.py`, check_server.py's part "per_person": made-up Buyer A, Buyer B, an Admin and a Viewer;
+  Check and safeguard items 7, 8, 9 and 10, the old ways in (I9), the plain-words reasons (I3), Uploads' "Uploaded by" (H11),
+  and db/180's backfill (H3) on made-up rows in a transaction rolled back. Qlty-1 read from Create cost.
+- `checks/uploads_checks.py`, `checks/calculator_checks.py` and check_server.py's list part follow part I (reason "GP, 12 Dec
+  2026: part I"): a new batch is added at once and reads Added / Partly added / Not added; Import is checked on a batch left
+  Ready to import (`legacy_ready`); the words are the plain ones; the rows not costed that later checks need are kept the
+  old way (calculator.accept), as on the site. No check dropped.
+
+## The checks' readers for Web Awesome and AG Grid, and check 12 (12 Dec 2026, branch dec11-t1-step1; GP's Dec 11 job, prompt C17 and check 12, track 1's first step; not merged)
+
+- **checks/rp_ui.py (new):** the shared pieces' selectors (today's markup and Web Awesome's: a desktop menu's rows are
+  wa-dropdown-item), window.rpUI in every page the checks open (rp_ui.launch wraps new_context and new_page), and readers for any
+  table's headings, rows and cells (today's or AG Grid's), a piece's visibility by its Web Awesome part, its role, the toast's words.
+  Every browser check launches Chromium through it; every menu row read goes through rp_ui.MENU_ITEM (or its :is(button,
+  wa-dropdown-item)); the tip's visibility and the confirm box's role through rp_ui.
+- **Check 12:** the smoke test now also fails a page that asks another site for anything or has a blank icon; look_c12: the CSP
+  header unchanged, every word 4.5:1 or more (3:1 large) on Right cost, Home, the list pages, the rate card and Yarn prices and in a
+  menu, a pop-up and a toast, light and dark, 1366 x 900 and 390 x 844, Web Awesome in with no console error; offline after one visit
+  the libraries open from the worker's store (/vendor/ kept, every icon drawn).
+- The Purchases checks follow J (Order · Fabric · Supplier and their chips; the menu's three items).
+- CI: the "every front-end script parses" step skips web/vendor/ (released code); f3b_checks' list paths skip it too.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - check_browser section 1: `frame_pass` (one left edge on Home, Yarn prices, Freight charges and Purchase lines, computer and phone; Purchases' one tab row; a table's offline wording). Section 1's tags add FE-Rates-Freight and FE-Purchases-SamplesBulk.

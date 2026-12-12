@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fix (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+data_quote_history.py: add() fills a blank owner_email when the line has one (ON CONFLICT ... DO UPDATE only where it was ''); kept_owners() replaces kept_ids(). No table changed. Checked: check_server per_person.
+
+## db/180_line_owner.sql (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+calc_row.owner_email and quote_history.owner_email (lower case, '' nobody's), an index on calc_row's. The lines already there
+are given their owner once: the Uploads batch naming their upload (exactly one), else their quote's added_by, else their
+upload's uploaded_by, each only when an e-mail. `data_calculator.add_rows` takes an owner, `owners(c)`; quote_history writes
+it. Checks: per_person part (H3 on made-up rows, rolled back).
+
 ## Part P1, the re-check of f83ea1c (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/mill_rekey.py`: on the desk, the row kept in a merge is the one that got furthest (Agreed, then Confirm > Negotiate > Sourcing leads, then Negotiation completed > Open; rules/desk.py's own order), then the latest change; an agreed price is carried only with its status and step, so a kept row is never Open with an agreed price. The step runs under the desk's lock (as every desk writer) and the lock of adding tables, and moves the desk's version so cached desk pages are worked out again. The "merged" history line is timed as the app writes times (store._now), not by the database.

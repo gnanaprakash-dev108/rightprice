@@ -8,6 +8,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN = "gp@example.com"
 CODE = "P2-BROWSER-01"
@@ -33,7 +34,7 @@ def run(data, check, cb):
         quotes = api("/api/costs/quotes?key=" + q(ka))
         api("/api/negotiations/event", {"key": ka, "kind": "Our counter", "price": 190, "date": "2026-11-23"})
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}), extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": ADMIN})
@@ -102,7 +103,7 @@ def run(data, check, cb):
             page.locator(".steps .btn.rm").first.click()
             page.wait_for_selector(".scrim.confirm")
             focus = page.evaluate("() => document.activeElement && document.activeElement.textContent")
-            role = page.get_attribute(".scrim.confirm .dialog", "role")
+            role = rp_ui.role(page, rp_ui.CONFIRM + " .dialog")
             page.keyboard.press("Escape")
             page.wait_for_timeout(150)
             gone = page.locator(".scrim.confirm").count() == 0

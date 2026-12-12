@@ -149,7 +149,7 @@ def run(browser, app, p, check, cb):
     heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(x => x.dataset.col !== 'acts').map(x => x.querySelector('.hl').textContent.replace(/[▲▼]/g, '').trim())""")
     with page.expect_download() as dl:
         page.click(f"{T} .rctool button[aria-label='More']")
-        page.click(".menu button:has-text('Export CSV, as shown')")
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Export CSV, as shown')")
     got = list(csv.reader(io.StringIO(open(dl.value.path(), "rb").read().decode("utf-8-sig"))))
     sent = page.posted[-1].get("shown", {}) if page.posted else {}
     check("Uploads (1366 px): ⋮ Export CSV, as shown: POST /api/lists/uploads/download with {shown}, the headings shown (no Actions) and every row",

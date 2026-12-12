@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saved costings per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+`dashboard.dashboard(viewer)`: saved, saved_items and the average gap over the person's own lines. Home's money tiles stay on
+the purchases (shared); a mill's name read from the rows the person sees. `_judged_memo` is on purchases only: shared.
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: a yarn with no price yet is left out of the master-against-market rows (`rules/dashboard.py`), never NaN.

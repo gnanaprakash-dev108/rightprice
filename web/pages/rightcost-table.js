@@ -27,7 +27,7 @@ function colShown(c, empty) {
   return !c.hidden && !empty.has(c.id);
 }
 function colOrder() {
-  const all = CONFIG.modules.costs.columns, order = state.colOrder || all.map(c => c.id);
+  const all = CONFIG.modules.costs.columns.filter(c => !c.need || typeof can !== "function" || can(c.need)), order = state.colOrder || all.map(c => c.id);          // a column with need: only for whoever has it (dec11 H11)
   const cols = order.map(id => all.find(c => c.id === id)).filter(Boolean);
   for (const c of all) if (!cols.includes(c)) cols.splice(cols.length - (cols[cols.length - 1] && cols[cols.length - 1].type === "status" ? 1 : 0), 0, c);
   const lead = all.filter(c => c.pinned);

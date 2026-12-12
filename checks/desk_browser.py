@@ -99,7 +99,7 @@ def run(page, app, look, phone, check, mill_a):
         heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(t => t.dataset.col !== 'acts').map(t => t.textContent.replace(/[▲▼]/g, '').trim())""")
         page.click(f"{T} .rctool button[aria-label='More']")
         with page.expect_download(timeout=120000) as dl:
-            page.click(".menu button:has-text('Export CSV, as shown')")
+            page.click(".menu :is(button, wa-dropdown-item):has-text('Export CSV, as shown')")
         frows = list(csv.reader(io.StringIO(open(dl.value.path(), "rb").read().decode("utf-8-sig"))))
         check(f"Desk on Right cost's table ({look}): ⋮ Export CSV, as shown: the headings shown in their order (Actions left out), the rows the filter keeps",
               dl.value.suggested_filename.endswith(".csv") and [h.upper() for h in frows[0]] == [h.upper() for h in heads] and len(frows) - 1 == keeps
@@ -215,7 +215,7 @@ def run(page, app, look, phone, check, mill_a):
         for i in (1, 2):
             page.check(f"{T} table.grid tbody tr:nth-child({i}) td.pin input.cb")
         page.click("#selbar button[aria-label='Actions on the selected rows']")
-        page.click(".menu button:has-text('Search for exactly these')")
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Search for exactly these')")
         page.wait_for_timeout(500)
         typed = page.input_value(f"{T} input.search")
         found = sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => t.querySelector('td[data-col=items_group] b').textContent

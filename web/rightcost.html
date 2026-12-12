@@ -33,8 +33,12 @@
   // the colours chosen (Light or Dark), or the device's (System: nothing kept), set before first paint
   (function () { var t = null; try { t = localStorage.getItem("rp-theme"); } catch (e) {}
     if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    document.documentElement.dataset.theme = t; })();
+    document.documentElement.dataset.theme = t;
+    // Web Awesome's own light or dark (dec11 C9), the same as the app's
+    document.documentElement.classList.add(t === "dark" ? "wa-dark" : "wa-light"); })();
 </script>
+<!-- Web Awesome's theme (dec11 C6; FE-Kit's web/pages/common.css sets its colours, type and shapes from the app's own) -->
+<link rel="stylesheet" href="vendor/webawesome-3.15.0/styles/themes/default.css">
 <link rel="stylesheet" href="rightcost.css">
 <link rel="stylesheet" href="access.css">
 <link rel="stylesheet" href="pages/users.css">
@@ -65,6 +69,7 @@
 <link rel="stylesheet" href="pages/yarn.css">
 <link rel="stylesheet" href="pages/intake.css">
 <link rel="stylesheet" href="pages/purchases-shared.css">
+<link rel="stylesheet" href="pages/purchases-order-groups.css">
 <link rel="stylesheet" href="pages/notify.css">          <!-- Notifications, the bell's sheet (FE-Notifications) -->
 <link rel="stylesheet" href="pages/rates-shared.css">
 <link rel="stylesheet" href="pages/settings.css">
@@ -87,11 +92,13 @@
 <div id="selbar" class="selbar" hidden></div>
 <div id="drawer" class="drawer" hidden></div>
 <div id="layer"></div>
-<div id="toast" class="toast" role="status" hidden></div>
+<wa-toast id="toast" class="toast" role="status" placement="bottom-start" hidden></wa-toast>          <!-- Web Awesome's toast once it is in (dec11 C11); today's box until then -->
 <div id="tip" class="tip" hidden></div>
 <div id="offline" class="offbar" role="status" aria-live="polite" hidden></div>
 <!-- offline and the service worker (web/offline.js), first, so every request of the pages goes through it -->
 <script src="offline.js" defer></script>
+<!-- Web Awesome (dec11 C4): its icons registered, then the components the app uses (web/pages/wa-kit.js, FE-Kit) -->
+<script src="pages/wa-kit.js" defer></script>
 <!-- phones and touch screens: figures on one line, the About and Filters folds (web/phone.js) -->
 <script src="phone.js" defer></script>
 <!-- the pages of the shell, one file each (web/pages/common.js says how a page registers itself); before rightcost.js -->
@@ -139,6 +146,7 @@
 <script src="pages/purchases-fab-groups.js" defer></script>
 <script src="pages/purchases-files.js" defer></script>
 <script src="pages/purchases-lines.js" defer></script>
+<script src="pages/purchases-order-groups.js" defer></script>
 <script src="pages/purchases-fab-library.js" defer></script>
 <!-- the shell's base, then Right cost's screens (split from rightcost.js on 1 Dec 2026), then the shell itself -->
 <script src="shell-base.js" defer></script>

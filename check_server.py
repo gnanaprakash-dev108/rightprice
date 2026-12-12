@@ -135,9 +135,15 @@ CHECK_TAGS = {
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
+    # Dec 11 J9-J12 (checks/ordergroups_checks.py): Order › Order group against the purchase lines, Order › Order's order filter
+    "ordergroups": ["BE-Purchases", "FE-Purchases-OrderGroups", "FE-Purchases-Lines"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
+    # parts H and I (checks/per_person_checks.py, 12 Dec 2026): Right cost per person, Bulk upload adding only complete lines
+    "per_person": ["BE-RightCost", "BE-Calculator", "BE-Uploads", "BE-NegoDesk", "BE-Suppliers", "BE-Forecast", "BE-Pack", "BE-Dashboard",
+                   "BE-Assistant", "BE-Access", "BE-Server", "DB-Calculator", "FE-RightCost-List", "FE-RightCost-Uploads", "FE-Uploads",
+                   "FE-BulkUpload", "FE-Home", "FE-Suppliers", "FE-Supplier-Page", "FE-NegoDesk", "FE-Pack", "FE-Fabric-Page"],
     # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
@@ -155,7 +161,7 @@ CHECK_TAGS = {
                "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads", "FE-Purchases-OrderGroups"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
@@ -184,6 +190,7 @@ CHECK_NEEDS = {
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
     "sheets": ["stage2"],               # Dec 11 part D: the made-up purchases' lanes (freight) and mills (a card's supplier list)
     "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
+    "ordergroups": ["stage2"],      # Dec 11 J9-J12: the made-up purchases stage 2 loads
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -432,7 +439,14 @@ def main():
             buf = io.BytesIO()
             pd.DataFrame(sheet_rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             up = c.post("/api/list/upload", files={"file": ("mill.xlsx", io.BytesIO(buf.getvalue()))}).json()
-            check("Mill sheet read as it comes", up.get("kind") == "mill sheet" and up["added"] == 4 and up["not_costed"] == 1, str(up))
+            # GP, 12 Dec 2026: part I: a file adds only its complete, costed lines; the NYD row is not added, with its reason
+            check("Mill sheet read as it comes", up.get("kind") == "mill sheet" and up["added"] == 3 and up["not_costed"] == 0
+                  and [x["code"] for x in up.get("not_imported") or []] == ["T-3"] and up["not_imported"][0]["why"].startswith("Not added: "), str(up))
+            # a not-costed row kept before part I (still on the list on the site): kept the old way, every row of the file, so
+            # the list's checks of a row that is not costed stay as they were (the rows already on the list are not kept twice)
+            old = __import__("rules.calculator").calculator.accept("mill.xlsx", buf.getvalue(), {}, who="AI assistant", owner="")
+            check("Part I: the old way keeps only the row not on the list yet (the NYD row, not costed)", old["added"] == 1 and old["not_costed"] == 1
+                  and old["already"] == 3, str({x: old.get(x) for x in ("added", "not_costed", "already")}))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
             # 164.67 and a gap of 20.33 (168.46 and 16.54 until GP, 12 Dec 2026: no finishing shrinkage on the warp)
@@ -489,7 +503,20 @@ def main():
             gone = c.post("/api/list/remove", json={"ids": [r["id"] for r in lst["rows"]]}).json()
             check("Select all and remove", gone["removed"] == 5 and c.post("/api/list", json={}).json()["rows"] == [])
             tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(c.get("/api/template").content))}).json()
-            check("RightPrice template still accepted", tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 1)
+            # GP, 12 Dec 2026: part I: a line needs a Supplier; the template's example names a made-up one, so it passes as it is
+            check("RightPrice template still accepted; its example line (with its made-up Supplier) is added",
+                  tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 1 and not tpl2.get("not_imported"), str(tpl2)[:300])
+            import openpyxl as _oxl
+            _wb = _oxl.load_workbook(io.BytesIO(c.get("/api/template").content))
+            _ws = _wb["Fabrics"]
+            _ws.cell(row=2, column=[x.value for x in _ws[1]].index("Supplier") + 1).value = None
+            _ws.cell(row=2, column=[x.value for x in _ws[1]].index("Fabric code") + 1, value="MU-TPL-NOSUP")    # a line not held yet
+            _b = io.BytesIO()
+            _wb.save(_b)
+            tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(_b.getvalue()))}).json()
+            check("RightPrice template with the Supplier blanked: its line is not added and says why (this way has no Mill box)",
+                  tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 0
+                  and [x["why"] for x in tpl2.get("not_imported") or []] == ["Not added: Supplier missing"], str(tpl2)[:300])
             check("A file with neither layout refused", c.post("/api/list/upload", files={"file": ("x.xlsx", io.BytesIO(buf.getvalue()[:0] or b"x"))}).status_code == 400)
             ins = c.get("/api/insights").json()
             # (the fit by fabric type rests on the purchases costed: none yet here; checked after stage 2 loads the made-up ones)
@@ -1112,6 +1139,11 @@ def main():
             import f3b_checks
             f3b_checks.run(c, check, server)
             lap = _lap("f3b_checks", lap)
+        if TAGS.unit("ordergroups"):    # Dec 11 J9-J12 (12 Dec 2026): Order › Order group, against the purchase lines
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import ordergroups_checks
+            ordergroups_checks.run(c, check, server)
+            lap = _lap("ordergroups_checks", lap)
         if TAGS.unit("notifications"):  # IA v3 part I (9 Dec 2026): the yarn prices at 7 AM by Web Push, on a made-up clock and a fake push service
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import notify_checks
@@ -1120,6 +1152,9 @@ def main():
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)
+        if TAGS.unit("per_person"):     # parts H and I (12 Dec 2026): each person their own Right cost; only complete lines added
+            __import__("checks.per_person_checks").per_person_checks.run(c, check, sys.modules[__name__])
+            lap = _lap("per_person_checks", lap)
         if TAGS.unit("millcards"):      # IA v3 part F (9 Dec 2026): a rate card per mill, GP's F8 on made-up data
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import millcards_checks
@@ -4442,6 +4477,7 @@ def front_end_calls(routes):
     per.setdefault("page:groups", set()).update(popup | calls(read("pages/purchases-fab-group.js")) | calls(read("pages/purchases-fab-groups.js")))
     per.setdefault("page:purchase_files", set()).update(calls(read("pages/purchases-files.js")))
     per.setdefault("page:purchase_lines", set()).update(calls(read("pages/purchases-lines.js")))      # every purchase line (GP, 28 Nov 2026)
+    per["page:purchase_lines"].update(calls(read("pages/purchases-order-groups.js")))      # Order › Order group (Dec 11 J12, 12 Dec 2026)
     per["page:groups"].update(calls(read("pages/purchases-samples.js")))     # part F1
     # the Fab library: its page (the price popup it opens is purchases-price-popup.js's, which needs page:groups or page:rightcost)
     per.setdefault("page:fab_library", set()).update(calls(read("pages/purchases-fab-library.js")))
@@ -6109,7 +6145,11 @@ def build(c):
     for n, rows in enumerate(sheets):
         buf = io.BytesIO()
         pd.DataFrame(rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
-        assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
+        if n == 0:   # GP, 12 Dec 2026, part I: the upload adds only costed lines, so this sheet (its NYD row, P-3, not costed) is
+            # kept the old way, every row in one upload, as a sheet kept before part I is on the site; the move carries it all
+            assert __import__("rules.calculator").calculator.accept(f"mill sheet {n + 1}.xlsx", buf.getvalue(), {}, who="AI assistant", owner="")["added"] == 8
+        else:
+            assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
     for sup, price, code in (("MU Arc Limited", 200, "S-1"), ("MU Ridgeway Mills Ltd", 171.5, "S-2"), ("MU Oak Industrial Enterprises", 150, "S-3")):
         assert c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": sup, "Quoted price (Rs/m)": price,
                                                                          "Order quantity (m)": 3000})).status_code == 200

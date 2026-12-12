@@ -81,7 +81,7 @@ each block's Check tags line.
   [FE-Rates-CostChecks](#fe-rates-costchecks), [FE-Rates-Shared](#fe-rates-shared), [FE-Market-YarnForecast](#fe-market-yarnforecast), [FE-Market-CostAhead](#fe-market-costahead),
   [FE-Purchases-Shared](#fe-purchases-shared), [FE-Purchases-PricePopup](#fe-purchases-pricepopup),
   [FE-Purchases-FabGroup](#fe-purchases-fabgroup), [FE-Purchases-FabGroups](#fe-purchases-fabgroups),
-  [FE-Purchases-Files](#fe-purchases-files), [FE-Purchases-Lines](#fe-purchases-lines),
+  [FE-Purchases-Files](#fe-purchases-files), [FE-Purchases-Lines](#fe-purchases-lines), [FE-Purchases-OrderGroups](#fe-purchases-ordergroups),
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
   [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
@@ -127,7 +127,11 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 - `web/offline.js`
 - `web/sw.js`
 - `web/manifest.webmanifest`
-- `web/icons/` (5 icons)
+- `web/icons/icon-180.png` (the app icons: 5 files; web/icons/wa/ is FE-Kit)
+- `web/icons/icon-192.png`
+- `web/icons/icon-512.png`
+- `web/icons/icon-maskable-192.png`
+- `web/icons/icon-maskable-512.png`
 - `web/pages/blocks.js` (the admins' block labels and "Show block names")
 - `web/access.js` (who this person is and what they may do: `/api/me`, `can`, the menus hidden by role, the account menu's entries; the Users and roles page itself is FE-Users, 7 Dec 2026)
 - `web/access.css` (a page this person may not open)
@@ -140,7 +144,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -157,6 +161,9 @@ requests to the server, the font.
 - `web/pages/grid.css` (part F3: the table tool's look)
 - `web/fonts.css`
 - `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
+- `web/pages/wa-kit.js` (dec11 C4: loads Web Awesome with import(), registers its icon libraries against web/icons/wa/, then the components the app uses; hands the service worker the /vendor/ and /icons/ files a load used)
+- `web/icons/wa/` (dec11 C5: the app's own icons as SVG files for Web Awesome's "default" library, and the Font Awesome Free system icons the components use, each with its licence comment)
+- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it)
 
 **Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 
@@ -166,7 +173,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -188,7 +195,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2, speed
+**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, per_person, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2, speed
 
 ### FE-RightCost-List
 
@@ -212,7 +219,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, speed
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, ordergroups, localtable, fabgroups, g-rc, uploads, speed
 
 ### FE-Suppliers
 
@@ -230,7 +237,7 @@ a mill, the server's figures). A supplier's page is FE-Supplier-Page (the block 
 
 **Checks:** check_browser 1b ("Right cost's Suppliers tab"), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, p2, f3, access; check_browser: 1b, 1c, 2-packageb, phones, package_d, p2, suppliers
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, p2, f3, per_person, access; check_browser: 1b, 1c, 2-packageb, phones, package_d, p2, suppliers
 
 ### FE-Supplier-Page
 
@@ -248,7 +255,7 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:").
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, meeting, p2, access; check_browser: 1c, 2-supplier, package_d, f25, suppliers
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, meeting, p2, per_person, access; check_browser: 1c, 2-supplier, package_d, f25, suppliers
 
 ### FE-Fabric-Page
 
@@ -268,7 +275,7 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
 
 ### FE-CreateCost
 
@@ -314,7 +321,7 @@ nego.css, which mixed the pages' rules, cut into one file per page).
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Right cost: the price basis"), f25; check_server calculator_checks (`checks/calculator_checks.py`), negotiate_checks.
 
-**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, g-rc, uploads
+**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, g-rc, uploads
 
 ### FE-RightCost-WhatIf
 
@@ -354,7 +361,7 @@ Right cost's table (GP, 7 Dec 2026).
 
 **Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Uploads on"), f3b, localtable; check_server calculator_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, f3b, access; check_browser: 1, 2-calc, f3b
+**Check tags:** check_server: list, rightcost, alerts, calculator, f3b, per_person, access; check_browser: 1, 2-calc, f3b
 
 ### FE-NegoDesk
 
@@ -374,7 +381,7 @@ club orders, each row's ladders and the count of quotes to re-quote (part F2.5).
 
 **Checks:** check_browser 2-calc ("Negotiation desk"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, quote_history, p1, f3b, access; check_browser: 2-calc, f25, p1, f3b, g-rc
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, quote_history, p1, f3b, per_person, access; check_browser: 2-calc, f25, p1, f3b, g-rc
 
 ### FE-Meeting
 
@@ -468,7 +475,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
 
-**Check tags:** check_server: list, rightcost, package_d, access; check_browser: 1, 2-calc, g-rc
+**Check tags:** check_server: list, rightcost, package_d, per_person, access; check_browser: 1, 2-calc, g-rc
 
 ### FE-Market-Shared
 
@@ -758,7 +765,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_server stage2_checks (the Fab groups search, its CSS kept on `.rp-purch`, every Purchases file parses and loads before the shell's own); check_browser 1, 2 ("Stage 2:").
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, library, every_line, every_line_extra, upgrade, package_d, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, 2-groups, 2-library, 2-files, phones, package_d, f25, p2, f3, f3b, fablib, suppliers, plines, fabgroups
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, library, every_line, every_line_extra, upgrade, package_d, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, 2-groups, 2-library, 2-files, phones, package_d, f25, p2, f3, f3b, fablib, suppliers, plines, ordergroups, fabgroups
 
 ### FE-Purchases-PricePopup
 
@@ -830,7 +837,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Purchases-Lines
 
-**Purpose:** Purchases > Purchase lines (`#purchase-lines`): every stored purchase-order line on Right cost's table, filtered (the filters in the address), and the table of order types.
+**Purpose:** Purchases > Order > Order (`#purchase-lines`; "Purchase lines" until 12 Dec 2026): every stored purchase-order line on Right cost's table, filtered (the filters in the address, an order's exact filter among them: Order group opens it), and the table of order types.
 
 **Files:**
 - `web/pages/purchases-lines.js`
@@ -843,7 +850,28 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"), 2 ("Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, f3, access; check_browser: 1, phones, package_d, f3b, plines
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, f3, ordergroups, access; check_browser: 1, phones, package_d, f3b, plines, ordergroups
+
+### FE-Purchases-OrderGroups
+
+**Purpose:** Purchases > Order > Order group (`#order-groups`, GP's Dec 11 job, part J9-J13, 12 Dec 2026): one row per purchase
+order number over the lines Order > Order's view and filters keep (Order in full, its earliest date, the mill of most metres
+with "+N", Lines, Fabric codes, Metres, Value Rs, Avg Rs/m; an ⓘ on a cell for the lines left out), on Right cost's table;
+a row opens Order > Order on that order's lines only.
+
+**Files:**
+- `web/pages/purchases-order-groups.js`
+- `web/pages/purchases-order-groups.css`
+
+**Requests:** calls `GET /api/purchases/orders`, `GET /api/purchases/orders/download`, `POST /api/lists/purchase-lines/download` (the ticked orders: Order > Order's own address, the same permission).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared (the line filters, views and words both Order pages share), FE-RightCost-List (RP.table, Right cost's table), FE-Purchases-Lines (a row opens it), BE-Purchases.
+
+**Checks:** check_server ordergroups (checks/ordergroups_checks.py: the rows against the purchase lines for the same filters, the download, the order filter, paging, the sort); check_browser ordergroups (checks/ordergroups_browser.py: the page, paging on small pages, a row's click to Order > Order filtered by that order, the phone's cards).
+
+**Check tags:** check_server: ordergroups, access; check_browser: ordergroups
 
 ### FE-Purchases-SamplesBulk
 
@@ -1076,7 +1104,7 @@ Supplier (the server's rule). Right cost's Upload quotes opens this tab.
 
 **Checks:** check_browser uploads (`checks/all_uploads_browser.py`: "Bulk upload:"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:"), 1 ("New cost > Bulk upload opens"), smoke; check_server uploads part.
 
-**Check tags:** check_server: uploads, access; check_browser: 1, 2-calc, uploads
+**Check tags:** check_server: uploads, per_person, access; check_browser: 1, 2-calc, uploads
 
 ### FE-Uploads
 
@@ -1102,7 +1130,7 @@ only then. Each person sees their own uploads, an admin everyone's (the server's
 
 **Checks:** check_browser uploads (`checks/all_uploads_browser.py`: "The Uploads page", "A batch's side panel", "A Buyer sees only"), 1 ("Uploads opens"), smoke; check_server uploads part.
 
-**Check tags:** check_server: uploads, access; check_browser: 1, uploads
+**Check tags:** check_server: uploads, per_person, access; check_browser: 1, uploads
 
 ---
 
@@ -1127,7 +1155,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, yarnlist, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, per_person, millcards, yarnlist, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, speed
 
 ### BE-Engine
 
@@ -1207,7 +1235,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, millcards, yarnlist, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, per_person, millcards, yarnlist, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
 
 ### BE-Calculator
 
@@ -1244,7 +1272,7 @@ before saving (what the file holds, each row new, update, repeat or error, with 
 
 **Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
-**Check tags:** check_server: list, calculator, quote_history, p1, millcards, assistant; check_browser: 2-calc, p1, f3b, g-rc
+**Check tags:** check_server: list, calculator, quote_history, p1, per_person, millcards, assistant; check_browser: 2-calc, p1, f3b, g-rc
 
 ### BE-NegoDesk
 
@@ -1268,7 +1296,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"), negotiate_checks (parts walkaway, meeting, quote_history, club); check_browser 2-calc, f25.
 
-**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, millcards, assistant; check_browser: 2-calc, f25, p1, f3b
+**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, per_person, millcards, assistant; check_browser: 2-calc, f25, p1, f3b
 
 ### BE-Pack
 
@@ -1285,7 +1313,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server suite ("Pack:"); check_browser 2 ("Negotiation pack:").
 
-**Check tags:** check_server: list, package_d, millcards, assistant; check_browser: 2-calc
+**Check tags:** check_server: list, package_d, per_person, millcards, assistant; check_browser: 2-calc
 
 ### BE-Dashboard
 
@@ -1304,7 +1332,7 @@ statistics (the range against should-cost) the verdicts rest on, worked out from
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
 
-**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, blends, home_money, p1, millcards, assistant; check_browser: home_money
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, blends, home_money, p1, per_person, millcards, assistant; check_browser: home_money
 
 ### BE-Suppliers
 
@@ -1325,7 +1353,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, millcards, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, per_person, millcards, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
 
 ### BE-Purchases
 
@@ -1338,10 +1366,11 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 **Files:**
 - `rules/purchases.py`
 - `rules/purchase_lines.py`
+- `rules/order_groups.py` (Order > Order group, Dec 11 J12: one row per purchase order, on purchase_lines' filters)
 - `rules/brain.py` (every purchase costed: the background job, its runs, what the pages read)
 - `pilot.py` (its command-line run retired with its files in part F1; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
 
-**Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `GET /api/purchases/costing`, `GET /api/purchases/purge`, `POST /api/purchases/purge`, `GET /api/purchases/purge/backup/{backup_id}`, `GET /api/purchases/plm-missing`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
+**Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `GET /api/purchases/costing`, `GET /api/purchases/purge`, `POST /api/purchases/purge`, `GET /api/purchases/purge/backup/{backup_id}`, `GET /api/purchases/plm-missing`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/purchases/orders`, `GET /api/purchases/orders/download`.
 
 **Tables:** DB-Purchases' (mill, mill_alias, fabric, upload, purchase_line, line_disagreement, order_type, purge_backup); DB-RightCost's po_cost, po_costing, po_costing_run (the brain's).
 
@@ -1349,7 +1378,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, millcards, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, ordergroups, millcards, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines, ordergroups
 
 ### BE-FabGroups
 
@@ -1408,7 +1437,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
-**Check tags:** check_server: package_b_before, forecast, millcards, assistant, layer; check_browser: 2-forecast, f3b
+**Check tags:** check_server: package_b_before, forecast, per_person, millcards, assistant, layer; check_browser: 2-forecast, f3b
 
 ### BE-Access
 
@@ -1425,7 +1454,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, speed, access, assistant, connector; check_browser: 3, rates, market
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, per_person, speed, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1463,7 +1492,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, millcards, access, assistant, connector
+**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, per_person, millcards, access, assistant, connector
 
 ### BE-Platform
 
@@ -1572,7 +1601,7 @@ search, sort and paging), DB-Uploads, DB-Store.
 **Checks:** check_server uploads part (`checks/uploads_checks.py`, "IA v3 part H, Uploads:"), and its assistant part
 (uploads_log, upload_batch).
 
-**Check tags:** check_server: uploads, yarnlist, assistant; check_browser: uploads
+**Check tags:** check_server: uploads, per_person, yarnlist, assistant; check_browser: uploads
 
 ---
 
@@ -1636,6 +1665,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/024_calc_clear_backup.sql`
 - `db/025_card_pick90.sql`
 - `db/101_quote_lane.sql` (IA v3 part H, GP's answer 49: an upload from Bulk upload with Freight included ticked takes its lane from its Mill and Plant)
+- `db/180_line_owner.sql` (part H, 12 Dec 2026: calc_row.owner_email and quote_history.owner_email, each quote line's owner; the lines already there given theirs once)
 - `data_calculator.py` (their SQL)
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 - `db/060_quote_history.sql` (part F2.5: every quote kept, with the figures it was made on)
@@ -1648,7 +1678,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server calculator_checks; layer and move parts.
 
-**Check tags:** check_server: list, calculator, quote_history, p1, move, layer; a change here runs every check
+**Check tags:** check_server: list, calculator, quote_history, p1, per_person, move, layer; a change here runs every check
 
 ### DB-Rates
 
@@ -1895,7 +1925,10 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/fablib_browser.py` (check_browser.py's section "fablib": the Fab library on the one table, RP.table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/suppliers_browser.py` (check_browser.py's section "suppliers": the Supplier list on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/plines_browser.py` (check_browser.py's section "plines": Purchase lines on Right cost's table, a computer and an iPhone 13, part F3-C)
+- `checks/ordergroups_checks.py` (check_server.py's part "ordergroups": Order › Order group against the purchase lines, Dec 11 J9-J12)
+- `checks/ordergroups_browser.py` (check_browser.py's section "ordergroups": Order › Order group's page, paging and a row's click to Order › Order, Dec 11 J9-J13)
 - `checks/localtable_browser.py` (check_browser.py's section "localtable": Right cost's table with its rows in the browser, RP.table's local mode, on made-up rows)
+- `checks/rp_ui.py` (dec11 C17, 12 Dec 2026: the browser checks' readers of the shared pieces, today's or Web Awesome's, and of any table, today's or AG Grid's; the browser every check launches with them; the look's readers for check 12: contrast and blank icons)
 - `checks/desk_browser.py` (called from checks/f3b_browser.py, section "f3b": the Negotiation desk on Right cost's table, a computer and an iPhone 13)
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/market_browser.py` (check_browser.py's section "market": IA v3 part D, Market prices: Yarn prices' rows and chips, a blend rate confirmed in Edit, Fabric cost ahead, what a Viewer sees, the old addresses)
@@ -1905,6 +1938,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
+- `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
@@ -2005,13 +2039,14 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#freight` | Rates and settings > Freight charges | FE-Rates-Freight |
 | `#settings` | Rates and settings > Calculation settings | FE-Rates-Settings |
 | `#cost-checks` | Rates and settings > Calculation settings > Create cost checks | FE-Rates-CostChecks |
-| `#purchase-lines` | Purchases > Purchase lines | FE-Purchases-Lines |
+| `#purchase-lines`, `#purchase-lines/<filters>` | Purchases > Order > Order | FE-Purchases-Lines |
+| `#order-groups` | Purchases > Order > Order group | FE-Purchases-OrderGroups |
 | `#purchase-files` | Purchases > Purchase files | FE-Purchases-Files |
-| `#fab-library`, `#fab-library/<a code>` | Purchases > Fab library | FE-Purchases-FabLibrary |
-| `#groups` | Purchases > Fab groups | FE-Purchases-FabGroups |
+| `#fab-library`, `#fab-library/<a code>` | Purchases > Fabric > Fabric list | FE-Purchases-FabLibrary |
+| `#groups` | Purchases > Fabric > Fabric group | FE-Purchases-FabGroups |
 | `#group/<a Fab group>` | a Fab group's page | FE-Purchases-FabGroup |
 | `#samples` | Purchases > Samples vs bulk | FE-Purchases-SamplesBulk |
-| `#suppliers` | Purchases > Supplier list | FE-Suppliers |
+| `#suppliers` | Purchases > Supplier > Suppliers | FE-Suppliers |
 | `#supplier/<a mill>` | a supplier's page | FE-Supplier-Page |
 | `#plan` | Purchases > Plan purchases | FE-Purchases-Plan |
 | `#users` | Settings and account > Users and roles | FE-Users |
@@ -2066,6 +2101,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/100_uploads.sql` | upload_log, upload_log_line (DB-Uploads) |
 | `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
+| `db/180_line_owner.sql` | calc_row.owner_email, quote_history.owner_email (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 
 ## Changes from the proposal

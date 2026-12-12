@@ -4,6 +4,27 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 2 review fixes (12 Dec 2026, branch claude/dec12-stage2; not merged)
+
+rules/calculator.py: add_one takes keep(), the fabric-list write, inside its own transaction (the line and its owner row together). upload_file: an upload number that is not a whole number above zero (a word, a blank, out of range) is 404, not 500. Checked: check_server per_person.
+
+## Right cost per person; one plain-words reason (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+Confirm review fixes (12 Dec 2026): an upload's `uploaded_by` is compared with the viewer by e-mail (rightcost.by_viewer);
+a Bulk upload's label ends with its batch number (" · U-0042").
+
+Cold review fixes (12 Dec 2026): GET /api/calculator gives an upload's `uploaded_by` to someone who does not see everyone
+only when it is them (their e-mail, or "<name> via Claude"); else blank (the shared "Added from Create cost" upload).
+accept(label_at=): Bulk upload keeps a batch's lines under a label made from the batch's upload time, so a batch finished
+again after a restart tells its own lines ("again_rows") from lines kept earlier.
+
+`calculator._rows(viewer)`, `view`, `upload_file` (an upload holding one of the person's lines, else 404), `conversion`,
+`whatif` and `download` read the viewer's lines; `accept(owner=...)` writes each line's owner (the caller's, or the batch
+owner's for the job), its "already" test against the owner's own lines (`_known(owner)`, `_preview`); the alerts it returns
+are over the owner's lines. One helper for why a line is not added (I3): `missing_inputs`, `plain_reason`, `line_reason`
+("PPI missing", "EPI is not a number: abc", "Weave 'X' is not on the list", "<yarn> has no market price", "Same as line N",
+else today's words without "kept, not costed:"). POST /api/calculator/upload goes through `quote_job.keep_passed`.
+`quote_totals.view(viewer)` and `whatif.breakup_view` (404 for another's line) follow. Checks: per_person part.
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: a yarn rate read as NaN (a yarn with no price yet) no longer passes `if v` in `rules/calculator.py`.

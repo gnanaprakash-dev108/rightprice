@@ -113,7 +113,18 @@ function openDrawer() {
   const poolFor = (id, draft) => { const keep = state.filters; state.filters = Object.fromEntries(Object.entries(draft).filter(([k]) => k !== id)); const sAct = state.search.active; const rows = filtered(); state.filters = keep; state.search.active = sAct; return rows; };
   RP.table.filterDrawer({ attrs: CONFIG.modules.costs.filterAttrs, current: state.filters, memo: openDrawer,
     values: (a, draft) => { const counts = {}; for (const r of poolFor(a.id, draft)) { const v = String(val(r, a.id) ?? ""); if (v) counts[v] = (counts[v] || 0) + 1; }
+      if (a.id === "uploaded_by_who") return ownerValues(counts);
       return Object.keys(counts).sort((x, y) => counts[y] - counts[x]).map(v => [v, a.id === "order_size" ? RP.kit.sizeLabel(v) : v, counts[v]]); },
     extras: [{ label: "Costed only (leave out rows not costed)", value: state.costedOnly }],
     apply: (draft, x) => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = x[0]; state.saved = "Default"; rerunWithSkeleton(); } });
+}
+// dec11 H11 (D4): the "Uploaded by" filter (whoever sees everyone's Right cost; its attribute and value are FE-Shell's,
+// web/shell-base.js uploaded_by_who, whose value is the owner's e-mail, lower case): Mine first, each person by name, Nobody's
+// last, each with its count of the rows the other filters keep; Mine and Nobody's offered even at 0, as the Uploads page's.
+// People are told apart by e-mail, not by name (two people of one name stay two: whoLabel adds the e-mail).
+const OWNER_MINE = "Mine", OWNER_NOBODY = "Nobody's";
+function ownerValues(counts) {          // each person's label is FE-Shell's whoLabel (web/shell-base.js): the one way
+  const labelled = Object.keys(counts).filter(v => v !== OWNER_MINE && v !== OWNER_NOBODY).map(v => [v, whoLabel(v)])
+    .sort((x, y) => x[1].localeCompare(y[1], "en", { sensitivity: "base" }) || x[0].localeCompare(y[0]));
+  return [[OWNER_MINE, OWNER_MINE], ...labelled, [OWNER_NOBODY, OWNER_NOBODY]].map(([v, l]) => [v, l, counts[v] || 0]);
 }

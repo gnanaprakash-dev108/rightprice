@@ -4,6 +4,9 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Quote rows per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+The budget view's `_fabrics` and `budget_choices` read only the quote lines the person sees (purchases are everyone's).
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: a yarn with no price yet is left out of today's computed yarn prices and the forecast (`rules/yarn_data.py`, `rules/forecast.py`); its rate goes out as null.

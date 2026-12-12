@@ -12,6 +12,7 @@ import time
 import urllib.request
 
 from checks import negotiate_browser as nb
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 MILL_X, MILL_Y = "MU P1 Browser Looms", "MU P1 Browser Slip"
 G4 = dict(EPI=152, PPI=102)
@@ -50,7 +51,7 @@ def run(data, check, cb):
         lad = app.api("/api/walkaway?key=" + q(key(x_new)))["rows"][0]
         qx = app.api("/api/costs/quotes?key=" + q(key(x_new)))
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
 
             def person(size=None):
                 ctx = browser.new_context(**(size or {"viewport": DESK}))

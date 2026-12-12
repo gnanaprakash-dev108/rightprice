@@ -91,7 +91,7 @@ function chipsRow(rows) {
   for (const m of missingCodes()) chips.push(m.elsewhere ? h("span", { class: "chip" }, `${m.t} is under ${m.elsewhere === "Fabric list" ? "Fabric list" : "Purchase-order costings"}`, h("button", { type: "button", title: "Show all costings", onclick: () => { state.cls = "*"; store.set("cls", "*"); rerunWithSkeleton(); } }, "\u2192")) : h("span", { class: "chip bad" }, `No Results For: ${m.t}`));
   for (const [id, f] of Object.entries(state.filters)) {
     const a = CONFIG.modules.costs.filterAttrs.find(x => x.id === id);
-    const text = id === "_codes" ? `${state.saved}: ${f.length} items` : Array.isArray(f) ? `${a.label}: ${(id === "order_size" ? f.map(RP.kit.sizeLabel) : f).join(", ")}` : f.date ? `${a.label}: ${f.from || "…"} to ${f.to || "…"}` : `${a.label}: ${f.min === "" || f.min === undefined ? "…" : f.min} to ${f.max === "" || f.max === undefined ? "…" : f.max}`;
+    const text = id === "_codes" ? `${state.saved}: ${f.length} items` : Array.isArray(f) ? `${a.label}: ${(id === "order_size" ? f.map(RP.kit.sizeLabel) : id === "uploaded_by_who" ? f.map(whoLabel) : f).join(", ")}` : f.date ? `${a.label}: ${f.from || "…"} to ${f.to || "…"}` : `${a.label}: ${f.min === "" || f.min === undefined ? "…" : f.min} to ${f.max === "" || f.max === undefined ? "…" : f.max}`;
     chips.push(h("span", { class: "chip" }, text.length > 70 ? text.slice(0, 70) + "…" : text, tipOn(h("button", { type: "button", onclick: () => { delete state.filters[id]; state.saved = "Default"; rerunWithSkeleton(); } }, "✕"), "Remove this filter")));
   }
   if (state.alerts.count && !state.filters.has_alert) chips.push(tipOn(h("button", { type: "button", class: "chip alertchip", onclick: showAlerts }, `${state.alerts.count} quote ${state.alerts.count === 1 ? "alert" : "alerts"} to look at \u2192`), "Show only the fabrics with a quote alert"));
@@ -134,7 +134,10 @@ function skeletonRows() {
 // the fabric list's own way in). The look is the shared empty state (RP.kit.emptyState, package E).
 function emptyState() {
   const s = state.search.active, kids = [];
-  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No quotes yet", line: "Upload a mill's quote sheet: each row is costed by the brain and set against its quote.",
+  // dec11 H12 (GP, 12 Dec 2026): Right cost is each person's own (the server sends only their lines, and counts only those):
+  // none yet says so; the way in only for whoever may upload
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No lines of yours yet",
+    line: can("do:upload") ? "Upload a mill's quote sheet: each row is costed by the brain and set against its quote." : null,
     button: can("do:upload") ? ["Bulk upload", () => calcUpload()] : null });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));

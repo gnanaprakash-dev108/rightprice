@@ -143,6 +143,9 @@ PERMISSIONS = [
     ("do:restore_rates", "Go back to an earlier version of the rate master (Rate tables, Mill rate card, Calculation settings): it becomes "
      "the rates in use again, as a new version, the one before kept (an admin's alone, and only with user roles on)",
      "go back to an earlier version of the rates", ""),
+    # Right cost per person (part H4, GP 12 Dec 2026): not FIXED, so GP can tick it for any role (D3); Admin has it
+    ("do:see_everyone", "See everyone's Right cost: every person's lines and uploads, the desk rows that mix people's lines, and the "
+     "'Uploaded by' filter", "see everyone's Right cost", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
@@ -152,7 +155,7 @@ FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_upload
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
-    RATES: set(ALL) - FIXED,                         # may edit rates and apply mill cost sheet drafts; no user admin
+    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # may edit rates and apply mill cost sheet drafts; no user admin; own Right cost (H4)
     BUYER: _PAGES | {"do:upload", "do:record_steps", "do:mark_seen", "do:draft"},   # every page, uploads, steps, drafts
     VIEWER: set(_PAGES) - {"page:rates", "page:costsheets"},   # read only; no Rates and settings (IA v3, GP's answer 34)
 }
@@ -278,6 +281,8 @@ ROUTES = {
     "GET /api/purchases/lines": "page:purchase_lines",
     "GET /api/purchases/lines/download": "page:purchase_lines",
     "GET /api/purchases/order-types": "page:purchase_lines",
+    "GET /api/purchases/orders": "page:purchase_lines",            # Order › Order group (Dec 11 J12)
+    "GET /api/purchases/orders/download": "page:purchase_lines",
     "POST /api/purchases/order-types": "do:edit_rates",
     "GET /api/fx-rates": "page:prices",
     "POST /api/fx-rates": "do:edit_rates",
@@ -375,7 +380,8 @@ PAGE_USES = {
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}",
                          "GET /api/purchases/plm-missing"],
     # every purchase line (web/purchases.js); the exchange rates on Prices (web/pages/fx.js)
-    "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types"],
+    "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types",
+                            "GET /api/purchases/orders", "GET /api/purchases/orders/download"],          # Order group (Dec 11 J12)
     # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the
     # backtest report, the settings) and Budget
     "page:forecast": ["GET /api/meta", "GET /api/forecast", "GET /api/forecast/status", "GET /api/forecast/series", "GET /api/forecast/report",

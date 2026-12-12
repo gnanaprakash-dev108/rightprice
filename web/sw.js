@@ -5,7 +5,10 @@
    What it does, for requests of the app's own pages only:
    - the page itself (/ and its addresses): network first; offline, the copy saved at the last visit
    - scripts and stylesheets with ?v= in the address (the server stamps each with its file's time, so an address never
-     changes its content): from the saved copy, else the network; fonts and icons the same, within this version
+     changes its content): from the saved copy, else the network; fonts and icons the same, within this version; the
+     libraries of /vendor/ (Web Awesome, AG Grid: the folder carries the version, dec11 C8) the same. The page hands this
+     worker the /vendor/ and /icons/ addresses it loaded on every load ("keep", from web/pages/wa-kit.js): Web Awesome's
+     files come by import(), so they are not in the page's HTML, and a first visit loads them before this worker runs
    - GET /api/... answers: network first, and each good answer kept; offline, the kept answer, marked with the time it
      was kept (header X-RP-Saved) so the page can say "showing data from <time>"
    - a list's further page (offset above 0, the table tool's paging: web/pages/grid.js): the network only, never kept
@@ -61,7 +64,7 @@ const offsetOf = url => Number(url.searchParams.get("offset") || 0);
 // the big lists' addresses (RP.grid.server in web/pages/purchases-*.js, web/pages/suppliers.js and web/pages/all-uploads.js;
 // a check keeps this in step): only their answers count as lists, kept the latest MAX_LISTS (another answer with a limit, the
 // change record's say, is kept as any other)
-const LIST_PATHS = ["/api/groups", "/api/purchases/lines", "/api/suppliers", "/api/fab-library/search", "/api/uploads"];
+const LIST_PATHS = ["/api/groups", "/api/purchases/lines", "/api/suppliers", "/api/fab-library/search", "/api/uploads", "/api/purchases/orders"];
 const isList = url => LIST_PATHS.includes(url.pathname);
 
 const keepable = res => res && res.ok && res.status === 200 && res.type === "basic" && !res.redirected
@@ -149,9 +152,24 @@ self.addEventListener("fetch", event => {
     event.respondWith(offsetOf(url) > 0 ? networkOnly(req) : networkFirst(req, API, undefined, !req.headers.has("X-RP-Poll")));
     return;
   }
-  if (url.searchParams.has("v") || /^\/(fonts|icons)\//.test(url.pathname) || url.pathname === "/manifest.webmanifest") {
+  if (url.searchParams.has("v") || /^\/(fonts|icons|vendor)\//.test(url.pathname) || url.pathname === "/manifest.webmanifest") {
     event.respondWith(savedFirst(req)); return;
   }
+});
+
+// the page hands over the /vendor/ and /icons/ files it loaded (web/pages/wa-kit.js, dec11 C8): each one not kept yet is
+// asked for and kept, so the app opens offline after one visit, Web Awesome's own files included
+self.addEventListener("message", event => {
+  const d = event.data || {};
+  if (d.type !== "keep" || !Array.isArray(d.urls)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    for (const u of d.urls.slice(0, 2000)) {
+      let url; try { url = new URL(u, self.location.origin); } catch (e) { continue; }
+      if (url.origin !== self.location.origin || !/^\/(vendor|icons)\//.test(url.pathname)) continue;
+      try { if (await cache.match(url.href)) continue; const res = await fetch(url.href, { credentials: "same-origin" }); if (keepable(res)) await cache.put(url.href, res); } catch (e) { /* the next load hands it over again */ }
+    }
+  })());
 });
 
 // the page asks for the kept API answers to go (another person signed in; Log out)

@@ -23,6 +23,7 @@ import json
 import re
 import time
 import urllib.parse
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 API = "/api/groups"
 T = ".rpt[data-table='groups']"
@@ -44,7 +45,7 @@ def run(data, check, cb):
     app = cb.App(data)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for look, size in (("1366 px", {"viewport": cb.DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
                 ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")
@@ -121,7 +122,7 @@ def act(page, fn):
 
 def more_menu(page, label, phone=False):
     page.click(f"{T} .rctool button[aria-label='More']")
-    page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{label}')")
+    page.click((".bsheet .menu" if phone else ".menu") + f" :is(button, wa-dropdown-item):has-text('{label}')")
 
 
 def read_file(dl):
@@ -168,8 +169,8 @@ def the_page(page, app, look, check, total):
     check(f"Fab groups ({look}): the page as it was (the title, the one line with the count of groups, the intro and How this is worked out "
           "behind the ⓘ beside the title (look v2, 10 Dec 2026), the admin merge box), "
           "the list on Right cost's table; the old table tool's toolbar, count row and \"Show the next\" button gone",
-          got["title"] == "Fab groups" and got["about"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
-          and got["table"] and got["old"] == 0 and got["next"] == 0 and page.title() == "Fab groups - RightPrice" and n == total and len(page.errors) == errors0,
+          got["title"] == "Purchases" and got["about"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
+          and got["table"] and got["old"] == 0 and got["next"] == 0 and page.title() == "Fabric group · Purchases - RightPrice" and n == total and len(page.errors) == errors0,
           f"{got} {n} {page.title()!r} {page.errors[errors0:][:3]}")
 
 
@@ -307,20 +308,20 @@ def views(page, app, look, check):
     errors0 = len(page.errors)
     saved = f"{T} .rctool .selbtn[aria-haspopup=menu]:not([aria-label])"
     page.click(saved)
-    offered = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
-    act(page, lambda: page.click(".menu button:has-text('Bought in the last 12 months')"))
+    offered = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Bought in the last 12 months')"))
     q = last_query(page)
     yes = app.api(API + "?recent=yes&limit=500")
     rows_ok = page.evaluate(CODES, T) == [g["code"] for g in yes["groups"][:PAGE]] and all(g["median"] is not None for g in yes["groups"])
     name = page.inner_text(saved)
     count = page.inner_text(f"{T} .rctool .count")
     page.click(saved)
-    act(page, lambda: page.click(".menu button:has-text('Not bought in the last 12 months')"))
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Not bought in the last 12 months')"))
     qn = last_query(page)
     nb = app.api(API + "?recent=no&limit=1")["total"]
     shown_n = page.inner_text(f"{T} .rctool .count") if nb else ("No records to view" in page.inner_text(T))
     page.click(saved)
-    act(page, lambda: page.click(".menu button:has-text('Default')"))
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Default')"))
     q0 = last_query(page)
     check(f"Fab groups ({look}): the saved views (Default, Bought in the last 12 months, Not bought in the last 12 months): Bought asks the "
           f"server for recent=yes, shows only the groups with a median in 12 months ({yes['total']}) and is named on its button; Not bought asks "
@@ -352,8 +353,8 @@ def sort(page, app, look, check):
           and codes2 == want2 and q3.get("sort") == "median" and q3.get("dir") == "desc" and codes3 == want3 and len(page.errors) == errors0,
           f"{q1} {aria1} {q2} {aria2} {codes1[:3]} {want1[:3]} {q3} {page.errors[errors0:][:3]}")
     page.click(f"{T} .rctool button[aria-label^='Sort by']")
-    offered = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
-    act(page, lambda: page.click(".menu button:has-text('Last bought')"))
+    offered = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
+    act(page, lambda: page.click(".menu :is(button, wa-dropdown-item):has-text('Last bought')"))
     q4 = last_query(page)
     act(page, lambda: page.click(f"{T} .rctool button[aria-label^='Sort by'] >> xpath=preceding-sibling::button"))
     q5 = last_query(page)
@@ -411,7 +412,7 @@ def filters_and_export(page, app, look, check, total):
     picked = [first[i] for i in (0, 2, 4)]
     bar = page.inner_text("#selbar .n") if page.locator("#selbar:not([hidden])").count() else ""
     page.click(f"{T} .rctool button[aria-label='More']")
-    menu = [x.strip() for x in page.locator(".menu button").all_inner_texts()]
+    menu = [x.strip() for x in page.locator(rp_ui.MENU_ITEM).all_inner_texts()]
     page.keyboard.press("Escape")
     page.click("body", position={"x": 5, "y": 5})
     shown = {text(r[0]): [same_num(v) for v in r] for r in files["csv"][1]}

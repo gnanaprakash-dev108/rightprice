@@ -42,6 +42,7 @@ import io
 import json
 import math
 import statistics
+import re
 import threading
 
 import pandas as pd
@@ -922,7 +923,7 @@ def _check_rows(rows, m, known, mill=""):
             r["status"], r["messages"] = "left out", errors + msgs
         elif r["_key"] in seen:
             r["status"], r["messages"] = "left out", [f"the same as row {seen[r['_key']]} of this sheet"]
-        elif (r["mill"] is not None and json.dumps(r["mill"]) in known) or (r["mill"] is None and (json.dumps(_list_sel(sel)) in known or json.dumps(_list_sel(dict(sel, Supplier=sel.get("Supplier") or mill))) in known)):
+        elif _held(r, known, mill):
             r["status"], r["messages"] = "already", ["kept already from an earlier upload: not added twice"]
         elif r["problems"]:
             r["status"], r["messages"] = "not costed", ["kept, not costed: " + "; ".join(r["problems"])] + r["notes"] + msgs
@@ -930,6 +931,84 @@ def _check_rows(rows, m, known, mill=""):
             r["status"], r["messages"] = "kept", r["notes"] + msgs
         seen.setdefault(r["_key"], r["n"])
     return rows
+
+
+# ------------------------------------------------------------------ a line that is not added: its reason in plain words (I2, I3)
+# Bulk upload adds only a complete, costed line (GP, 12 Dec 2026). What a line must have from the file: the template's required
+# columns and a Supplier (a file that names no mill takes the Mill box: mill_rule); a mill's own sheet is read through its
+# mapped columns, with the same inputs (GP's answer 8a).
+REQUIRED = ("Fabric code", "Route", "Weave", "Warp yarn", "Weft yarn", "EPI", "PPI", "Finished width (in)", "Supplier")
+YARN_FIELDS = ("Warp yarn", "Weft yarn")
+SHORT = {"Finished width (in)": "Finished width", "Quoted price (Rs/m)": "Quoted price", "Order quantity (m)": "Order quantity"}
+
+
+def missing_inputs(r):
+    """The required inputs a checked line (_check_rows' row: its sel, code and supplier) leaves blank, in the template's order."""
+    sel = r.get("sel") or {}
+    out = []
+    for f in REQUIRED:
+        v = r.get("code") if f == "Fabric code" else (r.get("supplier") or sel.get("Supplier")) if f == "Supplier" else sel.get(f)
+        if _blank(v):
+            out.append(f)
+    return out
+
+
+_PATTERNS = [
+    (re.compile(r"^'(?P<f>[^']+)' is required$"), lambda m_, sel: f"{SHORT.get(m_['f'], m_['f'])} missing"),
+    (re.compile(r"^'(?P<f>[^']+)' value '(?P<v>.*)' is not on the list$"),
+     lambda m_, sel: f"{m_['v']} has no market price" if m_["f"] in YARN_FIELDS else f"{SHORT.get(m_['f'], m_['f'])} '{m_['v']}' is not on the list"),
+    (re.compile(r"^'(?P<f>[^']+)' must be a number above zero$"), lambda m_, sel: _number_words(m_["f"], (sel or {}).get(m_["f"]))),
+    (re.compile(r"^no fabric code$"), lambda m_, sel: "Fabric code missing"),
+    (re.compile(r"^no mill$"), lambda m_, sel: "Supplier missing"),
+    (re.compile(r"^the price '(?P<v>.*)' is not a number$"), lambda m_, sel: f"Quoted price is not a number: {m_['v']}"),
+    (re.compile(r"^the metres '(?P<v>.*)' are not a number$"), lambda m_, sel: f"Order quantity is not a number: {m_['v']}"),
+    (re.compile(r"^the metres \((?P<v>.*)\) are below zero$"), lambda m_, sel: "Order quantity must be above zero"),
+    (re.compile(r"^the same as row (?P<n>\d+) of this sheet$"), lambda m_, sel: f"Same as line {m_['n']}"),
+]
+_PREFIXES = ("kept, not costed: ", "Not costed: ", "Left out: ", "Not imported: ", "Not added: ")
+
+
+def _number_words(field, v):
+    name = SHORT.get(field, field)
+    if _blank(v):
+        return f"{name} missing"
+    n = _num(v)
+    if n is None:
+        return f"{name} is not a number: {v}"
+    return f"{name} must be above zero"
+
+
+def plain_reason(why, sel=None):
+    """Why a line is not added, in plain words (I3): the one helper the job, the pop-up, the batch's side panel, the failed
+    rows' file and Claude's tools use. why: today's words (one message, or several joined by "; "); sel: the line's inputs
+    (to tell a blank figure from one that is not a number). "PPI missing", "Fabric code missing", "Supplier missing", "<column>
+    is not a number: <value>", "<column> must be above zero", "<yarn> has no market price", "<column> '<value>' is not on
+    the list", "Same as line N"; a rate the card lacks, and anything else, in today's words without "kept, not costed:"."""
+    out = []
+    for part in [p.strip() for p in str(why or "").split("; ") if p.strip()]:
+        while part.startswith(_PREFIXES):
+            part = next(part[len(x):] for x in _PREFIXES if part.startswith(x)).strip()
+        said = part
+        for pat, words in _PATTERNS:
+            hit = pat.match(part)
+            if hit:
+                said = words(hit, sel)
+                break
+        if said and said not in out:
+            out.append(said)
+    return "; ".join(out)
+
+
+def line_reason(r):
+    """A checked line's reason it fails before costing (I2), in plain words, or '' when it has every input and no error: the
+    required inputs left blank first ("PPI missing"), then _check_rows' own errors (a figure not a number, a repeat)."""
+    miss = missing_inputs(r)
+    said = [f"{SHORT.get(f, f)} missing" for f in miss]
+    if r.get("status") == "left out":
+        for x in plain_reason("; ".join(r.get("messages") or []), r.get("sel")).split("; "):
+            if x and x not in said:
+                said.append(x)
+    return "; ".join(said)
 
 
 def mill_rule(rows, mill):
@@ -951,13 +1030,34 @@ def _list_sel(sel):
     return {k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items() if v not in ("", None)}
 
 
-def _known():
+def _held(r, known, mill=""):
+    """Whether a checked row is one of the lines held (known: their Mill or Inputs text)."""
+    sel = r["sel"]
+    if r["mill"] is not None:
+        return json.dumps(r["mill"]) in known
+    return json.dumps(_list_sel(sel)) in known or json.dumps(_list_sel(dict(sel, Supplier=sel.get("Supplier") or mill))) in known
+
+
+def _known(owner=None, label=None):
+    """The lines held already (their Mill or Inputs text), to tell a line kept already. owner (I4, 12 Dec 2026): only that
+    person's own lines ('' the fixed key's: nobody's); None every line. label: only the lines of that upload."""
     log = common.read_log()
+    if label is not None:
+        log = log[(log["Upload"] == label).astype(bool)] if "Upload" in log.columns else log.iloc[0:0]
+    if owner is not None and "Id" in log.columns:
+        own = _owners()
+        log = log[log["Id"].map(lambda i: own.get(str(i).split(".")[0], "") == str(owner).lower()).astype(bool)]
     have = set()
     for col in ("Mill", "Inputs"):
         if col in log.columns:
             have |= {str(v) for v in log[col].dropna()}
     return have
+
+
+def _owners():
+    """{quote id: owner e-mail} of every line placed (db/180)."""
+    from rules import rightcost
+    return rightcost.line_owners()
 
 
 def check(filename, data, payload=None, who=""):
@@ -974,11 +1074,13 @@ def check(filename, data, payload=None, who=""):
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
     t = basis_of_kind(t, kind, mapping)
     card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
-    rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
+    from rules import rightcost          # I4: "kept already" and the preview's marks against the person's own lines
+    owner = rightcost.owner_of(who)
+    rows = _check_rows(rows, m, _known(owner), str((payload or {}).get("mill") or "").strip())
     mill = str((payload or {}).get("mill") or "").strip()
     counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("kept", "not costed", "left out", "already")}
     no_mill = sum(1 for r in rows if r["status"] in ("kept", "not costed") and not r["supplier"] and not mill)
-    preview = _preview(rows, m, mill)
+    preview = _preview(rows, m, mill, owner)
     return {"holds": _holds(data, sheet, kind, len(rows)), "marks": {k: sum(1 for r in rows if preview[r["n"]]["mark"] == k) for k in MARKS},
             "importable": counts["kept"] + counts["not costed"],
             "kind": kind, "sheet": sheet, "filename": filename, "terms": t, "mapping": mapping,
@@ -1013,13 +1115,16 @@ def _holds(data, sheet, kind, n):
     return out
 
 
-def _preview(rows, m, mill=""):
+def _preview(rows, m, mill="", owner=None):
     """Each checked row's mark and should-cost, before anything is saved: new (a code not in Right cost), update (a code
     Right cost holds from this mill: this quote becomes its latest), repeat (the same row is kept already), error (left
     out); the should-cost as the brain costs it (rules/brain.py quote_costings: no second costing path)."""
     from rules import brain
     held = {}
     log = common.read_log()
+    if owner is not None and "Id" in log.columns:       # the person's own lines only (I4)
+        own = _owners()
+        log = log[log["Id"].map(lambda i: own.get(str(i).split(".")[0], "") == str(owner).lower()).astype(bool)]
     if "Fabric code" in log.columns:
         for code, sup in zip(log["Fabric code"], log["Supplier"] if "Supplier" in log.columns else [None] * len(log)):
             if not _blank(code):
@@ -1070,21 +1175,30 @@ def start_placing(source="start"):
 
 @upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):
+def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, owner=None, label_at=None, label_tag=""):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
+    owner (H2, I1): whose lines they become ('' nobody's); None: the caller's own (rightcost.owner_of(who)). The bulk job runs
+    with no one signed in, so it always passes the batch's owner.
     A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
     under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it.
     only: the rows (their Excel row numbers) that passed Bulk upload's check (rules/quote_job.py, 10 Dec 2026): only those
     are kept, and only when costed; every other row is not imported and is said in "not_imported" (its why from reasons,
-    {row: why}, when the caller knows it); "already_rows" names the rows kept already."""
+    {row: why}, when the caller knows it); "already_rows" names the rows kept already.
+    label_at (Bulk upload, the review of 12 Dec 2026): the upload's label is made from this time (the batch's), not now, so a
+    batch finished again after a restart keeps its lines under the same upload; "again_rows" names the rows that upload holds
+    already (added by the batch itself, so not "kept already from an earlier upload"). label_tag: the batch's number, added to
+    the label, so two files of the same name uploaded in the same second stay two uploads."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who, template_by, only, reasons)
+        if owner is None:
+            from rules import rightcost
+            owner = rightcost.owner_of(who)
+        return _accept(filename, data, payload, who, template_by, only, reasons, str(owner or "").lower(), label_at, label_tag)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None, line_owner="", label_at=None, label_tag=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -1104,7 +1218,7 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None, rea
     if payload.get("bulk"):         # Bulk upload's Import (rules/quote_job.py): its rows' mill as answer 49 says
         mill_rule(rows, str(payload.get("mill") or "").strip())
     card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
-    rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
+    rows = _check_rows(rows, m, _known(line_owner), str((payload or {}).get("mill") or "").strip())     # I4: the owner's own lines
     want = payload.get("sha256")
     if want and want != hashlib.sha256(data).hexdigest():
         raise common.Refused(409, "This is not the file that was checked: check it again before keeping it")
@@ -1122,10 +1236,16 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None, rea
            "not_imported": [{"n": r["n"], "code": r["code"] or "(no code)",
                              "why": (reasons or {}).get(r["n"]) or "; ".join(r["problems"]) or "did not pass the check"} for r in not_imported],
            "already_rows": [r["n"] for r in rows if r["status"] == "already"]}
+    label = upload_label(clean_name(filename) or "sheet.xlsx", label_at or clock.utc_naive()) + (f" · {label_tag}" if label_tag else "")
+    if label_at is not None:
+        again = _known(line_owner, label=label)
+        out["again_rows"] = [r["n"] for r in rows if r["status"] == "already" and _held(r, again, mill)]
+        if out["again_rows"]:
+            with store.get().tx() as c:
+                out["upload_id"] = dc.upload_by_label(c, label)
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"
-    label = upload_label(filename, clock.utc_naive())
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -1140,7 +1260,7 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None, rea
         uid = dc.add_upload(c, {"label": label, "filename": filename or "sheet.xlsx", "kind": kind, "mill": mill, "plant": plant, "file": data,
                                 "sha256": hashlib.sha256(data).hexdigest(), "rows_total": len(rows), "rows_kept": len(made), "uploaded_by": who, **t}, _now())
         st._append(c, [row for row, _ in made], who)
-        dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
+        dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"], line_owner) for row, r in made])
         dc.set_info(c, [(row["Id"], r.get("info")) for row, r in made])
         dc.set_kept(c, uid)
         if payload.get("bulk") and ticked and mill:        # answer 49: with Freight included ticked, Mill and Plant give the lane
@@ -1167,7 +1287,8 @@ def _accept(filename, data, payload=None, who="", template_by="", only=None, rea
         pass
     try:
         ids = {str(row["Id"]) for row, _ in made}
-        out["alerts"] = [a for a in alerts._alerts_all() if a["id"] in ids]
+        from rules import rightcost         # I4: worked out over the owner's own lines
+        out["alerts"] = [a for a in alerts._alerts_all(rightcost.Viewer(line_owner, False) if line_owner else rightcost.EVERYONE) if a["id"] in ids]
     except Exception:
         pass
     return out
@@ -1228,7 +1349,8 @@ def migrate(who="moved in at start (part F2)"):
             terms = basis_of_kind(dict(TERMS_DEFAULT), kind)
             uid = dc.add_upload(c, {"label": lab, "filename": label.split(" · ")[0] if label else "", "kind": kind, "uploaded_by": by or who,
                                     **{k: terms[k] for k in TERMS_DEFAULT}}, at or _now())
-            dc.add_rows(c, [(qid, uid, *placed.get(qid, (None, "not grouped")), "")])
+            # GP's answer 6a (12 Dec 2026): a line with no costing row yet takes the e-mail in its quote's added_by, else nobody's
+            dc.add_rows(c, [(qid, uid, *placed.get(qid, (None, "not grouped")), "", _email_or_blank(by))])
             dc.set_kept(c, uid)
             n += 1
     _migrated["key"] = st.version(dc.LIST)
@@ -1240,24 +1362,37 @@ def migrate(who="moved in at start (part F2)"):
     return n
 
 
+def _email_or_blank(text):
+    """An e-mail (lower case) or '' (a name, "AI assistant", "<name> via Claude": nobody's), as db/180 reads one."""
+    from rules import access
+    t = str(text or "").strip().lower()
+    return t if access.valid_email(t) else ""
+
+
 def upload_label(filename, at):
     """An upload's label, kept as it always was ("sheet.xlsx · 10 Dec 05:28:59", the server's UTC clock, to the second): it is
     the upload's key (data_calculator.add_upload), so two sheets of the same name a few seconds apart stay two uploads."""
     return f"{filename} · {at:%d %b %H:%M:%S}"
 
 
-def add_one(row_id, sel, who="", like=None):
+def add_one(row_id, sel, who="", like=None, owner="", keep=None):
     """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
-    like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload."""
+    like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload, and keeps that
+    row's owner (an admin's Update of someone's line, H2). owner: whose line a new one is ('' nobody's). keep(): writes the
+    fabric-list line itself, called inside this transaction so the line and its owner row land together (a desk sync never
+    sees the line without its owner)."""
     label = f"{ONE_AT_A_TIME} · {clock.today_india():%d %b %Y}"          # the day's upload: stored, its form as before
     placed = place({row_id: (sel.get("Fabric code"), sel)})
     with store.get().tx(write=dc.LIST) as c:
         old = dc.rows(c).get(str(like)) if like else None
+        if keep is not None:
+            keep()
         if old:
             uid, plant = old["upload_id"], old["plant"]
+            owner = old.get("owner_email") or ""
         else:
             uid, plant = dc.add_upload(c, {"label": label, "filename": "", "kind": ONE_AT_A_TIME, "uploaded_by": who, **TERMS_DEFAULT}, _now()), ""
-        dc.add_rows(c, [(str(row_id), uid, *placed.get(row_id, (None, "")), plant)])
+        dc.add_rows(c, [(str(row_id), uid, *placed.get(row_id, (None, "")), plant, owner)])
         dc.set_kept(c, uid)
     try:
         from rules import desk
@@ -1297,6 +1432,7 @@ def price_items(items, m, sim=None):
     have_cards = mill_cards.cards()             # read once for the list (IA v3 F)
     for i in items:
         p = place_.get(i["id"]) or {}
+        i["owner"] = p.get("owner_email") or ""         # whose line (H2, db/180): '' nobody's
         up = p.get("upload") or {}
         t = {k: up.get(k, TERMS_DEFAULT[k]) for k in TERMS_DEFAULT}
         t["per_kg"] = bool(up.get("per_kg"))         # an upload's prices written a kilo (db/023)
@@ -1425,9 +1561,11 @@ def price_items(items, m, sim=None):
 
 
 # ------------------------------------------------------------------ the page
-def _rows():
+def _rows(viewer=None):
+    """Right cost's quote lines: a viewer's (H6: rightcost.costs_for), or every line (None: the background paths, Clear)."""
     from rules import rightcost
-    return [r for r in rightcost.costs()["rows"] if r["source"] == "Fabric list"]
+    d = rightcost.costs() if viewer is None else rightcost.costs_for(viewer)
+    return [r for r in d["rows"] if r["source"] == "Fabric list"]
 
 
 def sure(r):
@@ -1518,16 +1656,26 @@ def by_mill(rows):
     return sorted(res, key=lambda b: (-(b["rs_above_range_sure"]), -(b["stake_firm"] + b["stake_unsure"]), b["mill"]))
 
 
-def view():
+def view(viewer=None):
     """GET /api/calculator: the uploads kept (with their terms, who and when), the tiles, the mills, Negotiate first (the keys
-    of the rows, in order), and how freight is set."""
-    from rules import app_settings
-    rows = _rows()
+    of the rows, in order), and how freight is set. viewer (H6): the person's lines only, and the uploads that hold one of
+    them; the mills' sheet terms read and the layouts kept stay shared (method data)."""
+    from rules import app_settings, rightcost
+    viewer = rightcost.viewer_now() if viewer is None else viewer
+    rows = _rows(viewer)
     with store.get().tx() as c:
         ups = dc.uploads(c)
     count = {}
     for r in rows:
         count[r.get("upload_id")] = count.get(r.get("upload_id"), 0) + 1
+    if not viewer.all:
+        ups = [u for u in ups if count.get(u["id"])]
+        # the reviews of 12 Dec 2026: who kept an upload only when it is the person, compared by e-mail (rightcost.said_by:
+        # "<name> via Claude" is the one person of that name); a shared one, such as "Added from Create cost", kept first by
+        # someone else: blank
+        for u in ups:
+            if not rightcost.by_viewer(u.get("uploaded_by"), viewer):
+                u["uploaded_by"] = ""
     for u in ups:
         u["rows_now"] = count.get(u["id"], 0)
         u["terms_words"] = terms_words(u)
@@ -1544,9 +1692,23 @@ def view():
             "template_note": "The RightPrice template, with the metres and the receiving plant; or a mill's own price sheet as it comes"}
 
 
-def upload_file(upload_id):
+def upload_file(upload_id, viewer=None):
+    """An upload's file: one that holds a line of the person's own (H6), else 404; whoever sees everyone any."""
+    from rules import rightcost
+    try:
+        upload_id = int(str(upload_id).strip())
+    except (TypeError, ValueError):
+        upload_id = None
+    if upload_id is None or not 0 < upload_id < 2 ** 63:          # not an upload's number (a word, a blank, out of range): 404, not 500
+        raise common.Refused(404, "Not found: no upload with that number.")
+    viewer = rightcost.viewer_now() if viewer is None else viewer
+    if not viewer.all:
+        with store.get().tx() as c:
+            mine = any(r["upload_id"] == upload_id and viewer.sees(r.get("owner_email")) for r in dc.rows(c).values())
+        if not mine:
+            raise common.Refused(404, "Not found: no upload of yours with that number.")
     with store.get().tx() as c:
-        got = dc.upload_file(c, int(upload_id))
+        got = dc.upload_file(c, upload_id)
     if got is None:
         raise common.Refused(404, "That upload has no file kept: its rows came in before F2 or from Create cost")
     return common.Download(got[1], got[0] or "upload.xlsx")
@@ -1649,11 +1811,13 @@ def clear_backup_file(backup_id):
 
 
 # ------------------------------------------------------------------ what-if: a yarn or conversion move
-def conversion():
+def conversion(viewer=None):
     """GET /api/calculator/conversion: Mills' conversion price by construction (iFactory v2; rules/whatif.py conversion_rows):
-    each mill's latest quote per Items group with the yarn taken out, against the should-cost's conversion, the lowest marked."""
-    from rules import whatif as wi
-    rows = [r for r in _rows() if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
+    each mill's latest quote per Items group with the yarn taken out, against the should-cost's conversion, the lowest marked.
+    viewer (H6): the person's lines."""
+    from rules import rightcost, whatif as wi
+    viewer = rightcost.viewer_now() if viewer is None else viewer
+    rows = [r for r in _rows(viewer) if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     out = wi.conversion_rows(rows)
     return {"rows": out, "constructions": len({x["items_group"] for x in out}),
             "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; no finishing shrinkage on the warp); the mill's "
@@ -1661,13 +1825,14 @@ def conversion():
                     "quote is taken as it is, freight and all: marked (incl. freight)."}
 
 
-def whatif(payload):
+def whatif(payload, viewer=None):
     """POST /api/calculator/whatif: iFactory's What-if steps 1-5 (GP's order of 3 Dec 2026; rules/whatif.py). {keep (the
     switch "Overhead and margin stay the same in rupees", on by default), yarn_pct or yarn_rs_kg (+Rs a kilo on every count),
     yarn_prices {yarn key: Rs/kg}, conv_pct, claim_pct, index {...}}: every costed row now and after the move (the justified
     rise), Yarn kg/m, the claim and its extra; the red line; the index clause. With price_asked and code: how much of a rise a
     mill asks the move explains. A not-reliable code is left out."""
-    from rules import fabric_list, whatif as wi
+    from rules import fabric_list, rightcost, whatif as wi
+    viewer = rightcost.viewer_now() if viewer is None else viewer          # H6: the person's lines and the yarns they use
     p = payload or {}
     try:
         y, cv = float(p.get("yarn_pct") or 0), float(p.get("conv_pct") or 0)
@@ -1679,10 +1844,10 @@ def whatif(payload):
         if not lo <= v <= hi:
             raise common.Refused(400, f"The {what} move is between {lo:g}% and +{hi:g}%")
     today = _yarn_today()
-    rows = [r for r in _rows() if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
+    rows = [r for r in _rows(viewer) if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     res = wi.compute(p, rows, today)
     moves = wi.moves_of(p, today)
-    used = sorted(fabric_list.list_view({}).get("yarns_in_use") or [])
+    used = sorted(fabric_list.list_view({}, viewer).get("yarns_in_use") or [])
     res["yarns"] = [{"key": k, "today": (today.get(k) or {}).get("rate"), "moved_pct": moves.get(k, moves.get("*", 0.0)),
                      "new_price": None if k not in moves or not (today.get(k) or {}).get("rate") else round(today[k]["rate"] * (1 + moves[k] / 100), 2)}
                     for k in used]
@@ -1787,15 +1952,17 @@ def _range_row(r):
     return out
 
 
-def download(payload):
+def download(payload, viewer=None):
     """POST /api/calculator/download {kind: range | negotiate | mills | whatif | desk | workbook, keys (range: the rows in the page's
-    order), upload_id, yarn_pct, conv_pct}: an Excel in a fixed format (the same columns every time)."""
-    from rules import desk
+    order), upload_id, yarn_pct, conv_pct}: an Excel in a fixed format (the same columns every time). viewer (H6): the
+    person's lines and desk rows."""
+    from rules import desk, rightcost
+    viewer = rightcost.viewer_now() if viewer is None else viewer
     p = payload or {}
     kind = p.get("kind") or "range"
     if kind not in DOWNLOADS:
         raise common.Refused(400, "Choose one of: " + ", ".join(DOWNLOADS))
-    rows = _rows()
+    rows = _rows(viewer)
     if p.get("upload_id") not in (None, ""):
         rows = [r for r in rows if str(r.get("upload_id")) == str(p["upload_id"])]
     if kind == "workbook":
@@ -1816,7 +1983,7 @@ def download(payload):
                 ("stake_firm", "Rs above should-cost + freight (tool sure)"), ("stake_unsure", "Rs above should-cost + freight (tool unsure)")]
         df = pd.DataFrame([{h: b[k] for k, h in cols} for b in by_mill(rows)], columns=[h for _, h in cols])
     elif kind == "whatif":
-        w = whatif(p)
+        w = whatif(p, viewer)
         move = f"yarn +Rs {w['yarn_rs_kg']:g}/kg" if w.get("yarn_rs_kg") else f"yarn {w['yarn_pct']:+g}%"
         cols = [("code", "Fabric code"), ("supplier", "Mill"), ("items_group", "Items group"), ("yarn_kg", "Yarn kg/m"), ("now", "Should-cost now Rs/m"),
                 ("after", f"Should-cost after ({move}, conversion {w['conv_pct']:+g}%) Rs/m"), ("change", "Justified rise Rs/m"),
@@ -1829,7 +1996,7 @@ def download(payload):
         if p.get("format") == "csv":
             return common.Download(csv_bytes(df), "RightCost_what_if.csv", "text/csv")
     else:
-        d = desk.view()
+        d = desk.view(viewer)
         cols = [("items_group", "Items group"), ("group_name", "Construction"), ("mill", "Mill"), ("codes_text", "Fabric codes"),
                 ("quote", "Quote, delivered, ex-GST Rs/m"), ("should_delivered", "Should-cost + freight Rs/m"), ("gap", "Gap Rs/m"),
                 ("metres", "Metres"), ("stake", "Gap Rs (gap x metres)"), ("step", "Step"), ("status", "Status"), ("remarks", "Remarks"),

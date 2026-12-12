@@ -10,7 +10,8 @@ def _draft_facts(payload):
     The price named to the mill is never our ceiling: it is our counter if one is recorded, else the lower of the
     brief's opening price and the mill's own build-up."""
     scope = payload.get("scope") or {}
-    all_rows = rightcost.costs()["rows"]
+    viewer = rightcost.viewer_now()         # H6: the person's own lines (another's key is not found)
+    all_rows = rightcost.costs_for(viewer)["rows"]
     key_of = lambda r: f"{r['source']}|{r.get('id') or r['code']}"
     if scope.get("type") == "supplier":
         mill, want = mills.mill_key(scope.get("mill")), None
@@ -26,7 +27,7 @@ def _draft_facts(payload):
             raise common.Refused(400, "The ticked fabrics are from more than one mill (" + "; ".join(f"{supplier._mill_names([r for r in picked if r['mill'] == k])[0]}: {', '.join(r['code'] for r in picked if r['mill'] == k)}" for k in sorted(ticked))
                             + "). A message goes to one mill: tick fabrics of one mill.")
         mill, want = ticked.pop(), {key_of(r) for r in picked}
-    sp = supplier.supplier(mill)
+    sp = supplier.supplier(mill, viewer)
     m = common.get_masters()
     full = {key_of(r): r for r in all_rows if r["mill"] == sp["key"]}
     own = {x["code"]: x for x in sp["sums"] if x.get("own_gap") is not None and x["own_gap"] >= 0.01}

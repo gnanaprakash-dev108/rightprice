@@ -11,6 +11,7 @@ with no sideways scroll, the colour key of the 8 groups once above the cards, "T
 opening the fabric. The 1366 x 900 fit and the List view are section 1b's (check_browser.py). `cb` is check_browser itself."""
 import io
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 # Qlty-1's 8 cost groups and should-cost as /api/cost gives them when the section starts (setup() sets them: the database is the
 # shard's, so never fixed figures; on a fresh made-up master 72.09, 30.11, 33.72, 8.06, 9.36, 8.64, 11.34, 0.00 and 173.30)
@@ -100,10 +101,10 @@ def desktop(page, app, theme, check, cb):
           hover == "Coming soon" and click == ["Coming soon", "items", "#rightcost"], f"{hover!r} {click}")
     # the ⋮ of Items: Quote uploads (n) and Download Excel (today's menu); nothing else moved into it
     page.click(".rctool button[aria-label='More']")
-    items_more = page.locator(".menu button").all_inner_texts()
-    page.click(".menu button:has-text('Download Excel')")
-    page.wait_for_selector(".menu button:has-text('The range table')")
-    dl = page.locator(".menu button").all_inner_texts()
+    items_more = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Download Excel')")
+    page.wait_for_selector(".menu :is(button, wa-dropdown-item):has-text('The range table')")
+    dl = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     page.keyboard.press("Escape")
     gone = [w for w in ("Upload quotes", "Create cost", "Compare", "Negotiation pack") if any(t.startswith(w) for t in items_more)]
     check("Right cost's ⋮ (part G3, GP's answer 2): Quote uploads (n) and Download Excel, which opens today's menu of files; Upload quotes, Create cost, "
@@ -115,8 +116,8 @@ def desktop(page, app, theme, check, cb):
     boxes.nth(1).check()
     page.wait_for_timeout(300)
     page.click("#selbar button[aria-label^='Actions']")          # the bar's ⋮ holds its actions
-    page.wait_for_selector(".menu button")
-    bar = page.locator(".menu button").all_inner_texts()
+    page.wait_for_selector(rp_ui.MENU_ITEM)
+    bar = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     page.keyboard.press("Escape")
     check("Right cost's ticked rows' bar (GP's answer 6): with two rows ticked, Compare the two ticked and the Negotiation pack for the ticked rows",
           any("Compare the two ticked" in t for t in bar) and any("Negotiation pack" in t for t in bar), str(bar))
@@ -125,14 +126,14 @@ def desktop(page, app, theme, check, cb):
     page.click(".main .tabs .tab:has-text('Negotiation desk')")
     page.wait_for_selector(".rpt[data-table=desk] .rctool button[aria-label='More'], .rpt .rctool button[aria-label='More']", timeout=60000)
     page.click(".main .rctool button[aria-label='More']")
-    desk_more = page.locator(".menu button").all_inner_texts()
+    desk_more = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     page.keyboard.press("Escape")
     page.click(".main .tabs .tab:has-text('What-if')")
     page.wait_for_selector(".calc-more button[aria-label='More']", timeout=60000)
     page.click(".calc-more button[aria-label='More']")
-    whatif_more = page.locator(".menu button").all_inner_texts()
-    page.click(".menu button:has-text('Download Excel')")
-    page.wait_for_selector(".menu button:has-text('The range table')")
+    whatif_more = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Download Excel')")
+    page.wait_for_selector(".menu :is(button, wa-dropdown-item):has-text('The range table')")
     page.keyboard.press("Escape")
     check("The Negotiation desk's ⋮ holds the Negotiation pack and Download Excel; What-if's own ⋮ Download Excel (today's menu)",
           "Negotiation pack" in desk_more and "Download Excel" in desk_more and whatif_more == ["Download Excel"] and not page.errors,
@@ -181,7 +182,7 @@ def run(data, check, cb):
         q1 = setup(app)
         server_side(app, q1, check)
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             for theme in ("light", "dark"):
                 ctx = browser.new_context(viewport=cb.DESK, device_scale_factor=1, service_workers="block")
                 ctx.add_init_script(f"try {{ localStorage.setItem('rp-theme', '{theme}'); }} catch (e) {{}}\n" + cb.INIT)

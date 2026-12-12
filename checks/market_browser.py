@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, VIEWER = "gp@example.com", "market.viewer@example.com"
 COUNT = """() => (document.querySelector(".rpt[data-table='yarn-prices'] .count") || {}).textContent || ''"""
@@ -31,7 +32,7 @@ def run(data, check, cb):
         except Exception:  # noqa: BLE001 - kept from an earlier run on the same database: the role is checked below
             pass
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = rp_ui.launch(p)
             yarn_table(browser, app, check, cb)
             blend_edit(browser, app, check, cb)
             cost_ahead(browser, app, check, cb)
@@ -249,7 +250,7 @@ def yarn_format(browser, app, check, cb):
           f"{shown} pinned {pinned} rows {len(rows)} off {off[:3]} {page.errors[:3]}")
     page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
     with page.expect_download(timeout=120000) as dl:
-        page.click(".menu button:has-text('Export Excel, as shown')")
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Export Excel, as shown')")          # dec11 C17: a desktop menu's rows are wa-dropdown-item
     ws = load_workbook(io.BytesIO(open(dl.value.path(), "rb").read()), read_only=True).active
     got = [list(x) for x in ws.iter_rows(values_only=True)]
     head_row = next((x for x in got if x and "Composition" in [str(v) for v in x]), [])

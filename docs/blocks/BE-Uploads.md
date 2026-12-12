@@ -4,6 +4,25 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Bulk upload adds only complete lines, at once (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
+
+Screens fixes (12 Dec 2026): the result's link is `#all-uploads/<batch>`; the "Uploaded by" choices list the viewer once,
+as Mine; a file where nothing passed reads "Nothing added", never "0 added to Right cost".
+
+Cold review fix (12 Dec 2026): a batch that added its lines and stopped before it was marked done is finished again with
+those lines Added (told apart by the batch's own upload), not "Already in your Right cost".
+
+GP, part I: when the background check ends, every line that passed is added at once to the batch owner's Right cost
+(`quote_job._finish` → `_add_passed`, quietly, as the owner, never as whoever's request is running; a late runner is stopped
+before anything is added). No Import and no Ready to import for a new batch; a batch left Ready to import keeps Import and
+Discard (I8; Import adds as the batch's owner, Q6a). The page reads a finished quote batch Added, Partly added or Not added
+from its counts (`uploads.added_words`; the stored status stays 'completed'); lines "Added", "Already in your Right cost",
+"Not added: <plain reason>"; `batch()` gives `added`, `already`, `not_added` and `result` (picture 10's words). The failed
+rows' Reason column is in plain words. `quote_job.keep_passed` takes an owner and is the one way a file's lines are added
+(the job, Claude's tools, POST /api/list/upload and /api/calculator/upload). Uploads' "Uploaded by" (H11): `owner_email`,
+`owner_name` and the `uploaded_by` filter and choices for whoever sees everyone only. Checks: uploads part (changed for
+part I, reason "GP, 12 Dec 2026: part I"), per_person part.
+
 ## Only the rows that passed are imported; the failed rows listed and downloaded (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
 GP saw "1 failed | 3 passed" and a button "Import 4 rows" that imported the failed row too. The rule now (one place:
