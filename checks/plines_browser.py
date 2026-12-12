@@ -340,8 +340,9 @@ def filters(page, app, check):
     kept = [last_query(page).get("counts"), last_query(page).get("sourcing"), total_said(page) == server(app, counts="apart", sourcing="Domestic")["total"]]
     check("Purchase lines: the Filters panel holds the page's former filters (Order type, Mode of sourcing, Unit, Currency, Month, Mill, Counts in the "
           "figures, Fab group, Fabric code); each, ticked or typed and applied, is asked of the server, the count is its total, its chip shows, the funnel "
-          "has its dot and the address keeps it; an address with filters opened afresh keeps them",
-          attrs == FORMER and labels == ["Order type", "Mode of sourcing", "Unit", "Currency", "Month", "Mill", "Counts in the figures", "Fab group", "Fabric code"]
+          "has its dot and the address keeps it; an address with filters opened afresh keeps them; and the order's exact filter, Order (Dec 11 J11: "
+          "checks/ordergroups_browser.py opens it from Order group)",
+          attrs == FORMER + ["po"] and labels == ["Order type", "Mode of sourcing", "Unit", "Currency", "Month", "Mill", "Counts in the figures", "Fab group", "Fabric code", "Order"]
           and not bad and kept == ["apart", "Domestic", True] and len(page.errors) == errors0, f"{attrs} {labels} {bad} {kept} {page.errors[errors0:][:3]}")
 
 
