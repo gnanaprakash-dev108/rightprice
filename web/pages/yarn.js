@@ -8,7 +8,12 @@
    the same addresses as before (POST /api/blend-yarns, /api/blend-yarns/upload). Under the table, folded: the dated yarn
    rates (FE-Market-Shared), the market reference, the master against the market, the prices asked for and every change.
    #yarn/blends and #yarn/cotton open on that chip (#blendyarns opens #yarn/blends: CONFIG.moved); #yarn/<yarn key>
-   opens the table found by that yarn. No rate is worked out here: every figure is the server's. */
+   opens the table found by that yarn. No rate is worked out here: every figure is the server's.
+   GP's yarn list format (12 Dec 2026, part K): the table shows Composition · Count · Resultant count in Ne · Rs/kg, in that
+   order (Yarn, Rate date, Basis and Confirmed in Columns, hidden at first; the column ids unchanged); a placeholder rate a
+   ⚠ before its figure; a yarn with no price yet (D14) Rs/kg blank, sorted last, "No price yet" in its hidden Basis; Export
+   as shown (POST /api/lists/yarn-prices/download). Edit on All: "Bring in a yarn list" (POST /api/yarn-list/upload,
+   rules/yarn_list.py): the yarns of GP's list the master has not got, added with no price yet. */
 (function () {
   "use strict";
   const { h, fill, fmt, day, getJSON, postJSON, toast, dataTable, editTable, tableCard, basisTag, plainBasis, can } = RP.kit;
@@ -19,6 +24,12 @@
   const P = { rows: [], chip: "all", blend: null, ctx: null, addrSearch: null };          // the page's latest answer; the table reads it
   const T = {};
   const rateWords = v => v === null || v === undefined || v === "" ? "" : fmt(Number(v), Number.isInteger(Number(v)) ? 0 : 2);
+  const noPrice = r => r.rate === null || r.rate === undefined || r.rate === "";          // D14: a yarn with no price yet
+  const placeholder = r => !noPrice(r) && r.basis.startsWith(PH);
+  // the resultant count in Ne: a whole number without decimals, else two (40, 70.87)
+  const neWords = v => v === null || v === undefined || v === "" ? "" : fmt(Number(v), Number.isInteger(Number(v)) ? 0 : 2);
+  const neOf = r => r.ne === null || r.ne === "" ? null : Number(r.ne);
+  const warn = r => placeholder(r) ? h("span", { class: "yp-ph", title: r.basis, "aria-label": "Placeholder: " + r.basis }, "⚠ ") : null;
   const shown = () => P.rows.filter(r => P.chip === "all" || (P.chip === "cotton") === r.cotton);
 
   // the yarn master's rows by its column names (the sheet's order kept: the table starts as the master lists them)
@@ -28,24 +39,29 @@
     return t.rows.filter(r => r[k.key] !== null && r[k.key] !== "").map(r => ({
       key: String(r[k.key]), fibre: String(r[k.blend] ?? ""), count: String(r[k.count] ?? ""), ne: r[k.ne], rate: r[k.rate],
       date: r[k.date] ? String(r[k.date]).slice(0, 10) : "", basis: String(r[k.basis] ?? ""),
-      cotton: isCotton(r[k.blend]), confirmed: !String(r[k.basis] ?? "").startsWith(PH) }));
+      cotton: isCotton(r[k.blend]),
+      // a yarn with no price yet has nothing confirmed (its Basis "No price yet" does not start "Placeholder")
+      confirmed: !String(r[k.basis] ?? "").startsWith(PH) && !(r[k.rate] === null || r[k.rate] === "") }));
   }
 
+  // GP's yarn list format (12 Dec 2026, K1-K6): Composition (pinned) · Count · Resultant count in Ne · Rs/kg; the rest in Columns
   const yarnTable = () => T.yarn || (T.yarn = RP.table({ id: "yarn-prices", label: "Yarn prices", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
-    local: { rows: () => shown() }, cardMin: 260,
-    search: { placeholder: "Search a yarn, fibre or count", label: "Search the yarns", like: "Search: contains the words", exact: "Exact search: the yarn is one of those typed", exactWord: "Exact yarn" },
-    filters: [{ id: "fibre", label: "Fibre" }, { id: "confirmed", label: "Confirmed", value: r => r.confirmed ? "Yes" : "No: not confirmed yet" }],
+    local: { rows: () => shown() }, cardMin: 260, exportShown: { url: "/api/lists/yarn-prices/download", method: "POST", name: "Yarn prices" },          // the method named for check_server's reading of the calls
+    search: { placeholder: "Search a yarn or count", label: "Search the yarns", like: "Search: contains the words", exact: "Exact search: the yarn is one of those typed", exactWord: "Exact yarn" },
+    filters: [{ id: "fibre", label: "Composition" }, { id: "confirmed", label: "Confirmed", value: r => r.confirmed ? "Yes" : "No: not confirmed yet" }],
     columns: [
-      { id: "key", header: "Yarn", pin: true, width: 230 },
-      { id: "fibre", header: "Fibre", width: 200, help: "The yarn's blend, as the yarn master writes it" },
-      { id: "count", header: "Count", width: 100 },
-      { id: "rate", header: "Rs per kg", num: true, width: 100, value: r => r.rate === null || r.rate === "" ? null : Number(r.rate), cell: r => rateWords(r.rate) },
-      { id: "date", header: "Rate date", width: 120, value: r => r.date || null, cell: r => r.date ? day(r.date) : "" },
-      { id: "basis", header: "Basis", width: 380, wrap: true, value: r => plainBasis(r.basis), cell: r => basisTag(r.basis) },
-      { id: "confirmed", header: "Confirmed", width: 170, hidden: true, value: r => r.confirmed ? "Yes" : "No: not confirmed yet" },
-      { id: "ne", header: "Ne", num: true, width: 80, hidden: true, help: "The count in Ne (resultant), as the costing reads it", value: r => r.ne === null || r.ne === "" ? null : Number(r.ne), cell: r => r.ne === null || r.ne === "" ? "" : fmt(Number(r.ne), 2) }],
-    card: r => ({ code: r.key, side: r.rate === null || r.rate === "" ? "" : `Rs ${rateWords(r.rate)} a kg`, desc: r.fibre,
-      figs: [["Count", r.count], ["Rate date", r.date ? day(r.date) : ""]], lines: [h("span", { class: "yp-basis" }, basisTag(r.basis))] }),
+      { id: "fibre", header: "Composition", pin: true, width: 190, help: "The yarn's blend, as the yarn master writes it" },
+      { id: "count", header: "Count", width: 140 },
+      { id: "ne", header: "Resultant count in Ne", num: true, width: 110, help: "The count in Ne (resultant), as the costing reads it", value: neOf, cell: r => neWords(r.ne) },
+      // Rs/kg: the figure alone sorts and exports; a placeholder's ⚠ before it, its Basis in the hover; no price yet: blank (sorted last)
+      { id: "rate", header: "Rs/kg", num: true, width: 100, value: r => noPrice(r) ? null : Number(r.rate), cell: r => noPrice(r) ? "" : h("span", { class: "yp-rate" }, warn(r), rateWords(r.rate)) },
+      { id: "key", header: "Yarn", width: 230, hidden: true },
+      { id: "date", header: "Rate date", width: 120, hidden: true, value: r => r.date || null, cell: r => r.date ? day(r.date) : "" },
+      { id: "basis", header: "Basis", width: 380, wrap: true, hidden: true, value: r => plainBasis(r.basis), cell: r => basisTag(r.basis) },
+      { id: "confirmed", header: "Confirmed", width: 170, hidden: true, value: r => r.confirmed ? "Yes" : "No: not confirmed yet" }],
+    // a phone's card: "Composition · Count", the price on the right (⚠ before a placeholder's; "No price yet" in grey), one figure
+    card: r => ({ code: `${r.fibre} · ${r.count}`, side: noPrice(r) ? h("span", { class: "muted yp-noprice" }, "No price yet") : h("span", {}, warn(r), `Rs ${rateWords(r.rate)}/kg`),
+      figs: [["Resultant count in Ne", neWords(r.ne)]] }),
     empty: () => "No yarn here." }));
 
   // ------------------------------------------------------------------ Edit on Blends and other fibres (the Blend yarns page's functions)
@@ -77,7 +93,7 @@
     const num = new Set([3, 4]);
     const table = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Blend and other fibre yarns: confirm a rate" },
       h("table", { class: "blend-yarns" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { scope: "col", class: num.has(i) ? "n" : null }, t)))),
-        h("tbody", {}, d.yarns.map(y => h("tr", { "data-key": y.key }, [y.key, y.family, y.count, fmt(y.ne, 2), fmt(y.rate, 0), y.confirmed ? "Yes" : "No: not confirmed yet",
+        h("tbody", {}, d.yarns.map(y => h("tr", { "data-key": y.key }, [y.key, y.family, y.count, fmt(y.ne, 2), y.rate === null ? "" : fmt(y.rate, 0), y.rate === null ? "No price yet" : y.confirmed ? "Yes" : "No: not confirmed yet",
           rateBox(y), y.date ? day(y.date) : "", y.basis].map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))));
     // Add a yarn the master has not got (check round 36: in the Blends Edit)
     const fam = h("select", { "aria-label": "Yarn family" }, d.families.map(f => h("option", { value: f }, f)));
@@ -135,6 +151,50 @@
       h("div", { class: "yp-sub" }, h("h3", {}, "Fibre factors"), facBox)));
   }
 
+  // ------------------------------------------------------------------ Edit on All: bring in a yarn list (K16-K17; do:edit_rates)
+  // the yarn master's Edit: a save that blanks a priced yarn's Rs/kg asks first (part K: its price would be removed, the yarn
+  // then "No price yet" and not costed)
+  function masterEdit(t) {
+    const at = n => t.columns.indexOf(n), ik = at("Yarn key"), ir = at("Rate Rs/kg");
+    const priced = new Set(t.rows.filter(r => r[ir] !== null && r[ir] !== "").map(r => String(r[ik])));
+    return editTable(t, "Yarn_Rates", () => P.ctx.reload(), { beforeSave: async rows => {
+      // a priced yarn whose price goes: its Rs/kg blanked, its row deleted, or renamed and blanked (a priced yarn renamed with
+      // its price kept is no price removed)
+      const has = r => r[ir] !== null && r[ir] !== "";
+      const pricedNow = new Set(rows.filter(has).map(r => String(r[ik])));
+      const gone = [...priced].filter(k => !pricedNow.has(k));
+      const lost = priced.size - rows.filter(has).length;
+      const blanked = rows.some(r => priced.has(String(r[ik])) && !has(r));
+      if (!gone.length || (lost <= 0 && !blanked)) return true;
+      return confirmBox("Remove these prices?", `${gone.length} ${gone.length === 1 ? "price" : "prices"} will be removed: ${gone.join(", ")}. Go on?`, "Go on");
+    } });
+  }
+  // GP's yarn list in its own format (Composition, Count, Resultant count in Ne, Rs/kg): the yarns the master has not got are
+  // added, with no price yet where the file has none; one rate version for the file (rules/yarn_list.py)
+  function yarnListForm() {
+    const input = h("input", { type: "file", accept: ".xlsx,.xls", "aria-label": "Your yarn list (Excel)" });
+    const src = h("input", { type: "text", maxlength: "200", placeholder: "Source of its prices (blank: kept as placeholders)", "aria-label": "Where the prices in the file come from" });
+    const msg = h("div", { "aria-live": "polite" });
+    const btn = h("button", { class: "btn primary", type: "submit" }, "Bring in a yarn list");
+    return h("form", { class: "yp-sub yp-list", onsubmit: async e => {
+      e.preventDefault();
+      if (!input.files.length) { fill(msg, h("div", { class: "notice err", role: "alert" }, "Choose your yarn list (Excel) first.")); return; }
+      btn.disabled = true;
+      try {
+        const fd = new FormData(); fd.append("file", input.files[0]); fd.append("source", src.value.trim());
+        const r = await fetch("/api/yarn-list/upload", { method: "POST", body: fd }), b = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(b.detail || r.statusText);
+        P.listDone = b; toast(b.words);
+        P.ctx.reload();
+      } catch (err) { fill(msg, h("div", { class: "notice err", role: "alert" }, err.message)); }
+      finally { btn.disabled = false; }
+    } }, h("h3", {}, "Bring in a yarn list"),
+      h("div", { class: "fields yp-fields" }, input, src, btn), msg);
+  }
+  // what the last yarn list did, in one line, and the rows not added with their reason
+  const listDone = b => h("div", { class: "notice " + (b.refused.length ? "warn" : "ok") + " yp-done", role: "status" }, h("b", {}, b.words),
+    b.refused.length ? h("ul", { class: "yp-refused" }, b.refused.map(x => h("li", {}, `Row ${x.row}, ${x.yarn || "(blank)"}: ${x.why}`))) : null);
+
   // ------------------------------------------------------------------ the folded cards under the table
   // each drawn when first opened (one request less for whoever never opens it)
   const fold = (title, draw, attrs) => {
@@ -190,10 +250,12 @@
       editing = true; editBtn.hidden = true; tableBox.hidden = true;
       fill(editBox, h("p", { class: "empty" }, "Loading…"));
       if (P.chip === "blends") return blendEdit(editBox, done);
-      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), editTable(await sheet("Yarn_Rates"), "Yarn_Rates", () => ctx.reload()))); }
+      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), masterEdit(await sheet("Yarn_Rates")),
+        P.chip === "all" ? yarnListForm() : null)); }
       catch (e) { fill(editBox, h("div", { class: "notice err", role: "alert" }, e.message)); }
     } }, "Edit");
     fill(tableBox, L.node());
+    const done_ = P.listDone; P.listDone = null;          // the yarn list just brought in: its line above the table, once
     if (L.loaded) L.reload();
     // one line; the rest behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("The yarn master is used in every costing: edit a rate and its date, then save. The market reference is for comparison only and is never used in a costing.",
@@ -201,7 +263,7 @@
       b ? b.note : null, b && b.placeholders ? `${b.confirmed} of ${b.yarns.length} blend and other fibre yarns have a confirmed price.` : null);
     const edit = can("do:edit_rates");
     return [h("div", { class: "yarnp" },
-      h("div", { class: "yp-bar" }, chips, editBtn), editBox, tableBox,
+      h("div", { class: "yp-bar" }, chips, editBtn), done_ ? listDone(done_) : null, editBox, tableBox,
       fold("Dated yarn rates", async () => window.RPDated ? RPDated.card({ edit }) : h("p", { class: "empty" }, "Not available."), { "data-fold": "dated" }),
       fold("Market reference", () => tableCard("Market_Yarn", "Market reference"), { "data-fold": "market" }),
       fold("Master against market, combed compact cotton", master, { "data-fold": "against" }),

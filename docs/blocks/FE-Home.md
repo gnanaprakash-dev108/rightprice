@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: a yarn with no price yet reads "no price yet" in the Home yarn list (`web/pages/dashboard.js`).
+
 ## Look v2, step 1: the money tiles' figures on the key figure (10 Dec 2026, branch look-step1; GP's "Look v2" in CLAUDE.md rule 5; not merged)
 
 `web/pages/home-money.css`: a tile's figure takes FE-Kit's key figure (`--rp-fs-key`: 28/34 at 600, `clamp(22px, 7vw, 28px)`

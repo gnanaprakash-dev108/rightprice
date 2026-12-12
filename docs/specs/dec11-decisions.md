@@ -104,3 +104,41 @@ should-costs go down (1.4% to 2.6%), none up; check_engine's other examples move
 - The browser check of Freight's Save sends the page's Save to the server as a check (nothing written): any freight rate,
   even a later-dated one, changes the purchase comparisons that later check sections read, and none can be taken back.
   The server checks save them for real.
+### Part L as built (track 6, 12 Dec 2026)
+Checks changed with the reason "GP, 12 Dec 2026: no finishing shrinkage on the warp", the old figure kept beside each:
+- check_engine.py: Qlty-1 by hand (174.14 on GP's rates; warp 0.1221, weft 0.0847, base 152.10), Greige 178.11, Overhead on
+  Base + wastage 174.34, the seven examples (139.92, 163.34, 170.77, 194.84, 315.37, 222.25, 225.28), the six blends; the warp
+  steps a-e; Finishing shrinkage among the constants only with Greige.
+- checks/fixtures/golden_costing.json (`--update` with the reason) and checks/fixtures/made_up.py QLTY1 173.30 and its groups.
+- check_server.py: Mill row T-1 164.67 (gap 20.33; was 168.46, 16.54); S-2's counter and Q-4's sheet price Rs 170 (Rs 175 is
+  now above the top of the range, 172.90).
+- checks/negotiate_checks.py EXPECT; checks/calculator_v2_checks.py (S-01 142.68 and the switch, claim, clause and conversion
+  figures; + Rs 20 a kilo justifies 3.97, was 4.08); checks/millcards_checks.py (F8 176.34, was 180.19; a card's shrinkage
+  moves nothing with PPI Finished, and still moves the weft with Greige; "only that mill's codes move" shown with Finishing
+  rates).
+- check_browser.py (the print: warp a-e, 7 tiles) and checks/p2_browser.py (the help words).
+
+Made-up purchase prices cut about 2.2% (checks/fixtures/made_up.py TYPES: 177, 168, 177, 181, 173, 152, 156 became 173, 164,
+173, 177, 169, 149, 153). Why: the fixture's prices are set "near the tool's should-cost"; with every should-cost about 2.2%
+lower, the made-up purchases sat higher against it, the fit's middle gap went over 6% and every fabric type read "weak",
+so every brief asked for the break-up and Package B and the brain found no firm row. The cut puts them back where they were
+against should-cost. Check figures that moved because of it (besides L itself): negotiate_checks' tops of the range, a1
+aim and walk-away 201.17 → 196.97, ba1 194.45 → 190.36, d1 168.66 → 165.08, sheet_a 32298 → 34818 and 24415 → 26515,
+sheet_a_sure 56713 → 61333 (each figure here from before L to now). The checks that read the fit (Brief, Package B, the
+brain's firm row, the walk-away) pass as they did.
+
+Q11a, the side effects accepted (the golden set, 32 fabrics, before → after):
+- Should-cost per metre down on all 32, 1.41% (G27 voile 166.49 → 164.13) to 2.63% (G12 dark twill 181.60 → 176.82); none up.
+- Should-cost per kg up on all 32, +0.02% (G20 chambray 594.99 → 595.12) to +1.16% (G26 satin digital print 972.43 →
+  983.68): the kg falls faster than the rupees.
+- A mill's Rs/kg quote turned into Rs/m falls by the kg, about 2.3% to 2.9% (the same Rs/kg on a lighter metre).
+- Worked-out GSM down 2.28% (G01) to 2.94% (G13): a spec sheet's GSM now reads up to about 3% above the tool's, so a fabric
+  near the GSM check's limit may show the "spec GSM differs" warning where it did not.
+
+### A count's cotton yarn: plain before Siro (lead's rule after the cold review, 12 Dec 2026)
+A purchase or PLM count read as two-ply N (2/N, N/2) maps to the plain priced row "Cotton N/2" or "Cotton 2/N"; a "Cotton N/2
+Siro" row is used only when that count has no plain priced row; a yarn with no price yet is never used (pilot.yarn_lookup). A
+mill sheet's count (mill_sheet._yarn) matches plain rows only, priced first, as before. On data/Rate_Master.xlsx both give the
+same yarn for every count as before this rule (2/60 → Cotton 60/2, 2/82 → Cotton 82/2 Siro on the purchase path, not found on
+the mill sheet path, as today). checks/yarn_list_checks.py: with "Cotton 60/2 Siro" added with no price, and then priced at
+Rs 300, a 2/60 line stays on Cotton 60/2 at the same figure, on both paths.

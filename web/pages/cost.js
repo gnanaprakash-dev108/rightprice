@@ -199,7 +199,7 @@
     };
     const chipset = (name, values, label) => h("div", { class: "field wide" }, h("span", { class: "lbl", id: idOf(name) + "-l" }, label),
       h("div", { class: "chips", role: "group", "aria-labelledby": idOf(name) + "-l" }, values.map(v => h("button", { type: "button", class: "chip", "aria-pressed": String(sel[name] === v), "data-v": v, onclick: () => set(name, v) }, v))));
-    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
+    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: y.rate === null || y.rate === undefined ? `${y.key} · no price yet` : `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
 
     const bodies = {
       fabric: () => [chipset("Content", M.contents, "Fabric content"),
@@ -527,7 +527,8 @@
     h("colgroup", {}, cols.map(([, w]) => h("col", { style: `width:${w}%` }))),
     h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
-  // the 8 constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage
+  // the constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage;
+  // a name the costing does not list is left out: 7 tiles, 8 when PPI is Greige (Finishing shrinkage; GP, 12 Dec 2026)
   const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Process wastage", "Overhead", "Margin", "Finishing shrinkage"];
   // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
   const BLUE = [11, 102, 204], PALE = [212, 228, 246];

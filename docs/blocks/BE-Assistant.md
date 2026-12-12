@@ -8,6 +8,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 `mcp_server.py` NOT_MIRRORED, with GP's reasons (prompt D6): `PUT /api/tables` "the assistant saves one table at a time (edit_rate_table)"; `POST /api/mill-cards/{key}/save` "the assistant's mill-card tools: Later"; `POST /api/freight-rates/batch` "set_freight_rate adds one rate at a time". No tool changes. Checked: check_server's assistant part.
 
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: `POST /api/yarn-list/upload` and `POST /api/lists/yarn-prices/download` are named in NOT_MIRRORED (a file GP brings in on the screen; a list as the screen shows it).
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 rate_table gives `rate_version`; edit_rate_table, add_cotton_price, intake_add_rows and apply_cost_sheet_drafts take an optional `base_version` (refused with 409 if anyone saved the rates since). Without it they work as before: the tool reads and writes at once, and edit_rate_table's save is tied to the version its own read checked the old figures on.

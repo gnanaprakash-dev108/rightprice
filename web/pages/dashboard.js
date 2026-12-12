@@ -21,7 +21,7 @@
   }
   function yarnWhatIf(ins, list) {
     const ref = ins.reference, costed = list.rows.filter(r => r.should_cost !== null && r.inputs);
-    const pick = h("select", { id: "wi-yarn" }, h("option", { value: "*" }, "All yarns"), [...state.meta.yarns].sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => h("option", { value: y.key }, `${y.key} · Rs ${fmt(y.rate, 0)}/kg`)));
+    const pick = h("select", { id: "wi-yarn" }, h("option", { value: "*" }, "All yarns"), [...state.meta.yarns].sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => h("option", { value: y.key }, y.rate === null || y.rate === undefined ? `${y.key} · no price yet` : `${y.key} · Rs ${fmt(y.rate, 0)}/kg`)));
     const slider = h("input", { id: "wi-pct", type: "range", min: "-20", max: "20", step: "1", value: "5" });
     const num = h("input", { id: "wi-num", type: "number", min: "-50", max: "50", step: "1", value: "5", "aria-label": "Yarn price change, per cent" });
     const out = h("div", { class: "whatif-out", "aria-live": "polite" });

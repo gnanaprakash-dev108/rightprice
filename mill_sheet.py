@@ -157,7 +157,10 @@ def _yarn(text, yarns, content="100% cotton"):
     if want:
         want = want.replace(".0s", "s")
         blends = yarn_seed.CONTENTS.get(content, ("Cotton",))
-        for _, y in yarns.iterrows():
+        # the priced yarns first: a yarn with no price yet (D14, GP 12 Dec 2026) is matched only when no priced one is
+        from masters import has_price
+        priced = yarns["Rate Rs/kg"].map(has_price) if "Rate Rs/kg" in yarns.columns else pd.Series(True, index=yarns.index)
+        for _, y in pd.concat([yarns[priced], yarns[~priced]]).iterrows():
             count = str(y["Count"]).strip().lower()
             if content == "100% cotton":
                 hit = str(y["Blend"]) == "Cotton" and count in (want, want.replace("2/", "") + "/2")

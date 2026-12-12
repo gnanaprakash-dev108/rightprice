@@ -52,7 +52,7 @@ standing instructions), then this file, then
   not say `no-referrer` (header or `<meta>`), or Allow posts `Origin: null` and Azure's front layer answers a blank 403.
 
 - **Costing method v2 and the new Print / PDF: merged and live (9 Dec 2026, PR 81).** GP's corrected method
-  (CLAUDE.md §12): EPI and PPI are finished counts; shrinkage divides the warp kg only; process wastage and overhead are %
+  (CLAUDE.md §12): EPI and PPI are finished counts; shrinkage divides the warp kg only (no longer: no finishing shrinkage on the warp, 12 Dec 2026); process wastage and overhead are %
   of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 177.43/m. Settings "PPI is" (Finished / Greige) and
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.

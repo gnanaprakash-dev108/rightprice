@@ -6,7 +6,8 @@
    (Settings, Weaves, Supplier_Benchmarks) through PUT /api/tables as one rate version, then Tool unsure through
    POST /api/app-settings; if the second is refused: "Rates saved. Tool unsure not saved: <why>", its boxes kept.
    #settings/<table or old chip> opens the sheet scrolled to that card; #settings/checks opens the Create cost checks page
-   (web/pages/costchecks.js) as before. Screens only: no rate, setting or rule changes here. */
+   (web/pages/costchecks.js) as before. A mill's Finishing shrinkage is edited on its Rate card and used
+   only when PPI is Greige (GP, 12 Dec 2026). Screens only: no rate, setting or rule changes here. */
 (function () {
   "use strict";
   const { h, fill, getJSON, api, postJSON, toast, can, savedLine, dataTable, words } = RP.kit;

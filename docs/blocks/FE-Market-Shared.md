@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
+
+`web/dated.js`: the rows left out for no price are named after a dated-rate intake.
+
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: the dated yarn rates leave out a yarn with no price yet (`web/dated.js`).
+
 ## Look v2, step 2: Market prices (10 Dec 2026, branch look-g2; GP's approval after the cold UI/UX review; not merged)
 
 The dated yarn rates' charts in the palette's aqua (`--chart-1`, else `--rp-aqua`) instead of the browser blue; its tick boxes aqua; its sizes under 12 px raised to 12 and its 12.5 / 13 px sizes dropped to the shared scale; its tick-box rows 44 px high. Checked: blocks_check ALL OK, ruff, node --check, check_browser for the Market blocks; screenshots before and after at 1440 and on an iPhone 13 (made-up data).

@@ -45,9 +45,11 @@ FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
 SHOWN_LISTS = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list",
                "/api/lists/forecast/download": "page:forecast", "/api/lists/purchase-lines/download": "page:purchase_lines",
                "/api/lists/fab-library/download": "page:fab_library", "/api/lists/fab-groups/download": "page:groups"}
+SHOWN_LISTS["/api/lists/yarn-prices/download"] = "page:prices"          # Yarn prices' Export as shown (GP, 12 Dec 2026, K5)
 READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download", "POST /api/lists/fab-groups/download"],
          "page:fab_library": ["GET /api/fab-library/download", "POST /api/lists/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
          "page:forecast": ["POST /api/lists/forecast/download"], "page:purchase_lines": ["POST /api/lists/purchase-lines/download"]}
+READS["page:prices"] = ["POST /api/lists/yarn-prices/download"]          # Yarn prices' Export as shown (K5)
 
 
 def install(app):

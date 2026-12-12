@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+`mill_sheet._yarn` tries the priced yarns first; a yarn with no price yet is matched only when no priced one is.
+
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: the fabric list's what-if leaves a yarn with no price yet alone (`rules/fabric_list.py`).
+
 ## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
 
 The fabric list with yarn moves (`list_view` with `yarn_pct`: What-if's, the pack's, Claude's) was costed again for

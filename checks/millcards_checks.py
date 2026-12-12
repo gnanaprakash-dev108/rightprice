@@ -3,7 +3,8 @@ rules/mill_card_routes.py) and Standard rates' default freight (rules/freight.py
 (TAGS.unit("millcards")) on the made-up purchases stage 2 loads (checks/fixtures/made_up.py), through its TestClient `c`.
 
 GP's F8 on made-up data: Mill A's card copied costs Qlty-1 as Standard; Weaving_Rates Dobby/Matt, Yarn Dyed 0.37 to 0.40 on it
-gives 180.19 (Sizing and weaving 36.36, Process wastage 9.73, Overhead 8.98, Margin 11.79) for Mill A only; no mill and Mill B
+gives 176.34 (Sizing and weaving 36.24, Process wastage 9.52, Overhead 8.79, Margin 11.54; 180.19, 36.36, 9.73, 8.98 and 11.79 until
+GP, 12 Dec 2026: no finishing shrinkage on the warp) for Mill A only; no mill and Mill B
 stay on Standard; only the rows naming the mill move (Right cost, purchases, Home); Go back returns to Standard's figure. With no
 card (and with a card that changes nothing) every page's figures are the same as before."""
 import io
@@ -119,10 +120,11 @@ def run(c, check, server, ready_costs):
     on_a, on_b, on_none = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
     bk = {b["name"]: round(b["amount"], 2) for b in on_a["buckets"]}
     # GP's F8 figures, on the clean made-up base (check_server's isolation: every part before this one left Qlty-1 as it began)
-    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 180.19 and bk["Sizing and weaving"] == 36.36
-                                            and bk["Process wastage"] == 9.73 and bk["Overhead"] == 8.98 and bk["Margin"] == 11.79)
+    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 176.34 and bk["Sizing and weaving"] == 36.24
+                                            and bk["Process wastage"] == 9.52 and bk["Overhead"] == 8.79 and bk["Margin"] == 11.54)
     check(f"{k} F8 (2): Mill A's weaving Dobby/Matt, Yarn Dyed {now:g} to {new:g}: Qlty-1 for Mill A costs as the rate master would "
-          "with that one figure (180.19 on the made-up rates: Sizing and weaving 36.36, Process wastage 9.73, Overhead 8.98, Margin 11.79)",
+          "with that one figure (176.34 on the made-up rates: Sizing and weaving 36.24, Process wastage 9.52, Overhead 8.79, Margin 11.54; "
+          "180.19 until GP, 12 Dec 2026: no finishing shrinkage on the warp)",
           abs(on_a["total_per_m"] - expect["total_per_m"]) < 0.005 and f8 and on_a["rates_card"] == "Mill A's card",
           f"{on_a['total_per_m']:.2f} vs {expect['total_per_m']:.2f}; {bk}")
     check(f"{k} F8 (3): no mill and Mill B stay on Standard rates (Rs {std_total})",
@@ -291,7 +293,38 @@ def run(c, check, server, ready_costs):
     shr = c.get(f"/api/mill-cards/{pk}", params={"chip": "finishing"}).json()
     st = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Settings")
     val = float(st["standard"][0][st["columns"].index("Value")]) if st.get("standard") else 0.045
-    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
+    sh = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
+                                                              "source": "the mill's finishing figures (made up)"})
+    # GP, 12 Dec 2026: no finishing shrinkage on the warp. With PPI is Finished (the default) a card's Finishing shrinkage moves
+    # nothing; "only that mill's codes move" is shown below with the card's Finishing rates instead
+    from rules import common as _common
+    ex_std = masters.cost(ex, _common.get_masters())["total_per_m"]
+    ex_card = masters.cost(ex, mill_cards.masters_for_key(pk))["total_per_m"]
+    ds = ready_costs(c)
+    still = [r["code"] for r in ds["rows"] if r.get("source") == "Purchase orders" and _key(r) in before["rows"]
+             and r.get("should") is not None and before["rows"][_key(r)][0] is not None and abs(r["should"] - before["rows"][_key(r)][0]) > 0.005]
+    check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35) moves nothing while PPI is Finished (GP, 12 Dec 2026: no "
+          "finishing shrinkage on the warp): Create cost on the card and every purchase's should-cost as before",
+          sh.status_code == 200 and abs(ex_card - ex_std) < 1e-9 and not still, f"{sh.status_code} {ex_card} {ex_std} {still[:5]}")
+    # the cold review (12 Dec 2026): with PPI is Greige the card's Finishing shrinkage still moves the weft (and the weaving picks), never the warp
+    import pandas as _pd
+    g_std = dict(_common.get_masters())
+    sets = g_std["Settings"].copy()
+    if (sets["Setting"] == masters.PPI_SETTING).any():
+        sets.loc[sets["Setting"] == masters.PPI_SETTING, "Value"] = "Greige"
+    else:
+        sets = _pd.concat([sets, _pd.DataFrame([{"Setting": masters.PPI_SETTING, "Value": "Greige"}])], ignore_index=True)
+    g_std["Settings"] = sets
+    g0, g1 = masters.cost(ex, g_std), masters.cost(ex, mill_cards.masters_for_key(pk, g_std))
+    check(f"{k} with PPI is Greige, the card's Finishing shrinkage (+3 points) still moves the weft: its kg up, the warp's the same, "
+          "the should-cost up", g1["weft_kg"] > g0["weft_kg"] + 1e-6 and abs(g1["warp_kg"] - g0["warp_kg"]) < 1e-12
+          and g1["total_per_m"] > g0["total_per_m"], f"weft {g0['weft_kg']:.5f} -> {g1['weft_kg']:.5f}, warp {g0['warp_kg']:.5f} -> {g1['warp_kg']:.5f}, "
+          f"{g0['total_per_m']:.2f} -> {g1['total_per_m']:.2f}")
+    fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Rates")
+    fcols = [x for x in fin["figures"] if x.startswith("Rs per kg")]
+    frows = [dict({kc: r["standard"][fin["columns"].index(kc)] for kc in fin["keys"]},
+                  **{x: round(float(r["standard"][fin["columns"].index(x)] or 0) + 5, 4) for x in fcols}) for r in fin["rows"]]
+    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Finishing_Rates": {"rows": frows}},
                                                               "source": "the mill's finishing figures (made up)"})
     d1 = ready_costs(c, until=lambda d_: any(r.get("rates_card") == label and r.get("should") is not None
                                              and r["should"] != before["rows"].get(_key(r), (None,))[0] for r in d_["rows"]))
@@ -301,8 +334,9 @@ def run(c, check, server, ready_costs):
     moved = {code for code, r in po_rows.items() if was.get(code) is not None and abs(r["should"] - was[code]) > 0.005}
     only = {code for code in po_rows if code in from_mill and code not in others}
     mixed = {code for code in po_rows if code in from_mill and code in others}
-    check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35): only codes bought from that mill "
-          "move (up: more warp a metre); every code never bought from it keeps its should-cost to the paisa",
+    check(f"{k} Finishing rates on {pm.split(None, 1)[-1]}'s card (answer 35's chip; GP, 12 Dec 2026: no finishing shrinkage on the "
+          "warp): only codes bought from that mill move (up: Rs 5 a kg more finishing); every code never bought from it keeps its "
+          "should-cost to the paisa",
           sv.status_code == 200 and moved and moved <= from_mill and all(po_rows[x]["should"] > was[x] for x in moved)
           and all(abs(po_rows[x]["should"] - was[x]) <= 0.005 for x in po_rows if x not in from_mill),
           f"moved {len(moved)}, from the mill {len(from_mill & set(po_rows))}, outside {sorted(moved - from_mill)[:5]}")

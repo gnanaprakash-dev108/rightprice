@@ -219,8 +219,8 @@ def run(data, check, cb):
             page.goto(f"{app.base}/?at={time.time()}#settings")
             page.locator(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .rs-info").click()          # the card's ⓘ (each setting has its own too)
             page.wait_for_selector(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")
-            check("P2 Calculation settings: by Settings (its ⓘ) what shrinkage does (the warp weight divided by 1 minus it) and the two method settings",
-                  (lambda t: "warp's weight is divided by (1 − shrinkage)" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")) and not page.errors, page.errors[:3])
+            check("P2 Calculation settings: by Settings (its ⓘ) what shrinkage does (used only when PPI is Greige, not the warp: GP, 12 Dec 2026: no finishing shrinkage on the warp) and the two method settings",
+                  (lambda t: "Used only when PPI is says Greige" in t and "Not the warp: its wastage holds the loss" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")) and not page.errors, page.errors[:3])
             page.context.close()
 
             # ------------------------------------------------------------ an iPhone 13

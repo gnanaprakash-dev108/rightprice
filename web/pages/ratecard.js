@@ -7,7 +7,8 @@
    Crimp & wastage, Overhead and margin and Process wastage are three views of the one table Class_Defaults, its fractions
    shown as % (E3, E4). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
    screen and kept (E5). #ratecard/<table or old chip> opens Standard scrolled to that table (E8); a mill's sheet is
-   #ratecard/mill/<mill key>. Versions and Go back as before (E16). Screens only: no rate or rule changes here. */
+   #ratecard/mill/<mill key>. Versions and Go back as before (E16). A mill's Finishing
+   shrinkage is used only when PPI is Greige, never on the warp (GP, 12 Dec 2026). Screens only: no rate or rule changes here. */
 (function () {
   "use strict";
   const { h, fill, getJSON, api, postJSON, toast, can, savedLine } = RP.kit;

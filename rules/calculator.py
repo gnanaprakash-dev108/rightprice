@@ -1656,7 +1656,7 @@ def conversion():
     rows = [r for r in _rows() if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     out = wi.conversion_rows(rows)
     return {"rows": out, "constructions": len({x["items_group"] for x in out}),
-            "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; the finishing shrinkage is already in the warp kg); the mill's "
+            "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; no finishing shrinkage on the warp); the mill's "
                     "conversion = its quote ex-mill (the lane's freight taken out) less the yarn in it. Where no lane is set the "
                     "quote is taken as it is, freight and all: marked (incl. freight)."}
 
@@ -1709,7 +1709,7 @@ def _yarn_today():
     yr = common.get_masters()["Yarn_Rates"]
     for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"]):
         v = common._num_or_none(r)
-        if v:
+        if v and v == v:            # a yarn with no price yet (NaN, D14) is left out
             out[str(k)] = {"rate": float(v)}
     for k, v in yarn_data.today_rates().items():
         if v.get("rate") is not None:
