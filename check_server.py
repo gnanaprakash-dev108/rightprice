@@ -500,18 +500,20 @@ def main():
             gone = c.post("/api/list/remove", json={"ids": [r["id"] for r in lst["rows"]]}).json()
             check("Select all and remove", gone["removed"] == 5 and c.post("/api/list", json={}).json()["rows"] == [])
             tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(c.get("/api/template").content))}).json()
-            # GP, 12 Dec 2026: part I: a line needs a Supplier (the template's example names none, and this way has no Mill box)
-            check("RightPrice template still accepted; its example line, with no Supplier, is not added and says why",
-                  tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 0
-                  and [x["why"] for x in tpl2.get("not_imported") or []] == ["Not added: Supplier missing"], str(tpl2)[:300])
+            # GP, 12 Dec 2026: part I: a line needs a Supplier; the template's example names a made-up one, so it passes as it is
+            check("RightPrice template still accepted; its example line (with its made-up Supplier) is added",
+                  tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 1 and not tpl2.get("not_imported"), str(tpl2)[:300])
             import openpyxl as _oxl
             _wb = _oxl.load_workbook(io.BytesIO(c.get("/api/template").content))
             _ws = _wb["Fabrics"]
-            _ws.cell(row=2, column=[x.value for x in _ws[1]].index("Supplier") + 1, value="MU Template Mill")
+            _ws.cell(row=2, column=[x.value for x in _ws[1]].index("Supplier") + 1).value = None
+            _ws.cell(row=2, column=[x.value for x in _ws[1]].index("Fabric code") + 1, value="MU-TPL-NOSUP")    # a line not held yet
             _b = io.BytesIO()
             _wb.save(_b)
             tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(_b.getvalue()))}).json()
-            check("RightPrice template with a Supplier: its line added", tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 1, str(tpl2)[:300])
+            check("RightPrice template with the Supplier blanked: its line is not added and says why (this way has no Mill box)",
+                  tpl2.get("kind") == "RightPrice template" and tpl2["added"] == 0
+                  and [x["why"] for x in tpl2.get("not_imported") or []] == ["Not added: Supplier missing"], str(tpl2)[:300])
             check("A file with neither layout refused", c.post("/api/list/upload", files={"file": ("x.xlsx", io.BytesIO(buf.getvalue()[:0] or b"x"))}).status_code == 400)
             ins = c.get("/api/insights").json()
             # (the fit by fabric type rests on the purchases costed: none yet here; checked after stage 2 loads the made-up ones)
@@ -6135,10 +6137,11 @@ def build(c):
     for n, rows in enumerate(sheets):
         buf = io.BytesIO()
         pd.DataFrame(rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
-        assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
-        if n == 0:   # GP, 12 Dec 2026, part I: the upload adds only costed lines, so the NYD row (P-3, not costed) is kept the
-            # old way, as a row kept before part I is still on the list on the site; the move still carries it and its removal
-            __import__("rules.calculator").calculator.accept("mill sheet 1.xlsx", buf.getvalue(), {}, who="AI assistant", owner="")
+        if n == 0:   # GP, 12 Dec 2026, part I: the upload adds only costed lines, so this sheet (its NYD row, P-3, not costed) is
+            # kept the old way, every row in one upload, as a sheet kept before part I is on the site; the move carries it all
+            assert __import__("rules.calculator").calculator.accept(f"mill sheet {n + 1}.xlsx", buf.getvalue(), {}, who="AI assistant", owner="")["added"] == 8
+        else:
+            assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
     for sup, price, code in (("MU Arc Limited", 200, "S-1"), ("MU Ridgeway Mills Ltd", 171.5, "S-2"), ("MU Oak Industrial Enterprises", 150, "S-3")):
         assert c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": sup, "Quoted price (Rs/m)": price,
                                                                          "Order quantity (m)": 3000})).status_code == 200

@@ -20,6 +20,13 @@ After the cold review: freight takes only a finite Rs per kg everywhere (`rate_n
 
 Checked: check_server's new part "sheets" (checks/sheets_save_checks.py, on the made-up master and purchases): two tables in one version with the source as Basis and the Placeholder row listed; 409 from an older version; a blank figure refused naming the table and the row; Settings + Weaves in one version without a source; Indian commas; Supplier + Year; a card from Standard 0 differ, one change 1 differ, a copy "Copied from <mill>"; × refused with card figures; freight two lanes + Default = three dated rates, none overwritten, the same Save again adds nothing; Qlty-1 = made_up.QLTY1 on Standard and on a made-up card. Parts rates and millcards, access and assistant pass.
 
+## The template's example row names a made-up supplier (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, part I)
+
+A Bulk upload line needs a Supplier (part I), so the upload template's example row (Qlty-1) now names a made-up supplier
+("MU Example Mills", `masters.TEMPLATE_EXAMPLE`) and passes as it is. `EXAMPLE_ROW` itself (Create cost, Qlty-1's cost,
+the checks) is unchanged; no rate changed. Checked: the RightPrice template check in check_server.py (as it is: added; with
+the Supplier blanked: "Not added: Supplier missing").
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 Two people saving the rates at nearly the same moment lost one change without a word: each save read the rate master, changed one sheet and wrote the whole master back as a new version. Now every save of the rate master (`rules/rates.py` save_table, add_cotton, intake_add; `rules/costsheets.py` costsheet_apply) goes through `save_masters(m, base=...)`, which writes inside the rates' write transaction only if the latest rate_version id is still the one `m` was read at (`common.get_masters_at`); otherwise 409 and nothing is written. A page may send `base_version` (the rate_version it read; GET /api/table/{sheet} gives it): a save since is refused at once with "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again." Without it (cotton prices, Bring in prices, cost sheet drafts, older pages, the assistant) the save is still refused if the rates change between its own read and its write. Each save answers with its new `rate_version`. Blend yarn prices (stamp, checked in the transaction) and Go back (in_use_id) were already guarded; freight, exchange rates, dated yarn rates, the app settings and Create cost checks do not write the rate master.

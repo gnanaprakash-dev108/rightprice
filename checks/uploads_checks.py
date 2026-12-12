@@ -372,9 +372,9 @@ def _run(c, check, server):
     forced = c.post(f"/api/uploads/{no_ppi['batch']}/import")
     # GP, 12 Dec 2026: part I6: a file read whose lines all fail reads "Not added" (the stored status stays completed)
     check(f"{k} answer 43, I6: a file with no line that passes goes to Completed with ⚠, read 'Not added', no Import, '2 lines · 2 not added · "
-          "0 added to Right cost' (a file of rows not costed too: nothing added, Import refused on the server); its failed rows still download",
+          "Nothing added' (the review of 12 Dec 2026: never '0 added'; a file of rows not costed too: nothing added, Import refused on the server); its failed rows still download",
           bn.get("status") == "completed" and bn.get("status_words") == "Not added" and bn.get("icon") == "warn" and not bn.get("can_import")
-          and bn.get("summary_shown") == "2 failed · 0 passed" and bn.get("words") == "2 lines · 2 not added · 0 added to Right cost" and not bn.get("import_words")
+          and bn.get("summary_shown") == "2 failed · 0 passed" and bn.get("words") == "2 lines · 2 not added · Nothing added" and not bn.get("import_words")
           and no_ppi.get("status") == "completed" and no_ppi.get("status_words") == "Not added" and forced.status_code == 409
           and not any(str(x).startswith("MUNP") for x in common.read_log().get("Fabric code", []))
           and c.get(f"/api/uploads/{bn['batch']}/failed-rows").status_code == 200,

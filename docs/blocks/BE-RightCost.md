@@ -6,6 +6,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Right cost per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
+Confirm review fixes (12 Dec 2026): `said_by`/`by_viewer` tell whether a "who" text is the viewer by e-mail ("<name> via
+Claude" is the one person of that name); owned_or_404 lets a person act on their own line removed since (its last owner in
+the quote history).
+
+Cold review fix (12 Dec 2026): owned_or_404 refuses (404) a line that is nobody's, or no line at all, to whoever does not
+see everyone, as the reads do.
+
 GP: "Right cost per person". Each quote line has an owner (db/180, `calc_row.owner_email`); a line is seen by its owner and
 by whoever has the new permission do:see_everyone. One rule, after the cache, in `rules/rightcost.py`: `Viewer`,
 `viewer_now()` (Claude's caller first, else the screen request's sign-in, held by server.py's ViewerContext; no request:

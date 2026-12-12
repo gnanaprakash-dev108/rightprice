@@ -433,13 +433,14 @@ def owner_filter(rows, wanted, me):
 
 
 def owner_choices(rows, me):
-    """The "Uploaded by" filter's values with their counts (H11): Mine, each person with rows, Nobody's."""
+    """The "Uploaded by" filter's values with their counts (H11): Mine, each other person with rows, Nobody's (the viewer only
+    as Mine, never again by e-mail)."""
     counts = {}
     for r in rows:
         o = r.get("owner_email") or ""
         counts.setdefault(o, [r.get("owner_name") or o or NOBODYS, 0])[1] += 1
     out = [{"value": MINE, "label": MINE, "count": counts.get(me, ["", 0])[1] if me else 0}]
-    out += [{"value": o, "label": n, "count": k} for o, (n, k) in sorted(counts.items(), key=lambda kv: kv[1][0].casefold()) if o]
+    out += [{"value": o, "label": n, "count": k} for o, (n, k) in sorted(counts.items(), key=lambda kv: kv[1][0].casefold()) if o and o != me]
     out.append({"value": NOBODYS, "label": NOBODYS, "count": counts.get("", ["", 0])[1]})
     return out
 
@@ -564,12 +565,12 @@ def batch(log_id, headers=None, offset=0, limit=500):
     if added and r["object"] in ADDED_OBJECTS and s["status"] == "completed":
         # picture 10: "9 lines · 2 not added · 7 added to Right cost"
         words = [f"{len(lines):,} {'line' if len(lines) == 1 else 'lines'}"] + ([f"{n_not:,} not added"] if n_not else []) \
-            + ([f"{n_added:,} added to Right cost"] if n_added or not by.get("already") else []) \
+            + ([f"{n_added:,} added to Right cost"] if n_added else [] if by.get("already") else ["Nothing added"]) \
             + ([f"{by['already']:,} already in your Right cost"] if by.get("already") else [])
     result = None
     if added and s["status"] == "completed":
         result = {"lines": len(lines), "added": n_added, "already": by.get("already", 0), "not_added": n_not,
-                  "words": " · ".join(words), "right_cost": "#rightcost", "uploads": f"#uploads/{s['batch']}"}
+                  "words": " · ".join(words), "right_cost": "#rightcost", "uploads": f"#all-uploads/{s['batch']}"}
     return dict(s, words=" · ".join(words), counts={"done": done, "total": total, **{k: by.get(k, 0) for k in LINE_WORDS}},
                 added=n_added if added else None, already=by.get("already", 0) if added else None, not_added=n_not if added else None,
                 result=result,
