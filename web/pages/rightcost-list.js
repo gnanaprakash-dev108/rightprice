@@ -134,7 +134,10 @@ function skeletonRows() {
 // the fabric list's own way in). The look is the shared empty state (RP.kit.emptyState, package E).
 function emptyState() {
   const s = state.search.active, kids = [];
-  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No quotes yet", line: "Upload a mill's quote sheet: each row is costed by the brain and set against its quote.",
+  // dec11 H12 (GP, 12 Dec 2026): Right cost is each person's own (the server sends only their lines, and counts only those):
+  // none yet says so; the way in only for whoever may upload
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No lines of yours yet",
+    line: can("do:upload") ? "Upload a mill's quote sheet: each row is costed by the brain and set against its quote." : null,
     button: can("do:upload") ? ["Bulk upload", () => calcUpload()] : null });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));

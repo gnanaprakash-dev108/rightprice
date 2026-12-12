@@ -20,18 +20,16 @@ def section(ns):
     page.wait_for_selector(".popup .bulk-read:has-text('lines')", timeout=60000)
     mill_hidden = not page.is_visible(".popup .bulk-mill input[aria-label='Mill']")         # the sheet names its mill (its "MU Arc Ref" column)
     page.click(".popup .bulk-check")
-    page.wait_for_selector(".popup .bulk-import", timeout=120000)
+    # dec11 part I (GP, 12 Dec 2026): no Import; when the check ends the lines that pass are added at once (picture 10)
+    page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)
     batch_txt = page.inner_text(".popup .bulk-batch")
-    keep_label = page.inner_text(".popup .bulk-import")
-    nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
+    not_added = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => tr.cells[1].textContent.trim())")
     check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names its mill keeps Mill "
-          "hidden when dropped; Check the file costs it in the background and, left open, shows Import N rows (only the rows that passed: B-3, "
-          "NYD, not costed, is not imported, 10 Dec 2026); nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_hidden
-          and "3 | 3" in batch_txt and "1 failed" in batch_txt and "2 passed" in batch_txt and keep_label == "Import 2 rows"
-          and "Nothing is kept until you import." in batch_txt and nothing_yet, f"{on_bulk!r} {unticked} {mill_hidden} {batch_txt!r} {keep_label!r}")
-    page.click(".popup .bulk-import")
-    page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
-    kept_toast = page.inner_text("#toast")
+          "hidden when dropped; Check the file costs it in the background and, when the check ends, adds the lines that pass at once "
+          "(dec11 part I, picture 10): \"Done · 3 lines · 1 not added · 2 added to Right cost\", B-3 (NYD, not costed) not added, no Import",
+          on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_hidden
+          and "Done · 3 lines · 1 not added · 2 added to Right cost" in batch_txt and not_added == ["B-3"]
+          and page.locator(".popup .bulk-import").count() == 0, f"{on_bulk!r} {unticked} {mill_hidden} {batch_txt!r} {not_added}")
     page.keyboard.press("Escape")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')", timeout=30000)
     page.wait_for_function("() => state.rows && ['B-1', 'B-2'].every(c => state.rows.some(r => r.code === c))", timeout=120000)
@@ -39,9 +37,9 @@ def section(ns):
     costs_b = {r["code"]: r for r in app.costs() if r["source"] == "Fabric list" and r["code"] in ("B-1", "B-2", "B-3")}
     shown_g = page.evaluate("() => Object.fromEntries(state.rows.filter(r => /^B-/.test(r.code)).map(r => [r.code, r.items_group || null]))")
     head_g = page.evaluate("() => rcColumns('costing').filter(c => c.id === 'items_group').length")          # IA v3 (part G9): a column the Columns panel offers
-    check("Bulk upload: Import adds the two rows that passed to Right cost (not B-3, not costed), each with its Items group (the column beside the code)",
-          "Imported: 2 added" in kept_toast and set(shown_g) == {"B-1", "B-2"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
-          and costs_b["B-1"]["items_group"] and head_g >= 1, f"{kept_toast!r} {shown_g} {head_g}")
+    check("Bulk upload: the two rows that passed are added to Right cost (not B-3, not costed), each with its Items group (the column beside the code)",
+          "2 added to Right cost" in batch_txt and set(shown_g) == {"B-1", "B-2"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
+          and costs_b["B-1"]["items_group"] and head_g >= 1, f"{batch_txt!r} {shown_g} {head_g}")
     alerts = app.api("/api/alerts")["count"]
     page.wait_for_function(f"() => {{ const b = document.querySelector('.rail .badge'); return b && b.textContent === '{alerts}'; }}", timeout=40000)
     check("The rail counts the quote alerts, the number the server gives", alerts >= 1 and page.inner_text(".rail .badge") == str(alerts), f"{alerts}")
@@ -152,8 +150,8 @@ def section(ns):
         small = page.evaluate("""() => [...document.querySelectorAll('.popup .bulk button, .popup .bulk select, .popup .bulk input')].filter(e => e.offsetParent && !['checkbox', 'file'].includes(e.type))
             .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""") if dev else []
         page.click(".popup .bulk-cols button:has-text('Check with these columns')")
-        page.wait_for_selector(".popup .bulk-import", timeout=120000)
-        read_ok = "1 | 1" in page.inner_text(".popup .bulk-batch") and page.locator(".popup .bulk-cols .calc-map").count() == 0
+        page.wait_for_selector(".popup .bulk-done", timeout=120000)          # dec11 part I: the result once the check ends
+        read_ok = "Done · 1 line" in page.inner_text(".popup .bulk-batch") and page.locator(".popup .bulk-cols .calc-map").count() == 0
         check(f"Bulk upload on {dev or 'a computer'}: a sheet in the mill's own layout asks which column is which when dropped (the tool's guess "
               "chosen), then is checked through them" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
               picks >= 9 and guessed == "Article" and read_ok and wide[0] <= 1 and not small and not page.errors,
@@ -223,9 +221,7 @@ def section(ns):
     page.set_input_files(".popup .bulk input[type=file]", ms_path)
     page.wait_for_selector(".popup .bulk-read:has-text('lines')", timeout=60000)
     page.click(".popup .bulk-check")
-    page.wait_for_selector(".popup .bulk-import", timeout=120000)
-    page.click(".popup .bulk-import")
-    page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
+    page.wait_for_selector(".popup .bulk-done .bulk-rc", timeout=120000)          # dec11 part I: added when the check ends, no Import
     page.keyboard.press("Escape")
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
     page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid th[data-col=should]')", timeout=60000)

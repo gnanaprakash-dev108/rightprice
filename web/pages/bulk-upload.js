@@ -1,5 +1,5 @@
 /* FE-BulkUpload (IA v3 part H, GP 9 Dec 2026; picture 06): New cost > Bulk upload, the New cost pop-up's second tab
-   (pop-up page id "bulk", do:upload). Today's Upload quotes, now checked in the background:
+   (pop-up page id "bulk", do:upload). Today's Upload quotes, checked in the background:
    - drop the file (the RightPrice template or a mill's own price sheet), or click to choose; Download the template;
    - the ticks Freight included, GST included (its % box shows when ticked) and Priced a kilo, all unticked at first (H1, H2);
    - Mill and Plant show only when Freight included is ticked, or when the dropped file names no mill on its rows: the file is
@@ -7,12 +7,14 @@
      not know shows today's "which column is which" form (calcColumnsForm, FE-RightCost-Shared; GP's answer 42), and the
      check starts once the columns are chosen. Each row keeps its own Supplier (answer 49: the server's rule);
    - Check the file (POST /api/uploads/quotes) starts the batch and says "Each line is costed in the background: see
-     Uploads." The pop-up may be closed; left open it shows the same count as the Uploads page and, when ready, Import N
-     rows (POST /api/uploads/{batch}/import). Nothing is kept until Import.
-   - only the rows that passed are imported (10 Dec 2026): "Import 3 rows" (the costed ones), none passed: "No row passed
-     the check" and no Import. Under the result line, the rows that failed (line, fabric, why; the first 10, "and N more on
-     Uploads") and "Download the failed rows" (GET /api/uploads/{batch}/failed-rows: the file's own layout with a Reason
-     column, to fix and drop here again). */
+     Uploads." The pop-up may be closed while the check runs: the result is on Uploads. Left open it shows the same count
+     as the Uploads page (GET /api/uploads/{batch}).
+   - dec11 part I (GP, 12 Dec 2026; picture 10): no Import. When the check ends the lines that pass are already added to the
+     uploader's Right cost. The result: "U-0007 · Done · 9 lines · 2 not added · 7 added to Right cost" (the server's words,
+     result.words; "· 7 already in your Right cost" when some were held already), the lines not added with their reason
+     (Line, Fabric, Not added because; the first 10, "and N more on Uploads"), Download the failed rows (GET
+     /api/uploads/{batch}/failed-rows: the file's own layout with a Reason column, to fix and drop here again), Open Right
+     cost, and See on Uploads (the batch's side panel). Right cost's list is read again once the lines are added. */
 (function () {
   "use strict";
   const { h, fill, fmt, getJSON, api, toast, can, download } = RP.kit;
@@ -65,10 +67,11 @@
       cols, out);
 
     // the pop-up closed, or the file changed: the page's own wait stops (the batch goes on, on the server)
-    function leave(batch) {
+    // hash: where to go instead of Uploads (Open Right cost)
+    function leave(batch, hash) {
       const pop = root.closest(".scrim[data-popup]");
       if (pop && pop.close) pop.close();
-      setTimeout(() => { location.hash = "#all-uploads" + (batch ? "/" + encodeURIComponent(batch) : ""); }, 0);
+      setTimeout(() => { location.hash = hash || "#all-uploads" + (batch ? "/" + encodeURIComponent(batch) : ""); }, 0);
     }
     function form() {
       const f = new FormData();
@@ -140,36 +143,45 @@
         if (my === S.readSeq) S.sending = false;
       }
     }
-    // left open: the same count as the Uploads page, and Import N rows once ready
+    // left open: the same count as the Uploads page while the check runs; once it ends, picture 10's result
     async function follow(first) {
       const my = ++S.seq;
-      let d = first;
+      let d = first, told = false;
+      const go = (hash, batch) => e => { e.preventDefault(); leave(batch, hash); };
       const draw = () => {
         const total = d.lines_total, done = d.lines_done || 0, pct = total ? Math.round(100 * done / total) : 0;
-        const working = d.status === "queued" || d.status === "working";
-        const open = (text, cls) => h("a", { class: cls, href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: e => { e.preventDefault(); leave(d.batch); } }, text);
-        // the rows that failed, under the result line: line (its place in the file, as on Uploads), fabric code, why; the rest on Uploads
+        const working = d.status === "queued" || d.status === "working", res = d.result;
+        // the rows not added, under the result line: line (its place in the file, as on Uploads), fabric code, the reason
         const bad = !working && (d.failed_lines || []).length ? h("div", { class: "bulk-failed" },
-          h("table", { class: "bulk-ftable", "aria-label": "The rows that failed" },
-            h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, "Why"))),
+          h("table", { class: "bulk-ftable", "aria-label": res ? "The lines not added" : "The rows that failed" },
+            h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, res ? "Not added because" : "Why"))),
             h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, String(x.n)),          // the line's place in the file, 1..N, as the Uploads panel numbers it
-              h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, x.status_words))))),
-          h("div", { class: "bulk-facts" },
-            d.failed_more ? open(`and ${n0(d.failed_more)} more on Uploads`, "bulk-more") : null,
-            d.failed_rows_url ? h("button", { type: "button", class: "btn line small bulk-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null)) : null;
-        fill(out, h("div", { class: "bulk-batch" },
-          h("p", { class: "bulk-bline" }, h("b", {}, d.batch), ` · ${d.status_words} · `, h("span", { class: "bulk-rec" }, `${d.records_shown} lines`),
-            d.summary_shown ? [" · ", h("span", { class: "bulk-fail" }, `${n0(d.failed)} failed`), " · ", h("span", { class: "bulk-pass" }, `${n0(d.passed)} passed`)] : null),
-          working || d.status === "ready" ? h("div", { class: "bulk-bar", role: "progressbar", "aria-label": "Lines costed", "aria-valuemin": "0", "aria-valuemax": String(total || 0), "aria-valuenow": String(done) }, h("i", { style: `width:${pct}%` })) : null,
+              h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, res ? x.reason || x.status_words : x.status_words))))),
+          d.failed_more || d.failed_rows_url ? h("div", { class: "bulk-facts" },
+            d.failed_more ? h("a", { class: "bulk-more", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: go(null, d.batch) }, `and ${n0(d.failed_more)} more on Uploads`) : null,
+            d.failed_rows_url ? h("button", { type: "button", class: "btn line small bulk-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null) : null) : null;
+        // picture 10's line: "U-0007 · Done · 9 lines · 2 not added · 7 added to Right cost" (the server's words, coloured)
+        const parts = res ? String(res.words || "").split(" · ").filter(Boolean).map(w => /not added/.test(w) ? h("span", { class: "bulk-fail" }, w)
+          : /added to Right cost|already in your Right cost/.test(w) ? h("span", { class: "bulk-pass" }, w) : w) : null;
+        const line = res ? h("p", { class: "bulk-bline" }, h("b", {}, d.batch), " · Done", parts.map(x => [" · ", x]))
+          : h("p", { class: "bulk-bline" }, h("b", {}, d.batch), ` · ${d.status_words} · `, h("span", { class: "bulk-rec" }, `${d.records_shown} lines`),
+            d.summary_shown ? [" · ", h("span", { class: "bulk-fail" }, `${n0(d.failed)} failed`), " · ", h("span", { class: "bulk-pass" }, `${n0(d.passed)} passed`)] : null);
+        const fix = res && res.not_added ? `Fix the ${n0(res.not_added)} ${res.not_added === 1 ? "row" : "rows"} and drop the file again: only ${res.not_added === 1 ? "it is" : "they are"} added.` : null;
+        fill(out, h("div", { class: "bulk-batch" + (res ? " bulk-done" : "") },
+          line,
+          working || res ? h("div", { class: "bulk-bar", role: "progressbar", "aria-label": "Lines checked", "aria-valuemin": "0", "aria-valuemax": String(total || 0), "aria-valuenow": String(done) }, h("i", { style: `width:${res ? 100 : pct}%` })) : null,
           d.status === "failed" ? h("p", { class: "bulk-err", role: "alert" }, "Validation Failed" + (d.error ? `: ${d.error}` : "")) : null,
           bad,
           working ? h("p", { class: "bulk-quiet" }, "Each line is costed in the background: ", seeUploads(d.batch), ". This window may be closed.") : null,
-          d.imported_words ? h("p", { class: "bulk-pass" }, d.imported_words) : null,
-          d.no_import_words ? h("p", { class: "bulk-none" }, d.no_import_words) : null,
-          d.status === "ready" || working || d.can_import ? h("div", { class: "bulk-acts" },
-            d.can_import ? h("button", { type: "button", class: "btn primary bulk-import", onclick: e => importIt(e.currentTarget, d.batch) }, d.import_words || `Import ${n0(d.importable)} ${d.importable === 1 ? "row" : "rows"}`) : null,
-            h("span", { class: "bulk-quiet" }, "Nothing is kept until you import."),
-            !working ? open("Line by line", "bulk-open") : null) : null));
+          working && d.nothing_kept ? h("p", { class: "bulk-quiet bulk-kept" }, d.nothing_kept) : null,
+          res ? h("div", { class: "bulk-acts" },
+            h("button", { type: "button", class: "btn primary bulk-rc", onclick: go(res.right_cost || "#rightcost") }, "Open Right cost"),
+            fix ? h("span", { class: "bulk-quiet" }, fix) : null,
+            h("a", { class: "bulk-open", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: go(null, d.batch) }, "See on Uploads")) : null,
+          // a batch the check left in any other state (Validation Failed): its line by line on Uploads
+          !working && !res ? h("div", { class: "bulk-acts" }, h("a", { class: "bulk-open", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: go(null, d.batch) }, "See on Uploads")) : null));
+        // the lines were added: Right cost's list read again, once
+        if (res && !told) { told = true; if (res.added && RP.shell && RP.shell.listChanged) RP.shell.listChanged(); }
       };
       draw();
       while (alive() && my === S.seq && (d.status === "queued" || d.status === "working")) {
@@ -181,17 +193,6 @@
         draw();
       }
       if (window.RP_UPLOADS) RP_UPLOADS.ring();
-    }
-    async function importIt(btn, batch) {
-      btn.disabled = true;
-      try {
-        const r = await (await api(`/api/uploads/${encodeURIComponent(batch)}/import`, { method: "POST" })).json();
-        toast(r.words || "Imported");
-        if (RP.shell && RP.shell.listChanged) RP.shell.listChanged();          // Right cost shows the rows costed, as today
-        let now = Object.assign({}, r, { imported_words: r.words });
-        try { now = await getJSON(`/api/uploads/${encodeURIComponent(batch)}?limit=1`); } catch (e) { /* the answer of Import is shown */ }
-        if (alive()) follow(now);          // the rows that failed stay listed, now "Not imported: why"
-      } catch (e) { toast(e.message, false); btn.disabled = false; }
     }
     // the failed rows in the file's own layout, a Reason column at the end: fixed, they are dropped here again
     async function saveFailed(btn, d) {
