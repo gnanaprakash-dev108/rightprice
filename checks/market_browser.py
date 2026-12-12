@@ -7,7 +7,11 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
 - D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
-- Q16: the old addresses open where their pieces now live.
+- Q16: the old addresses open where their pieces now live;
+- part K (GP, 12 Dec 2026, check 14): Yarn prices in GP's yarn list format: Composition (pinned) · Count · Resultant count in Ne ·
+  Rs/kg, each resultant the master's, a ⚠ before a placeholder's rate only, ⋮ Export Excel as shown with those four headings,
+  #yarn/<yarn key> opening the table found by it; a yarn list brought in on Edit (a made-up file, checks/yarn_list_checks.py)
+  leaves its yarns with Rs/kg blank, sorted last, "No price yet" on a phone's card.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
@@ -33,6 +37,7 @@ def run(data, check, cb):
             cost_ahead(browser, app, check, cb)
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
+            yarn_format(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()
@@ -201,4 +206,116 @@ def old_addresses(browser, app, check, cb):
     check("Market prices (Q16): the old addresses open where their pieces now live (Blend yarns on Yarn prices' Blends chip, Budget on Fabric cost ahead, "
           "Data sources and Our mills' prices on Bring in prices)", got == want and blends_on == "blends" and not page.errors,
           f"{got} chip {blends_on} {page.errors[:3]}")
+    page.context.close()
+
+
+HEADS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] table.grid thead th[data-col]")].map(t => [t.dataset.col,
+    t.textContent.replace(/[\u25b2\u25bc\u25be\u24d8]/g, '').trim(), t.classList.contains('pin')])"""
+ROWS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] table.grid tbody tr")].map(tr => Object.fromEntries(
+    [...tr.querySelectorAll('td[data-col]')].map(td => [td.dataset.col, td.textContent.trim()]).concat([['ph', !!tr.querySelector('.yp-ph')]])))"""
+
+
+def yarn_format(browser, app, check, cb):
+    """Part K, check 14 (GP, 12 Dec 2026): the yarn table in GP's yarn list format, its export, a yarn's own address, and a yarn
+    list brought in on Edit (a made-up file) giving rows with no price yet."""
+    import io
+    import sys
+    from openpyxl import load_workbook
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from checks import yarn_list_checks
+    t = app.api("/api/table/Yarn_Rates", who=ADMIN)
+    col = {n: i for i, n in enumerate(t["columns"])}
+    master = {(str(r[col["Blend"]]), str(r[col["Count"]])): r for r in t["rows"] if r[col["Yarn key"]] not in (None, "")}
+    page = tab(browser, cb)
+    open_at(page, app, "yarn")
+    showing(page)
+    heads = page.evaluate(HEADS)
+    shown = [h for c, h, _ in heads if c not in ("select", "acts")]
+    pinned = [c for c, _, p in heads if p]
+    rows = page.evaluate(ROWS)
+    off = []
+    for r in rows:
+        m = master.get((r.get("fibre"), r.get("count")))
+        if m is None:
+            off.append(("not in the master", r))
+            continue
+        ne, rate, basis = float(m[col["Count Ne (resultant)"]]), m[col["Rate Rs/kg"]], str(m[col["Basis"]] or "")
+        want_ne = f"{ne:,.0f}" if ne == int(ne) else f"{ne:,.2f}"
+        if r.get("ne") != want_ne or r["ph"] != basis.startswith("Placeholder") or (rate is not None and str(rate).rstrip("0").rstrip(".") not in r.get("rate", "").replace(",", "")):
+            off.append((r, want_ne, rate, basis[:30]))
+    check("Yarn prices (part K, check 14): the table reads Composition (pinned) · Count · Resultant count in Ne · Rs/kg, in that order; each row's "
+          "resultant count is the yarn master's, a \u26a0 before a placeholder's rate and before no other",
+          shown[:4] == ["Composition", "Count", "Resultant count in Ne", "Rs/kg"] and "fibre" in pinned and len(rows) >= 40 and not off and not page.errors,
+          f"{shown} pinned {pinned} rows {len(rows)} off {off[:3]} {page.errors[:3]}")
+    page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
+    with page.expect_download(timeout=120000) as dl:
+        page.click(".menu button:has-text('Export Excel, as shown')")
+    ws = load_workbook(io.BytesIO(open(dl.value.path(), "rb").read()), read_only=True).active
+    got = [list(x) for x in ws.iter_rows(values_only=True)]
+    head_row = next((x for x in got if x and "Composition" in [str(v) for v in x]), [])
+    check("Yarn prices (part K): \u22ee Export Excel, as shown: an .xlsx with the four headings shown, in their order, and every row",
+          dl.value.suggested_filename.endswith(".xlsx") and [str(v) for v in head_row if v is not None] == ["Composition", "Count", "Resultant count in Ne", "Rs/kg"]
+          and len(got) - got.index(head_row) - 1 >= len(master), f"{dl.value.suggested_filename} {head_row} {len(got)}")
+    page.context.close()
+    # a yarn's own address: the table found by it
+    key = next(iter(sorted(str(r[col["Yarn key"]]) for r in master.values())))
+    page = tab(browser, cb)
+    open_at(page, app, "yarn/" + key.replace(" ", "%20"))
+    page.wait_for_function(f"() => /records?/.test(({COUNT})())")
+    said = page.evaluate(COUNT)
+    found = page.evaluate(ROWS)
+    check(f"Yarn prices (part K): #yarn/<yarn key> opens the table found by that yarn ({key}: \"1 record\")",
+          said.strip().startswith("1 record") and len(found) == 1 and not page.errors, f"{said} {len(found)} {page.errors[:3]}")
+    page.context.close()
+    # Edit on All: deleting a priced yarn's row, or blanking its Rs/kg, asks first; Cancel saves nothing (the cold review, 12 Dec 2026)
+    page = tab(browser, cb)
+    open_at(page, app, "yarn")
+    page.click(".pg .yp-bar button:has-text('Edit')")
+    page.wait_for_selector(".pg .yp-edit[data-edit='master'] table.edit tbody tr")
+    first_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) input[aria-label='Yarn key']")
+    second_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Yarn key']")
+    page.fill(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(2) input[aria-label='Rate Rs/kg']", "")
+    page.click(".pg .yp-edit[data-edit='master'] table.edit tbody tr:nth-child(1) button[aria-label='Remove this row']")
+    puts = []
+    page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
+    page.click(".pg .yp-edit[data-edit='master'] button:has-text('Save')")
+    page.wait_for_selector(".scrim.confirm, [data-confirm='1']")
+    asked = page.inner_text("[data-confirm='1'] .confirm-words")
+    page.click("[data-confirm='1'] button:has-text('Cancel')")
+    page.wait_for_timeout(500)
+    check("Yarn prices (part K): a save that deletes a priced yarn's row and blanks another's Rs/kg asks first (\"2 prices will be removed: ... "
+          "Go on?\"); Cancel saves nothing", asked.startswith("2 prices will be removed:") and first_key in asked and second_key in asked
+          and asked.endswith("Go on?") and not puts and not page.errors, f"{asked} {puts} {page.errors[:3]}")
+    page.context.close()
+    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns have Rs/kg blank, sorted last
+    page = tab(browser, cb)
+    open_at(page, app, "yarn")
+    page.click(".pg .yp-bar button:has-text('Edit')")
+    page.wait_for_selector(".pg .yp-list input[type=file]")
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn list (made up).xlsx")
+    with open(path, "wb") as f:
+        f.write(yarn_list_checks.yarn_list_file())
+    page.set_input_files(".pg .yp-list input[type=file]", path)
+    page.click(".pg .yp-list button:has-text('Bring in a yarn list')")
+    page.wait_for_selector(".pg .yp-done", timeout=60000)
+    done = page.inner_text(".pg .yp-done")
+    open_at(page, app, "yarn")
+    showing(page)
+    page.click(".pg .rpt[data-table='yarn-prices'] table.grid thead th[data-col='rate']")
+    page.wait_for_timeout(400)
+    after = page.evaluate(ROWS)
+    blank = [r for r in after if r.get("rate") == ""]
+    tail_blank = all(r.get("rate") == "" for r in after[-len(blank):]) if blank else False
+    check("Yarn prices (part K, check 16 on the screen): Edit \u203a Bring in a yarn list adds the list's new yarns (\"7 added with no price yet\"), "
+          "their Rs/kg blank and sorted last",
+          done.startswith("7 added with no price yet") and "Row 12, Nylon 8D" in done and len(blank) == 7 and tail_blank and not page.errors,
+          f"{done[:200]} blank {len(blank)} last {tail_blank} {page.errors[:3]}")
+    page.context.close()
+    page = tab(browser, cb, size=cb.PHONE)
+    open_at(page, app, "yarn")
+    showing(page)
+    grey = page.locator(".pg .rpt[data-table='yarn-prices'] .yp-noprice").count()
+    wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+    check("Yarn prices (part K) on a phone: a yarn with no price yet says \"No price yet\" in grey on its card; nothing sideways",
+          grey >= 1 and wide <= 1 and not page.errors, f"{grey} {wide} {page.errors[:3]}")
     page.context.close()

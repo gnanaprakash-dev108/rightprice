@@ -7,6 +7,9 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## The sheets' Save addresses are not mirrored (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `mcp_server.py` NOT_MIRRORED, with GP's reasons (prompt D6): `PUT /api/tables` "the assistant saves one table at a time (edit_rate_table)"; `POST /api/mill-cards/{key}/save` "the assistant's mill-card tools: Later"; `POST /api/freight-rates/batch` "set_freight_rate adds one rate at a time". No tool changes. Checked: check_server's assistant part.
+## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
+
+Part K: `POST /api/yarn-list/upload` and `POST /api/lists/yarn-prices/download` are named in NOT_MIRRORED (a file GP brings in on the screen; a list as the screen shows it).
 
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 

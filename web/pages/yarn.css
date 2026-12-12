@@ -25,6 +25,13 @@
 /* a card's or a phone row's basis: a long one wraps inside it, never cut off */
 .pg .yarnp .yp-basis { display: block; max-width: 100%; min-width: 0; }
 .pg .yarnp .yp-basis .tag { white-space: normal; max-width: 100%; height: auto; }
+/* part K (GP, 12 Dec 2026): a placeholder rate's ⚠ (its basis on hover), a yarn with no price yet in grey, what a yarn list
+   brought in did */
+.pg .yarnp .yp-ph { color: var(--amber); cursor: help; }
+.pg .yarnp .yp-noprice { color: var(--text2); }
+.pg .yarnp .yp-done { margin: 0 0 12px; }
+.pg .yarnp .yp-refused { margin: 6px 0 0; padding-left: 18px; }
+.pg .yarnp .yp-list .yp-fields input[type="file"] { min-width: 0; max-width: 100%; }
 @media (max-width: 699.98px) {
   .pg .yarnp .yp-bar .btn { min-height: 44px; }
   /* a row's tick box: a 44 px hit area round the 16 px box (look v2, 10 Dec 2026) */

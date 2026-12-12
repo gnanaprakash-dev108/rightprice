@@ -190,7 +190,7 @@ def uploads_page(page, app, check):
 def side_panel(page, app, check, cb):
     batch = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]["batch"]
     # line 1 is the example fabric: its should-cost as the server costs it now (an earlier section in the same run may have
-    # changed the made-up rates, so not a fixed figure; 177.16 on the fresh made-up master)
+    # changed the made-up rates, so not a fixed figure; 173.30 on the fresh made-up master)
     ex = app.api("/api/meta", who=ADMIN)["example"]
     ex_cost = f"{app.api('/api/cost', ex, who=ADMIN)['total_per_m']:.2f}"
     page.locator(f"{T} table.grid tbody tr").first.locator("td[data-col=filename]").click()
@@ -212,7 +212,7 @@ def side_panel(page, app, check, cb):
     check("The same line number for a failed row in Bulk upload's pop-up and in the batch's side panel on Uploads (its place in the file, 1..N)",
           pop and all(panel.get("" if f == "(no code)" else f, panel.get(f)) == ln for f, ln in pop.items()), f"{pop} {panel}")
     check("A batch's side panel (picture 07, GP's answer 48): \"<Batch ID> · line by line\", the count over a bar, one row per line (Line, "
-          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 177.16 on the fresh made-up master); "
+          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 173.30 on the fresh made-up master); "
           "after Import, Imported: 10 added, the failed lines \"Not imported: why\" (\"Not imported: no fabric code\") and Download the failed rows",
           head == f"{batch} · line by line" and "12 of 12 lines" in count and "10 costed" in count and "1 not costed" in count and "1 left out" in count
           and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status"] and len(lines) == 5 and more == "Show the next 5"

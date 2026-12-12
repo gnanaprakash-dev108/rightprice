@@ -72,6 +72,9 @@ NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_
                   "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"],
                   "Fibre_Factors": ["Spun ratio to cotton", "Filament ratio to cotton", "Wastage add", "Core-spun premium Rs/kg",
                                     "Dyeing add Rs/kg"]}
+# a cell that may be left blank (GP, 12 Dec 2026, D14): a yarn with no price yet is a row of the yarn master with Rs/kg blank
+BLANK_ALLOWED = {("Yarn_Rates", "Rate Rs/kg")}
+NO_PRICE = "No price yet"
 ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn": ["Low Rs/kg", "High Rs/kg"],
               "Weaving_Rates": ["Rs per pick"], "Sizing_Rates": ["Rs per kg warp", "Warp count up to (Ne)"],
               "Piece_Dyeing": ["Rs per kg greige"], "Finishing_Rates": ["Rs per kg greige (yarn dyed)"],
@@ -222,7 +225,8 @@ def _checked(sheet, t, m, label=""):
                     raise common.Refused(400, f"{pre}'{col}' needs a number in {row(i)}: \"{str(text[i]).strip()[:40]}\" is not one")
         elif pd.api.types.is_numeric_dtype(old[col]):
             num = pd.Series([_figure(v) for v in text], index=df.index, dtype=object)
-            blank = [i for i in df.index if pd.isna(text[i])]
+            # a yarn with no price yet (D14, GP 12 Dec 2026): Yarn_Rates' Rate Rs/kg may be blank; a word typed is still refused
+            blank = [] if (sheet, col) in BLANK_ALLOWED else [i for i in df.index if pd.isna(text[i])]
             bad = [i for i in df.index if not pd.isna(text[i]) and num[i] is None]
             if blank:
                 raise common.Refused(400, f"{pre}'{col}' is blank in {row(blank[0])}: it needs a number")
@@ -236,6 +240,14 @@ def _checked(sheet, t, m, label=""):
             below = df.index[df[col] < 0].tolist()
             if below:
                 raise common.Refused(400, f"{pre}'{col}' cannot be below zero in {row(below[0])}")
+    if sheet == "Yarn_Rates" and "Rate Rs/kg" in df.columns:          # D14: a row with no price yet says so, with no date
+        blank = df["Rate Rs/kg"].isna()
+        if blank.any():
+            df["Basis"] = df["Basis"].astype(object)
+            df.loc[blank, "Basis"] = NO_PRICE
+            if "Rate date" in df.columns:
+                df["Rate date"] = df["Rate date"].astype(object)
+                df.loc[blank, "Rate date"] = None
     for col in ABOVE_ZERO.get(sheet, ()):
         if col in df.columns:
             zero = df.index[df[col] <= 0].tolist()

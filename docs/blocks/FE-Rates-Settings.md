@@ -17,6 +17,9 @@ The page is read again (the rate tables' figures and version as saved), and only
 The chips go. Three columns: General (a number a box, a choice a drop-down, each Note behind its row's ⓘ, every digit as stored; the two placeholder switches under "Details for an admin") and Tool unsure (all 7, each with its unit and ⓘ), then the Create cost checks line ("Weave merge suggestions: N to decide · Open", do:edit_rates only); Weave list (Weave group a drop-down, the first 16 then "Show all N", + Row); Content groups (read only, every column but "Costed in this version"). Supplier cost ratios across the full width below (figures as boxes, + Row, keyed Supplier + Year, Source off the screen and written by the Save's source line). One Save: PUT /api/tables for the rate tables, then Tool unsure through POST /api/app-settings; if that is refused: "Rates saved. Tool unsure not saved: <why>", its boxes kept. `#settings/checks` still draws the Create cost checks page.
 
 Checked: blocks_check ALL OK, node --check, ruff; check_browser with RIGHTPRICE_CHECK_BLOCKS=FE-Rates-RateCard,FE-Rates-Shared,FE-Rates-Freight,FE-Rates-Settings (three shards), its sections "rates" (checks/rates_browser.py, rewritten for the sheets: items 2, 5, 6, check 17's column fit at 1366 x 900, the old addresses, an iPhone 13; checks/rate_conflict_browser.py: two tables typed, someone saving meanwhile, neither saved, both kept) and "millcards" (checks/millcards_browser.py, rewritten: items 3 and 4); Qlty-1 177.16 before and after on the made-up rates.
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. A header comment only (`web/pages/settings.js`).
 
 ## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
 

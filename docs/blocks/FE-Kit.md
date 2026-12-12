@@ -7,6 +7,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## Dec 11 review: RP.kit.typedNumber, the one number rule for a typed figure (12 Dec 2026, branch dec11-t3-sheets; the lead's cold review; not merged)
 
 A plain decimal, commas only as real grouping (Indian 1,23,456.50 or Western 123,456.50), else null: never "1,45", "0x10", "1e2" or Infinity. The server's twin is rules/rates.py typed_number. Used by the Rates and settings sheets (FE-Rates-Shared, FE-Rates-Settings).
+## A yarn with no price yet after the cold review (12 Dec 2026, part K; track 6, branch dec11-t6-yarn; not merged)
+
+`editTable` takes `opts.beforeSave(rows)`: a page's own question before a save (Yarn prices uses it).
+
+## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
+
+GP, 12 Dec 2026: no finishing shrinkage on the warp. Settings' hints (`web/pages/common.js`): Finishing shrinkage "Used only when PPI is says Greige ... Not the warp: its wastage holds the loss"; PPI is reworded to match. Checked: checks/p2_browser.py reads the new words.
 
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 

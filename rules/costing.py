@@ -42,7 +42,8 @@ def yarn_carry(i, keep=True):
     """How a rupee on the yarn lines reaches the price: with overhead and margin the same in rupees (keep, the default
     since 3 Dec 2026, iFactory's switch; What-if's rules/yarn_claim.carry) through process wastage only, 1 + process
     wastage; else a full re-cost, wastage, overhead and margin charged on it too (engine.markup x (1 + margin)). Finishing
-    shrinkage is not in it: since GP's method of 8 Dec 2026 it is inside the warp kg, so a yarn line already holds it.
+    shrinkage is not in it: since 12 Dec 2026 it is not on the warp at all (the warp wastage holds that loss), only on the
+    weft and weaving when PPI is Greige, and then already inside the weft kg.
     The small-lot upcharge is on conversion only (GP, 3 Dec 2026), never on a yarn move."""
     if keep:
         return 1 + i["process_wastage"]
@@ -177,7 +178,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     should, quote = round(res["total_per_m"], 2), round(res["quote"], 2)
     gap = round(quote - should, 2)
     lot = 1 + i.get("small_lot_pct", 0.0)          # the small-lot upcharge: on conversion only, never on yarn (GP, 3 Dec 2026)
-    before = engine.markup(i)                       # mark-up before margin (wastage and overhead; shrinkage is in the warp kg)
+    before = engine.markup(i)                       # mark-up before margin (wastage and overhead; no shrinkage line)
     mult = before * (1 + i["margin"])               # a yarn line's
     yarn_cost = res["warp_kg"] * i["warp_rate"] + res["weft_kg"] * i["weft_rate"]
     f = 1 + gap / (yarn_cost * mult) if yarn_cost else None

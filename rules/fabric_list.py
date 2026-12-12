@@ -103,7 +103,7 @@ def moved_masters(m, moves):
         hit = today.get(k)
         if hit is not None:
             rates[i], bases[i] = float(hit["rate"]) * (1 + x / 100), f"{hit['basis']} (what-if {x:+g}%)"
-        else:
+        elif rates[i] == rates[i] and rates[i] is not None:          # a yarn with no price yet stays blank (D14)
             rates[i] = float(rates[i]) * (1 + x / 100)
     yr["Rate Rs/kg"], yr["Basis"] = rates, bases
     sim["Yarn_Rates"] = yr

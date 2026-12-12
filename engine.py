@@ -1,8 +1,8 @@
 """Woven fabric should-be cost engine (GP's costing method, CLAUDE.md section 12, 8 Dec 2026).
 
-EPI and PPI are FINISHED-fabric counts. Finishing shrinkage divides the warp kg only (each end runs the greige length):
-  warp kg/m (finished) = EPI x finished width x K / warp Ne x (1+warp crimp) x (1+warp wastage)
-  warp kg/m            = that / (1 - shrinkage)                (the greige basis: every warp line is on it)
+EPI and PPI are FINISHED-fabric counts. No finishing shrinkage on the warp (GP, 12 Dec 2026): the warp wastage holds
+that loss, so dividing by (1 - shrinkage) again would count it twice:
+  warp kg/m            = EPI x finished width x K / warp Ne x (1+warp crimp) x (1+warp wastage)
   weft kg/m            = PPI x reed space x K / weft Ne x (1+weft wastage)
   base                 = yarn + yarn dyeing + sizing (warp kg) + weaving (PPI x Rs/pick)
                          + finishing and piece dyeing ((warp kg + weft kg) x Rs/kg)
@@ -10,8 +10,8 @@ EPI and PPI are FINISHED-fabric counts. Finishing shrinkage divides the warp kg 
   overhead             = % x base   (setting "Overhead on" = Base + wastage: % x (base + process wastage))
   margin               = % x (base + process wastage + overhead + order size overhead)
   price                = base + wastage + overhead + order size overhead + margin + extra
-There is no shrinkage line: it is inside the warp kg. Setting "PPI is" = Greige (the PPI typed is the loom's): the weft kg
-and weaving are divided by (1 - shrinkage) too. The old weft method (weft_method 'Old') puts the weft crimp in place of the
+There is no shrinkage line. Finishing shrinkage is used only by the setting "PPI is" = Greige (the PPI typed is the
+loom's): the weft kg and weaving are divided by (1 - shrinkage). The old weft method (weft_method 'Old') puts the weft crimp in place of the
 weft wastage, as before.
 
 The order size slab's overhead points are on the conversion lines only (base less the yarn lines; GP, 3 Dec 2026).
@@ -29,7 +29,7 @@ choices into rates is done in masters.resolve().
 K_DEFAULT = 0.00059  # kg per end-metre for Ne 1, as in the V1 workbook
 # changes whenever the arithmetic here changes, so the saved costings (rules/brain.py) are worked out again once; an internal
 # key, not a version shown to anyone (GP, 8 Dec 2026: no method versions)
-ARITHMETIC = "2026-12-08 finished EPI/PPI, shrinkage on warp only"
+ARITHMETIC = "2026-12-12 finished EPI/PPI, no finishing shrinkage on the warp"
 UPCHARGE_BUCKET = "Upcharges and quantity terms"
 
 
@@ -155,14 +155,13 @@ def compute(inp):
     oh_on_pw = overhead_with_wastage(inp.get("overhead_on"))
     keep = 1 - shrink                       # finished metres per greige metre
 
-    # Yarn per finished metre. EPI and PPI are finished counts: each end runs the greige length, so the warp kg is
-    # divided by (1 - shrinkage); the weft only when the PPI typed is the greige one (CLAUDE.md section 12).
+    # Yarn per finished metre. EPI and PPI are finished counts. The warp kg is not divided by (1 - shrinkage): its
+    # wastage holds that loss (GP, 12 Dec 2026). The weft is, only when the PPI typed is the greige one (CLAUDE.md 12).
     ends = epi * width
     w_k = ends * k
     w_ne = w_k / warp_ne
     w_crimp = w_ne * (1 + wc)
-    warp_kg_finished = w_crimp * (1 + ww)
-    warp_kg = warp_kg_finished / keep
+    warp_kg = w_crimp * (1 + ww)
     picks = ppi * reed
     f_k = picks * k
     f_ne = f_k / weft_ne
@@ -177,9 +176,7 @@ def compute(inp):
             {"step": "c", "label": "/ warp Ne", "calc": f"{_g(w_k, 6)} / {_g(warp_ne)}", "result": w_ne},
             {"step": "d", "label": "x (1 + warp crimp)", "calc": f"{_g(w_ne, 6)} x {_g(1 + wc)}", "result": w_crimp},
             {"step": "e", "label": "x (1 + warp wastage): kg per finished metre", "calc": f"{_g(w_crimp, 6)} x {_g(1 + ww)}",
-             "result": warp_kg_finished},
-            {"step": "f", "label": "/ (1 - finishing shrinkage): each end runs the greige length",
-             "calc": f"{_g(warp_kg_finished, 6)} / {_g(keep)}", "result": warp_kg}],
+             "result": warp_kg}],
         "weft": [
             {"step": "a", "label": "PPI x reed space", "calc": f"{_g(ppi)} x {_g(reed)}", "result": picks},
             {"step": "b", "label": "x K", "calc": f"{_g(picks)} x {_g(k, 6)}", "result": f_k},
@@ -237,9 +234,9 @@ def compute(inp):
     def label(key, default):
         return str(labels.get(key) or default)
 
-    # Fabric weight: yarn that stays in the cloth (no wastage), per finished metre: the warp on the greige length, the
-    # weft too when the PPI is the greige one (the same rule as the yarn).
-    fab_warp = epi * width * k * (1 + wc) / warp_ne / keep
+    # Fabric weight: yarn that stays in the cloth (no wastage), per finished metre: the warp as it is, the weft on the
+    # greige length when the PPI is the greige one (the same rule as the yarn).
+    fab_warp = epi * width * k * (1 + wc) / warp_ne
     fab_weft = ppi * reed * k / weft_ne / (keep if greige_ppi else 1)
     finished_kg = fab_warp + fab_weft
     gsm = finished_kg * 1000 / (width * 0.0254)
@@ -309,8 +306,9 @@ def compute(inp):
                   const("Margin", "margin", margin, "share")]
     if lot_oh:
         constants.append(const("Order size overhead (on conversion)", "small_lot_oh", lot_oh, "share"))
-    constants += [const("Finishing shrinkage", "shrinkage", shrink, "share", "Settings (applied to warp only)"),
-                  const("PPI is", "ppi_is", PPI_IS[1] if greige_ppi else PPI_IS[0], "", "Settings"),
+    if greige_ppi:  # used only when PPI is Greige (GP, 12 Dec 2026: not on the warp)
+        constants.append(const("Finishing shrinkage", "shrinkage", shrink, "share", "Settings (used only when PPI is Greige)"))
+    constants += [const("PPI is", "ppi_is", PPI_IS[1] if greige_ppi else PPI_IS[0], "", "Settings"),
                   const("Overhead on", "overhead_on", OVERHEAD_ON[1] if oh_on_pw else OVERHEAD_ON[0], "", "Settings")]
     if "reed_space_factor" in sources:
         constants.append(const("Reed space factor", "reed_space_factor", reed / width, ""))
@@ -320,7 +318,8 @@ def compute(inp):
         "per_kg": total / finished_kg if finished_kg else 0.0,
         "gsm": gsm,
         "finished_g_per_m": finished_kg * 1000,
-        "warp_kg_finished": warp_kg_finished, "weft_kg_finished": weft_kg_finished,
+        # warp_kg_finished equals warp_kg since 12 Dec 2026 (no finishing shrinkage on the warp); kept for older readers
+        "warp_kg_finished": warp_kg, "weft_kg_finished": weft_kg_finished,
         "warp_kg": warp_kg, "weft_kg": weft_kg, "greige_kg": greige_kg,
         # subtotal is the base since the method of 8 Dec 2026 (no shrinkage on top of it any more); kept for older readers
         "base": base, "subtotal": base, "process_wastage": pw_cost, "overhead": oh_cost, "order_size_overhead": lot_oh_cost,

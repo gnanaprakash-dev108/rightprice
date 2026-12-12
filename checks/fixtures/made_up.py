@@ -18,9 +18,11 @@ import random
 # The example fabric (Qlty-1, masters.EXAMPLE_ROW) on a FRESH made-up rate master (tools/make_up_masters.py), Rs a metre: the one
 # copy every check shares (10 Dec 2026). For golden checks on a new database only (check_engine.py, the smoke test, a check app of
 # its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
-QLTY1 = 177.16
-# its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master
-QLTY1_GROUPS = (74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00)
+# GP, 12 Dec 2026: no finishing shrinkage on the warp (was 177.16; groups 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00)
+QLTY1 = 173.30
+# its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master; they add
+# to 173.32, within GP's answer 14's +-0.05 (each group rounded on its own)
+QLTY1_GROUPS = (72.09, 30.11, 33.72, 8.06, 9.36, 8.64, 11.34, 0.00)
 
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",
@@ -41,9 +43,11 @@ PLANT = "F011 MADE UP PLANT ONE"            # a receiving plant: what a stock tr
 
 # the seven fabric types: (dye method, weave, base price Rs/m), each in three constructions (warp, weft, EPI, PPI)
 # (each type's typical price of its 40s cloth, near the tool's should-cost on the rate master that comes with the code; a
-# finer cloth dearer by the factor in CONSTRUCTIONS). Made up, chosen so most fabrics land within 10% of should-cost
-TYPES = [("Yarn Dyed", "Plain", 177), ("Yarn Dyed", "Twill", 168), ("Yarn Dyed", "Oxford", 177), ("Yarn Dyed", "Dobby", 181),
-         ("Piece Dyed", "Plain", 173), ("Piece Dyed", "Twill", 152), ("Piece Dyed", "Satin", 156)]
+# finer cloth dearer by the factor in CONSTRUCTIONS). Made up, chosen so most fabrics land within 10% of should-cost.
+# About 2.2% lower since GP, 12 Dec 2026 (no finishing shrinkage on the warp), as the should-costs went: until then
+# 177, 168, 177, 181, 173, 152, 156
+TYPES = [("Yarn Dyed", "Plain", 173), ("Yarn Dyed", "Twill", 164), ("Yarn Dyed", "Oxford", 173), ("Yarn Dyed", "Dobby", 177),
+         ("Piece Dyed", "Plain", 169), ("Piece Dyed", "Twill", 149), ("Piece Dyed", "Satin", 153)]
 CONSTRUCTIONS = [("40", "40", 132, 84, 1.0), ("2/80", "2/80", 144, 100, 1.73), ("30", "30", 110, 76, 1.06)]
 PER_TYPE = 24           # fabric codes of each type (8 colours of each construction)
 

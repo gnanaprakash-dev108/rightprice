@@ -380,6 +380,7 @@ window.RP = (function () {
     }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
       const rows = collect();
+      if (opts.beforeSave && !(await opts.beforeSave(rows))) return;      // a page's own question first (Yarn prices: prices removed, part K)
       save.disabled = true;
       // base_version: the rate version this table was read at; someone's save since is refused (409) and what was typed stays on screen
       try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows, base_version: t.rate_version }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
@@ -456,8 +457,8 @@ window.RP = (function () {
       ["Process wastage", "On the base: yarn, dyeing, sizing, weaving and finishing."],
       ["Overhead", "On the base, beside process wastage (not on top of it), unless Overhead on (Calculation settings) is Base + wastage."],
       ["Margin", "On the base, process wastage and overhead."]],
-    Settings: [["Finishing shrinkage", "EPI and PPI are finished counts: the warp's weight is divided by (1 − shrinkage), as each end runs the greige length. The weft too only when the setting PPI is says Greige."],
-      ["PPI is", "Finished (the default): the PPI typed is the finished fabric's. Greige: the loom's, so the weft's weight and weaving are divided by (1 − shrinkage) too."],
+    Settings: [["Finishing shrinkage", "Used only when PPI is says Greige: the weft's weight and the weaving picks are divided by (1 − shrinkage). Not the warp: its wastage holds the loss (GP, 12 Dec 2026)."],
+      ["PPI is", "Finished (the default): the PPI typed is the finished fabric's. Greige: the loom's, so the weft's weight and weaving are divided by (1 − shrinkage)."],
       ["Overhead on", "Base (the default): overhead is a share of the base. Base + wastage: of the base and the process wastage."], ["Reed space factor", "Reed space = finished width × this, where the reed space is left blank."],
       ["Yarn weight constant K", "Kilos of yarn for one end a metre long at count 1: the warp's weight is this × ends an inch × width in inches ÷ count."]],
     Order_Slab: [["Overhead add (points)", "Added to the overhead on the conversion lines only (dyeing, sizing, weaving, finishing), never on the yarn."]],

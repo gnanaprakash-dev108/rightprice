@@ -5,7 +5,7 @@ after stage 2's and the Fab library's parts (their uploads must each have made a
 H12: a made-up 120-line quote file goes In Progress and counts to 120 | 120 while another page is asked; a line without PPI
 is "Not costed: why", a line without a fabric code "Left out: no fabric code"; Summary "2 failed · 118 passed"; Ready to
 import; Import 118 rows (only the rows that passed, 10 Dec 2026: the failed rows are never written to the fabric list, they
-stay in the batch as "Not imported: why" and download as an Excel in the file's layout with a Reason column); Completed; the Qlty-1 line costs 177.16 as Create cost does; a wrong file is Validation Failed and keeps nothing;
+stay in the batch as "Not imported: why" and download as an Excel in the file's layout with a Reason column); Completed; the Qlty-1 line costs 173.30 as Create cost does; a wrong file is Validation Failed and keeps nothing;
 a job stopped halfway goes on after a restart to the same counts; a Buyer sees only their own rows; a purchase file and a
 Fab library upload each made a row. Paging is proved with a page of 2."""
 import io

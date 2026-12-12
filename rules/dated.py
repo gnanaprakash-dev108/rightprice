@@ -119,6 +119,15 @@ def _yarns():
     return {str(r["Yarn key"]): r for _, r in yr.iterrows()}
 
 
+def no_price_words(key):
+    """A dated rate is for a yarn with a price: a yarn with no price yet (D14, GP 12 Dec 2026) gets its Rs/kg first."""
+    return f"{key} has no price yet: add its Rs/kg on Market prices › Yarn prices first, then its dated rates"
+
+
+def _priced(row):
+    return masters.has_price(row.get("Rate Rs/kg") if hasattr(row, "get") else None)
+
+
 def _num(v):
     try:
         f = float(v)
@@ -358,8 +367,11 @@ def add(payload: dict, who: str = ""):
     yarn and month."""
     payload = payload or {}
     key = str(payload.get("yarn_key") or "").strip()
-    if key not in _yarns():
+    ys = _yarns()
+    if key not in ys:
         raise common.Refused(400, "Choose a yarn of the yarn master")
+    if not _priced(ys[key]):
+        raise common.Refused(400, no_price_words(key))
     month = _month_ok(payload.get("month"), "Month")
     rests = str(payload.get("rests_on") or "").strip()
     if rests not in RESTS_ON:
@@ -415,6 +427,9 @@ def intake_plan(payload):
             continue
         if key not in yarns:
             raise common.Refused(400, f"Row {n}: '{key}' is not a yarn of the yarn master")
+        if not _priced(yarns[key]):         # left out with its reason; the other rows go on (the cold review, 12 Dec 2026)
+            plan.append({"row": n, "month": None, "how": None, "left_out": no_price_words(key)})
+            continue
         if gst not in (True, False):
             raise common.Refused(400, f"Row {n}: say whether its price includes GST")
         d = pi.read_date(date)
@@ -455,12 +470,15 @@ def intake_add(payload: dict, who: str = ""):
     payload = payload or {}
     source = str(payload.get("source") or "").strip()[:120]
     plan, need, groups, skipped = intake_plan(payload)
+    no_price = [{"row": p["row"], "why": p["left_out"]} for p in plan if p.get("left_out")]
     if payload.get("preview"):
-        return {"plan": plan, "need_month": need, "left_out": skipped}
+        return {"plan": plan, "need_month": need, "left_out": skipped, "no_price": no_price}
     if need:
         raise common.Refused(400, f"{'Row' if len(need) == 1 else 'Rows'} {', '.join(str(x['row']) for x in need)}: no date of the document's, "
                                   "so choose the month for the rows without a date (nothing was added)")
     if not groups:
+        if no_price:
+            raise common.Refused(400, "Nothing was added: " + "; ".join(f"row {x['row']}: {x['why']}" for x in no_price))
         raise common.Refused(400, "No row was given a yarn of the yarn master: choose the yarn for each row to add as a dated rate")
     entries = []
     for (key, month), prices in sorted(groups.items()):
@@ -472,7 +490,7 @@ def intake_add(payload: dict, who: str = ""):
                                  + (f"; {note}" if note and not gst else "") + ("; includes GST" if gst else ""),
                         "source": "brought in", "detail": {"prices": used, "file": what, "gst": gst}})
     added, held = data_dated.add(entries, who=who, keep=_gst_keep)
-    return {"added": len(added), "rows": sum(len(g) for g in groups.values()), "left_out": skipped,
+    return {"added": len(added), "rows": sum(len(g) for g in groups.values()), "left_out": skipped, "no_price": no_price,
             "rates": [{"yarn_key": e["yarn_key"], "month": e["month"], "rate": e["rate"], "entries": e["entries"]} for e in added],
             "kept": [{"yarn_key": e["yarn_key"], "month": e["month"], "why": "a rate without GST is in force for that month and stays"} for e in held]}
 
@@ -573,6 +591,8 @@ def market_decide(r, yarns, spinner=False):
         return None, LEFT_OUT.get(cat, "No yarn of the yarn master matches it surely")
     if sure[0] not in yarns:
         return None, f"{sure[0]} is no longer in the yarn master"
+    if hasattr(yarns, "get") and not isinstance(yarns, (set, frozenset)) and yarns.get(sure[0]) is not None and not _priced(yarns[sure[0]]):
+        return None, no_price_words(sure[0])
     price, why = _market_price(r)
     if price is None:
         return None, why
