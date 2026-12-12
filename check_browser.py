@@ -4240,8 +4240,8 @@ def main():
                     sent = post_file(app, "/api/list/upload", "mill sheet.xlsx", f.read(), who="gp@example.com")
                 with open(files["costsheet"], "rb") as f:
                     post_file(app, "/api/costsheet/upload", "cost sheets.xlsx", f.read(), who="gp@example.com")
-                check("Roles (a shard without section 2): section 2's mill sheet joins the list with a quote alert, and its cost sheets give drafts",
-                      sent.get("added") == 3 and app.api("/api/alerts", who="gp@example.com")["count"] >= 1
+                check("Roles (a shard without section 2): section 2's mill sheet joins the list with a quote alert, and its cost sheets give drafts (2 added: B-3, not costed, is not added, dec11 part I)",
+                      sent.get("added") == 2 and app.api("/api/alerts", who="gp@example.com")["count"] >= 1
                       and app.api("/api/costsheet", who="gp@example.com")["drafts"], str(sent)[:200])
             app.costs(who="gp@example.com")         # the server's work after a start done, so a page's wait is the page's own
             if "item" not in where or "supplier" not in where:          # a shard without section 2, which finds them on the screens
