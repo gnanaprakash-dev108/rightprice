@@ -219,9 +219,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, ordergroups, localtable, fabgroups, g-rc, speed
-
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, uploads, speed
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, ordergroups, localtable, fabgroups, g-rc, uploads, speed
 
 ### FE-Suppliers
 
@@ -1157,9 +1155,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, speed
-
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, per_person, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, per_person, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, speed
 
 ### BE-Engine
 
