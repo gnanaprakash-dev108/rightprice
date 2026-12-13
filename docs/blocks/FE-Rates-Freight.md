@@ -7,6 +7,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## History's By column by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
 
 - History's By shows the person's name, the address in the hover (else the address).
+- freight.css: the columns start from their least width; the right column goes under the lanes when they do not fit side
+  by side, never a sideways scroll of the page (the mill names were cut by the page's edge, GP's fix 1).
 
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 

@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## No sideways scroll of the page (13 Dec 2026, branch look13-track6-fixes; GP's fix 3)
 
-- **web/pages/rates-shared.css:** the sheet's columns wrap (a column with no room goes under the others) instead of
+- **web/pages/rates-shared.css:** the sheet's columns may wrap (a column with no room goes under the others) instead of
   widening the page: the rate card at 1366 px with Windows scroll bars, Freight charges. The rate card's sheet tabs slide
   sideways only (no small up-and-down scroll box). Pages: Mill rate card, Freight charges, Calculation settings.
 
