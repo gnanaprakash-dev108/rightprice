@@ -7,6 +7,12 @@ check_browser.py's section "2-calc" calls section() with one line, passing its n
 # a heading's help: its description (AG Grid's table, C16) or, on today's table, its aria-label
 HEAD_HELP = "(g.getAttribute('aria-describedby') ? (document.getElementById(g.getAttribute('aria-describedby')) || {}).textContent || '' : g.getAttribute('aria-label') || '')"
 
+# the words of the choice picked in a select, a plain one or Web Awesome's (the new look, 13 Dec 2026)
+PICKED = """sel => { const el = document.querySelector(sel); if (!el) return null;
+  const o = el.localName === 'select' ? el.selectedOptions[0] : [...el.querySelectorAll('wa-option')].find(x => x.value === el.value);
+  return o ? o.textContent.trim() : null; }"""
+
+
 def section(ns):
     """The section "2-calc", run with check_browser.py's names (ns: its globals and main()'s locals)."""
     globals().update(ns)
@@ -91,7 +97,7 @@ def section(ns):
     page.wait_for_selector(".main .rc-compare .card.hero .big")
     sides = {}
     for side in ("a", "b"):
-        label = page.locator(f"#cmp-{side} option:checked").inner_text()
+        label = page.evaluate(PICKED, f"#cmp-{side}")
         sides[label.split(" · ")[0]] = page.locator(".main .rc-compare .card.hero .big").nth(0 if side == "a" else 1).inner_text()
     want = {c_: f"Rs {app.api('/api/cost', listed[c_]['inputs'])['total_per_m']:,.2f} / m" for c_ in ("B-1", "B-2")}
     check("Compare: the two rows handed over from Right cost are A and B, each costed on today's rates", sides == want, f"{sides} against {want}")
@@ -101,7 +107,7 @@ def section(ns):
     open_at(page, "dashboard?new=pack", ".popup .pgbox > .pg")
     page.wait_for_selector(".popup .pack-title")
     pack_codes = sorted(page.locator(".popup .pack-table :is(tbody, .ag-row) td.pack-fab b").all_inner_texts())
-    check("Negotiation pack: made of the two rows handed over", page.locator("#pack-scope option:checked").inner_text() == "Rows ticked on the list (2)"
+    check("Negotiation pack: made of the two rows handed over", page.evaluate(PICKED, "#pack-scope") == "Rows ticked on the list (2)"
           and pack_codes == ["B-1", "B-2"] and "negotiation pack" in page.inner_text(".popup .pack-title"), str(pack_codes))
     page.click(".popup .pack-tools .btn.primary")
     page.wait_for_function("() => window.__printed === 1")

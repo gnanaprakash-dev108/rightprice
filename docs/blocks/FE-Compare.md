@@ -6,6 +6,14 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## The new look (13 Dec 2026, branch look13-track3-rightcost; not merged)
+
+One line under the tabs with an ⓘ beside it (in place of the "How this is worked out" fold); the A and B pickers are Web
+Awesome selects with their labels, Swap A and B and Create cost Web Awesome buttons, once its components are in (the page
+waits a moment for them while the list comes, else today's plain controls). What is picked is kept on each picker too, as
+Web Awesome's select reads its value only once it is on the page. Figures and requests unchanged. calculator_browser reads
+the picked words of either kind of select (PICKED).
+
 ## The Compare tab was blank (13 Dec 2026, branch look13-track3-rightcost; GP's live review; not merged)
 
 On the live site Right cost's Compare tab showed nothing (compare.js loaded, no console error). Cause: the box the shell
