@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One scroll (13 Dec 2026, branch look13-track6-fixes; GP's fix 3)
+
+- The table asks for `grow: true` (FE-Kit's ag-table.js): its box is as tall as its rows, the page the one scroll, no small
+  scroll box inside the card. Rs/kg no longer cut (FE-Kit: AG Grid's scroll bars counted, columns measured again once the
+  fonts are in).
+
 ## Plain before Siro; dated rows left out (12 Dec 2026, part K after the second review; track 6, branch dec11-t6-yarn; not merged)
 
 The "prices will be removed" question also covers a priced row deleted, or renamed and blanked.

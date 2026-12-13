@@ -302,7 +302,7 @@ function itemsGroupCell(r) {
         c.type && c.type.startsWith("edit") ? h("span", { class: "mark", title: "Editable" }, "▾") : null],
       sorted: c => o.sortedBy(c) ? (o.dir === "asc" ? "ascending" : "descending") : null, canSort: sortable,
       onSort: c => { if (sortable(c)) o.onSort(c); }, help: c => c.help, cell: (r, c) => o.cell(r, c, cls, () => null), rowClass: o.rowClass,
-      dragged: o.dragged || (() => null), onWidth: o.onWidth, onOrder: o.onOrder, onScroll: o.onScroll, drawn: o.drawn });
+      dragged: o.dragged || (() => null), onWidth: o.onWidth, onOrder: o.onOrder, onScroll: o.onScroll, drawn: o.drawn, grow: o.grow });
     return h("div", { class: "gridwrap rpag-wrap" }, h("div", { class: "rpag-col" }, host, o.tail),
       h("div", { class: "colside" }, tipOn(h("button", { type: "button", onclick: e => o.chooser(e.currentTarget) }, h("span", { html: svg("cols") }), "Columns"), "Show, hide or reorder columns")));
   }
@@ -872,7 +872,7 @@ function itemsGroupCell(r) {
       return { cols: columns(), shown: L.rows, skeleton, picked, pickAll: (rows, on) => { rows.forEach(r => pick(r, on)); ticked(); },
         head: c => c.header, canSort: sortable, sortedBy: c => L.sort.field === c.id, dir: L.sort.dir, isPin, width: widthOf, cell, rowClass: r => [picked(r) ? "picked" : "", cfg.rowClass ? cfg.rowClass(r) || "" : ""].join(" ").trim() || null,
         onSort: c => { if (!sortable(c)) return; L.sort = { field: c.id, dir: L.sort.field === c.id ? (L.sort.dir === "asc" ? "desc" : "asc") : firstDir(c) }; save(); load(false); },
-        resize: startResize, tail: tail(), chooser: () => columnChooser(), label: cfg.label, tableClass: cfg.tableClass,
+        resize: startResize, tail: tail(), chooser: () => columnChooser(), label: cfg.label, tableClass: cfg.tableClass, grow: !!cfg.grow,          // the box as tall as its rows, the page the one scroll (GP, 13 Dec 2026)
         // AG Grid (dec11 C15): its slot, the list drawn again once it is here, a width or an order dragged kept in the view
         slot: L.ag, redraw: () => { if (L.el.isConnected) paint(); }, key: keyOf_, dragged: c => L.cols.widths[c.id],
         onWidth: (c, w) => { L.cols.widths[c.id] = w; save(); },
@@ -988,13 +988,15 @@ function itemsGroupCell(r) {
       // AG Grid's scroll box (dec11 C15): its last row; today's table: its last row in its own scroll box
       const ag = view() === "list" ? L.el.querySelector(".rpag .ag-grid-viewport") : null;
       const box = ag || (view() === "list" ? L.el.querySelector(".gridscroll") : L.el.querySelector(".cards, .crows"));
-      const inner = !!ag || (!!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY));
+      // a box that grows with its rows (rpag-grow: a page that scrolls, GP 13 Dec 2026) never scrolls up and down: the page is watched
+      const inner = (!!ag && !ag.closest(".rpag-grow")) || (!ag && !!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY));
       const end = ag ? [...ag.querySelectorAll(".ag-row")].pop() : inner ? box.querySelector(view() === "list" ? "tbody tr:last-child" : ".card:last-of-type") : L.el.querySelector(".rpt-more");
       if (!end) return;
       const root = inner ? box : null;
       if (scroller !== root) {
-        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled);
-        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true });
+        // the page's own scroll (its box, not the window, on a computer) reaches the window in its capture phase only
+        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled, { capture: !scroller });
+        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true, capture: !root });
       }
       let firstReport = true;
       watch = new IntersectionObserver(es => {

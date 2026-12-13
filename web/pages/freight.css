@@ -1,8 +1,8 @@
 /* Rates and settings > Freight charges (FE-Rates-Freight, Dec 11 part F; picture 08): one sheet for every mill, the lanes on
    the left (their search box, "Default" in grey on a lane with no rate of its own), the Default Rs/kg, the Excel template
    and the History on the right. The boxes and cards are FE-Rates-Shared's. Colours: FE-Kit's --rp-* only, light and dark. */
-.pg .fr-cols > .fr-left { flex: 1 1 auto; min-width: min-content; }
-.pg .fr-cols > .fr-right { flex: 0 1 auto; min-width: min-content; }
+.pg .fr-cols > .fr-left { flex: 1 1 min-content; min-width: min-content; }          /* from its least width: the right column goes under only when the least widths do not fit (GP, 13 Dec 2026) */
+.pg .fr-cols > .fr-right { flex: 0 1 min-content; min-width: min-content; }
 .pg .fr-sheet .rs-cardhead { flex-wrap: wrap; }
 .pg .fr-search { min-height: 34px; width: min(280px, 100%); border: 1px solid var(--rp-line); border-radius: 8px; padding: 0 10px; background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: 14px; }
 .pg .fr-sheet td.fr-dflt { color: var(--rp-text2); font-size: 12px; white-space: nowrap; }

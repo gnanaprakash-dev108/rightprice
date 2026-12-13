@@ -15,8 +15,11 @@
    the larger of its old and new width: it only widens, never narrows by itself, so a search or a filter showing rows already
    measured moves nothing. A width the
    person dragged is theirs (the list keeps it) and is not measured. Reset to default (slot.reset()) measures afresh.
-   The box hugs its columns (a table narrower than its card leaves the room to its right) and its rows (up to the screen's
-   foot); wider than the card, it scrolls sideways inside its box, the pinned columns staying. When the columns are wider than
+   The box hugs its columns (a table narrower than its card leaves the room to its right) and its rows: with o.grow (Yarn
+   prices, Order group: GP, 13 Dec 2026, no table in a small scroll box of its own) the box is as tall as all its rows, so the
+   page is the one scroll; otherwise up to the screen's foot. Wider than the card, it scrolls sideways inside its box, the pinned columns staying. AG Grid's own scroll
+   bars (a computer with scroll bars that take room, as Windows) are counted in the box, so they never cover a column; the
+   columns are measured again once the page's fonts are in (a figure measured in the stand-in font is never cut after). When the columns are wider than
    the room, the capped words columns give way first, down to 160 px (C26: Right cost's Fabric).
 
    RP.ag.table(o) => the box (a div; AG Grid is made in it once it is on the page):
@@ -25,7 +28,9 @@
           head: c => the header's node, sorted: c => "ascending" | "descending" | null, onSort: c => (null: not sortable),
           help: c => the header's tip words, cell: (r, c) => the page's <td>, rowClass: r => class, onRow: r => (a row's click
           and Enter), dragged: c => the width the person dragged, onWidth: (c, px) => kept, onOrder: [ids] => kept,
-          label, cls (the box's own classes), onScroll: viewport => (paging), drawn: () => (once the rows are drawn) }
+          label, cls (the box's own classes), onScroll: viewport => (paging), drawn: () => (once the rows are drawn),
+          grow (the box as tall as its rows, on a page that scrolls) }
+   A box that grows with its rows has the class rpag-grow: its viewport never scrolls up and down (the lists watch the page).
    RP.ag.usable(): a computer, and AG Grid not refused; RP.ag.ready(): it is here; RP.ag.want(redraw): asks for it now,
    redraw() once it is here (or refused: the list then draws today's table). */
 "use strict";
@@ -215,6 +220,7 @@
           if (vp) { vp.scrollLeft = sx; vp.scrollTop = sy; }
           sorts(host, hold.o, cols);
           host.dataset.drawn = "1";
+          fontsIn(slot, api, host, size);
           if (hold.o.drawn) hold.o.drawn(host);
         };
         if (!rest) return done();
@@ -225,6 +231,12 @@
           requestAnimationFrame(done);
         });
       });
+      // o.grow, on a page that scrolls: the box grows with its rows (AG Grid's autoHeight layout), the page the one scroll
+      // (GP, 13 Dec 2026: Yarn prices and Order group)
+      const grow = !!o.grow && !host.closest(".main.listpage");
+      opts.domLayout = grow ? "autoHeight" : "normal";
+      host.classList.toggle("rpag-grow", grow);
+      if (grow) host.style.height = "auto";
       const outer = host.closest(".gridwrap") || host;          // made at the room's width, then sized to its columns
       host.style.width = Math.max(320, (outer.parentElement ? outer.parentElement.clientWidth : 800) - 40) + "px";
       const api = A.createGrid(host, opts);
@@ -318,7 +330,7 @@
       const id = cell.getAttribute("col-id"); if (!want.has(id)) continue;
       const inn = cell.querySelector(".rpag-in"); if (!inn) continue;
       if (pad[id] === undefined) { const cs = getComputedStyle(cell); pad[id] = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth); }
-      const w = Math.ceil(inn.getBoundingClientRect().width + pad[id] + 2);
+      const w = Math.ceil(inn.getBoundingClientRect().width + pad[id] + 4);          // 4: room for a point or two of another machine's text widths
       if (!(out[id] >= w)) out[id] = w;
     }
     host.classList.remove("rpag-measure");
@@ -349,7 +361,7 @@
     const outer = host.closest(".gridwrap") || host, side = outer.querySelector(".colside");
     const par = outer.parentElement, ps = par ? getComputedStyle(par) : null, vp = host.querySelector(".ag-grid-viewport");
     const inner = par ? par.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight) : 0;          // the card's width inside its padding
-    const room = inner - (side ? side.offsetWidth : 0) - (vp ? vp.offsetWidth - vp.clientWidth : 0) - 4;          // less the Columns rail, the scroll bar, the border
+    const room = inner - (side ? side.offsetWidth : 0) - Math.max(vp ? vp.offsetWidth - vp.clientWidth : 0, barY(host)) - 4;          // less the Columns rail, the scroll bar, the border
     const shown = api.getAllDisplayedColumns(), total = shown.reduce((t, c) => t + c.getActualWidth(), 0);
     slot.gave = null;
     if (o.giveWay && room > 0 && total > room) {          // Right cost's Items only (C26)
@@ -365,14 +377,36 @@
       slot.gave = Object.fromEntries(give.map(x => [x.key, x.newWidth]));          // the next drawing starts at these
     }
   }
-  // the box hugs its columns and its rows: as wide as the columns (up to the card), as tall as the rows (up to the screen's foot)
+  // the room AG Grid's own scroll bars take (0 where they float over the rows, as on a Mac or a phone): its vertical bar is an
+  // element of its own beside the rows, not the viewport's, so the viewport's widths never show it
+  const bar = (host, cls) => { const e = host.querySelector(cls); return e && !e.classList.contains("ag-scrollbar-invisible") && !e.classList.contains("ag-hidden") && !e.classList.contains("ag-invisible") ? e : null; };
+  const barY = host => { const e = bar(host, ".ag-body-vertical-scroll"); return e ? e.offsetWidth : 0; };
+  const barX = host => { const e = bar(host, ".ag-body-horizontal-scroll"); return e ? e.offsetHeight : 0; };
+  // once the page's fonts are in (Poppins is swapped in when it comes: a column measured before in the stand-in font would cut
+  // its figure), every grid drawn measures its columns again (they only widen) and its box is sized again
+  const live = new Set();
+  let fontWatch = false;
+  function fontsIn(slot, api, host, size) {
+    if (!document.fonts) return;
+    live.add({ slot, api, host, size });
+    const again_ = () => { for (const x of [...live]) {
+      if (x.slot.api !== x.api || x.api.isDestroyed() || !x.host.isConnected) { live.delete(x); continue; }
+      const d = drawnBy.get(x.slot); if (!d) continue;
+      fitColumns(d.o, x.slot, x.api, d.cols, x.host); x.size();
+    } };
+    if (!fontWatch) { fontWatch = true; document.fonts.addEventListener("loadingdone", () => requestAnimationFrame(again_)); }
+    if (document.fonts.status !== "loaded") document.fonts.ready.then(() => requestAnimationFrame(again_));
+  }
+  // the box hugs its columns and its rows: as wide as the columns (up to the card), as tall as the rows (all of them on a page
+  // that scrolls; up to the screen's foot on Right cost's list)
   function box(host, api) {
     const size = () => {
       if (!host.isConnected) return;
       const vp = host.querySelector(".ag-grid-viewport"); if (!vp) return;
       const colsW = api.getAllDisplayedColumns().reduce((t, c) => t + c.getActualWidth(), 0);
-      const sbY = vp.offsetWidth - vp.clientWidth, sbX = vp.offsetHeight - vp.clientHeight;
+      const sbY = Math.max(vp.offsetWidth - vp.clientWidth, barY(host)), sbX = Math.max(vp.offsetHeight - vp.clientHeight, barX(host));
       host.style.width = Math.ceil(colsW + sbY + 2) + "px";
+      if (host.classList.contains("rpag-grow")) { host.style.height = "auto"; return; }          // AG Grid's autoHeight: as tall as its rows
       const n = api.getDisplayedRowCount(), last = n ? api.getDisplayedRowAtIndex(n - 1) : null;
       const head = host.querySelector(".ag-header"), headH = head ? head.offsetHeight : 46;
       const rowsH = last ? (last.rowTop || 0) + (last.rowHeight || 40) : 0;

@@ -622,6 +622,20 @@ def _looked_up(email):
     return got
 
 
+def names_of(emails):
+    """{address: name} for the addresses of the list that have a name (Users and roles), so a page shows who saved something
+    by their name, the address in its hover (GP, 13 Dec 2026). Only the names of people already shown by address on that
+    page; an address with no name, or not an address (the AI assistant), is left out: the page shows it as it is."""
+    want = sorted({str(e).strip().lower() for e in emails or () if e and "@" in str(e)})
+    if not want:
+        return {}
+    try:
+        got = store.get()._read(lambda c: data_users.find(c, want))
+    except Exception:  # noqa: BLE001 - a name is a nicety: the address stays on screen if the list cannot be read
+        return {}
+    return {p["email"]: p["name"].strip() for p in got if (p.get("name") or "").strip()}
+
+
 def _person_of(me):
     setting = admins_setting()
     out = dict(me, on=setting is not None, role=None, from_setting=False, let_in=False, allowed=[], status=None, why=None,

@@ -2,7 +2,7 @@
    look. One sheet in 3 columns (General, Tool unsure and Create cost checks; Weave list; Content groups), Supplier cost
    ratios across the full width below. The boxes and cards are FE-Rates-Shared's (web/pages/rates-shared.css). */
 .pg .st-cols { gap: 10px; }
-.pg .st-cols > .rs-col { flex: 1 1 auto; min-width: min-content; gap: 10px; }
+.pg .st-cols > .rs-col { flex: 1 1 min-content; min-width: min-content; gap: 10px; }          /* from its least width: wraps only when the least widths do not fit (GP, 13 Dec 2026) */
 .pg .st-sheet .card.rs-table { padding: 12px 10px; }
 .pg .st-full { margin-top: 12px; }
 .pg .st-full > .card.rs-table { width: 100%; }

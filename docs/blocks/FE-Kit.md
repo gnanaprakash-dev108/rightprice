@@ -8,6 +8,25 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 - `web/pages/wa-kit.js`: "textarea" added to the components loaded (Fabric cost ahead's fabric codes box). Nothing else in FE-Kit changed.
 
+## Fixes on the pages already in the new look (13 Dec 2026, branch look13-track6-fixes; GP's four approved fixes)
+
+- **web/pages/ag-table.js:** a list that asks for it (`grow: true` in RP.table's settings: Yarn prices and Order group,
+  the two GP named) has its table box grow with all its rows (AG Grid's autoHeight layout, class rpag-grow): the page is the
+  one scroll, no small scroll box inside it. Every other list keeps its box up to the screen's foot, as before. AG Grid's own scroll bars (an element
+  beside the rows, room-taking on Windows) are now counted in the box's width and height and in the room for C26: they
+  covered the last column (Yarn prices' Rs/kg "302", Order group's Avg Rs/m) and the last row (Suppliers). The columns are
+  measured again once the fonts are in (Poppins swaps in late), and each measured width has 2 px more room for another
+  machine's text widths.
+- **web/pages/rightcost-table.js (RP.table):** `grow` passed to the table; the next-page watch on a growing box watches the
+  page (its last row in view, the page's scroll heard in the window's capture phase), as on a phone.
+- **web/pages/common.js:** RP.kit.byWho(address, name): who did something by name, the address in the hover (else the
+  address). The rates' "Last saved ... by" line and its versions use it (rate card, Calculation settings).
+- Pages it changes: every AG Grid list on a computer (the scroll bars counted, the columns measured again once the fonts
+  are in: Right cost's list, Suppliers, Order, Order group, Fab library, Fab groups, Uploads, Yarn prices, the desk, the
+  RP.grid lists); the box growing with its rows on Yarn prices and Order group only; Mill rate card, Calculation settings
+  (byWho).
+- Checked: local made-up data at 1366x800 with room-taking scroll bars and on an iPhone 13; the focused browser sections.
+
 ## AG Grid inside the one table, columns fitted to their content (12 Dec 2026, branch dec11-integration; GP's Dec 11 job, prompt part C15-C27, track 1's second step; not merged)
 
 - **web/pages/ag-table.js (new, RP.ag):** draws a list's table with AG Grid Community 36.3.0 on a computer (C16: a phone

@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Who saved it, by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
+
+- A mill card's "last saved ... by" and its versions show the person's name, the address in the hover (else the address).
+- ratecard.css: the columns start from their least width, so at 1366 px with scroll bars that take room the third column goes
+  under the others instead of a sideways scroll at the page's foot (GP's fix 3).
+
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
 Confirm review: + Create new asks about unsaved boxes when Create is pressed, before the card is made (Stay: nothing made), and then goes to the new card without asking again.

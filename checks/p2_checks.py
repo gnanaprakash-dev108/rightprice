@@ -282,6 +282,13 @@ def restore_checks(c, check, k):
             "after": c.get("/api/rates/versions", headers=GP).json(),
             "audit": c.get("/api/admin/audit", params={"entity": "rate_version", "limit": 5}, headers=GP).json()}
     v1, r = _roles_on(on)
+    # GP, 13 Dec 2026: who saved a version is shown by name (Users and roles), the address in its hover; no name, the address
+    ed = EDITOR["X-MS-CLIENT-PRINCIPAL-NAME"]
+    named = access.names_of([ed, ed.upper(), "AI assistant", "nobody-listed@example.com"])
+    check(f"{k} who saved a version: by_name beside by on every version (the name in Users and roles, '' when none); a listed "
+          "person's address gives their name, any other (the AI assistant, an address not listed) none",
+          all("by_name" in v for v in [r["after"]["in_use"]] + r["after"]["earlier"]) and named == {ed: "Made-up rates editor"},
+          f"{named} {r['after']['in_use']}")
     # the version just brought back holds v0's very rates: going back to v0 again is refused (the same rates) by the address
     # and by what the assistant's tool calls (the review of 3394deb: not on the page alone; the tool itself: assistant())
     from rules import rate_versions
