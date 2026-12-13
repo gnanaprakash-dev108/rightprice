@@ -10,6 +10,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
   longer drops to a second line); on a phone held upright Right cost's + New cost and Purchases' Upload purchase file sit under the tab row, at the
   page's left edge, never in it (they hid Items and Supplier). A landscape phone keeps the button at the row's right (IA v3 C10). A computer, the side panel and the bottom bar are as
   before. check_browser's phone check of Right cost names the new place.
+- **web/rightcost.css (the Supplier list's cells):** a mill's name is one line capped with "…", the whole name in its hover
+  (GP's fix 1); the note under it and the band's words still wrap. Page: Purchases > Supplier > Suppliers.
 
 ## Ask before leaving: Stay steps back (12 Dec 2026, branch dec11-integration, after merging stage 1; not merged)
 

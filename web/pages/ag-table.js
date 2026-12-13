@@ -15,10 +15,9 @@
    the larger of its old and new width: it only widens, never narrows by itself, so a search or a filter showing rows already
    measured moves nothing. A width the
    person dragged is theirs (the list keeps it) and is not measured. Reset to default (slot.reset()) measures afresh.
-   The box hugs its columns (a table narrower than its card leaves the room to its right) and its rows: on a page that scrolls
-   (every list but Right cost's own) the box is as tall as all its rows, so the page is the one scroll (GP, 13 Dec 2026: no
-   table in a small scroll box of its own); on Right cost's list (.main.listpage: the page itself never scrolls) up to the
-   screen's foot. Wider than the card, it scrolls sideways inside its box, the pinned columns staying. AG Grid's own scroll
+   The box hugs its columns (a table narrower than its card leaves the room to its right) and its rows: with o.grow (Yarn
+   prices, Order group: GP, 13 Dec 2026, no table in a small scroll box of its own) the box is as tall as all its rows, so the
+   page is the one scroll; otherwise up to the screen's foot. Wider than the card, it scrolls sideways inside its box, the pinned columns staying. AG Grid's own scroll
    bars (a computer with scroll bars that take room, as Windows) are counted in the box, so they never cover a column; the
    columns are measured again once the page's fonts are in (a figure measured in the stand-in font is never cut after). When the columns are wider than
    the room, the capped words columns give way first, down to 160 px (C26: Right cost's Fabric).
@@ -29,7 +28,8 @@
           head: c => the header's node, sorted: c => "ascending" | "descending" | null, onSort: c => (null: not sortable),
           help: c => the header's tip words, cell: (r, c) => the page's <td>, rowClass: r => class, onRow: r => (a row's click
           and Enter), dragged: c => the width the person dragged, onWidth: (c, px) => kept, onOrder: [ids] => kept,
-          label, cls (the box's own classes), onScroll: viewport => (paging), drawn: () => (once the rows are drawn) }
+          label, cls (the box's own classes), onScroll: viewport => (paging), drawn: () => (once the rows are drawn),
+          grow (the box as tall as its rows, on a page that scrolls) }
    A box that grows with its rows has the class rpag-grow: its viewport never scrolls up and down (the lists watch the page).
    RP.ag.usable(): a computer, and AG Grid not refused; RP.ag.ready(): it is here; RP.ag.want(redraw): asks for it now,
    redraw() once it is here (or refused: the list then draws today's table). */
@@ -231,8 +231,9 @@
           requestAnimationFrame(done);
         });
       });
-      // a page that scrolls: the box grows with its rows (AG Grid's autoHeight layout), the page the one scroll (GP, 13 Dec 2026)
-      const grow = !host.closest(".main.listpage");
+      // o.grow, on a page that scrolls: the box grows with its rows (AG Grid's autoHeight layout), the page the one scroll
+      // (GP, 13 Dec 2026: Yarn prices and Order group)
+      const grow = !!o.grow && !host.closest(".main.listpage");
       opts.domLayout = grow ? "autoHeight" : "normal";
       host.classList.toggle("rpag-grow", grow);
       if (grow) host.style.height = "auto";

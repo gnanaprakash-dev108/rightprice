@@ -30,6 +30,7 @@
     const L = RP.table({
       id: "order-groups", label: "Order groups", code: "order",
       key: r => r.po, title: r => `order ${r.po}`,
+      grow: true,          // the table as tall as its rows, the page the one scroll (GP, 13 Dec 2026)
       open: r => openOrder(L, r),
       // the ids are the server's download columns (rules/order_groups.py _cols); sort: true where the server sorts
       columns: [
