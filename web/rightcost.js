@@ -619,10 +619,20 @@ async function whoAmI() {
     const d = await r.json(), u = Array.isArray(d) ? d[0] : null; if (!u) return;
     const claim = t => ((u.user_claims || []).find(c => c.typ === t || c.typ.endsWith("/" + t)) || {}).val;
     const name = claim("name") || u.user_id || "", email = claim("preferred_username") || claim("emailaddress") || u.user_id || "";
-    const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
-    state.me = { name: name || "Signed-in user", email, initials: (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "RP").slice(0, 2)).toUpperCase() };
-    renderRail();
+    state.me = { name: name || "Signed-in user", email, initials: state.me.initials };
+    renderRail(); meInitials();
   } catch (e) { /* not on Azure: keep the default */ }
+}
+/* the avatar's letters (look review package D3, 13 Dec 2026): the signed-in person's own initials, from their name on Users
+   and roles (/api/me, access.js), else the sign-in's own name, else the e-mail's part before @ ("bea.buyer" gives BB); "RP"
+   only while nobody is known. Only the letters change: the avatar's look is the side panel's. */
+const initialsOf = s => { const parts = String(s || "").replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
+  return parts.length ? (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase() : ""; };
+function meInitials() {
+  const me = (typeof RPA !== "undefined" && RPA.me) || {}, named = state.me.name !== "Signed-in user" ? state.me.name : "";
+  const ini = initialsOf(me.name) || initialsOf(named) || initialsOf(me.email) || initialsOf(state.me.email) || "RP";
+  state.me.initials = ini;
+  const av = $("#avatar"); if (av && av.textContent !== ini) av.textContent = ini;
 }
 
 addEventListener("keydown", e => {
@@ -767,3 +777,4 @@ async function load(poll) {
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 applyTheme(); renderRail(); route(); shownHash = location.hash; load(); loadAlerts(); whoAmI(); loadItems();
+if (typeof RPA !== "undefined" && RPA.ready) RPA.ready.then(meInitials, () => null);          // the avatar's letters once /api/me answers (D3)

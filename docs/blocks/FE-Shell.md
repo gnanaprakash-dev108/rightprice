@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The avatar's initials (13 Dec 2026, branch look14-de, look review package D3; GP approved)
+
+- The avatar showed "RP" for everyone. It now shows the signed-in person's initials: their name on Users and roles (/api/me), else the sign-in's own name, else their e-mail's part before @ ("bea.buyer" gives BB); "RP" only while nobody is known. Only the letters change: the side panel's look is as it was. The account sheet's name and address are unchanged.
+- Checked: check_browser.py `look14_de` (package_e section), on a computer and an iPhone 13.
+
 ## "Loading RightPrice…" that stayed: the cause, and a Reload line (13 Dec 2026, branch fix-loading; GP approved; not merged)
 
 - Cause, reproduced (a throwaway script, 60-80 loads a run, a page file changed every other load as a deploy does): a new
