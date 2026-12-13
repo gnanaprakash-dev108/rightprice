@@ -22,7 +22,7 @@
 
   // the new look (13 Dec 2026): each list (yours; an admin's everyone else's) on the one table (RP.table with the rows held
   // in the browser, as Right cost's list), Withdraw a Web Awesome button; whom a connection works as by name where Users
-  // and roles knows it (an admin's list, GET /api/users), the e-mail in its hover. Each row keeps .cn-item, its button .cn-out.
+  // and roles knows it (not yet: the e-mail, as before), the e-mail in its hover. Each row keeps .cn-item, its button .cn-out.
   let D = { connections: [] }, NAMES = new Map();
   const P = {}, T = {};
   const whereOf = row => row.host === "claude.ai" ? "Claude on the web, phone or desktop" : row.host ? `A program on ${row.host === "127.0.0.1" || row.host === "localhost" ? "your own computer" : row.host}` : "";
@@ -72,7 +72,7 @@
     ctx.info(...fold);
     // an admin's list names whom each works as: by name where Users and roles knows it (the e-mail as before otherwise);
     // Web Awesome's buttons in before the table fits its columns (a first visit: a few seconds at most)
-    const names = d.admin ? getJSON("/api/users").then(u => new Map((u.people || []).filter(x => x.name).map(x => [String(x.email).toLowerCase(), x.name])), () => new Map()) : Promise.resolve(new Map());
+    const names = Promise.resolve(new Map());   // e-mails as before (13 Dec 2026): names would need /api/connections to send them (a question for GP)
     const wa = window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 4000))]) : null;
     [NAMES] = await Promise.all([names, wa]);
     D = d; P.ctx = ctx;
