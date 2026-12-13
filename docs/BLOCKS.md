@@ -882,6 +882,7 @@ a row opens Order > Order on that order's lines only.
 
 **Files:**
 - `web/pages/purchases-samples.js`
+- `web/pages/purchases-samples.css`
 
 **Requests:** calls `GET /api/purchases/samples`.
 

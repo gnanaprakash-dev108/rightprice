@@ -3311,7 +3311,7 @@ def main():
                     side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
                     legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
                     counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
-                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
+                page.tap(".main .smpview :is(a, wa-button):has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
                 mill_view = page.inner_text(".main")
                 check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
                       "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
