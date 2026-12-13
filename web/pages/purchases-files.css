@@ -1,0 +1,12 @@
+/* FE-Purchases-Files: Purchase files' own look (#purchase-files; its own style file since the look of 13 Dec 2026). Inside
+   .rp-purch (Purchases' shared look); colours from FE-Kit's variables only. */
+.pf-page .uprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-page .pf-word { width: 160px; }
+.pf-page .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+/* the tables fit their content and hug it (CLAUDE.md, tables 12 Dec 2026); no empty box under a short one */
+.pf-page .gridscroll.sup { min-height: 0; }
+.pf-page .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+/* the file box's own button drawn as the page's other buttons (a file box has no Web Awesome control) */
+.pf-page input[type=file] { font: inherit; }
+.pf-page input[type=file]::file-selector-button { font: inherit; font-weight: 600; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: var(--rp-radius-ctl); padding: 5px 14px; margin-right: 10px; cursor: pointer; min-height: var(--rp-btn-h2); }
+@media (max-width: 699.98px), (max-height: 499.98px) { .pf-page input[type=file]::file-selector-button { min-height: 44px; } }

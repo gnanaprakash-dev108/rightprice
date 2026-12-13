@@ -1316,7 +1316,8 @@ def package_d(browser, p, app, check):
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
         # IA v3: #rates opens the Rate card; Dec 11 E5: its Weaving card shows the weaving rates, their Basis off the screen
         page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
-        texts[addr] = page.evaluate("document.querySelector('.main').innerText")
+        # Purchase files' tiles keep their detail behind the ⓘ beside the label (the look of 13 Dec 2026): its words read whole
+        texts[addr] = page.evaluate("document.querySelector('.main').innerText" if addr != "purchase-files" else "document.querySelector('.main').textContent")
     page.goto(f"{app.base}/#ratecard"); ready(page)
     wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
     if wt.count():
@@ -4274,7 +4275,7 @@ def main():
                 with open(files["orders"], "wb") as f:
                     f.write(purchase_file(rich["code"]))
                 page.set_input_files(".main .uprow input[type=file]", files["orders"])
-                page.click(".main .uprow button:has-text('Upload')")
+                page.click(".main .uprow :is(button, wa-button):has-text('Upload')")          # a wa-button since the look of 13 Dec 2026
                 # read (three uploads, all read), or the page said why not (a refusal on the page, or a toast that nothing was sent)
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')

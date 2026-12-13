@@ -4,7 +4,9 @@
 "use strict";
 (function () {
   const { may, known, api, day, crumbs, costingNote, tile, table, wide, needsDb, head, secHead, page, confirmBox,
-    fillP, reloadCosts } = window.RP_PUR;
+    reloadCosts, waBtn, keyTile } = window.RP_PUR;
+  // the page draws inside .rp-purch (Purchases' look) and .pf-page, its own (purchases-files.css, the look of 13 Dec 2026)
+  const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch pf-page" }, ...kids));
   // ---------------------------------------------------------------- #purchase-files: the admin upload
   const files = { data: null, error: null, open: null, detail: null, timer: null, rows: 30 };
   async function enterFiles() {
@@ -68,18 +70,21 @@
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
     fillP(main, top, title,
 
-      h("div", { class: "stiles" }, tile("Purchase lines that count", n0(c.lines), (c.first ? `bought ${day(c.first)} to ${day(c.last)}; the figures use the 12 months ${d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "to today"}; ` : "none yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent in force, kept apart, and the other lines in no figure: see Purchase lines`),
-        tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
-        tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
+      // one key figure and one short line a tile, the rest behind the ⓘ beside its label (the look of 13 Dec 2026)
+      h("div", { class: "stiles" }, keyTile("Purchase lines that count", n0(c.lines), c.first ? `bought ${day(c.first)} to ${day(c.last)}` : "none yet", "",
+          (c.first ? `Bought ${day(c.first)} to ${day(c.last)}; the figures use the 12 months ${d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "to today"}; ` : "None yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent in force, kept apart, and the other lines in no figure: see Purchase lines.`),
+        keyTile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
+        keyTile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""),
+        keyTile("Mills", n0(c.mills), "every spelling kept", "", c.plants ? `And ${n0(c.plants)} of our own plants (stock transfers), not counted as mills.` : null)),
       // the brain (part F1): how far the costing of every purchase is
       d.costing ? costingNote(d.costing) : null,
       !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Upload SAP's purchase-order export: only bulk orders, samples and returns to the supplier are kept; every purchase is then costed in the background.") : null,
       (d.read_before_every_line || []).length ? h("div", { class: "note readagain" },
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
-        may("do:upload_purchases") ? h("button", { type: "button", class: "btn fill", onclick: readAgain }, "Read them again with every line") : null) : null,
+        may("do:upload_purchases") ? waBtn("Read them again with every line", readAgain, { appearance: "accent", variant: "brand" }) : null) : null,
       !may("do:upload_purchases") ? h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the uploads but not upload: that is an admin action.`) :
-      h("section", { class: "sec" }, h("h2", {}, "Upload a purchase-order file"), h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
+      h("section", { class: "sec" }, h("h2", {}, "Upload a purchase-order file"), h("div", { class: "uprow" }, input, waBtn("Upload", send, { appearance: "accent", variant: "brand", icon: "upload" })),
         fileNote,
         null),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"), c.disagreements ? h("p", { class: "note" }, `${n0(c.disagreements)} ${c.disagreements === 1 ? "disagreement" : "disagreements"} between a file and the history ${c.disagreements === 1 ? "is" : "are"} open, for an admin: the uploads with them are listed below, however old.`) : null,
@@ -97,7 +102,7 @@
     const on = typeof RPA !== "undefined" && RPA.me && RPA.me.permissions_on;
     if (!on || !may("do:purge_purchases")) return null;
     const look = async () => { try { purge.plan = await api("/api/purchases/purge"); purge.error = null; } catch (e) { purge.error = e.message; } render(); };
-    const word = h("input", { type: "text", "aria-label": "Type DELETE to delete these lines for good", placeholder: "Type DELETE", style: "width:140px" });
+    const word = h("wa-input", { type: "text", size: "small", class: "pf-word", "aria-label": "Type DELETE to delete these lines for good", placeholder: "Type DELETE" });          // a Web Awesome box (13 Dec 2026): its .value as a text box's
     const go = async () => {
       try {
         const r = await fetch("/api/purchases/purge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: purge.plan.plan, confirm: word.value.trim() }) });
@@ -111,10 +116,10 @@
       "Only bulk orders, samples and returns to the supplier are kept. Lines of other series read before that are in no figure; they can be deleted for good, after a backup of every row."),
       purge.error ? h("p", { class: "err", role: "alert" }, purge.error) : null,
       purge.done && purge.done.backup ? h("p", { class: "note" }, `Deleted: ${n0(purge.done.deleted.purchase_line || 0)} lines, ${n0(purge.done.deleted.mill || 0)} mills. `, h("a", { href: purge.done.backup.download, download: "" }, "Download the backup")) : null,
-      !p_ ? h("button", { type: "button", class: "btn line", onclick: look }, "Look at what would be deleted (dry run)")
+      !p_ ? waBtn("Look at what would be deleted (dry run)", look)
         : !p_.lines ? h("p", { class: "note" }, "No line of another series is held: nothing to delete.")
         : h("div", {}, h("p", {}, `${n0(p_.lines)} lines: ` + p_.by_series.map(([k, n]) => `${k}: ${n0(n)}`).join(", ") + `; ${n0(p_.mills.length)} mills left with no line.`),
-            h("div", { class: "uprow" }, word, h("button", { type: "button", class: "btn fill", onclick: go }, "Delete these lines for good"))));
+            h("div", { class: "uprow" }, word, waBtn("Delete these lines for good", go, { appearance: "accent", variant: "danger" }))));
   }
   // FILE BOX: the file box and the words under it are made once and kept across the page's redraws (it redraws every two
   // seconds while a file is read, and redrew on choosing a file: the chosen file was lost, the cold review of 28 Nov), so a
@@ -180,7 +185,7 @@
     return [h("h3", {}, `This file and the history disagree on ${n0(u.disagree_count)} ${u.disagree_count === 1 ? "line" : "lines"}`),
       h("p", { class: "muted" }, "Which of the two is newer could not be told: not from what they cover (their latest document dates, a report date), and not from when they were saved, because they were saved at the very same moment, or one of them has no saved date it can be dated by (none, or one after it was uploaded). So nothing was guessed: the history's figures were kept." +
         (u.disagree_open ? " An admin can keep them, or take this file's." : u.disagreements.some(x => x.settled_as === "file") ? " Settled: this file's figures were taken." : " Settled: the history's figures were kept.")),
-      u.disagree_open && may("do:upload_purchases") ? h("div", { class: "acts" }, h("button", { type: "button", class: "btn line", onclick: () => settle("kept") }, "Keep the history's figures"), h("button", { type: "button", class: "btn fill", onclick: () => settle("file") }, "Take this file's figures")) : null,
+      u.disagree_open && may("do:upload_purchases") ? h("div", { class: "acts" }, waBtn("Keep the history's figures", () => settle("kept")), waBtn("Take this file's figures", () => settle("file"), { appearance: "accent", variant: "brand" })) : null,
       table(["Order", "Item", "Kept (from)", "This file says", "Settled"], u.disagreements.map(x => [x.po, x.item, wide(side(x.kept) + (x.kept.file ? ` [${x.kept.file}]` : "")), wide(side(x.file)), x.settled_at ? `${day(x.settled_at)}${x.settled_by ? " by " + x.settled_by : ""}: ${x.settled_as === "file" ? "this file's taken" : "the history's kept"}` : "open"]), []),
       u.disagree_count > u.disagreements.length ? h("p", { class: "muted" }, `The first ${u.disagreements.length} are shown; settling covers all ${n0(u.disagree_count)}.`) : null];
   }
@@ -209,7 +214,7 @@
       u.skipped_count ? [h("p", {}, `Not counted: ${n0(u.skipped_count)} rows, ${n0(u.skipped_count - (u.rows_other || 0))} of them left out, not stored (no order number, repeated, no material or supplier, a date that cannot be read). ` + (s.skipped_by_kind || []).map(([k, n]) => `${k}: ${n0(n)}`).join("; ") + ".",
         " ", h("a", { href: `/api/purchases/skipped/${u.id}`, download: "" }, "Download every row not counted (Excel)")),
       table(["Row", "Order", "Item", "Material", "Why it is not counted", "Stored"], u.skipped.slice(0, files.rows).map(x => [String(x.row), x.po, x.item, x.material, wide(x.why), x.stored ? "stored, in the price history" : "left out"]), [0]),
-      u.skipped.length > files.rows ? h("p", {}, h("button", { type: "button", class: "btn line", onclick: () => { files.rows = u.skipped.length; render(); } }, `Show the first ${u.skipped.length}`)) : null,
+      u.skipped.length > files.rows ? h("p", {}, waBtn(`Show the first ${u.skipped.length}`, () => { files.rows = u.skipped.length; render(); })) : null,
       u.skipped_count > Math.min(files.rows, u.skipped.length) ? h("p", { class: "muted" }, `The first ${Math.min(files.rows, u.skipped.length)} are shown; the download has ${u.skipped_listed < u.skipped_count ? "the first " + n0(u.skipped_listed) + " (the counts above cover all " + n0(u.skipped_count) + ")" : "all " + n0(u.skipped_count)}.`) : null] : (u.status === "done" ? h("p", { class: "muted" }, "No row was left out.") : null));
   }
 

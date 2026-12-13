@@ -827,6 +827,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/purchases-files.js`
+- `web/pages/purchases-files.css`
 
 **Requests:** calls `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/purge`, `POST /api/purchases/purge`.
 
