@@ -419,6 +419,27 @@ wa-checkbox { --checked-icon-color: var(--rp-on-aqua); }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   wa-input::part(input), wa-select::part(display-input), wa-textarea::part(textarea) { font-size: 16px; }
 }
+/* look review package D (GP, 13 Dec 2026), once here for every page; a computer keeps its sizes.
+   D1: on a phone or a touch screen every text box, number box, search box and drop-down shows its words at 16 px, so iOS
+   Safari never zooms in on a tap (a page's own smaller size, 12-15 px, is overruled here: the one place that decides it). */
+@media (max-width: 699.98px), (max-height: 499.98px), (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]):not([type=color]):not([type=image]):not([type=hidden]),
+  select, textarea { font-size: 16px !important; }
+  wa-input::part(input), wa-select::part(display-input), wa-textarea::part(textarea) { font-size: 16px !important; }
+}
+/* D2: on a phone every button, icon button, tab, chip, drop-down and box is 44 px to tap (taller or wider, never past the
+   page): the two control heights of the type scale become 44 px (Web Awesome's controls follow --rp-btn-h), and the
+   page's own buttons and boxes are at least that. A code or link written in a line of words stays a word. */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  :root { --rp-btn-h: 44px; --rp-btn-h2: 44px; }
+  .pg button:not(.code):not(.linkish):not(.chiplink), .pg [role=button]:not(.code), .pg [role=tab], .pg summary, .pg .chip, .pg .seg button { min-height: 44px; }
+  .pg input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), .pg select:not([multiple]) { min-height: 44px !important; }          /* over a sheet's own denser box */
+  .pg button:not(.code):not(.linkish):not(.chiplink), .pg .icon-btn, .pg .icon-btn.sm { min-width: 44px; }
+  .pg .icon-btn, .pg .icon-btn.sm { height: 44px; }
+  .pg summary { display: flex; align-items: center; }
+  wa-checkbox::part(base), wa-switch::part(base) { min-height: 44px; align-items: center; }
+  wa-dropdown.menu wa-dropdown-item { min-height: 44px; }
+}
 /* verdicts as soft pills (dec11 C10, picture 01): Push red, Fair green, Ask break-up amber, Below blue, with their dot; the
    pill's colour is read from its dot (BAND_COLOR, web/shell-base.js), so every table that draws a verdict gets it */
 .pill:has(> i) { padding: 1px 8px 1px 6px; border-radius: 999px; background: var(--rp-hover); color: var(--rp-text); line-height: 18px; max-width: 100%; }
