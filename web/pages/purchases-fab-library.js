@@ -204,18 +204,25 @@
     if (!d || d.code.toLowerCase() !== String(state.page.arg).toLowerCase()) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
     const g = d.group, b = d.bought, up = x => x ? `upload #${x.id} (${x.filename}), ${day(x.at)}${x.by ? " by " + x.by : ""}` : "";
+    // the look of 13 Dec 2026: the title first (what the code is behind its ⓘ), its construction the one line under it; the
+    // actions in the header as Web Awesome buttons; one key figure and one short line a tile, the rest behind its ⓘ
+    const { waBtn, waIcon, keyTile, info } = window.RP_PUR;
+    const stale = !d.in_latest ? `last in ${up(d.last_in)}; it keeps that specification` : null;
     fillP(main, top,
-      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Fabric list · PLM fabric code" + (d.product ? " · " + d.product : "")), h("h1", {}, d.code), h("div", { class: "gname" }, d.construction || "Its construction is blank in the PLM")),
-        h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()))),
+      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", {}, d.code), info("Fabric list · PLM fabric code" + (d.product ? " · " + d.product : "") + ".", "About " + d.code)),
+        h("div", { class: "gname lead1" }, d.construction || "Its construction is blank in the PLM")),
+        h("div", { class: "dicons noprint" }, b && (b.lines || b.other_lines) && popupOk() && window.RP_PURCH ? waBtn("Price over time", () => RP_PURCH.openHistory(d.code), { icon: "chart" }) : null,
+          g.code && may("page:groups") ? waBtn(`Open Fab group ${g.code}`, () => { location.hash = "#group/" + encodeURIComponent(g.code); }, { appearance: "accent", variant: "brand" }) : null,
+          waIcon("pdf", "Print this page", () => print()))),
       purchTabs(),
       h("div", { class: "stiles" },
-        tile("Fab group", g.code || (g.how === "none yet" ? "None yet" : "Not grouped"), g.code ? (g.how === "construction" ? "its construction is this group's; not bought under this code" : g.name) : g.why, g.code ? "" : "amber"),
-        tile("Purchases", b ? `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}` : "Not bought", b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` + (b.last ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")
-          + (b.other_lines ? `; ${n0(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} (sample, yardage, deleted ...) in no figure` : "") : "no purchase of this code is in the purchase history"),
-        tile("Specification from", d.spec_from ? `Upload #${d.spec_from.id}` : "", d.spec_from ? `${day(d.spec_from.at)}${d.spec_from.by ? " by " + d.spec_from.by : ""}` : ""),
-        tile("In the latest list", d.in_latest ? "Yes" : "No", d.in_latest ? `upload #${d.latest}` : `last in ${up(d.last_in)}; it keeps that specification`, d.in_latest ? "" : "amber")),
-      h("div", { class: "acts noprint" }, b && (b.lines || b.other_lines) && popupOk() && window.RP_PURCH ? h("button", { type: "button", class: "btn line", onclick: () => RP_PURCH.openHistory(d.code) }, "Price over time") : null,
-        g.code && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => { location.hash = "#group/" + encodeURIComponent(g.code); } }, `Open Fab group ${g.code}`) : null),
+        keyTile("Fab group", g.code || (g.how === "none yet" ? "None yet" : "Not grouped"), g.code ? (g.how === "construction" ? "its construction's group" : g.name) : g.why, g.code ? "" : "amber",
+          g.code && g.how === "construction" ? "Its construction is this group's; not bought under this code." : null),
+        keyTile("Purchases", b ? `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}` : "Not bought", b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` : "none in the purchase history", "",
+          b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` + (b.last ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")
+            + (b.other_lines ? `; ${n0(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} (sample, yardage, deleted ...) in no figure` : "") + "." : "No purchase of this code is in the purchase history."),
+        keyTile("Specification from", d.spec_from ? `Upload #${d.spec_from.id}` : "", d.spec_from ? `${day(d.spec_from.at)}${d.spec_from.by ? " by " + d.spec_from.by : ""}` : ""),
+        keyTile("In the latest list", d.in_latest ? "Yes" : "No", d.in_latest ? `upload #${d.latest}` : "it keeps an older specification", d.in_latest ? "" : "amber", stale ? stale[0].toUpperCase() + stale.slice(1) + "." : null)),
       h("section", { class: "sec" }, window.RP_PUR.secHead("h2", "Its PLM specification", `As the PLM fabric code list gives it (${up(d.spec_from)}); first in ${up(d.first_in)}. A blank stays blank: a code without EPI, PPI, width or counts is not put in a Fab group.`),
         h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, v.zero_blank ? h("span", { class: "muted" }, `blank (${v.value} in the PLM)`) : String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))]))),
       d.changes.length ? h("section", { class: "sec" }, h("h2", {}, "Corrected by later lists"), h("ul", { class: "mon" }, d.changes.map(x => h("li", {}, `Upload #${x.upload} (${x.filename}) on ${day(x.at)}${x.by ? " by " + x.by : ""}: ${x.what}.`)))) : null,
