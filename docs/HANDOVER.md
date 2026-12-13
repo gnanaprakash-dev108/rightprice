@@ -115,30 +115,40 @@ standing instructions), then this file, then
   5. The PR 74 questions above.
   6. Which page GP rebuilds next (docs/PAGES.md).
 
-## Dec 11-12 job (spec docs/specs/dec11.md, parts A-L)
+## Dec 11-13 job (spec docs/specs/dec11.md, parts A-L)
 
 - **Merged and live:**
   - Part A (GP's standing instructions in CLAUDE.md): PR 87.
-  - Stage 1, the rate sheets (parts D, E, F, G: one Save writes one rate version; edit and save a rate): PR 88, squash
-    5dcd0c0. Live check 12 Dec: build header 5dcd0c0, `/mcp/health` ok with 131 tools, `deep_health` ok with 30
-    migrations (newest 170), recent errors 0.
-- **Staged merges (GP, 12 Dec 2026):** each stage merges only on GP's go-ahead.
-  - Stage 2: look step 1, Purchases and the Order group (J4, J9-J13), Right cost per person and Bulk upload (parts H, I;
-    migration `180_line_owner.sql`).
-  - Stage 3: yarn prices (part K) and part L (no finishing shrinkage on the warp: made-up Qlty-1 177.16 to 173.30).
-  - Stage 4: tables fitted to their content (AG Grid inside `RP.table` / `RP.grid`), the other pages in the new look,
-    and an elephant-goldfish look review.
-- **Built, not merged:** local branches `dec11-t1-step1`, `dec11-t2-save`, `dec11-t3-sheets`, `dec11-t4-server`,
-  `dec11-t4-screens`, `dec11-t5-purchases` and `dec11-t6-yarn`, combined in `dec11-integration`. The table step (track 1
-  step 2) is being built now.
-- **Migrations:** 180 is used (stage 2); the next free number is 190.
-- **New third-party code (stage 2):** Web Awesome and AG Grid Community, both loaded once the page is idle (README, "Third-party code").
-- **Waiting on GP:**
-  - OK to merge PR 84 (the docs of 10 Dec);
-  - the iPhone notification test;
-  - the meeting sheet;
-  - the 68 IA v3 questions;
-  - GP's OK for stages 2, 3 and 4, and the choices their agents made.
+  - Stage 1, the rate sheets (parts D, E, F, G: one Save writes one rate version): PR 88 (5dcd0c0). Live 12 Dec.
+  - Notes: PR 84 (10 Dec docs) and PR 89 (Dec 11-12 notes, the "split work" rule in CLAUDE.md section 8).
+  - Stage 3, yarn prices (part K) and no finishing shrinkage on the warp (part L): PR 90 (596b451). Live 12 Dec: build
+    596b451, deep_health ok, recent errors 0. Made-up Qlty-1 173.30; on GP's rates expected 174.36 (was 177.66): GP to
+    confirm on the live site.
+  - Stage 2, look step 1 (Web Awesome + AG Grid loaded after idle), Purchases' Order group (J4, J9-J13), Right cost per
+    person and Bulk upload (parts H, I): PR 91 (200dd7c). Live 12 Dec: build 200dd7c, migration 180_line_owner.sql
+    applied (31 applied, newest 180), deep_health ok, recent errors 0.
+- **Open, waiting:** stage 4, the table step (AG Grid inside the one table, columns fitted to content): PR 92, branch
+  `claude/dec12-stage4`. Cold review: 2 serious (stale row/cell highlight after a redraw; List view cut the verdict),
+  fixed; confirm review: nothing serious; its minors fixed. The 6,000-row list draws in 3.7-4.2 s (limit 4.5 s: thin).
+  CI's server suite failed once on Uploads H12 (a job stopped halfway, then resumed) at 19:53 UTC; it passes locally.
+  The check now says which part differs; read that run's message before merging.
+- **Stage 4's choices, for GP before merge:** words columns capped at 240 px with "…" (figures never); Verdict 132 px on
+  two lines; only Right cost's Fabric/Description column gives way to 160 px, other wide tables scroll sideways;
+  Suppliers' band column never capped; dragged widths kept per list, Reset to default on every list; a long list shows
+  24 rows first, then the rest; phones keep cards; printing shows every row; while "Unsaved changes" asks, the address
+  bar shows the page picked and Stay puts it back.
+- **Still to build after stage 4:** the other pages in the new look (T1 step 3, with Web Awesome in place of T3's
+  RPRates.ui helpers) and the elephant-goldfish look review.
+- **Known, not fixed (older):** a Right cost cell edit closed with Enter throws "node to be removed is no longer a
+  child" (blur fires twice). A check's browser-block filter can pick 2-supplier without the 2-calc section it needs.
+- **Checks made steady (12 Dec):** the toast check waits for Web Awesome before freezing the clock; the offline check
+  waits for the browser's own offline event; Uploads' "newest first" compares in India time.
+- **Branches:** every local branch was pushed to GitHub on 13 Dec (the dec11-* tracks, dec11-integration, the old
+  claude/peaceful-gates-22pf80-* and worktree-agent-* branches). They are records only; main holds the merged work.
+- **Migrations:** 180 is used; the next free number is 190.
+- **Waiting on GP:** OK to merge stage 4 with its choices; the live check of stages 2 and 3; the iPhone notification
+  test; the meeting sheet; the 68 IA v3 questions; a second Admin; one test restore of the backup.
+- **Next session:** start with "Read CLAUDE.md, docs/HANDOVER.md and PROGRESS.md first, then tell me what's pending."
 
 ## Next work
 
