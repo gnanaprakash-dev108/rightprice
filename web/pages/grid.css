@@ -16,6 +16,10 @@ table.grid.rpg-t { table-layout: auto; width: max-content; min-width: 100%; }
 .rpg-t th .rpg-sh:hover { color: var(--text); }
 .rpg-t th .rpg-sh:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .rpg-t th.n .rpg-sh { text-align: right; }
+/* the same in AG Grid's heading (GP, 13 Dec 2026): a sortable heading is a plain button there too, never the browser's grey box */
+.rpag .rpg-sh { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; }
+.rpag .rpg-sh:hover { color: var(--text); }
+.rpag .rpg-sh:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .rpg-t td { white-space: nowrap; max-width: 360px; }
 .rpg-t td.w { white-space: normal; min-width: 180px; }
 .rpg-t td .muted { font-size: var(--rp-fs-caption); }

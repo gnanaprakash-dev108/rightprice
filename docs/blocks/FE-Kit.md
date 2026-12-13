@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## AG Grid's sortable headings plain (13 Dec 2026, GP's yes)
+
+web/pages/grid.css: a sortable heading in AG Grid's tables (`.rpag .rpg-sh`) is a plain button, as in the plain table; it was the browser's grey box on every RP.grid table drawn by AG Grid. Look only.
+
 ## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
 
 - A phone's chip row keeps 4 px above and below (with a matching negative margin, so nothing moves): a chip's focus ring is no longer clipped by the row's sideways scroll.

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Wording after package B (13 Dec 2026, GP's yes)
+
+Mill rate card's browser tab reads "Mill rate card · Rates and settings" (a tab's `{ doc }` option, read by rightcost.js pageTitle; the tab row still says Rate card). "the Dashboard" is "Home" in three hover texts (shell-base.js's price column, purchases-shared.js's period note, settings.js's Tool unsure hint).
+
 ## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
 
 - The shell's tab row is named by its section (Yarn prices, Mill rate card), not by the page's title, so on Yarn forecast and Mill cost sheets the shell's tab row and the page's own chips no longer share one name.

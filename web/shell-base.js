@@ -51,7 +51,7 @@ const CONFIG = {
         { id: "select", header: "", width: 40, pinned: true, type: "select" },
         { id: "code", header: "Fabric code", width: 130, pinned: true, type: "link" },
         { id: "supplier", header: "Supplier", width: 170, pinned: true, type: "mill", help: "The mill: click for its supplier page" },
-        { id: "price", header: "Paid or quoted Rs/m", head: () => priceHead(), width: 104, type: "num", fmt: n2, help: "Purchase orders: the price paid, averaged over the purchases of the last 12 months ending today (as the ranges and the Dashboard; older purchases are on the price popup's chart). Fabric list: the mill's quote, not yet paid" },
+        { id: "price", header: "Paid or quoted Rs/m", head: () => priceHead(), width: 104, type: "num", fmt: n2, help: "Purchase orders: the price paid, averaged over the purchases of the last 12 months ending today (as the ranges and Home; older purchases are on the price popup's chart). Fabric list: the mill's quote, not yet paid" },
         { id: "should", header: "Should-cost Rs/m", width: 104, type: "num", fmt: n2 },
         // part P1 (4 Dec 2026): the one basis every gap, verdict, brief and ladder is against, labelled
         { id: "should_delivered", header: "Should-cost + freight Rs/m", width: 136, type: "num", fmt: n2, help: "What the price is set against: the should-cost plus the lane's freight (a quote on GP's terms and a price paid include freight and leave GST out). The gap, the verdict, the brief and the counter ladder are all against it" },
@@ -160,7 +160,7 @@ const CONFIG = {
     yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast", { own: true }], ["intake", "Bring in prices"]] },
     cotton: { menu: "market", title: "Cotton prices", tabs: [["cotton", "Cotton prices"], ["cotton-forecast", "Cotton forecast", { soon: true }], ["cotton-in", "Bring in prices"]] },
     fx: { menu: "market", title: "Exchange rates", tabs: [["fx", "Exchange rates"], ["fx-forecast", "Exchange rate forecast", { soon: true }], ["fx-in", "Bring in exchange rates"]] },
-    ratecard: { menu: "rates", title: "Mill rate card", tabs: [["ratecard", "Rate card"], ["costsheets", "Mill cost sheets", { own: true }]] },
+    ratecard: { menu: "rates", title: "Mill rate card", tabs: [["ratecard", "Rate card", { doc: "Mill rate card" }], ["costsheets", "Mill cost sheets", { own: true }]] },
     freight: { menu: "rates", title: "Freight charges", tabs: [["freight", "Freight charges"]] },
     settings: { menu: "rates", title: "Calculation settings", tabs: [["settings", "Calculation settings"]] },
   },

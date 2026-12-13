@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Mill rate card's tab and AG Grid's headings (13 Dec 2026)
+
+checks/ordergroups_browser.py, on a computer: Mill rate card's browser tab title, and every sortable AG Grid heading on Yarn forecast with no background and no border.
+
 ## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - check_browser.py PAGES: Home, Yarn forecast (forecast, budget, forecast/report, forecast/settings) and Mill cost sheets

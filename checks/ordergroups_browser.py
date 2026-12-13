@@ -181,6 +181,20 @@ def run(data, check, cb):
                           "slides sideways, the chip picked in view with room for its focus ring, nothing sideways on the page (GP, 13 Dec 2026); on Yarn "
                           "forecast the shell's tab row is named Yarn prices (its section), the chips Yarn forecast",
                           good and not page.errors, f"{rows_} {page.errors[:3]}")
+                else:
+                    # GP, 13 Dec 2026: Mill rate card's browser tab says "Mill rate card" (as its menu and its title); a sortable
+                    # heading in AG Grid's tables is a plain button (no grey box): Yarn forecast's list
+                    page.goto(f"{app.base}/?at={time.time()}#ratecard")
+                    page.wait_for_function("() => /^Mill rate card/.test(document.title)", timeout=60000)
+                    tab_title = page.title()
+                    page.goto(f"{app.base}/?at={time.time()}#forecast")
+                    page.wait_for_selector(".main .rpag .rpg-sh", timeout=60000)
+                    heads = page.evaluate("""() => [...document.querySelectorAll('.main .rpag .rpg-sh')].map(b => { const c = getComputedStyle(b);
+                        return [c.backgroundColor, c.borderTopWidth]; })""")
+                    plain = bool(heads) and all(bg in ("rgba(0, 0, 0, 0)", "transparent") and bw == "0px" for bg, bw in heads)
+                    check("Mill rate card's browser tab reads \"Mill rate card · Rates and settings\"; AG Grid's sortable headings are plain words, "
+                          "no grey box (GP, 13 Dec 2026)", tab_title == "Mill rate card · Rates and settings - RightPrice" and plain and not page.errors,
+                          f"{tab_title!r} {heads[:3]} {page.errors[:3]}")
                 ctx.close()
             browser.close()
     finally:
