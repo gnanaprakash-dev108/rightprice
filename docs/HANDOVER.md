@@ -141,6 +141,11 @@ standing instructions), then this file, then
   RPRates.ui helpers) and the elephant-goldfish look review.
 - **Known, not fixed (older):** a Right cost cell edit closed with Enter throws "node to be removed is no longer a
   child" (blur fires twice). A check's browser-block filter can pick 2-supplier without the 2-calc section it needs.
+- **To look into first (seen twice, not reproduced):** a page sometimes stays on "Loading RightPrice…" with "RP is not
+  defined" / "Cannot destructure ... RP.kit" in the console: the smoke check on Fab library (local, 12 Dec) and on
+  Uploads (CI on the notes PR, 13 Dec, after stages 2 and 3 merged). Three smoke runs in a row on main passed. Suspect the
+  shared script (web/pages/common.js) not being there when the page scripts run (a load or service-worker cache race).
+  Check whether a buyer on the live site can hit it.
 - **Checks made steady (12 Dec):** the toast check waits for Web Awesome before freezing the clock; the offline check
   waits for the browser's own offline event; Uploads' "newest first" compares in India time.
 - **Branches:** every local branch was pushed to GitHub on 13 Dec (the dec11-* tracks, dec11-integration, the old
