@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+The forecast's "Why: …, <who>" line and Settings › Changes made's Who: the name, the e-mail in its hover (RP.kit.byWho). Changes made is drawn with RP.grid directly (dataGrid's columns, id, export and phone card as before) so its Who cell can hold the hover. Checked: screenshots. Look only on the pages: no figure, rate or costing rule changed.
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - Screen readers: the yarn, each fibre's scope and price site, the spinner, the price site of Bring in's rows and Add a fibre carry their label attribute; a source's switch is named by its source ("World Bank Pink Sheet, monthly prices: On"). Web Awesome's labels visually hidden in the flow (never absolute: no second scroll), the look unchanged.

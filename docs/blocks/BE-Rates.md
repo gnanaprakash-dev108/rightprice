@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/fx-rates: each rate's `entered_by_name` (rules/access.py add_names). The e-mail stays. Checked: check_server for this block; check_browser market (fx_names).
+
 ## Who saved it, by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
 
 - GET /api/rates/versions and /api/mill-cards/{key}/versions: each version also has by_name; GET /api/freight-rates: each

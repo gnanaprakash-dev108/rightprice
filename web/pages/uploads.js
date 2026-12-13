@@ -25,6 +25,10 @@
     catch (e) { toast(e.message, false); }
   };
   const when = at => RP.kit.when(at);
+  // who uploaded, saved or changed it: by name (Users and roles), the address in its hover; the address where there is no
+  // name; "someone" when this viewer may not see who (GP, 13 Dec 2026: names, not e-mails)
+  const who = (by, name) => by ? RP.kit.byWho(by, name) : "someone";
+  const whoText = (by, name) => name || by || "someone";
   const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });          // RP.table POSTs it; the method named for check_server's reading of the calls
   const search = (placeholder, label, what) => ({ placeholder, label, like: "Search: contains the words", exact: `Exact search: the ${what} is one of those typed`, exactWord: `Exact ${what}` });
   const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, x]);
@@ -33,7 +37,7 @@
   const uplCard = u => h("div", { class: "upl" },
     h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
     h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
-      `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
+      "by "].filter(Boolean).join(" · "), who(u.uploaded_by, u.uploaded_by_name), `, ${when(u.uploaded_at)}`),
     h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
   const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", exactWhole: true, key: u => u.id, title: u => u.filename || u.label,
     local: { rows: () => D.uploads }, exportShown: exp("Uploads"), cardMin: 300, sort: { field: "uploaded_at", dir: "desc" },
@@ -45,7 +49,7 @@
       { id: "rows_now", header: "Rows now", num: true, width: 90, cell: u => fmt(u.rows_now, 0) },
       { id: "rows_total", header: "Rows in the file", num: true, width: 110, cell: u => u.rows_total ? fmt(u.rows_total, 0) : "" },
       { id: "terms_words", header: "Terms", width: 320, wrap: true, tdClass: "upl-terms" },
-      { id: "uploaded_by", header: "Uploaded by", width: 130, value: u => u.uploaded_by || "someone" },
+      { id: "uploaded_by", header: "Uploaded by", width: 130, value: u => whoText(u.uploaded_by, u.uploaded_by_name), cell: u => who(u.uploaded_by, u.uploaded_by_name) },
       { id: "uploaded_at", header: "Uploaded", width: 140, value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
       { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
     card: uplCard, empty: () => "No upload yet." }));
@@ -68,9 +72,9 @@
     columns: [{ id: "name", header: "Layout", pin: true, width: 200, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },
       { id: "mill", header: "Mill", width: 160 }, { id: "whose", header: "Kept for", width: 150, value: m => m.whose === "uploader" ? `${m.mill}'s own` : `the mill` },
       { id: "mapping", header: "Columns read", width: 420, wrap: true, value: mapWords },
-      { id: "saved_by", header: "Saved by", width: 130, value: m => m.saved_by || "someone" }, { id: "saved_at", header: "Saved", width: 120, value: m => String(m.saved_at || "") || null, cell: m => day(m.saved_at) }],
+      { id: "saved_by", header: "Saved by", width: 130, value: m => whoText(m.saved_by, m.saved_by_name), cell: m => who(m.saved_by, m.saved_by_name) }, { id: "saved_at", header: "Saved", width: 120, value: m => String(m.saved_at || "") || null, cell: m => day(m.saved_at) }],
     card: m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
-      h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(m.saved_at)}`)),
+      h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, "by ", who(m.saved_by, m.saved_by_name), `, ${day(m.saved_at)}`)),
     empty: () => "No layout kept yet." }));
 
   RP.page("uploads", { title: "Quote uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
@@ -117,7 +121,7 @@
           try { await (await postJSON("/api/calculator/settings", { values: { calc_price_basis: basis.value, calc_c2fo_pct: pct.value, calc_feature: shown.value, calc_index_band: band.value } })).json(); toast("Settings saved: every gap is on the new basis"); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
           catch (e) { toast(e.message, false); go.disabled = false; }
         } }, "Save the settings");
-        const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by ${st.log[0].by || "someone"}, ${day(st.log[0].at)}`) : null;
+        const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by `, who(st.log[0].by, st.log[0].by_name), `, ${day(st.log[0].at)}`) : null;
         settingsCard = h("div", { class: "card" }, h("h2", {}, "Settings (an admin's)"),
           h("p", { class: "sub" }, st.basis.line),
           h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),

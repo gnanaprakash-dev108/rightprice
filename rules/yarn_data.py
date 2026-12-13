@@ -19,7 +19,7 @@ import re
 import threading
 import traceback
 
-from rules import common
+from rules import access, common
 from foundation import clock
 import data_yarn
 import masters
@@ -91,7 +91,7 @@ def settings_view():
             "scopes": [{"scope": n, "name": a, "what": b} for n, (a, b) in SCOPES.items()],
             "fibres": [{"fibre": f, "scope": scope_of(f, st)[0], "site": scope_of(f, st)[1], "default": DEFAULT_SCOPE.get(f, 3),
                         "added": f not in ys.FIBRES} for f in fibres(st)],
-            "sites": sites(st), "log": data_yarn.setting_log(),
+            "sites": sites(st), "log": access.add_names(data_yarn.setting_log(), "by"),          # who: by name (GP, 13 Dec 2026)
             "cotton_spinner": _cotton_spinner(st),
             "note": ("These choices decide which yarn prices the Yarn forecast and the Budget view rest on, and today's should-cost "
                      "too: " + TODAY_RULE),

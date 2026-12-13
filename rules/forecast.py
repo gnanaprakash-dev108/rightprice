@@ -22,7 +22,7 @@ import threading
 
 import pandas as pd
 
-from rules import common, mill_cards, yarn_data
+from rules import access, common, mill_cards, yarn_data
 from foundation import clock
 import data_dated
 import data_yarn
@@ -385,7 +385,9 @@ def page():
     res = (run or {}).get("result") or {}
     st = status()
     series = [{k: v for k, v in s.items() if k != "forecast"} for s in (res.get("series") or {}).values()]
-    return {"run": run and {k: run[k] for k in ("id", "finished_at", "started_at", "data_through", "why", "asked_by", "settings")},
+    shown = run and {k: run[k] for k in ("id", "finished_at", "started_at", "data_through", "why", "asked_by", "settings")}
+    access.add_names([shown], "asked_by")          # who asked for it: by name, the address in its hover (GP, 13 Dec 2026)
+    return {"run": shown,
             "status": st, "rule": fc.RULE, "ref_rule": REF_RULE, "models": fc.MODEL_LABEL, "this_month": _this_month(),
             "trained": bool(run), "no_forecast": None if run else NO_FORECAST, "flat_label": FLAT_LABEL,
             "cotton_spinner": cotton_spinner(data_yarn.series_meta()),

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/connections: each connection's `email_name` (the person's name in Users and roles) beside its e-mail (kept), only for the connections the person already sees (theirs; an admin everyone's). Checked: check_server connector; checks/connector_browser.py now proves the name, the e-mail in its hover, and that Bea's answer holds only her own.
+
 ## Claude sign-in: the cold review's fixes (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 GP kept everything as built (one switch; "<name> via Claude"; 180 days / 30 days sliding; the page in the account menu;

@@ -16,6 +16,9 @@
     return body;
   };
   const day = iso => iso ? RP.kit.day(iso) : "";
+  // who uploaded a list: by name (Users and roles), the address in its hover; the address where there is no name (GP, 13 Dec 2026)
+  const byWho = (who, name) => who ? [" by ", RP.kit.byWho(who, name)] : "";
+  const byText = (who, name) => who ? " by " + (name || who) : "";          // in words only (an ⓘ's text): the name, else the address
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch rp-lib" }, ...kids));
   const crumbs = window.RP_PUR.crumbs;          // the crumb: home › Purchases › the page (FE-Kit's one breadcrumb)
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
@@ -127,7 +130,7 @@
     fillP(main, top, title,
 
       h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
-        tile("Latest list", latest ? `#${latest.id}` : "None", latest ? `${day(latest.uploaded_at)}${latest.uploaded_by ? " by " + latest.uploaded_by : ""}` : ""),
+        tile("Latest list", latest ? `#${latest.id}` : "None", latest ? [day(latest.uploaded_at), byWho(latest.uploaded_by, latest.uploaded_by_name)] : ""),
         tile("Specifications come from", d.latest ? "The Fab library" : "No list yet", d.source)),
       // GP, 1 Dec 2026: the purchase codes the library lacks, or holds without their construction, for GP to complete
       h("section", { class: "sec plmmissing" }, window.RP_PUR.secHead("h2", "Purchase codes to complete",
@@ -167,7 +170,7 @@
     const rg = (u.summary || {}).regroup;
     return h("tr", { class: lib.open === u.id ? "picked" : null },
       h("td", {}, h("button", { type: "button", class: "code", onclick: async () => { lib.open = lib.open === u.id ? null : u.id; lib.detail = null; if (lib.open) { try { lib.detail = await api("/api/fab-library/uploads/" + u.id); } catch (e) { toast(e.message, false); } } render(); } }, `#${u.id}`)),
-      h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""} · ${mb(u.file_bytes)}` + (u.content_bytes && u.content_bytes !== u.file_bytes ? ` (${mb(u.content_bytes)} unzipped)` : ""))),
+      h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, day(u.uploaded_at), byWho(u.uploaded_by, u.uploaded_by_name), ` · ${mb(u.file_bytes)}` + (u.content_bytes && u.content_bytes !== u.file_bytes ? ` (${mb(u.content_bytes)} unzipped)` : ""))),
       // read, but the purchase history not yet grouped and costed again on it: not "Read" until that is done too
       u.status === "done" && !rg ? h("td", { class: "w" }, h("span", { class: "upst working" }, "Read; grouping again"), h("div", { class: "muted" }, "The purchase history is being grouped and costed again on this list…"))
         : h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
@@ -203,7 +206,7 @@
     const d = one.data;
     if (!d || d.code.toLowerCase() !== String(state.page.arg).toLowerCase()) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
-    const g = d.group, b = d.bought, up = x => x ? `upload #${x.id} (${x.filename}), ${day(x.at)}${x.by ? " by " + x.by : ""}` : "";
+    const g = d.group, b = d.bought, up = x => x ? `upload #${x.id} (${x.filename}), ${day(x.at)}${byText(x.by, x.by_name)}` : "";
     // the look of 13 Dec 2026: the title first (what the code is behind its ⓘ), its construction the one line under it; the
     // actions in the header as Web Awesome buttons; one key figure and one short line a tile, the rest behind its ⓘ
     const { waBtn, waIcon, keyTile, info } = window.RP_PUR;
@@ -222,11 +225,11 @@
         keyTile("Purchases", b ? `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}` : "Not bought", b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` : "none in the purchase history", "",
           b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` + (b.last ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")
             + (b.other_lines ? `; ${n0(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} (sample, yardage, deleted ...) in no figure` : "") + "." : "No purchase of this code is in the purchase history."),
-        keyTile("Specification from", d.spec_from ? `Upload #${d.spec_from.id}` : "", d.spec_from ? `${day(d.spec_from.at)}${d.spec_from.by ? " by " + d.spec_from.by : ""}` : ""),
+        keyTile("Specification from", d.spec_from ? `Upload #${d.spec_from.id}` : "", d.spec_from ? [day(d.spec_from.at), byWho(d.spec_from.by, d.spec_from.by_name)] : ""),
         keyTile("In the latest list", d.in_latest ? "Yes" : "No", d.in_latest ? `upload #${d.latest}` : "it keeps an older specification", d.in_latest ? "" : "amber", stale ? stale[0].toUpperCase() + stale.slice(1) + "." : null)),
       h("section", { class: "sec" }, window.RP_PUR.secHead("h2", "Its PLM specification", `As the PLM fabric code list gives it (${up(d.spec_from)}); first in ${up(d.first_in)}. A blank stays blank: a code without EPI, PPI, width or counts is not put in a Fab group.`),
         h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, v.zero_blank ? h("span", { class: "muted" }, `blank (${v.value} in the PLM)`) : String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))]))),
-      d.changes.length ? h("section", { class: "sec" }, h("h2", {}, "Corrected by later lists"), h("ul", { class: "mon" }, d.changes.map(x => h("li", {}, `Upload #${x.upload} (${x.filename}) on ${day(x.at)}${x.by ? " by " + x.by : ""}: ${x.what}.`)))) : null,
+      d.changes.length ? h("section", { class: "sec" }, h("h2", {}, "Corrected by later lists"), h("ul", { class: "mon" }, d.changes.map(x => h("li", {}, `Upload #${x.upload} (${x.filename}) on ${day(x.at)}`, byWho(x.by, x.by_name), `: ${x.what}.`)))) : null,
       d.same_construction.codes > 1 ? h("section", { class: "sec" }, h("h2", {}, "The same construction in the library"),
         h("p", {}, `${n0(d.same_construction.codes)} codes of the library have the same eight fields (any width): `, d.same_construction.first.filter(c => c !== d.code).slice(0, 12).flatMap((c, i) => [i ? ", " : "", codeLink(c)]), d.same_construction.codes > 13 ? " …" : "", ".")) : null);
   }

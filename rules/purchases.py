@@ -62,7 +62,7 @@ from collections import namedtuple
 
 import pandas as pd
 
-from rules import common, fab_groups, mills, rightcost
+from rules import access, common, fab_groups, mills, rightcost
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_purchases as dp
 import grouping
@@ -1276,6 +1276,7 @@ def uploads():
     before = sorted(u["id"] for u in ups if u["status"] == "done" and u.get("rows_stored") is None)
     from rules import brain
     p_ = fab_groups.default_period()        # the one 12-month window every page uses, ending today (the cold review of 2 Dec 2026)
+    access.add_names(ups, "uploaded_by")          # who uploaded each file: by name, the address in its hover (GP, 13 Dec 2026)
     return {"uploads": ups, "counts": counts, "costing": brain.status(), "period": {"from": p_[0], "to": p_[1]},
             "read_before_every_line": before,
             "max_bytes": MAX_BYTES,
@@ -1303,6 +1304,7 @@ def upload_detail(uid):
                             if x.get("figures") else {}, removed=x.get("removed"), upload=x.get("upload_id"), file=files_.get(x.get("upload_id"))))
     up["disagreements"] = [{"id": r["id"], "po": r["po_number"], "item": r["item"], "kept": words(r["kept"]), "file": words(r["file"]),
                             "settled_at": r["settled_at"], "settled_by": r["settled_by"], "settled_as": r["settled_as"]} for r in rows[:300]]
+    access.add_names(up["disagreements"], "settled_by")          # who settled each: by name (GP, 13 Dec 2026)
     up["disagree_count"] = len(rows)
     up["disagree_open"] = sum(1 for r in rows if r["settled_at"] is None)
     return up

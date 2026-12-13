@@ -68,7 +68,7 @@
       h("div", { class: "yf-headrow" },
         h("div", {}, p.run ? h("b", {}, `Forecast worked out (run ${p.run.id}): ${day(p.run.finished_at)}, data through ${ml(p.run.data_through)}`) : h("b", {}, "Not worked out yet"),
           h("div", { class: "sub", style: "margin:4px 0 0" }, st.training ? "A training is running in the background; this page shows the last one until it ends."
-            : st.out_of_date ? "The data has changed since the forecast was worked out; it is worked out again when data is kept." : p.run ? `Why: ${p.run.why}${p.run.asked_by ? ", " + p.run.asked_by : ""}.` : "Read and keep a source on Bring in prices > Data sources: the forecast is then worked out by itself.")),
+            : st.out_of_date ? "The data has changed since the forecast was worked out; it is worked out again when data is kept." : p.run ? [`Why: ${p.run.why}`, p.run.asked_by ? [", ", RP.kit.byWho(p.run.asked_by, p.run.asked_by_name)] : "", "."] : "Read and keep a source on Bring in prices > Data sources: the forecast is then worked out by itself.")),
         can("do:yarn_data") && (p.trained || st.training) ? btn(st.training ? "Working it out…" : p.trained ? "Work it out again" : "Work out the forecast", { disabled: st.training || null, onclick: async () => {
           try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
         } }) : null),
@@ -221,10 +221,23 @@
         h("div", { class: "table-wrap yf-plain", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
         edit ? h("div", { class: "row-actions" }, btn("Add a site", { onclick: () => siteLine({}) }),
           btn("Save the sites", { onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "primary")) : null),
-      h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? dataGrid({ columns: ["When", "Who", "Setting", "Now"], rows: s.log.map(l => [day(l.at), l.by, l.name, JSON.stringify(l.new)]) }, { id: "forecast-changes", label: "Changes", unit: ["change", "changes"], export: exp("Changes made") }) : h("p", { class: "empty" }, "None yet.")));
+      h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? changesGrid(s.log) : h("p", { class: "empty" }, "None yet.")));
   }
 
   // the spinner whose semi-combed cotton series the cotton yarns' forecasts rest on: kept as chosen, changed only here
+  // the settings' changes made: dataGrid's table (the one table tool, the same id and export), with who changed it by name and
+  // the address in its hover (RP.kit.byWho; GP, 13 Dec 2026: names, not e-mails), which dataGrid's text cells cannot hold
+  function changesGrid(log) {
+    const who = l => l.by_name || l.by || "";
+    const cols = [
+      { id: "c0", head: "When", pin: true, value: l => day(l.at) || null, sortBy: l => RP.kit.sortKey(day(l.at)), cell: l => day(l.at) },
+      { id: "c1", head: "Who", value: l => who(l) || null, cell: l => RP.kit.byWho(l.by, l.by_name) },
+      { id: "c2", head: "Setting", value: l => l.name || null, cell: l => l.name },
+      { id: "c3", head: "Now", value: l => JSON.stringify(l.new), cell: l => JSON.stringify(l.new) }];
+    const card = l => ({ title: day(l.at), sub: [who(l), l.name, JSON.stringify(l.new)].filter(Boolean).join(" · "), figs: [] });
+    return RP.grid({ id: "forecast-changes", label: "Changes", unit: ["change", "changes"], local: { rows: () => log }, export: exp("Changes made"),
+      columns: cols, empty: () => "No row matches the filter.", card }).node();
+  }
   function spinnerCard(s, edit, send) {
     const cs = s.cotton_spinner;
     if (!cs || !cs.choices.length) return null;

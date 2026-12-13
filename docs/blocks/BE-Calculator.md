@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/calculator: each upload's `uploaded_by_name` (after the per-person blanking) and each layout's `saved_by_name`; GET /api/calculator/settings: each change's `by_name` (rules/access.py add_names). The e-mails stay. Checked: check_server for this block.
+
 ## Stage 2 review fixes (12 Dec 2026, branch claude/dec12-stage2; not merged)
 
 rules/calculator.py: add_one takes keep(), the fabric-list write, inside its own transaction (the line and its owner row together). upload_file: an upload number that is not a whole number above zero (a word, a blank, out of range) is 404, not 500. Checked: check_server per_person.

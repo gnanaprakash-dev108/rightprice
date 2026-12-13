@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/desk: each row's `updated_by_name` (after the viewer's blanking); GET /api/desk/log: each change's `by_whom_name`; GET /api/plan: `added_by_name`, `updated_by_name` and each history change's `by_whom_name`; the "changed since you opened it" refusal names the person by name where Users and roles has one. The e-mails stay. Checked: check_server for this block.
+
 ## Stage 2 review fix: a quote kept with no owner (12 Dec 2026, branch claude/dec12-stage2; not merged)
 
 rules/quote_history.py keep / keep_in send dqh.add a quote kept with no owner whose line now has one; data_quote_history.add fills a blank owner_email then (a kept owner is never changed or blanked). Checked: check_server per_person.

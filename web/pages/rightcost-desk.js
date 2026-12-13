@@ -54,6 +54,9 @@ function deskNotes(r) {
 // /api/lists/rightcost/download), the tick box column, the Columns panel; Status, Step, Mill and Against the range in the
 // Filters panel; the card view and a phone's rows: the desk's own card, its controls kept; the view kept in this browser
 const DESK_GRID = { g: null, data: null };
+// who changed a row: by name (Users and roles), the address in its hover; the address where there is no name; "someone" when
+// this viewer may not see who (GP, 13 Dec 2026: names, not e-mails)
+const deskWho = (who, name) => who ? RP.kit.byWho(who, name) : "someone";
 function deskCard(r) {
   const k = deskControls(r), notes = deskNotes(r), lad = typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
   return h("div", { class: "calc-crow desk-crow" },
@@ -63,12 +66,12 @@ function deskCard(r) {
     r.gap !== null ? h("div", { class: deskAbove(r) ? "calc-up" : "" }, `Gap Rs ${n2(r.gap)}/m` + (r.metres ? ` on ${n0(r.metres)} m` : "") + (r.stake ? ` · ${lakh(r.stake)} above should-cost + freight, sure` : "") + (r.stake_unsure ? ` · apart: ${lakh(r.stake_unsure)} unsure` : "")) : null,
     notes.length ? h("div", { class: "calc-why" }, notes.join(". ")) : null,
     h("div", { class: "desk-ctl" }, k.step, k.status), k.remarks, k.acts,
-    h("div", { class: "muted" }, `Changed by ${r.updated_by || "someone"} ${RP.kit.day(r.updated_at)}`));
+    h("div", { class: "muted" }, "Changed by ", deskWho(r.updated_by, r.updated_by_name), ` ${RP.kit.day(r.updated_at)}`));
 }
 function deskGrid() {
   if (DESK_GRID.g) return DESK_GRID.g;
   const lad = r => typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
-  const when = r => (r.updated_by || "someone") + ", " + RP.kit.day(r.updated_at);
+  const when = r => [deskWho(r.updated_by, r.updated_by_name), ", " + RP.kit.day(r.updated_at)];
   const g = RP.table({ id: "desk", label: "Negotiation desk", code: "items_group", key: r => r.id, tableClass: "desk-table", cardMin: 330,
     // GP, 7 Dec 2026: an exact search finds a row by its Items group or by any of its fabric codes ("N0003 MUS11")
     local: { rows: () => (DESK.data && DESK.data.rows) || [], exact: r => (r.codes || []).map(c => c && c.code) },
@@ -149,7 +152,7 @@ async function deskHistory(r) {
   try {
     const x = await calcJSON("/api/desk/log?id=" + encodeURIComponent(r.id));
     fill(box, x.changes.length ? h("ul", { class: "desk-log" }, x.changes.map(c => h("li", {}, h("b", {}, c.what), c.old || c.new ? `: ${c.old ? c.old + " → " : ""}${c.new}` : "",
-      h("div", { class: "muted" }, `${c.by_whom || "someone"}, ${RP.kit.when(c.at)}`)))) : h("p", { class: "muted" }, "No change yet."));
+      h("div", { class: "muted" }, deskWho(c.by_whom, c.by_whom_name), `, ${RP.kit.when(c.at)}`)))) : h("p", { class: "muted" }, "No change yet."));
   } catch (e) { fill(box, h("p", { class: "note" }, e.message)); }
 }
 function deskAgree(r, undo) {
