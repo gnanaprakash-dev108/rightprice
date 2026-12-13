@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
+
+Track 5 of the new look: the checks read the new markup, proving the same: the feature switch's row on the one table (rp_ui.ROW), Mill cost sheets' Apply by .cs-apply, Create cost checks' name kept picked from Web Awesome's drop-down and its Merge and Save by their role, Claude connections' "last used" in a heading or words, and the admin's list naming Bea Buyer with the e-mail in its hover.
+
+Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
+
 ## The browser checks read AG Grid's tables (12 Dec 2026, branch dec11-integration; Dec 11 C15/C17, track 1's second step; not merged)
 
 - check_browser.py and checks/*_browser.py read today's table and AG Grid's both: `:is(tbody tr, .ag-row)`,
