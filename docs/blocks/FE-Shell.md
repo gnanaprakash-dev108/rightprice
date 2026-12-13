@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A phone's tab row (13 Dec 2026, branch look13-track6-fixes; GP's fix 4)
+
+- **web/rightcost.css (phone only, a block at its end):** a tab row slides sideways in one row (Yarn prices' third tab no
+  longer drops to a second line); Right cost's + New cost and Purchases' Upload purchase file sit under the tab row, at the
+  page's left edge, never in it (they hid Items and Supplier). A computer, the side panel and the bottom bar are as before.
+
 ## Ask before leaving: Stay steps back (12 Dec 2026, branch dec11-integration, after merging stage 1; not merged)
 
 - web/rightcost.js: on Stay the router goes back to the page's own step (a new step taken back, Back or Forward undone, by

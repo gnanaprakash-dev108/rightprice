@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Who saved it, by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
+
+- GET /api/rates/versions and /api/mill-cards/{key}/versions: each version also has by_name; GET /api/freight-rates: each
+  rate and each Default rate also has updated_by_name (the name in Users and roles, "" when none). Nothing else changes.
+
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
 rules/mill_cards.py: a card figure is read by the one rule (rates.typed_number) on the card's Save and the chip's Save ("1,45", "0x10", "1e2" refused). GET /api/mill-cards/{key} gives rates_version; the card's Save takes base_version and refuses with 409 (STD_MOVED) when Standard rates were saved since, checked again inside the write. A row not sent keeps what the card holds (as before; now said and checked). rules/freight.py batch: a supplier code with rates kept under its factory location keeps that location: a change or a clear is refused, naming the code and the location (docs/specs/dec11-decisions.md). Checks: checks/sheets_save_checks.py (part "sheets").

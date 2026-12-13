@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## names_of (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
+
+- rules/access.py names_of(addresses): {address: name} for the addresses given that have a name in Users and roles, so a
+  page shows who saved something by name. Only for addresses the page already shows; nothing new is let out.
+
 ## PUT /api/tables needs do:edit_rates (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `rules/access.py` ROUTES: `PUT /api/tables` is do:edit_rates, as `PUT /api/table/{sheet}`. `POST /api/mill-cards/{key}/save` and `POST /api/freight-rates/batch` take do:edit_rates from their own Router (`rules/mill_card_routes.py`). Checked by check_server's part "sheets" and the access part.

@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No sideways scroll of the page (13 Dec 2026, branch look13-track6-fixes; GP's fix 3)
+
+- **web/pages/rates-shared.css:** the sheet's columns wrap (a column with no room goes under the others) instead of
+  widening the page: the rate card at 1366 px with Windows scroll bars, Freight charges. The rate card's sheet tabs slide
+  sideways only (no small up-and-down scroll box). Pages: Mill rate card, Freight charges, Calculation settings.
+
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
 Confirm review: the pass of an answered question is used up by the router (an in-page go to the same address no longer asks twice); the page already open picked again in the menu is not asked about at all: the shell keeps that page with its boxes. A question raised by Back goes Back again on Discard (the Navigation API's traverse), so the next Back does not return to the sheet. RP.holdRoute(to, replace) and RP.holdRoute.wants(to) for the phone's menu sheet; RPRates.go(address) goes on without asking again. Checked: check_browser section "rates" (same-page menu click, Discard and Save).

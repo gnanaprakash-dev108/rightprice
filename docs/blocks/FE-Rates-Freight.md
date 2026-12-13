@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## History's By column by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
+
+- History's By shows the person's name, the address in the hover (else the address).
+
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
 Bring in asks first when boxes are unsaved (its reload would drop them). History names a lane with its factory location: "<mill> (<location>) to <plant>". A location change refused by the server (a code with rates kept under its location) shows its words on Save.
