@@ -8,6 +8,14 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 checks/connector_browser.py: an admin's Everyone else shows the name with the e-mail in its hover (was: the e-mail), and /api/connections sends the name beside the kept e-mail only for the connections the person sees. checks/market_browser.py: new fx_names (Exchange rates' Entered by by name, the e-mail in its hover, for a Viewer and an admin; a made-up CHF rate of Jan 2020 that no purchase line uses). checks/p2_checks.py: access.add_names. After the review: checks/per_person_checks.py checks /api/plan, /api/desk and /api/desk/log as Buyer A and as the Admin (each `<field>_name` blank where the address is blank, else the name on Users and roles); fx_names takes its made-up CHF rate and its made-up person out of the run's database at its end.
 
+## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- check_browser.py PAGES: Home, Yarn forecast (forecast, budget, forecast/report, forecast/settings) and Mill cost sheets
+  headings; package D's crumbs read "› Home", "› Market prices › Yarn forecast" and "› Right cost".
+- rcviews_browser.py: Right cost's head has its crumb and ⓘ (no tiles still).
+- ordergroups_browser.py: a new iPhone 13 check of the chip rows (one row, sliding, picked in view); the section is tagged
+  FE-Market-YarnForecast and FE-Market-Yarn too.
+
 ## Right cost's phone search typed once the page is quiet (13 Dec 2026, PR 96, stage 2; GitHub's browser 6/6)
 
 - The failure: "Package B, third review: on a phone an unsure row's gap % and rupees are grey ..." read the first card 800 ms

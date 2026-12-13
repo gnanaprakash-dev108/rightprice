@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Titled Home (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: Home's page read "Dashboard"; it is titled "Home", as its menu (the section's title and tab in FE-Shell's
+  CONFIG.sections; `RP.page("dashboard")`'s title here). The address stays `#dashboard`.
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - Negotiate first on a computer: the rows' Mill: and Right cost: labels are visually hidden (held in their line), no longer display:none, so a screen reader hears them; the column names stay hidden from it. The look unchanged.

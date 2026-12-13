@@ -10,7 +10,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Home
 
-- `FE-Home` · Home (the Dashboard) · `#dashboard` · Uses: BE-Dashboard, BE-Suppliers, BE-RightCost
+- `FE-Home` · Home (the Dashboard; titled "Home" since 13 Dec 2026) · `#dashboard` · Uses: BE-Dashboard, BE-Suppliers, BE-RightCost
 
 ## Right cost
 
@@ -33,7 +33,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 ## Market prices
 
 - `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (the Blends chip: `#yarn/blends`; `#blendyarns` opens it) · Uses: BE-Rates, BE-Dashboard
-- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
+- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast (titled "Yarn forecast", crumb Market prices › Yarn forecast, 13 Dec 2026) · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
 - `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
 - `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` (`#intake/sources`, `#intake/mills`: Data sources and Our mills' prices; `#forecast/sources` and `#forecast/mills` open them) · Uses: BE-Rates, BE-Forecast
 - `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
@@ -46,7 +46,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 ## Rates and settings
 
 - `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card: one sheet, a sheet tab per mill (Standard, each mill's sheet with "N differ", + Create new) · `#ratecard` (Standard), `#ratecard/mill/<mill key>` (a mill's sheet); `#ratecard/<table or old chip>`, `#rates`, `#rates/<table>`, `#settings/<rate card table>` open Standard scrolled to that table · Uses: BE-Rates
-- `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets · `#costsheets` · Uses: BE-Rates
+- `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets (titled "Mill cost sheets", crumb Rates and settings › Mill cost sheets, 13 Dec 2026) · `#costsheets` · Uses: BE-Rates
 - `FE-Rates-Freight` · Rates and settings › Freight charges: one sheet for every mill (lanes; Default Rs/kg, Excel template, History) · `#freight` · Uses: BE-Rates
 - `FE-Rates-Settings` · Rates and settings › Calculation settings: one sheet (General, Tool unsure, Create cost checks' line; Weave list; Content groups; Supplier cost ratios below) · `#settings`, `#settings/<table or old chip>` scrolled to that card (`#rates/<Settings, Supplier_Benchmarks, Weaves or Content_Groups>` too) · Uses: BE-Rates, BE-Settings
 - `FE-Rates-CostChecks` · Rates and settings › Calculation settings › Create cost checks · `#settings/checks` (`#cost-checks` opens it) · Uses: BE-Settings

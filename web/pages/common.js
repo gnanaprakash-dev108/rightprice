@@ -552,15 +552,22 @@ window.RP = (function () {
   }
   // a tab row (an element of .tab buttons, the one picked .on): it slides sideways when the tabs do not fit (a phone), keeps
   // the tab picked in view, and fades the edge that has more tabs beyond it
-  function tabRow(el) {
+  function tabRow(el) { return slideRow(el, "rp-tabrow", ".tab.on, [aria-selected=\"true\"]"); }
+  // a row of pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's, Yarn prices' All · Cotton ...):
+  // one row that slides sideways on a phone, as the tab row does, with the chip picked in view (GP, 13 Dec 2026); a computer
+  // wraps them as before (web/pages/common.css .rp-chiprow)
+  function chipRow(el) { return slideRow(el, "rp-chiprow", ".on, [aria-selected=\"true\"], [aria-pressed=\"true\"], [aria-current=\"page\"]"); }
+  function slideRow(el, cls, picked) {
     if (!el || el.rpTabRow) return el;
-    el.rpTabRow = true; el.classList.add("rp-tabrow");
+    el.rpTabRow = true; el.classList.add(cls);
     const fade = () => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle("fade-l", max > 1 && el.scrollLeft > 1); el.classList.toggle("fade-r", max > 1 && el.scrollLeft < max - 1); };
+    // a row made before its page is on screen (a page drawn after its data came: Yarn forecast's chips) waits for it, a second at most
+    let tries = 60;
     const settle = () => {
-      if (!el.isConnected) return;
-      const on = el.querySelector(".tab.on, [aria-selected=\"true\"]");
+      if (!el.isConnected) { if (--tries > 0) requestAnimationFrame(settle); return; }
+      const on = el.querySelector(picked);
       if (on && el.scrollWidth > el.clientWidth + 1) {
-        const left = on.offsetLeft - el.offsetLeft, right = left + on.offsetWidth;
+        const left = on.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft, right = left + on.offsetWidth;          // where it sits in the row, whatever the row's offset parent
         if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, left - (el.clientWidth - on.offsetWidth) / 2);
       }
       fade();
@@ -609,6 +616,6 @@ window.RP = (function () {
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
-      crumb, titleRow, tabRow, CHART, chartColor,
+      crumb, titleRow, tabRow, chipRow, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, sameFigure, signedFigure, typedNumber } };
 })();

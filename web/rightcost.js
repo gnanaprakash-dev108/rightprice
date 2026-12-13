@@ -11,14 +11,14 @@
 
 // ================================================================== RENDER
 /* ------------------------------------------------------------------ where a page sits (Menu › Section › Tab)
-   placeOf(id): { menu, key (the section), title (the section's), tab (the tab lit), label (that tab's) } for a page of a
+   placeOf(id): { menu, key (the section), title (the section's, or the tab's own: { own: true }), tab (the tab lit), label (that tab's) } for a page of a
    section in CONFIG.sections; an old page still registered (CONFIG.moved) sits in its new address's section; any other
    page names its own menu (RP.page's rail, or its section: "Purchases", "Right cost", "Home"). */
 const SECTION_MENU = { Home: "home", "Right cost": "costs", Purchases: "purchases", "Market prices": "market", "Rates and settings": "rates" };
 function placeOf(id) {
   for (const [key, sec] of Object.entries(CONFIG.sections)) {
     const t = sec.tabs.find(x => x[0] === id);
-    if (t) return { menu: sec.menu, key, title: sec.title, tab: id, label: t[1] };
+    if (t) return { menu: sec.menu, key, title: t[2] && t[2].own ? t[1] : sec.title, tab: id, label: t[1], own: !!(t[2] && t[2].own) };
   }
   const mv = CONFIG.moved.find(m => m[0] === id), to = mv && mv[1]("");
   if (to) { const p = placeOf(to.split("/")[0]); if (p && p.key) return Object.assign({}, p, { label: RP.pages[id] ? RP.pages[id].title : p.label }); }
@@ -455,7 +455,7 @@ if (!RP.pages["all-uploads"]) {
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
-  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": title }, tabsOf.map(([k, label, o]) => {
+  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
     const soon = !!(o && o.soon), on = k === place.tab;
     const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
       onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
@@ -464,8 +464,10 @@ function renderPage(main) {
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
+  // a tab titling its own page (own: Yarn forecast, Mill cost sheets): Menu › Tab, and › its page when another page sits under it
   const crumb = RP.kit.crumb(place.menu && place.menu !== "home" && menuName ? menuName : null,
-    ...(place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
+    ...(place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
+      : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
     h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
@@ -619,10 +621,20 @@ async function whoAmI() {
     const d = await r.json(), u = Array.isArray(d) ? d[0] : null; if (!u) return;
     const claim = t => ((u.user_claims || []).find(c => c.typ === t || c.typ.endsWith("/" + t)) || {}).val;
     const name = claim("name") || u.user_id || "", email = claim("preferred_username") || claim("emailaddress") || u.user_id || "";
-    const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
-    state.me = { name: name || "Signed-in user", email, initials: (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "RP").slice(0, 2)).toUpperCase() };
-    renderRail();
+    state.me = { name: name || "Signed-in user", email, initials: state.me.initials };
+    renderRail(); meInitials();
   } catch (e) { /* not on Azure: keep the default */ }
+}
+/* the avatar's letters (look review package D3, 13 Dec 2026): the signed-in person's own initials, from their name on Users
+   and roles (/api/me, access.js), else the sign-in's own name, else the e-mail's part before @ ("bea.buyer" gives BB); "RP"
+   only while nobody is known. Only the letters change: the avatar's look is the side panel's. */
+const initialsOf = s => { const parts = String(s || "").replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
+  return parts.length ? (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase() : ""; };
+function meInitials() {
+  const me = (typeof RPA !== "undefined" && RPA.me) || {}, named = state.me.name !== "Signed-in user" ? state.me.name : "";
+  const ini = initialsOf(me.name) || initialsOf(named) || initialsOf(me.email) || initialsOf(state.me.email) || "RP";
+  state.me.initials = ini;
+  const av = $("#avatar"); if (av && av.textContent !== ini) av.textContent = ini;
 }
 
 addEventListener("keydown", e => {
@@ -767,3 +779,4 @@ async function load(poll) {
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 applyTheme(); renderRail(); route(); shownHash = location.hash; load(); loadAlerts(); whoAmI(); loadItems();
+if (typeof RPA !== "undefined" && RPA.ready) RPA.ready.then(meInitials, () => null);          // the avatar's letters once /api/me answers (D3)

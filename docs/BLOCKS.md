@@ -514,7 +514,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), market ("Market prices, Yarn prices: 45 rows", "a blend rate confirmed in Edit"); check_server suite ("Yarn rate edit").
 
-**Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, market
+**Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, ordergroups, market
 
 ### FE-Market-Cotton
 
@@ -586,7 +586,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser package_d ("exchange rate entry"), market ("a Viewer ... no Bring in tab").
 
-**Check tags:** check_browser: 1, 2-prices, package_d, market
+**Check tags:** check_browser: 1, 2-prices, package_d, package_e, market
 
 ### FE-Rates-Freight
 
@@ -677,7 +677,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Calculation settings opens"), rates ("IA v3 E5"), p2.
 
-**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, p2, rates
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, package_e, p2, rates
 
 ### FE-Rates-CostChecks
 
@@ -731,7 +731,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn forecast opens"), 2 ("Yarn forecast:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast ... before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, f3b, market
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, f3b, ordergroups, market
 
 ### FE-Market-CostAhead
 

@@ -141,11 +141,12 @@ TABROW_BTN = """([rs, bs]) => { const row = document.querySelector(rs), btn = do
 TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slides"] and t["reach"] and t["onInView"] and t["btnH"] >= 44 and t["name"] and t["sideways"] <= 1
 # the pages of the shell: address, the heading it shows
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
-# holds Rate card and Mill cost sheets; an old address opens in its new section)
-PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
+# holds Rate card and Mill cost sheets; an old address opens in its new section. GP, 13 Dec 2026: Yarn forecast and Mill cost
+# sheets carry their own titles, and Home's page is titled Home, as its menu)
+PAGES = [("dashboard", "Home"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
-         ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
-         ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
+         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Yarn forecast"),          # stage 6
+         ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
          ("uploads", "Quote uploads"), ("plan", "Plan purchases"),           # part F2: Right cost's uploads (IA v3 part G13: Quote uploads); Purchases > Plan purchases
          ("all-uploads", "Uploads"),           # IA v3 part H: the Uploads page (every upload's batch)
          ("cotton-in", "Cotton prices"), ("fx-in", "Exchange rates")]          # IA v3 part D: the Bring in tabs of Cotton prices and Exchange rates
@@ -1223,8 +1224,9 @@ def package_d(browser, p, app, check):
     want = {"dashboard": "home", "freight": "rates", "rightcost": "costs", "yarn": "market", "forecast": "market", "budget": "market", "fx": "market",
             "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
-          "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
-          lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
+          "the crumbs say where a page is (Home: \"› Home\", no menu before it; Purchase files: Purchases › Purchase files; Yarn forecast: "
+          "Market prices › Yarn forecast, its own title; Right cost: › Right cost, GP 13 Dec 2026)",
+          lit == want and crumbs["dashboard"] == "› Home" and crumbs["forecast"] == "› Market prices › Yarn forecast" and crumbs["rightcost"] == "› Right cost" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
           and crumbs["groups"] == "› Purchases › Fabric group" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
 
     # Create cost: figures out of range said in words, the cost waiting until they are put right
@@ -1385,7 +1387,7 @@ def package_d(browser, p, app, check):
           "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
           "a date typed dd/mm/yyyy",
           not any(bad_words.values()) and not bad_fc and "Rs/pick" in texts["rates"] and "Set from past purchases" not in texts["rates"] and "letters of intent" in texts["purchase-files"]
-          and crumb_pilot == "› Dashboard" and counted == lines_count and av and tab_ratio >= 4.5 and strip
+          and crumb_pilot == "› Home" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
 
@@ -1488,6 +1490,124 @@ def package_d(browser, p, app, check):
     opened = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     wide = page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     check("Package D: on a phone the Dashboard's lead and method are behind the ⓘ beside the title, nothing sideways", hid and "Panels 1, 2 and 4" in opened and wide and not page.errors, f"{hid} {opened[:80]!r} {wide} {page.errors[:3]}")
+
+
+def look14_de(browser, p, app, check):
+    """Look review packages D and E (GP, 13 Dec 2026). D1: on a phone every text box and drop-down shows its words at 16 px (iOS
+    then never zooms in on a tap), plain boxes and Web Awesome's alike; a computer keeps its own sizes. D2: on a phone the
+    page's buttons, tabs and boxes are 44 px to tap, nothing sideways. D3: the avatar shows the signed-in person's own initials
+    (their name on Users and roles, else their e-mail's part before @), "RP" only for nobody. E: a fabric's page on a phone
+    shows the quote, should-cost and the gap under the verdict on its first screen, as its Item tab writes them, and folds the
+    head's actions into one Actions menu; a computer keeps its icon buttons and shows no strip."""
+    def open_(device, addr, who=None, rows=None):
+        conf = dict(p.devices[device]) if device else {"viewport": DESK, "device_scale_factor": 1}
+        conf.pop("default_browser_type", None)
+        ctx = browser.new_context(**conf, service_workers="block", extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who} if who else None)
+        page = ctx.new_page(); page.errors = []
+        if rows:            # Right cost's rows as the server sends them, changed by rows(list) in the browser only (no data changed)
+            def answer(route):
+                res = route.fetch(); d = res.json()
+                if isinstance(d, dict) and isinstance(d.get("rows"), list):
+                    rows(d["rows"])
+                route.fulfill(response=res, json=d)
+            page.route("**/api/costs", answer)
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.set_default_timeout(60000)
+        page.goto(f"{app.base}/?at={time.time()}#{addr}")
+        page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me && document.documentElement.classList.contains('wa-ready')")
+        ready(page); page.wait_for_timeout(400)
+        return page
+    BOXES = """() => { const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        const plain = [...document.querySelectorAll('.main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), .main select, .main textarea')].filter(seen)
+          .map(e => parseFloat(getComputedStyle(e).fontSize));
+        const wa = [...document.querySelectorAll('.main wa-input, .main wa-select, .main wa-textarea')].filter(seen)
+          .map(e => { const i = e.shadowRoot && e.shadowRoot.querySelector('[part~=input], [part~=display-input], [part~=textarea]'); return i ? parseFloat(getComputedStyle(i).fontSize) : 0; });
+        return { plain, wa, sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+    TAPS = """() => [...document.querySelectorAll('.main .pg button:not(.code):not(.linkish):not(.chiplink), .main .pg wa-button, .main .tabs .tab, .main .dicons .ib')]
+        .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+        .map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)]; })
+        .filter(([w, h]) => w < 44 || h < 44)"""
+    # D1 and D2: Calculation settings (plain drop-downs and number boxes), Bring in exchange rates (Web Awesome's boxes)
+    font, small = {}, {}
+    for addr in ("settings", "fx-in", "rightcost"):
+        page = open_("iPhone 13", addr)
+        font[addr] = page.evaluate(BOXES)
+        small[addr] = page.evaluate(TAPS)
+        page.context.close()
+    desk = open_(None, "settings")
+    desk_font = desk.evaluate(BOXES)
+    desk.context.close()
+    phone_ok = all(f["plain"] + f["wa"] and min(f["plain"] + f["wa"]) >= 16 and f["sideways"] <= 1 for f in font.values())
+    check("Look review D1: on an iPhone 13 every text box and drop-down of Calculation settings, Bring in exchange rates and Right cost shows 16 px words "
+          "(iOS does not zoom on a tap), nothing sideways; on a computer Calculation settings keeps its smaller boxes",
+          phone_ok and desk_font["plain"] and max(desk_font["plain"]) < 16, f"phone {font} computer {desk_font}")
+    check("Look review D2: on an iPhone 13 the buttons, tabs and icon buttons of Calculation settings, Bring in exchange rates and Right cost are 44 px or more both ways",
+          not any(small.values()), str(small)[:600])
+    # E: a fabric of the fabric list (a mill's quote), on a phone and on a computer
+    row = next((r for r in app.costs() if r["source"] == "Fabric list" and r.get("price") and r.get("should") is not None and r.get("gap") is not None), None)
+    if not row:
+        check("Look review E: a fabric-list row with a quote and a should-cost to open", False, "none in the data")
+        return
+    addr = "item/" + urllib.parse.quote(f"Fabric list|{row['id']}", safe="")
+    page = open_("iPhone 13", addr)
+    first = page.evaluate("""() => { const d = document.querySelector('.dhead .dmoney'); if (!d || !d.getClientRects().length) return null;
+        const r = d.getBoundingClientRect(), v = document.querySelector('.dhead .dtrust').getBoundingClientRect();
+        const item = Object.fromEntries([...document.querySelectorAll('.form2 .f')].map(f => [...f.children].map(c => c.textContent.trim())));
+        const strip = [...d.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]);
+        return { strip, same: strip.every(([k, v]) => item[k] === v), inView: r.bottom <= innerHeight && r.top >= v.bottom - 1,
+          acts: [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label')) }; }""")
+    page.tap(".dhead .fp-acts"); page.wait_for_selector(".bsheet .msheet [role=menuitem]"); page.wait_for_timeout(400)
+    items = page.evaluate("[...document.querySelectorAll('.bsheet .msheet [role=menuitem]')].map(b => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height)])")
+    page.locator(".bsheet .msheet [role=menuitem]", has_text="Remarks").tap(); page.wait_for_timeout(700)
+    remarks = page.evaluate("(document.activeElement || {}).id === 'f-remarks' || !!(document.activeElement && document.activeElement.closest('#f-remarks'))")
+    errs = page.errors[:3]
+    page.context.close()
+    labels = [k for k, _ in (first or {}).get("strip", [])]
+    check("Look review E: a fabric's page on an iPhone 13 shows the mill's quote, should-cost and the gap under the verdict on its first screen, the same words "
+          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in Create cost; 44 px rows) and Remarks works",
+          bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
+          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in Create cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
+          f"{first} {items} remarks {remarks} {errs}")
+    # E, a fabric whose gap is against should-cost + freight: the strip shows that row too, as the Item tab, so its figures add
+    # up. The freight is made up in the browser only (the made-up data sets no freight): Rs 3.50 a metre on this row
+    def freighted(rows):
+        for r in rows:
+            if r.get("source") == "Fabric list" and r.get("id") == row["id"]:
+                r.update(freight=3.5, should_delivered=round(r["should"] + 3.5, 2), basis_label="should-cost + freight",
+                         gap=round(r["price"] - r["should"] - 3.5, 2), gap_pct=round(100 * (r["price"] - r["should"] - 3.5) / (r["should"] + 3.5), 1))
+    page = open_("iPhone 13", addr, rows=freighted)
+    fr = page.evaluate("""() => { const d = document.querySelector('.dhead .dmoney'); if (!d || !d.getClientRects().length) return null;
+        const item = Object.fromEntries([...document.querySelectorAll('.form2 .f')].map(f => [...f.children].map(c => c.textContent.trim())));
+        const strip = [...d.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]);
+        return { strip, same: strip.every(([k, v]) => item[k] === v) }; }""")
+    errs = page.errors[:3]
+    page.context.close()
+    want = f"{row['should'] + 3.5:.2f}"
+    check("Look review E: on an iPhone 13 a fabric whose gap is against should-cost + freight shows the quote, should-cost, should-cost + freight "
+          "(with its freight) and the gap against should-cost + freight under the verdict, the same words and figures as its Item tab",
+          bool(fr) and [k for k, _ in fr["strip"]] == ["Mill's quote Rs/m", "Should-cost Rs/m", "Should-cost + freight Rs/m", "Against should-cost + freight"]
+          and fr["same"] and fr["strip"][2][1].replace(",", "").startswith(want) and "freight Rs 3.50" in fr["strip"][2][1] and not errs, f"{fr} {want} {errs}")
+    page = open_(None, addr)
+    desk_e = page.evaluate("""() => [!!(e => e && e.getClientRects().length)(document.querySelector('.dmoney')),
+        [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
+    page.context.close()
+    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its four icon buttons (no Actions menu)",
+          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in Create cost"]], str(desk_e))
+    # D3: the avatar's letters, on a computer and a phone
+    got = {}
+    for device in (None, "iPhone 13"):
+        page = open_(device, "rightcost", who="bea.buyer@example.com")
+        mail = page.inner_text("#avatar").strip()
+        named = page.evaluate("() => { RPA.me = Object.assign({}, RPA.me, { name: 'Asha Rao' }); meInitials(); return document.querySelector('#avatar').textContent; }")
+        page.context.close()
+        page = open_(device, "rightcost")
+        nobody = page.inner_text("#avatar").strip()
+        page.context.close()
+        got[device or "computer"] = [mail, named, nobody]
+    check("Look review D3: the avatar shows the signed-in person's initials: from the e-mail's part before @ (bea.buyer gives BB), from their name on Users "
+          "and roles when it has one (Asha Rao gives AR), RP with nobody signed in; on a computer and an iPhone 13",
+          all(v == ["BB", "AR", "RP"] for v in got.values()), str(got))
 
 
 def package_e(browser, p, app, check):
@@ -2229,7 +2349,7 @@ def block_labels(data, check):
 
 SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 22, "2-fabric": 4, "2-supplier": 4, "2-prices": 25,
             "2-packageb": 16, "2-forecast": 9, "2-classic": 1, "2-groups": 5, "2-library": 3, "2-pilot": 5, "2-files": 11,
-            "phones": 180, "package_d": 140, "package_e": 70, "3": 265, "admin": 11, "blocks": 45,
+            "phones": 180, "package_d": 140, "package_e": 85, "3": 265, "admin": 11, "blocks": 45,
             "home_money": 10,       # part Home money (checks/home_money_browser.py)
             "f25": 9,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 25,               # part P2 (checks/p2_browser.py)
@@ -2333,7 +2453,7 @@ CHECK_TAGS = {
                   "FE-Rates-Settings", "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
                   "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-Users", "BE-Settings"],
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
-                  "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard"],
+                  "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Market-FXIn"],
     "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
     "admin": ["FE-Shell", "FE-Kit", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
               "BE-Platform"],
@@ -2361,7 +2481,7 @@ CHECK_TAGS = {
                "FE-Purchases-Lines", "BE-Purchases", "BE-Server"],
     # Dec 11 J9-J13: Order › Order group, a row's click to Order › Order filtered by that order (checks/ordergroups_browser.py)
     "ordergroups": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-Lines",
-                    "FE-Purchases-OrderGroups", "BE-Purchases", "BE-Server"],
+                    "FE-Purchases-OrderGroups", "BE-Purchases", "BE-Server", "FE-Market-YarnForecast", "FE-Market-Yarn"],          # + the chip rows on a phone (13 Dec 2026)
     # RP.table with the rows in the browser (cfg.local): made-up rows on a page of the check's own; the export POSTs to
     # Right cost's own address (rules/table_tool.py shown_file: BE-Server)
     "localtable": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "BE-Server"],
@@ -4242,7 +4362,7 @@ def main():
                 page = tab()
                 page.goto(f"{app.base}/classic/")
                 page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-                check("A bookmark of the retired /classic opens the app", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Dashboard"
+                check("A bookmark of the retired /classic opens the app at Home", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Home"
                       and not page.errors, page.url)
                 page.context.close()
 
@@ -4440,6 +4560,7 @@ def main():
                 package_d(browser, p, app, check)
             if run_section("package_e"):
                 package_e(browser, p, app, check)
+                look14_de(browser, p, app, check)
             browser.close()
         app.stop()
 

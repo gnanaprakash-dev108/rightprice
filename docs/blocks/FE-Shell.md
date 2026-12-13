@@ -4,6 +4,26 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The avatar's initials (13 Dec 2026, branch look14-de, look review package D3; GP approved)
+
+- The avatar showed "RP" for everyone. It now shows the signed-in person's initials: their name on Users and roles (/api/me), else the sign-in's own name, else their e-mail's part before @ ("bea.buyer" gives BB); "RP" only while nobody is known. Only the letters change: the side panel's look is as it was. The account sheet's name and address are unchanged.
+- Checked: check_browser.py `look14_de` (package_e section), on a computer and an iPhone 13.
+
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- The shell's tab row is named by its section (Yarn prices, Mill rate card), not by the page's title, so on Yarn forecast and Mill cost sheets the shell's tab row and the page's own chips no longer share one name.
+- Checked: checks/ordergroups_browser.py (Yarn forecast on a phone: the two names); check_browser.py 2-classic now expects Home as the title /classic opens.
+
+## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP approved: Yarn forecast titled "Yarn forecast" (crumb Market prices › Yarn forecast), Mill cost sheets titled "Mill cost
+  sheets", Home's page titled "Home" (its tab and the browser's tab too; the address stays `#dashboard`).
+- CONFIG.sections (web/shell-base.js): a tab with `{ own: true }` titles its page with its own label; web/rightcost.js
+  placeOf and renderPage use it, the crumb then Menu › Tab (› the page under it, if another). Purchases keeps "Purchases".
+- Purchases' chips (`.purchchips`) go through `RP.kit.chipRow`: one sliding row on a phone.
+- Right cost's crumb now shows on a phone too (web/rightcost.css no longer hides `.main.listpage .crumb`).
+- Checked: check_browser sections smoke, 1, 1c, package_d, phones, market, 2-forecast, g-rc, ordergroups.
+
 ## "Loading RightPrice…" that stayed: the cause, and a Reload line (13 Dec 2026, branch fix-loading; GP approved; not merged)
 
 - Cause, reproduced (a throwaway script, 60-80 loads a run, a page file changed every other load as a deploy does): a new

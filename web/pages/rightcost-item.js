@@ -51,15 +51,31 @@ function groupRangeCell(r) {
   fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1, unreliable: !!d.group.unreliable }) : null; show(groupRanges[g]); }).catch(() => show(null));
   return out;
 }
+// the price, should-cost and the gap as the page writes them: [label, value] each; fields() lists them, and on a phone the
+// page's head shows them under the verdict too (look review package E, 13 Dec 2026), the same words and figures
+function moneyFields(r) {
+  const po = r.source === "Purchase orders";
+  return { price: [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on letters of intent (ZLOI; listed below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
+    should: ["Should-cost Rs/m", n2(r.should)],
+    // part P1 (4 Dec 2026): one basis per fabric, labelled: the gap, the verdict, the brief and the ladder are all against it
+    delivered: r.basis_label === "should-cost + freight" ? ["Should-cost + freight Rs/m", `${n2(r.should_delivered)} (freight Rs ${n2(r.freight)})`] : ["", ""],
+    gap: [`Against ${r.basis_label || "should-cost"}`, r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""] };
+}
+// a phone's first screen (package E): the quote (or the price paid), should-cost (and should-cost + freight where the gap is
+// against it, so the figures add up) and the gap under the verdict; hidden on a computer (rightcost-item.css), where the Item
+// tab shows them as before
+function moneyStrip(r) {
+  const m = moneyFields(r), rows = [m.price, m.should, m.delivered, m.gap].filter(([, v]) => v !== "" && v !== null && v !== undefined);
+  return rows.length ? h("dl", { class: "dmoney", "aria-label": "Price, should-cost and gap" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))])) : null;
+}
 function fields(r) {
-  const fair = fairRs(r), po = r.source === "Purchase orders";
+  const fair = fairRs(r), po = r.source === "Purchase orders", money = moneyFields(r);
   return [["Fabric code", r.code], ["Source", r.source],
     // money first, as in the list: the price, should-cost, the gap, the verdict and both ranges
-    [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on letters of intent (ZLOI; listed below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
-    ["Should-cost Rs/m", n2(r.should)],
-    // part P1 (4 Dec 2026): one basis per fabric, labelled: the gap, the verdict, the brief and the ladder are all against it
-    r.basis_label === "should-cost + freight" ? ["Should-cost + freight Rs/m", `${n2(r.should_delivered)} (freight Rs ${n2(r.freight)})`] : ["", ""],
-    [`Against ${r.basis_label || "should-cost"}`, r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
+    money.price,
+    money.should,
+    money.delivered,
+    money.gap,
     r.open_at !== null && r.open_at !== undefined && r.band === "Push" ? ["Opening and aim", `Open at Rs ${n2(r.open_at)}; aim Rs ${n2(r.top_of_range)} (the top of the range against ${r.basis_label || "should-cost"}; the counter ladder's)`] : ["", ""],
     ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
     ["Fab group price range", groupRangeCell(r)],
@@ -102,10 +118,14 @@ function renderDetail(main) {
   const crumbs = r.source === "Purchase orders" ? RP.kit.crumb(["Purchases: suppliers", "#suppliers"], [r.supplier, "#supplier/" + encodeURIComponent(r.mill || "")], r.code)
     : RP.kit.crumb([CONFIG.appName, "#rightcost"], r.code);
   const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
-  const headIcons = h("div", { class: "dicons" }, r.source === "Purchase orders" ? null : ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
-    ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
-    ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
+  // the page's actions: icon buttons on a computer; on a phone one "Actions" button opens them as a menu (package E)
+  const acts = [r.source === "Purchase orders" ? null : ["pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }],
+    ["pdf", "Print this page", () => print()], ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
+    ["open", "Open in Create cost", () => openCostPopup(r)], r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
+  const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
+  actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
+  const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null, moneyStrip(r)), headIcons);
   const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
   let content;
   if (d.tab === "item") {

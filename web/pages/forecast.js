@@ -58,8 +58,8 @@
     const [first, ...more] = String(arg || "").split("/");
     const tab = TABS.some(t => t[0] === first) ? first : "forecast";
     // the new look (13 Dec 2026): the second level as Purchases' chips (Order · Order group) under the area's one tab row
-    const chips = h("div", { class: "yf-chiprow", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
-      h("a", { class: "chip yf-chip" + (id === tab ? " on" : ""), role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label)));
+    const chips = RP.kit.chipRow(h("div", { class: "yf-chiprow", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
+      h("a", { class: "chip yf-chip" + (id === tab ? " on" : ""), role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label))));          // one row sliding sideways on a phone (FE-Kit)
     // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under these chips
     if (tab === "ahead") return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips), ...await RP.pages.budget.render(more.join("/"), ctx))];
     const p = await getJSON("/api/forecast");

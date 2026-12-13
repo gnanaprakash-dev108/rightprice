@@ -4,6 +4,28 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Phone text boxes at 16 px and 44 px taps (13 Dec 2026, branch look14-de, look review package D1-D2; GP approved)
+
+- D1: on a phone or a touch screen (max-width 699.98 px, max-height 499.98 px, or pointer coarse) every text box, number box, search box, drop-down and text area shows its words at 16 px, plain and Web Awesome alike, so iOS Safari does not zoom in on a tap. Once, in common.css, over each page's own 12-15 px (`!important` on the font size only).
+- D2: on a phone the two control heights (`--rp-btn-h`, `--rp-btn-h2`) are 44 px, so Web Awesome's controls and the shared buttons follow; the pages' own buttons (not a code or link in a line of words), tabs, chips, summaries, icon buttons, boxes and drop-downs are at least 44 px; menu rows 44 px. A computer keeps every size (screenshots compared).
+- Checked: check_browser.py `look14_de` (in the package_e section): 16 px boxes and 44 px taps on Calculation settings, Bring in exchange rates and Right cost on an iPhone 13; the computer's boxes unchanged.
+
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- A phone's chip row keeps 4 px above and below (with a matching negative margin, so nothing moves): a chip's focus ring is no longer clipped by the row's sideways scroll.
+- Checked: checks/ordergroups_browser.py (the room on each chip row).
+
+## Chip rows slide on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: the pill chips under the tab row wrapped to 2-3 rows on a phone; make them one row that slides sideways, like the tab
+  row, with the picked chip in view.
+- New `RP.kit.chipRow(el)` (web/pages/common.js) shares the tab row's code (`slideRow`): class `rp-chiprow`; on a phone
+  (common.css) one row, sliding sideways, no scrollbar, the edge fades; the chip picked (`.on`, aria-pressed, aria-selected,
+  aria-current) kept in view. A computer wraps as before.
+- `slideRow` (tabRow too) now finds the picked item's place from its box (the row's own position: relative made the old
+  offsetLeft sum off by the row's offset) and waits up to a second for a row made before its page is on screen.
+- Checked: ordergroups_browser.py's new phone check (Purchases', Yarn forecast's, Yarn prices' chips).
+
 ## tabRow beside a page's main button (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1, PR 95)
 
 - No change to `RP.kit.tabRow`: on a phone the row it makes now shares its line with the page's main button (FE-Shell's

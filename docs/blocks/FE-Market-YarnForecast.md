@@ -8,6 +8,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 The forecast's "Why: …, <who>" line and Settings › Changes made's Who: the name, the e-mail in its hover (RP.kit.byWho). Changes made is drawn with RP.grid directly (dataGrid's columns, id, export and phone card as before) so its Who cell can hold the hover; after the review its phone card keeps the "Who: / Setting: / Now:" labels and leaves out the columns hidden in Columns, and Now is a wide column. Checked: screenshots. Look only on the pages: no figure, rate or costing rule changed.
 
+## Its own title; chips in one row on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: the page was titled "Yarn prices"; it is now "Yarn forecast" (FE-Shell's CONFIG.sections), crumb Market prices › Yarn
+  forecast. Its chips (Forecast · Fabric cost ahead · ...) go through `RP.kit.chipRow`: one sliding row on a phone.
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - Screen readers: the yarn, each fibre's scope and price site, the spinner, the price site of Bring in's rows and Add a fibre carry their label attribute; a source's switch is named by its source ("World Bank Pink Sheet, monthly prices: On"). Web Awesome's labels visually hidden in the flow (never absolute: no second scroll), the look unchanged.
