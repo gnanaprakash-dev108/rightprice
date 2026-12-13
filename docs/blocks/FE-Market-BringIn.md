@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
+
+- Data sources as one table (the live review): the source's name a link to its page with its ⓘ (what it is, its terms, why it is off behind it), the switch (wa-tag), what is held, the last reading and its buttons. The table hugs its columns; the page scrolls (no box of its own). On a phone one card per source, the held line in full.
+- Web Awesome's controls: the three ways' buttons, the page and price-service boxes (wa-input), the column mapping and Whose prices (wa-select; Whose is "mills" or "site:<name>"), every button. The review's and + Add prices' boxes stay plain (sheets).
+
+Checked: check_browser (the Market blocks; wa_pick for the mapping selects); screenshots desktop and iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Its one-left-edge workaround is gone (FE-Kit's shared rule).

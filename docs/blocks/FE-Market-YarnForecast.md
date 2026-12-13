@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
+
+- The chips Forecast · Fabric cost ahead · How well it predicted the past · Settings drawn as Purchases' second-level chips (Order · Order group), under the area's one tab row; they still change the address.
+- "No better than today's price: shown flat" said once (the card's heading) with one plain line under it; the tiles ahead say their month and "flat: today's rate" (a month beyond the forecast's reach says why); the 12 months' heading no longer repeats it. With no series: "Data through: No series" once, and the line under the heading names the scope only.
+- Web Awesome's controls: the yarn picker, the scope, site and spinner selects (wa-select), the sources' switches (wa-switch), Add a fibre (wa-input), every button (wa-button). Price sites' boxes stay plain (a sheet).
+- The plain tables (tested on past prices, the 12 months ahead, Settings' tables) hug their columns and the page scrolls (no box of their own).
+- Not done (a shared or server change, asked of GP): "Why: new data, <e-mail>" still shows the e-mail (the server sends no name); the list tables (AG Grid) keep their own scroll box below the screen's height (FE-Kit's ag-table.js).
+
+Checked: check_browser (RIGHTPRICE_CHECK_BLOCKS of the Market blocks), the flat check now proves the label is said once and the tiles say flat; screenshots desktop and iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Its one-left-edge workaround is gone (FE-Kit's shared rule). On a phone its lists' cards inside a card are rows (FE-Kit).

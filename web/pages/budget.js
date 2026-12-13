@@ -7,25 +7,27 @@
 (function () {
   "use strict";
   const { h, fill, fmt, rs, getJSON, postJSON, dataGrid, can } = RP.kit;
-  const { exp, sgn, err, note, stat } = RP_FC;
+  const { exp, sgn, err, note, stat, wv, btn, pick } = RP_FC;
   // ------------------------------------------------------------------ Budget
   RP.page("budget", { title: "Budget", section: "Prices" }, async (arg, ctx) => {
     const c = await getJSON("/api/budget/choices");
-    const month = h("select", { id: "bg-month" }, c.months.map((m, i) => h("option", { value: m.month, selected: i === 5 || null }, m.label)));
-    const prev = h("select", { id: "bg-prev" }, c.previous.map((m, i) => h("option", { value: m.month, selected: i === 11 || null }, m.label)));
-    const codes = h("textarea", { id: "bg-codes", rows: "3", placeholder: "Fabric codes of Right cost, separated by commas or lines" });
-    const group = h("select", { id: "bg-group" }, h("option", { value: "" }, "None"), c.groups.map(g => h("option", { value: g.code }, `${g.code} ${g.name ? "· " + g.name.slice(0, 60) : ""} (${g.fabrics})`)));
-    const list = h("select", { id: "bg-list", multiple: true, size: "4" }, c.list_rows.map(r => h("option", { value: r.id }, `${r.code} · ${r.supplier || ""}`)));
+    // the new look (13 Dec 2026): Web Awesome's controls, the same choices and the same defaults (the 6th month ahead, the 12th back)
+    const month = pick({ id: "bg-month" }, c.months.map(m => [m.month, m.label]), (c.months[5] || c.months[c.months.length - 1] || {}).month);
+    const prev = pick({ id: "bg-prev" }, c.previous.map(m => [m.month, m.label]), (c.previous[11] || c.previous[c.previous.length - 1] || {}).month);
+    const codes = h("wa-textarea", { id: "bg-codes", rows: "3", resize: "auto", placeholder: "Fabric codes of Right cost, separated by commas or lines" });
+    const group = pick({ id: "bg-group", placeholder: "None", "with-clear": true }, c.groups.map(g => [g.code, `${g.code} ${g.name ? "· " + g.name.slice(0, 60) : ""} (${g.fabrics})`]));
+    const list = pick({ id: "bg-list", multiple: true, placeholder: "None", "with-clear": true, "max-options-visible": "3" }, c.list_rows.map(r => [String(r.id), `${r.code} · ${r.supplier || ""}`]));
+    const listIds = () => { const v = wv(list); return (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean); };
     const out = h("div", { "aria-live": "polite" });
     if (arg) codes.value = decodeURIComponent(arg);
     // the months shown are always the ones chosen: a change of either worked out again once a result is shown
     for (const sel of [month, prev]) sel.addEventListener("change", () => { if (out.childElementCount) run(); });
     const run = async () => {
       // nothing chosen: said here, not sent to the server to be refused
-      if (!codes.value.trim() && !group.value && !list.selectedOptions.length) return fill(out, h("div", { class: "notice warn", role: "alert" }, "Choose the fabrics first: type fabric codes, pick a Fab group, or tick rows of the fabric list."));
+      if (!String(codes.value || "").trim() && !wv(group) && !listIds().length) return fill(out, h("div", { class: "notice warn", role: "alert" }, "Choose the fabrics first: type fabric codes, pick a Fab group, or tick rows of the fabric list."));
       fill(out, h("p", { class: "empty" }, "Working it out…"));
       try {
-        const r = await (await postJSON("/api/budget", { month: month.value, previous: prev.value, codes: codes.value.split(/[\s,;]+/).filter(Boolean), group: group.value, list_ids: [...list.selectedOptions].map(o => o.value) })).json();
+        const r = await (await postJSON("/api/budget", { month: wv(month), previous: wv(prev), codes: String(codes.value || "").split(/[\s,;]+/).filter(Boolean), group: wv(group) || "", list_ids: listIds() })).json();
         const t = r.total;
         const pctTag = v => v === null || v === undefined ? "—" : h("span", { class: "tag " + (v > 0.05 ? "down" : v < -0.05 ? "up" : "flat") }, sgn(v) + "%");
         const none = !!r.no_forecast, allFlat = !none && r.rows.length && t.flat === r.rows.length;
@@ -63,6 +65,6 @@
         h("div", { class: "field" }, h("label", { for: "bg-list" }, "or rows of the fabric list"), list),
         h("div", { class: "field" }, h("label", { for: "bg-month" }, "Month ahead"), month),
         h("div", { class: "field" }, h("label", { for: "bg-prev" }, "Previous month"), prev)),
-        h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", onclick: run }, "Work out"))), out];
+        h("div", { class: "row-actions" }, btn("Work out", { onclick: run }, "primary"))), out];
   });
 })();
