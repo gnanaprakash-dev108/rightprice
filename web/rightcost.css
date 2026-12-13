@@ -774,16 +774,12 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .flyout .lnk .lico svg { width: 20px; height: 20px; }
 .flyout .fsep { height: 1px; background: var(--border); margin: 6px 0; }
 
-/* ---------- a phone's tab row (GP, 13 Dec 2026): the tabs slide sideways in one row, the tab picked in view (FE-Kit's tabRow),
-   and on a phone held upright the page's main button (+ New cost, Upload purchase file) sits under the tab row, never in it.
-   A computer is as before. */
+/* ---------- a phone's tab row (GP, 13 Dec 2026): the tabs slide sideways in one row, the tab picked in view (FE-Kit's tabRow).
+   The page's main button (+ New cost, Upload purchase file) keeps its place at the row's right on a phone too (IA v3 Q4, C10):
+   only the tabs slide, in the room left beside it, so no tab hides behind the button and the row never wraps. */
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
-}
-@media (max-width: 699.98px) {          /* a phone held upright (a landscape phone's wide row keeps the button at its right, IA v3 C10) */
-  .main.listpage .tabsrow .tabs { grid-column: 1 / -1; grid-row: 2; }
-  .main.listpage .tabsrow > .fab { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin-top: 4px; }
-  .purchrow { flex-direction: column; align-items: stretch; gap: 8px; }
-  .purchrow > .tabs { align-self: flex-start; max-width: 100%; }
-  .purchrow > .fab { align-self: flex-start; min-height: 44px; }
+  .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; }
+  .purchrow { flex-wrap: nowrap; }
+  .purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+  .purchrow > .fab, .main.listpage .tabsrow > .fab { flex: none; min-height: 44px; }
 }

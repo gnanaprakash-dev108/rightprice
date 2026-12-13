@@ -122,6 +122,23 @@ class TestDatabase:
 
 DB = {"url": None}          # the run's database (main() makes it); every App started uses it
 DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
+# a phone's tab row (GP, 13 Dec 2026, on IA v3 Q4): the page's main button (+ New cost, Upload purchase file) in the tab row at
+# its right, the tabs alone sliding sideways in the room left: one line, every tab reachable by sliding and clear of the
+# button, the tab picked in view, the button 44 px high with its name. Takes [the tabs' selector, the button's selector].
+TABROW_BTN = """([rs, bs]) => { const row = document.querySelector(rs), btn = document.querySelector(bs);
+  if (!row || !btn) return { found: false };
+  const R = () => row.getBoundingClientRect(), b = btn.getBoundingClientRect(), r = R(), tabs = [...row.querySelectorAll('.tab')];
+  const on = row.querySelector('.tab.on, [aria-selected="true"]'), o = on && on.getBoundingClientRect(), keep = row.scrollLeft;
+  const tops = tabs.map(t => Math.round(t.getBoundingClientRect().top)), mid = (b.top + b.bottom) / 2;
+  const reach = []; row.scrollLeft = 0;
+  for (const t of tabs) { let q = t.getBoundingClientRect(), w = R(); if (q.right > w.right) { row.scrollLeft += q.right - w.right; q = t.getBoundingClientRect(); w = R(); }
+    reach.push(q.left >= w.left - 1 && q.right <= w.right + 1 && q.right <= b.left + 1); }
+  row.scrollLeft = keep;
+  return { found: true, inRow: mid >= r.top && mid <= r.bottom && r.right <= b.left + 1 && b.right <= innerWidth + 1,
+    oneLine: tops.every(t => Math.abs(t - tops[0]) <= 1), slides: /auto|scroll/.test(getComputedStyle(row).overflowX),
+    reach: reach.every(Boolean) && reach.length > 0, onInView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
+    btnH: Math.round(b.height), name: (btn.getAttribute('aria-label') || btn.textContent || '').trim(), sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slides"] and t["reach"] and t["onInView"] and t["btnH"] >= 44 and t["name"] and t["sideways"] <= 1
 # the pages of the shell: address, the heading it shows
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
 # holds Rate card and Mill cost sheets; an old address opens in its new section)
@@ -1105,13 +1122,15 @@ def frame_pass(tab, open_at, app, rich, check):
                 t = page.evaluate(TABS)
                 reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
                 chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
-                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
+                row = page.evaluate(TABROW_BTN, [".main .purchrow > .tabs", ".main .purchrow > .purchup"]) if look == "phone" and upload else {}
+                t["tabrow"] = row
+                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
                                          and t["chipsUnder"] and t["upload"] == upload and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
         check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row under the title (Order · Fabric · Supplier) and the picked tab's chips under it "
               "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
               "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
-              "nothing sideways",
+              "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
 
         # a table asked for while the browser is offline
@@ -3192,11 +3211,16 @@ def main():
                     good = (n_cards == app.n_list() and n_cards >= 24 and c0["top"] <= (220 if land else 300) and c0["fab"] and (c0["fg"] or not po_cards) and " m" in c0["meta"] and ("order month" in c0["meta"] or not po_cards) and c0["desc"]
                             and ("fair up to Rs" in c0["range"] or "fair from Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["links"] and min(c0["links"]) >= 44 and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
                             and c0["ck"] >= 44 and c0["labels"] >= 12 and (pinned[0] < 0 if land else pinned[0] == 0) and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
-                    check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost in view (under the tab row upright, GP 13 Dec 2026; on it in landscape, IA v3 C10), each card "
+                    check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost on the tab row (IA v3 C10), each card "
                           f"with its Fab group, metres, order month, a two-line description and the range in rupees; the toolbar pinned (scrolling away on a landscape "
                           f"phone's short screen), its search 16 px; 44 px targets, the card's links and chart button included; "
                           f"labels 12 px and up", good, f"{c0} {pinned}")
                     page.evaluate("scrollTo(0, 0)")
+                    page.wait_for_timeout(200)
+                    row = page.evaluate(TABROW_BTN, [".main.listpage .tabsrow .tabs", ".main.listpage .tabsrow > .fab"])
+                    check(f"Right cost on {dev}: + New cost in the tab row at its right (IA v3 Q4, GP 13 Dec 2026), the tabs alone sliding sideways in one line "
+                          f"beside it: every tab reachable by sliding and clear of the button, the tab picked in view, the button 44 px with its name",
+                          TABROW_OK(row), f"{row}")
                     page.locator(".cards .card .ck").nth(0).click()
                     page.locator(".cards .card .ck").nth(1).click()
                     bar = page.evaluate("() => [...document.querySelectorAll('#selbar button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; })")

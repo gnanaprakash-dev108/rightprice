@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## tabRow beside a page's main button (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1, PR 95)
+
+- No change to `RP.kit.tabRow`: on a phone the row it makes now shares its line with the page's main button (FE-Shell's
+  web/rightcost.css), sliding in the room left; check_browser's `TABROW_BTN` proves every tab reachable and the picked one in view.
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - ag-table.js: the grids measured again once the fonts are in are held one per grid (by its slot, the latest drawing), grids gone from the page dropped, and one wait for the fonts at a time: the list no longer grows with every redraw.
