@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The avatar's initials (13 Dec 2026, branch look14-de, look review package D3; GP approved)
+
+- The avatar showed "RP" for everyone. It now shows the signed-in person's initials: their name on Users and roles (/api/me), else the sign-in's own name, else their e-mail's part before @ ("bea.buyer" gives BB); "RP" only while nobody is known. Only the letters change: the side panel's look is as it was. The account sheet's name and address are unchanged.
+- Checked: check_browser.py `look14_de` (package_e section), on a computer and an iPhone 13.
+
 ## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
 
 - The shell's tab row is named by its section (Yarn prices, Mill rate card), not by the page's title, so on Yarn forecast and Mill cost sheets the shell's tab row and the page's own chips no longer share one name.

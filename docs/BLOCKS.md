@@ -586,7 +586,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser package_d ("exchange rate entry"), market ("a Viewer ... no Bring in tab").
 
-**Check tags:** check_browser: 1, 2-prices, package_d, market
+**Check tags:** check_browser: 1, 2-prices, package_d, package_e, market
 
 ### FE-Rates-Freight
 
@@ -677,7 +677,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Calculation settings opens"), rates ("IA v3 E5"), p2.
 
-**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, p2, rates
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, package_e, p2, rates
 
 ### FE-Rates-CostChecks
 
