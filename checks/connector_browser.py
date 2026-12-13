@@ -167,10 +167,9 @@ def run(data, check, cb):
             txt = page.inner_text(".main")
             if shots:
                 page.screenshot(path=os.path.join(shots, "connections-admin-desktop.png"), full_page=True)
-            # the new look (13 Dec 2026): whom it works as by name where Users and roles knows it, the e-mail in its hover
-            named = page.locator(f".main [title='{bea}']", has_text="Bea Buyer").count() > 0
-            check("Claude connections: an admin sees everyone's, with whom each works as (the name, the e-mail in its hover)",
-                  "Everyone else" in txt and "Bea Buyer" in txt and named and not page.errors, txt[:300])
+            # e-mails as before (13 Dec 2026): names would need /api/connections to send them (a question for GP)
+            check("Claude connections: an admin sees everyone's, with whom each works as", "Everyone else" in txt and bea in txt and not page.errors,
+                  txt[:300])
             page.context.close()
             browser.close()
     finally:
