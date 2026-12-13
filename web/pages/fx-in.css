@@ -2,3 +2,9 @@
    the Look v2 frame pass (10 Dec 2026): the styles it set inline moved here. */
 .pg .fx-in-file { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
 .pg .fx-in-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+/* the new look (13 Dec 2026): Web Awesome's boxes as wide as their field (hidden until drawn); the section titles at 16-18/600 */
+.pg .fxin-page .card > h2 { margin: 0 0 6px; }
+.pg .fxin-page .card > h2 + .fields { margin-top: 14px; }
+.pg .fxin-page wa-input, .pg .fxin-page wa-select { width: 100%; }
+.pg .fxin-page wa-input:not(:defined), .pg .fxin-page wa-select:not(:defined) { visibility: hidden; display: block; min-height: 36px; }
+@media (max-width: 699.98px) { .pg .fxin-page wa-button::part(base) { min-height: 44px; } }

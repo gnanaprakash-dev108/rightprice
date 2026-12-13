@@ -6,3 +6,8 @@
   .pg .cot-in-fields .datebox .datebox-b, .pg .cot-in-fields .datebox .datebox-p { width: 44px; }
   .pg .cot-in-fields .datebox .datebox-b { height: 44px; }
 }
+/* the new look (13 Dec 2026): Web Awesome's boxes as wide as their field (hidden until drawn); the section title at 16-18/600 */
+.pg .cotin-page > h2 { margin: 0 0 14px; }
+.pg .cot-in-fields wa-input { width: 100%; }
+.pg .cot-in-fields wa-input:not(:defined) { visibility: hidden; display: block; min-height: 36px; }
+@media (max-width: 699.98px) { .pg .cot-in-fields wa-button::part(base) { min-height: 44px; } }

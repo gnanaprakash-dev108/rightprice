@@ -21,10 +21,10 @@
     const chips = h("div", { class: "seg cot-range", role: "group", "aria-label": "Period" });
     for (const r of ["1Y", "3Y", "All"]) chips.append(h("button", { type: "button", "aria-pressed": String(r === range), onclick: e => { range = r; [...chips.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); draw(); } }, r));
     draw();
-    return [h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
+    return [h("div", { class: "cot-page" }, h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
       age > 30 ? h("div", { class: "notice" }, `The latest cotton price is ${age} days old.`, can("do:edit_rates") ? [" ", h("a", { href: "#cotton-in" }, "Add a newer one")] : null) : null,
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box),
-      h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [day(p[0].toISOString().slice(0, 10)), p[1]]) }, { label: "Cotton prices" }))];
+      h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [day(p[0].toISOString().slice(0, 10)), p[1]]) }, { label: "Cotton prices" })))];
   });
 
   function lineChart(pts, unit) {
@@ -33,12 +33,21 @@
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const step = 5000, y0 = Math.floor(Math.min(...ys) / step) * step, y1 = Math.ceil(Math.max(...ys) / step) * step || 1;
     const X = v => m.l + (v - x0) / ((x1 - x0) || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - y0) / ((y1 - y0) || 1)) * (H - m.t - m.b);
-    const path = pts.map((p, i) => (i ? "L" : "M") + X(+p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+    // the live review (13 Dec 2026): where readings are missing for more than a month (GAP days), the line breaks there, so no
+    // straight line across those months reads as prices; each run of readings is its own piece of line and of shading
+    const GAP = 31 * 864e5;
+    const runs = [];
+    pts.forEach((p, i) => { if (!i || +p[0] - +pts[i - 1][0] > GAP) runs.push([]); runs[runs.length - 1].push(p); });
+    const piece = run => run.map((p, i) => (i ? "L" : "M") + X(+p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join("");
+    const path = runs.map(piece).join("");
+    // a run of one reading is a dot (a line of one point draws nothing)
+    const dots = runs.filter(r => r.length === 1).map(r => `<circle class="cot-one" r="2.5" cx="${X(+r[0][0]).toFixed(1)}" cy="${Y(r[0][1]).toFixed(1)}"/>`).join("");
+    const area = runs.filter(r => r.length > 1).map(r => piece(r) + `L${X(+r[r.length - 1][0]).toFixed(1)} ${H - m.b}L${X(+r[0][0]).toFixed(1)} ${H - m.b}Z`).join("");
     let g = "";
     for (let v = y0; v <= y1; v += (y1 - y0) / 4 || 1) g += `<line class="grid-line" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis-text" x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, 0)}</text>`;
     const years = [...new Set(pts.map(p => p[0].getFullYear()))];
     for (const yr of years) { const t = +new Date(yr, 0, 1); if (t >= x0 && t <= x1) g += `<text class="axis-text" x="${X(t)}" y="${H - 8}" text-anchor="middle">${yr}</text>`; }
-    const el = h("div", { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Shankar-6 cotton price over time, ${String(unit ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}. Latest ${fmt(ys[ys.length - 1], 0)}.">${g}<path class="area" d="${path}L${X(x1)} ${H - m.b}L${X(x0)} ${H - m.b}Z"/><path class="line" d="${path}"/><line class="cross" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/><circle class="dot" r="5" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg>` }).firstChild;
+    const el = h("div", { html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Shankar-6 cotton price over time, ${String(unit ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}. Latest ${fmt(ys[ys.length - 1], 0)}.">${g}<path class="area" d="${area}"/><path class="line" d="${path}"/>${dots}<line class="cross" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/><circle class="dot" r="5" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg>` }).firstChild;
     const cross = $(".cross", el), dot = $(".dot", el), hit = $("rect", el);
     hit.addEventListener("mousemove", e => {
       const r = el.getBoundingClientRect(), t = x0 + ((e.clientX - r.left) / r.width * W - m.l) / (W - m.l - m.r) * (x1 - x0);
