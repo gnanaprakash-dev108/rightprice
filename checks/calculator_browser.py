@@ -109,7 +109,7 @@ def section(ns):
     pack_codes = sorted(page.locator(".popup .pack-table :is(tbody, .ag-row) td.pack-fab b").all_inner_texts())
     check("Negotiation pack: made of the two rows handed over", page.evaluate(PICKED, "#pack-scope") == "Rows ticked on the list (2)"
           and pack_codes == ["B-1", "B-2"] and "negotiation pack" in page.inner_text(".popup .pack-title"), str(pack_codes))
-    page.click(".popup .pack-tools .btn.primary")
+    page.click(".popup .pack-tools .pack-print")
     page.wait_for_function("() => window.__printed === 1")
     during = page.evaluate("""() => [document.body.classList.contains('printing-pack'), [...document.querySelectorAll('style')].some(s => /A4 landscape/.test(s.textContent))]""") + page.evaluate(look)
     count, landscape, text = pdf_text(page.pdf(prefer_css_page_size=True))
@@ -121,7 +121,7 @@ def section(ns):
           during == [True, True, "dark", THEME["dark"][0], THEME["light"][1]] and landscape and "negotiation pack" in text
           and "Back to Right cost" not in text and "Settings and account" not in text and white(edges) and after == [False, "dark", THEME["dark"][0], THEME["dark"][1]],
           f"{during} {count} pages, paper's corners {edges}, {after}")
-    page.click(".popup a:has-text('Back to Right cost')")
+    page.click(".popup :is(a, wa-button):has-text('Back to Right cost')")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]') && location.hash.startsWith('#rightcost')", timeout=30000)
     check("Negotiation pack: Back to Right cost closes the popup on Right cost", "new=" not in page.url)
     open_at(page, "dashboard?new=bulk", None)          # IA v3: New cost > Bulk upload (part H)

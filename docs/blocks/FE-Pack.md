@@ -6,6 +6,14 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## The new look (13 Dec 2026, branch look13-track3-rightcost; not merged)
+
+Rows is a Web Awesome select, Print (the primary) and Back to Right cost Web Awesome buttons, once its components are in
+(the pack waits a moment for them while it comes). The long note at the pack's foot (how the ranges, Open, aim and At
+stake read) is behind an ⓘ by the pack's title on screen and still prints at the foot (`printonly`), so the paper is as
+before. Tile figures 600, not 700. Figures unchanged; the table stays a plain table (the pack is a document for paper).
+calculator_browser clicks Print and Back whichever kind they are.
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 Type on screen only: the title 600 (was 700), the questions 14 px (were 13.5). The printed pack is unchanged.

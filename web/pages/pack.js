@@ -6,6 +6,11 @@
   const { h, fmt, rs, day, pctSigned, plural, postJSON, can } = RP.kit;
   const state = RP.state;
   const STANCE_ORDER = { push: 0, ask: 1, check: 2, below: 3, fair: 4 };
+  /* the new look (13 Dec 2026, track 3): Web Awesome's controls once its components are in (waited for a moment while the
+     pack comes; today's plain ones if not by then). On paper the pack is as before (its controls are left off paper). */
+  const waOn = () => !!(window.RP_WA && RP_WA.on());
+  const waWait = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 2500))]) : null;
+  const FOOT = "Each fabric type has its own range against should-cost: where half your past purchases of it were priced against should-cost, kept at least 5% and at most 10% either way. Push: above it. Fair: inside it. Below: under it, a saving if the specification holds. Check quote: over 30% below should-cost. Ask break-up: the tool is unsure, so no target. Open: as far below the top of the range as the quote is above it, never below should-cost; aim: the top of the range. At stake: printed gap times metres. A row repeating an order (same mill reference and quantity) is counted once.";
 
   RP.page("pack", { title: "Negotiation pack", popup: true }, async (arg, ctx) => {
     const ui = state.packUI = state.packUI || { scope: null };
@@ -15,8 +20,8 @@
     const move = lu && lu.pct !== "" && lu.pct !== undefined && Number(lu.pct) ? { [lu.yarn]: Number(lu.pct) } : null;
     let first;
     const emptyWords = () => [h("div", { class: "empty" }, h("b", {}, "Nothing to put in a pack yet. "), "The pack is made from the quotes in Right cost: upload a mill's price sheet there (New cost › Bulk upload), then come back here.",
-      can("do:upload") ? h("p", {}, h("a", { class: "btn small", href: "#rightcost" }, "Go to Right cost")) : null)];
-    try { first = await (await postJSON("/api/pack", Object.assign({ empty_ok: true }, move ? { yarn_pct: move } : {}))).json(); }
+      can("do:upload") ? h("p", {}, waOn() ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "small", href: "#rightcost" }, "Go to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Go to Right cost")) : null)];
+    try { [first] = await Promise.all([postJSON("/api/pack", Object.assign({ empty_ok: true }, move ? { yarn_pct: move } : {})).then(r => r.json()), waWait()]); }
     catch (e) { return [h("p", { class: "notice err" }, "The pack could not be made: " + e.message)]; }
     if (first.empty) return emptyWords();
     const scopes = [["all", `Whole list (${plural(first.totals.rows, "row")})`]];
@@ -31,11 +36,15 @@
       const p = ids ? await (await postJSON("/api/pack", Object.assign({ ids }, move ? { yarn_pct: move } : {}))).json() : first;
       body.replaceChildren(...packView(p, move, ui.scope === "picked" ? "ticked on the list" : ui.scope.startsWith("sheet") ? first.sheets[Number(ui.scope.slice(5))].label : null));
     };
-    const pick = h("select", { id: "pack-scope", "aria-label": "Rows in the pack" }, scopes.map(([v, t]) => h("option", { value: v }, t))); pick.value = ui.scope;
-    pick.addEventListener("change", () => { ui.scope = pick.value; draw(); });
+    const wa = waOn();
+    const pick = wa ? h("wa-select", { id: "pack-scope", "aria-label": "Rows in the pack", size: "small", value: ui.scope }, scopes.map(([v, t]) => h("wa-option", { value: v }, t)))
+      : h("select", { id: "pack-scope", "aria-label": "Rows in the pack" }, scopes.map(([v, t]) => h("option", { value: v }, t)));
+    pick.value = ui.scope;
+    pick.addEventListener("change", () => { if (!pick.value) return; ui.scope = pick.value; draw(); });
     await draw();
     return [h("div", { class: "pack-tools" }, h("label", { for: "pack-scope", class: "sub", style: "margin:0" }, "Rows:"), pick,
-      h("button", { class: "btn primary", type: "button", onclick: printPack }, "Print"), h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
+      wa ? h("wa-button", { variant: "brand", size: "small", class: "pack-print", onclick: printPack }, "Print") : h("button", { class: "btn primary pack-print", type: "button", onclick: printPack }, "Print"),
+      wa ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "small", href: "#rightcost" }, "Back to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
   });
 
   function packView(p, move, scopeNote) {
@@ -44,7 +53,7 @@
     const rows = [...p.rows].sort((a, b) => STANCE_ORDER[a.stance] - STANCE_ORDER[b.stance] || Math.abs(b.at_stake || 0) - Math.abs(a.at_stake || 0));
     const who = p.suppliers.length ? p.suppliers.join(", ") : "Mill not named on the sheet";
     const head = h("div", { class: "pack-head" },
-      h("div", {}, h("div", { class: "pack-title" }, `${who} · negotiation pack`),
+      h("div", {}, h("div", { class: "pack-title" }, `${who} · negotiation pack`, " ", h("span", { class: "noprint" }, RP.kit.infoBtn([FOOT], "How the pack reads"))),
         h("div", { class: "sub", style: "margin:2px 0 0" }, `${t.rows < t.of ? `${t.rows} of ${t.of} rows in the list` : `${t.rows} rows`}${scopeNote ? `, ${scopeNote}` : ""}${p.added.length ? `, added ${p.added.map(day).join(", ")}` : ""} · should-cost on the rate master of ${day(new Date())}, ex-mill, Rs per metre` + (move ? ` · with yarn moved ${Object.entries(move).map(([k, v]) => `${k === "*" ? "all yarns" : k} ${pctSigned(v, 0)}`).join(", ")}, as on the list` : ""))));
     const tile = (label, value, note, cls) => h("div", { class: "pack-tile" + (cls ? " " + cls : "") }, h("div", { class: "lbl" }, label), h("div", { class: "num pack-big" }, value), note ? h("div", { class: "sub", style: "margin:0;font-size:12px" }, note) : null);
     const signed = v => `${v >= 0 ? "" : "−"}${R(v)}`;
@@ -69,7 +78,7 @@
         h("td", { "data-l": "Mill's sums" }, !r.has_sheet ? h("span", { class: "sub", style: "margin:0" }, "no mill sheet") : r.sums.length ? h("span", { class: "tag down" }, `✗ ${r.sums.length} off`) : h("span", { class: "tag ok" }, "✓ add up")))))));
     const qs = rows.flatMap(r => r.questions.map(q => ({ code: r.code, q })));
     const sums = [...p.rows, ...p.not_costed].filter(r => r.sums.length);
-    const foot = h("p", { class: "sub pack-foot" }, "Each fabric type has its own range against should-cost: where half your past purchases of it were priced against should-cost, kept at least 5% and at most 10% either way. Push: above it. Fair: inside it. Below: under it, a saving if the specification holds. Check quote: over 30% below should-cost. Ask break-up: the tool is unsure, so no target. Open: as far below the top of the range as the quote is above it, never below should-cost; aim: the top of the range. At stake: printed gap times metres. A row repeating an order (same mill reference and quantity) is counted once.");
+    const foot = h("p", { class: "sub pack-foot printonly" }, FOOT);          // on paper as before; on screen behind the ⓘ by the title
     const questions = h("div", { class: "pack-cols" },
       h("div", {}, h("h2", {}, "Questions to ask"), qs.length ? h("ol", { class: "pack-q" }, qs.map(x => h("li", {}, x.q))) : h("p", { class: "sub" }, "None: every row is in line and its sums add up. Use the time on quantity terms, finish and delivery.")),
       h("div", {}, h("h2", {}, "The mill's sums that are off"), sums.length ? h("ul", { class: "pack-q" }, sums.map(r => h("li", {}, h("b", {}, r.code + ": "), r.sums.join("; ") + ".", r.own_gap ? ` By its own sums the price is ${rs(r.own_price)}, ${rs(Math.abs(r.own_gap))} a metre ${r.own_gap > 0 ? "less than" : "more than"} quoted.` : ""))) : h("p", { class: "sub" }, "Every row's sums add up."),
