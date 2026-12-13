@@ -11,14 +11,14 @@
 
 // ================================================================== RENDER
 /* ------------------------------------------------------------------ where a page sits (Menu › Section › Tab)
-   placeOf(id): { menu, key (the section), title (the section's), tab (the tab lit), label (that tab's) } for a page of a
+   placeOf(id): { menu, key (the section), title (the section's, or the tab's own: { own: true }), tab (the tab lit), label (that tab's) } for a page of a
    section in CONFIG.sections; an old page still registered (CONFIG.moved) sits in its new address's section; any other
    page names its own menu (RP.page's rail, or its section: "Purchases", "Right cost", "Home"). */
 const SECTION_MENU = { Home: "home", "Right cost": "costs", Purchases: "purchases", "Market prices": "market", "Rates and settings": "rates" };
 function placeOf(id) {
   for (const [key, sec] of Object.entries(CONFIG.sections)) {
     const t = sec.tabs.find(x => x[0] === id);
-    if (t) return { menu: sec.menu, key, title: sec.title, tab: id, label: t[1] };
+    if (t) return { menu: sec.menu, key, title: t[2] && t[2].own ? t[1] : sec.title, tab: id, label: t[1], own: !!(t[2] && t[2].own) };
   }
   const mv = CONFIG.moved.find(m => m[0] === id), to = mv && mv[1]("");
   if (to) { const p = placeOf(to.split("/")[0]); if (p && p.key) return Object.assign({}, p, { label: RP.pages[id] ? RP.pages[id].title : p.label }); }
@@ -464,8 +464,10 @@ function renderPage(main) {
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
+  // a tab titling its own page (own: Yarn forecast, Mill cost sheets): Menu › Tab, and › its page when another page sits under it
   const crumb = RP.kit.crumb(place.menu && place.menu !== "home" && menuName ? menuName : null,
-    ...(place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
+    ...(place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
+      : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
     h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
