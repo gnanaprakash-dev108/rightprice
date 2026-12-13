@@ -393,7 +393,7 @@ function route() {
 function pageTitle(rest) {
   if (state.users) return "Users and roles";
   if (state.frame) {
-    const id = state.frame.split("/")[0], p = placeOf(id), name = p && p.key ? p.doc || p.label : CONFIG.frames[id][1];   // doc: the browser tab's own name (GP, 13 Dec 2026: "Mill rate card")
+    const id = state.frame.split("/")[0], p = placeOf(id), name = p && p.key ? p.doc || p.label : CONFIG.frames[id][1];   // doc: the browser tab's own name
     return p && p.key && MENU_NAME[p.menu] && p.menu !== "home" ? `${name} · ${MENU_NAME[p.menu]}` : name;
   }
   if (state.supplier) return state.supplier.data ? state.supplier.data.name : "Supplier";
