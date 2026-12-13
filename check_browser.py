@@ -141,11 +141,12 @@ TABROW_BTN = """([rs, bs]) => { const row = document.querySelector(rs), btn = do
 TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slides"] and t["reach"] and t["onInView"] and t["btnH"] >= 44 and t["name"] and t["sideways"] <= 1
 # the pages of the shell: address, the heading it shows
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
-# holds Rate card and Mill cost sheets; an old address opens in its new section)
-PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
+# holds Rate card and Mill cost sheets; an old address opens in its new section. GP, 13 Dec 2026: Yarn forecast and Mill cost
+# sheets carry their own titles, and Home's page is titled Home, as its menu)
+PAGES = [("dashboard", "Home"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
-         ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
-         ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
+         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Yarn forecast"),          # stage 6
+         ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
          ("uploads", "Quote uploads"), ("plan", "Plan purchases"),           # part F2: Right cost's uploads (IA v3 part G13: Quote uploads); Purchases > Plan purchases
          ("all-uploads", "Uploads"),           # IA v3 part H: the Uploads page (every upload's batch)
          ("cotton-in", "Cotton prices"), ("fx-in", "Exchange rates")]          # IA v3 part D: the Bring in tabs of Cotton prices and Exchange rates
@@ -1223,8 +1224,9 @@ def package_d(browser, p, app, check):
     want = {"dashboard": "home", "freight": "rates", "rightcost": "costs", "yarn": "market", "forecast": "market", "budget": "market", "fx": "market",
             "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
-          "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
-          lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
+          "the crumbs say where a page is (Home: \"› Home\", no menu before it; Purchase files: Purchases › Purchase files; Yarn forecast: "
+          "Market prices › Yarn forecast, its own title; Right cost: › Right cost, GP 13 Dec 2026)",
+          lit == want and crumbs["dashboard"] == "› Home" and crumbs["forecast"] == "› Market prices › Yarn forecast" and crumbs["rightcost"] == "› Right cost" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
           and crumbs["groups"] == "› Purchases › Fabric group" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
 
     # Create cost: figures out of range said in words, the cost waiting until they are put right
@@ -1385,7 +1387,7 @@ def package_d(browser, p, app, check):
           "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
           "a date typed dd/mm/yyyy",
           not any(bad_words.values()) and not bad_fc and "Rs/pick" in texts["rates"] and "Set from past purchases" not in texts["rates"] and "letters of intent" in texts["purchase-files"]
-          and crumb_pilot == "› Dashboard" and counted == lines_count and av and tab_ratio >= 4.5 and strip
+          and crumb_pilot == "› Home" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
 
@@ -2479,7 +2481,7 @@ CHECK_TAGS = {
                "FE-Purchases-Lines", "BE-Purchases", "BE-Server"],
     # Dec 11 J9-J13: Order › Order group, a row's click to Order › Order filtered by that order (checks/ordergroups_browser.py)
     "ordergroups": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-Lines",
-                    "FE-Purchases-OrderGroups", "BE-Purchases", "BE-Server"],
+                    "FE-Purchases-OrderGroups", "BE-Purchases", "BE-Server", "FE-Market-YarnForecast", "FE-Market-Yarn"],          # + the chip rows on a phone (13 Dec 2026)
     # RP.table with the rows in the browser (cfg.local): made-up rows on a page of the check's own; the export POSTs to
     # Right cost's own address (rules/table_tool.py shown_file: BE-Server)
     "localtable": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "BE-Server"],
@@ -4360,7 +4362,7 @@ def main():
                 page = tab()
                 page.goto(f"{app.base}/classic/")
                 page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-                check("A bookmark of the retired /classic opens the app", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Dashboard"
+                check("A bookmark of the retired /classic opens the app at Home", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Home"
                       and not page.errors, page.url)
                 page.context.close()
 

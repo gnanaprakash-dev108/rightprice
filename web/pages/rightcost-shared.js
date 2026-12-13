@@ -148,13 +148,24 @@ window.RP_RC = (function () {
    right; the table starts right under the tabs (part G3: the tiles, the price basis line and the buttons over the list are
    gone on every tab: the basis is behind the ⓘ of the Should-cost header, the buttons in the toolbar's ⋮). While the list is
    being brought up to date, a small chip by the count says so (web/pages/rightcost-list.js rcUpdating). */
+/* GP, 13 Dec 2026 (look review, package B): the same page frame as every page: the crumb (Home › Right cost) over the title,
+   and an ⓘ beside the title holding what the page is. On a phone "+ New cost" keeps its place at the right of the tab row
+   (IA v3 Q4). The ⓘ is made once and moved into each new head, so one opened stays open while the list is drawn again. */
+/* Left open (by the keyboard, or an address typed), it is closed as the page is left, so it never comes back open and its
+   listeners on the document (a click outside, Escape) go with it: its own ⓘ button closes it, as a click on it would. */
+let rcInfo = null;
+const rcInfoShut = () => { const b = rcInfo && rcInfo.querySelector(".pginfo-btn"); if (b && b.getAttribute("aria-expanded") === "true") b.click(); };
+addEventListener("hashchange", () => { if (rcInfo && (!rcInfo.isConnected || location.hash.slice(1).split(/[/?]/)[0] !== "rightcost")) rcInfoShut(); });
+const rcInfoBtn = () => { if (rcInfo && !rcInfo.isConnected) rcInfoShut(); return rcInfo || (rcInfo = RP.kit.infoBtn([
+  "Every fabric costed: what it should cost ex-mill in Rs a metre, set against the mill's quote or the price paid, with a verdict (Push, Fair, Below, Ask break-up, Check quote).",
+  "You see your own lines and uploads; Admin, or a role given \"See everyone's Right cost\", sees everyone's. + New cost costs one fabric or brings in many (Bulk upload)."], "About Right cost")); };
 function renderRightCost(main) {
   const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch; it settles state.tab
   const rows = filtered(), items = state.tab === "items";
   // the Columns panel open on a computer stays open when the list is drawn again (its figures coming in, a look every 30 s,
   // the quote alerts): moved into the new table's box, as the one table does (web/pages/rightcost-table.js paint)
   const open = main.querySelector(".gridwrap > .colpanel");
-  fill(main, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title rc-title" }, CONFIG.appName)), tabs), newCostButton()),
+  fill(main, RP.kit.crumb(CONFIG.appName), h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title rc-title" }, CONFIG.appName), rcInfoBtn()), tabs), newCostButton()),
     items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
   if (open && !phone()) { const w = main.querySelector(".gridwrap"); if (w) w.append(open); }
   renderSelbar();

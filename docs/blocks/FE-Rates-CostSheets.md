@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Its own title (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: the page was titled "Mill rate card"; it is now "Mill cost sheets" (FE-Shell's CONFIG.sections), crumb Rates and
+  settings › Mill cost sheets. No change in this block's files.
+
 ## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
 
 Mill cost sheets: the browser's own "Choose File" box replaced by Web Awesome's "Upload a mill's cost sheet" button (the file box #cs-file kept, hidden, so the upload works as before); Cost sheet template, Apply (.cs-apply) and the Remove buttons are Web Awesome's. The drafts' tick boxes stay the table's own.

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Chips in one row on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: the chips All · Cotton · ... wrapped on a phone; they go through `RP.kit.chipRow`: one sliding row, the picked one in view.
+
 ## One scroll (13 Dec 2026, branch look13-track6-fixes; GP's fix 3)
 
 - The table asks for `grow: true` (FE-Kit's ag-table.js): its box is as tall as its rows, the page the one scroll, no small

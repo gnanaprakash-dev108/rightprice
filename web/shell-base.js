@@ -153,13 +153,14 @@ const CONFIG = {
      ([page id, the tab's label, options]); its address is its first tab's. A tab's page is a page of web/pages/ registered
      with RP.page(id, ...) (its section there is not read: this table places it). A tab whose page is not registered is
      not shown, unless it is soon (not built: "Coming soon" when hovered or clicked). A later track plugs a page in by
-     registering it under the id named here. */
+     registering it under the id named here. A tab with { own: true } titles its page with its own label, not the section's
+     (GP, 13 Dec 2026: Yarn forecast, Mill cost sheets); its crumb is then Menu › Tab. */
   sections: {
-    dashboard: { menu: "home", title: "Dashboard", tabs: [["dashboard", "Dashboard"]] },
-    yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast"], ["intake", "Bring in prices"]] },
+    dashboard: { menu: "home", title: "Home", tabs: [["dashboard", "Home"]] },          // GP, 13 Dec 2026: Home, as its menu (the address stays #dashboard)
+    yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast", { own: true }], ["intake", "Bring in prices"]] },
     cotton: { menu: "market", title: "Cotton prices", tabs: [["cotton", "Cotton prices"], ["cotton-forecast", "Cotton forecast", { soon: true }], ["cotton-in", "Bring in prices"]] },
     fx: { menu: "market", title: "Exchange rates", tabs: [["fx", "Exchange rates"], ["fx-forecast", "Exchange rate forecast", { soon: true }], ["fx-in", "Bring in exchange rates"]] },
-    ratecard: { menu: "rates", title: "Mill rate card", tabs: [["ratecard", "Rate card"], ["costsheets", "Mill cost sheets"]] },
+    ratecard: { menu: "rates", title: "Mill rate card", tabs: [["ratecard", "Rate card"], ["costsheets", "Mill cost sheets", { own: true }]] },
     freight: { menu: "rates", title: "Freight charges", tabs: [["freight", "Freight charges"]] },
     settings: { menu: "rates", title: "Calculation settings", tabs: [["settings", "Calculation settings"]] },
   },
@@ -310,7 +311,7 @@ function purchTabs() {
   const chips = on ? purchChips(on) : [];
   return h("div", { class: "purchtabs noprint" },
     h("div", { class: "purchrow" }, tabRow, upload),
-    chips.length ? h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1]))) : null);
+    chips.length ? RP.kit.chipRow(h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1])))) : null);          // one row sliding sideways on a phone (FE-Kit)
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 // "Uploaded by" values are e-mails (val below), lower case; a filter's chip and its list show the person's name, from a row of

@@ -81,14 +81,33 @@ def desktop(page, app, theme, check, cb):
     row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
         const at = id => [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
         if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ((tr.cells || tr.querySelectorAll('.ag-cell'))[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
-    head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
+    # GP, 13 Dec 2026: the one page frame: the crumb "› Right cost" over the title, an ⓘ beside it; still no tiles over the list
+    head = page.evaluate("""() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head').length,
+        ((document.querySelector('.main > .crumb') || {}).textContent || '').replace(/\\s+/g, ' ').trim(), !!document.querySelector('.main .headrow > h1.rc-title + .pginfo')]""")
     want = [f"{x:.2f}" for x in QLTY1 + [SHOULD]]
     check(f"Right cost's Costing view ({theme}): Qlty-1's row reads {', '.join(want[:8])} and should-cost {want[8]} (Create cost's figures); "
-          "the plain heading \"Right cost\", no tiles, path or buttons over the list (part G3)",
-          row == want and head == ["Right cost", 0] and not page.errors,
+          "the heading \"Right cost\" with its crumb and ⓘ (the one page frame, GP 13 Dec 2026), no tiles or buttons over the list (part G3)",
+          row == want and head == ["Right cost", 0, "› Right cost", True] and not page.errors,
           f"{row} {head} {page.errors[:3]}")
     if theme != "light":
         return
+    # Right cost's ⓘ (made once, kept while the list is drawn again) opened, then the page left by its address: it is closed as
+    # the page is left (its listeners on the document gone with it) and comes back closed
+    page.click(".main .headrow > h1.rc-title + .pginfo .pginfo-btn")
+    page.wait_for_timeout(300)
+    was = page.evaluate("() => rcInfo.querySelector('.pginfo-btn').getAttribute('aria-expanded')")
+    page.evaluate("() => { location.hash = '#dashboard'; }")
+    page.wait_for_selector(".main .pgbox > .pg", timeout=60000)
+    left = page.evaluate("() => rcInfo.querySelector('.pginfo-btn').getAttribute('aria-expanded')")
+    page.evaluate("() => { location.hash = '#rightcost'; }")
+    page.wait_for_selector(".main .headrow > h1.rc-title + .pginfo", timeout=60000)
+    page.wait_for_timeout(300)
+    back = page.evaluate("""() => { const w = document.querySelector('.main .headrow > h1.rc-title + .pginfo'), p = w.querySelector('.pginfo-pop');
+        return [w.querySelector('.pginfo-btn').getAttribute('aria-expanded'), !p || p.hidden]; }""")
+    check("Right cost's ⓘ opened and the page left by its address: closed as it is left, and closed when Right cost is opened again",
+          was == "true" and left == "false" and back == ["false", True] and not page.errors, f"{was} {left} {back} {page.errors[:3]}")
+    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=60000)
+    page.evaluate("() => { state.shown = 100000; render(); }")
     # Group items: Coming soon on hover and on click, nothing opened
     grp = page.locator(".main .tabs .tab", has_text="Group items")
     grp.hover()
