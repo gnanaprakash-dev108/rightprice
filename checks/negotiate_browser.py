@@ -131,7 +131,7 @@ def run(data, check, cb):
                   f"{bar!r} {dl[:200]!r} {page.errors[:3]}")
             # ------------------------------------------------------------ the supplier page and the meeting sheets
             go(page, "supplier/" + urllib.request.quote(mk, safe=""), ".main")
-            page.wait_for_selector(f"a[href='#meeting/{urllib.request.quote(mk, safe='')}']")
+            page.wait_for_selector(f":is(a, wa-button)[href='#meeting/{urllib.request.quote(mk, safe='')}']")          # a wa-button since the look of 13 Dec 2026
             check("F2.5 meeting: the supplier page links to the mill's meeting sheet", not page.errors, str(page.errors[:3]))
             go(page, "meeting", ".ng-mills")
             mtxt = page.inner_text(".ng-mills")

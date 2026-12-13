@@ -4211,7 +4211,7 @@ def main():
                             raise
                 page.click(f".main .libfound .grid :is(tbody tr, .ag-row) button.code:has-text('{rich['code']}')")
                 page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
-                page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".main .dicons wa-button:has-text('Open Fab group {rich['group']}')")          # in the header, a wa-button since the look of 13 Dec 2026
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 via = page.url
                 import pandas as pd

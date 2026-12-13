@@ -57,7 +57,9 @@ function renderSupplier(main) {
     d.names.length > 1 ? `Also written ${d.names.slice(1).join(", ")}.` : null,
     `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`,
     "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."];
-  const meeting = typeof negoSupplierLink === "function" ? negoSupplierLink(d.key) : null;          // part F2.5: the mill's meeting sheet (FE-RightCost-Shared's link, its address kept)
+  // part F2.5: the mill's meeting sheet, shown to whom the Negotiation desk is (FE-RightCost-Shared's negoWhenShown: a placeholder
+  // until the switch is known), as a Web Awesome button with the address negoSupplierLink gives
+  const meeting = typeof negoWhenShown === "function" ? negoWhenShown(() => waBtn("Meeting sheet", null, { href: "#meeting/" + encodeURIComponent(d.key) })) : null;
   const line = d.line && d.line.gap !== null ? h("div", { class: "millline lead1" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null;
   // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper)
   const quotedFig = code => { const r = Q.rows.find(x => x.code === code); return r && r.above_range ? r.above_range : null; };
@@ -78,7 +80,7 @@ function renderSupplier(main) {
   fill(main, h("div", { class: "sp-page" }, crumbs,
     h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about, "About " + d.name)), line),
       h("div", { class: "dicons noprint" }, can("do:draft") ? waBtn("Draft a message to the mill", () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key), { icon: "comment" }) : null,
-        meeting ? waBtn("Meeting sheet", null, { href: meeting.getAttribute("href") }) : null,
+        meeting,
         waIcon("pdf", "Print this page", () => print()),
         waIcon("pin", "Show this mill's fabrics in the list", () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; }))),
     purchTabs(),          // Purchases' one tab row and its chips, under the title (FE-Shell)
