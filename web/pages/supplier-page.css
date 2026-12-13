@@ -31,3 +31,4 @@
   .sp-page .spq-short, .sp-page .spq-more { display: none; }
   .sp-page .spq-fig { color: #a00 !important; }
 }
+.sp-page .gridscroll.sup { min-height: 0; }          /* no empty box under a short table (Returned to supplier) */

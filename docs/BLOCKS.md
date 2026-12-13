@@ -792,6 +792,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/purchases-fab-group.js`
+- `web/pages/purchases-fab-group.css`
 
 **Requests:** calls `GET /api/groups/{code}`.
 

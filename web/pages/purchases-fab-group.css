@@ -1,0 +1,19 @@
+/* FE-Purchases-FabGroup: a Fab group's page's own look (#group/<group>; its own style file since the look of 13 Dec 2026,
+   CLAUDE.md "each page has its own style file"). Inside .rp-purch (Purchases' shared look, purchases-shared.css); colours
+   only from FE-Kit's variables (web/pages/common.css). */
+/* the title first, its ⓘ beside it, the construction the one line under it; the actions on the right */
+.fg-page .dhead { align-items: flex-start; }
+.fg-page .dhead .lead1 { margin: 4px 0 0; }
+.fg-page .dicons { align-items: center; gap: 8px; flex-wrap: wrap; }
+/* a tile: its label (with the ⓘ for the detail), one key figure (Look v2: 28/600), one short line */
+.fg-page .ktile .sl { display: flex; align-items: center; gap: 2px; }
+.fg-page .ktile .sb { font-size: var(--rp-fs-key); line-height: var(--rp-lh-key); font-weight: var(--rp-fw-key); }
+.fg-page .ktile .ss { font-size: var(--rp-fs-caption); }
+/* tables fit their content and hug it when narrower than the card (CLAUDE.md, tables 12 Dec 2026); no empty box under a short table */
+.fg-page .gridscroll.sup { min-height: 0; }
+.fg-page .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .fg-page .dicons wa-button::part(base) { min-height: 44px; }
+  .fg-page .dicons wa-button.waib::part(base) { min-width: 44px; }
+  .fg-page .ktile .sb { font-size: 22px; overflow-wrap: normal; }
+}
