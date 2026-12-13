@@ -66,7 +66,9 @@ def versions(limit=SHOWN, headers=None):
     sha = rows[0][4]
     p = access.person(headers or {}) if headers is not None else None
     can = bool(p and p["on"] and p["let_in"] and "do:restore_rates" in p["allowed"])
-    return {"in_use": _row(rows[0], sha), "earlier": [_row(r, sha) for r in rows[1:]], "count": int(n), "more": n > len(rows),
+    names = access.names_of(r[2] for r in rows)          # who saved it: by name on screen, the address in its hover (GP, 13 Dec 2026)
+    named = lambda x: dict(x, by_name=names.get((x["by"] or "").lower(), ""))
+    return {"in_use": named(_row(rows[0], sha)), "earlier": [named(_row(r, sha)) for r in rows[1:]], "count": int(n), "more": n > len(rows),
             "can_go_back": can, "roles_on": access.enforced(),
             "note": "Every save of the rates is kept. Going back makes the earlier one the rates in use again, as a new version; "
                     "the one in use now is kept too."}
