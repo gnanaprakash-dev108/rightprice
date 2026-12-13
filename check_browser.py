@@ -3316,13 +3316,22 @@ def main():
                     side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
                     legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
                     counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
-                page.tap(".main .smpview :is(a, wa-button):has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
+                page.tap(".main .smpview :is(a, button, wa-button):has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
                 mill_view = page.inner_text(".main")
                 check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
                       "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
                       all(x <= ph_s["w"] for x in ph_s["sel"]) and ph_s["side"] <= 0 and ph_s["per"] and "/m" in ph_s["legend"] and ph_s["inplot"] == 0
                       and ph_s["counts"] == 0 and ph_s["tap"].startswith("Tap a dot") and ("by Fab group" in mill_view or "has no Fab group" in mill_view) and not page.errors,
                       f"{ph_s} {mill_view[-200:]!r} {page.errors[:3]}")
+                # the cold review of 13 Dec 2026: Web Awesome's controls named for a screen reader (a select by its own label; the
+                # picked view's button pressed, on the button a screen reader reads)
+                page.wait_for_function(WA_SETTLED, timeout=60000)
+                page.wait_for_selector(".main .smpview wa-button", timeout=60000)
+                page.wait_for_timeout(500)
+                smp_names = [page.get_by_role("button", name="By mill", pressed=True).count(), page.get_by_role("button", name="By Fab group", pressed=False).count(),
+                             page.get_by_role("combobox", name="Mill").count()]
+                check("Samples vs bulk: its view buttons say which is picked (By mill pressed, By Fab group not) and its picker is named (Mill), as a screen reader reads them",
+                      smp_names == [1, 1, 1] and not page.errors, f"{smp_names} {page.errors[:3]}")
                 page.context.close()
 
             # ---------------------------------------------------------------- 2. the main paths, each in a fresh tab
@@ -3553,6 +3562,45 @@ def main():
                       and "Questions for the next meeting" in text and count >= 1, f"{count} pages")
                 off = type_on_paper(page, [".dhead h1", ".stile .sb"])
                 check("The supplier page prints its type at the size it has on screen (nothing zooms or scales it in print)", not off, "; ".join(off))
+                page.context.close()
+                # the questions' rupee figures (the cold review of 13 Dec 2026: never the same money twice): the server's answer
+                # as it can come, made up in the browser (nothing saved): two purchases, one asked about in three questions, each
+                # carrying its figure, the first with a twin at the same price added in; three quoted codes, the first question
+                # naming two of them ("the same holds for"), then more questions on each
+                sup_key = urllib.parse.unquote(where["supplier"].split("/", 1)[1])
+                real_sp = app.api("/api/supplier?mill=" + urllib.parse.quote(sup_key, safe=""))
+
+                def sup_answer(route):
+                    d = json.loads(json.dumps(real_sp))
+                    rows = d["bought"]["rows"]
+                    # as rules/supplier.py writes them: each question of a purchase carries its figure, the first also its twin's
+                    d["questions"]["bought"] = [
+                        {"code": "MU-P1", "also": ["MU-TWIN"], "above_range": 20000 + 1111, "text": "Bought at Rs 150.00 a metre (1,000 m). First ask?"},
+                        {"code": "MU-P1", "also": [], "above_range": 20000, "text": "Bought at Rs 150.00 a metre (1,000 m). Second ask?"},
+                        {"code": "MU-P1", "also": [], "above_range": 20000, "text": "Bought at Rs 150.00 a metre (1,000 m). Third ask?"},
+                        {"code": "MU-P2", "also": [], "above_range": 5000, "text": "Bought at Rs 120.00 a metre (500 m). Its ask?"},
+                        {"code": "MU-P2", "also": [], "above_range": 5000, "text": "Bought at Rs 120.00 a metre (500 m). Another ask?"}]
+                    made = {"source": "Fabric list", "id": None, "description": None, "route": None, "weave": None, "warp": None, "weft": None, "epi": None,
+                            "ppi": None, "width": None, "should": 100.0, "price": 110.0, "gap": 10.0, "gap_pct": 10.0, "metres": 1000, "excess": 10000, "band": "Push",
+                            "range": None, "problems": [], "why_unsure": None, "placeholders": [], "sheet_price": None, "first_quote": None, "rates": None,
+                            "trust": None, "above_range_unsure": 0}
+                    base = dict((rows or d["quoted"]["rows"] or [made])[0], source="Fabric list", tracked=None, duplicate_of=None)
+                    d["quoted"]["rows"] = [dict(base, code="MU-QA", above_range=5000), dict(base, code="MU-QB", above_range=7000), dict(base, code="MU-QC", above_range=0)]
+                    d["questions"]["quoted"] = [{"code": "MU-QA", "also": ["MU-QB"], "text": "MU-QA: first ask. (The same holds for MU-QB.)"},
+                                                {"code": "MU-QA", "also": [], "text": "MU-QA: second ask."}, {"code": "MU-QB", "also": [], "text": "MU-QB: its own ask."},
+                                                {"code": "MU-QC", "also": [], "text": "MU-QC: nothing above the range."}]
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
+                page = tab()
+                page.route(re.compile(r".*/api/supplier\?.*"), sup_answer)
+                open_at(page, where["supplier"], None)
+                page.wait_for_selector(".sp-page .spq .qs")
+                figs = page.evaluate("() => [...document.querySelectorAll('.sp-page .spq ol.qs')].map(ol => [...ol.querySelectorAll('.spq-fig')].map(b => b.textContent))")
+                want_b = [page.evaluate("v => lakh(v)", 21111), page.evaluate("v => lakh(v)", 5000)]
+                want_q = [page.evaluate("v => lakh(v)", 12000)]
+                n_items = page.evaluate("() => [...document.querySelectorAll('.sp-page .spq ol.qs')].map(ol => ol.children.length)")
+                check("The supplier page's questions: a rupee figure only on the first question of each purchase (its twin at the same price "
+                      "added in, as the server gives it) and of each quoted code (codes asked together summed), so no purchase's or quote's "
+                      "rupees are shown twice", figs[:2] == [want_q, want_b] and not any(figs[2:]) and n_items[:2] == [4, 5] and not page.errors, f"{figs} want {want_q} {want_b} items {n_items} {page.errors[:3]}")
                 page.context.close()
                 page = tab()
                 open_at(page, "yarn")

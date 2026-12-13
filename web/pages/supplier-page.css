@@ -23,3 +23,6 @@
   .sp-page .spq-fig { color: #a00 !important; }
 }
 .sp-page .gridscroll.sup { min-height: 0; }          /* no empty box under a short table (Returned to supplier) */
+/* freight not set: a small warning tag beside the title (its words behind the ⓘ); on paper the whole note under it */
+.sp-page .sp-warn { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: var(--rp-fs-label); font-weight: 600; white-space: nowrap; background: var(--rp-amber-soft); color: var(--rp-amber); }
+.sp-page .sp-about p { margin: 2px 0; font-size: var(--rp-fs-caption); }

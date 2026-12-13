@@ -53,7 +53,7 @@ function renderSupplier(main) {
   // its ⓘ; one line under it (what was paid against should-cost); the actions as Web Awesome buttons
   const { waBtn, waIcon, keyTile, info } = window.RP_PUR;
   const fr = d.freight;
-  const about = [fr ? h("p", {}, fr.words + " ", !fr.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null) : null,
+  const about = () => [fr ? h("p", {}, fr.words + " ", !fr.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null) : null,
     d.names.length > 1 ? `Also written ${d.names.slice(1).join(", ")}.` : null,
     `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`,
     "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."];
@@ -61,8 +61,23 @@ function renderSupplier(main) {
   // until the switch is known), as a Web Awesome button with the address negoSupplierLink gives
   const meeting = typeof negoWhenShown === "function" ? negoWhenShown(() => waBtn("Meeting sheet", null, { href: "#meeting/" + encodeURIComponent(d.key) })) : null;
   const line = d.line && d.line.gap !== null ? h("div", { class: "millline lead1" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null;
-  // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper)
-  const quotedFig = code => { const r = Q.rows.find(x => x.code === code); return r && r.above_range ? r.above_range : null; };
+  // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper).
+  // The figure is the server's, and each rupee of it is shown once (never the same money twice, the cold review of 13 Dec
+  // 2026): on the first question of each purchase (the server's figure for it, its twins at the same price already added in)
+  // and on the first question that names each quoted code (its own or as "the same holds for"), the codes it names first summed.
+  const quotedFigs = (() => {
+    const per = code => { const r = Q.rows.find(x => x.code === code && !x.duplicate_of) || Q.rows.find(x => x.code === code); return r && r.above_range ? r.above_range : 0; };
+    const seen = new Set();
+    return new Map(qs.quoted.map(q => { const fresh = [q.code, ...(q.also || [])].filter(c => !seen.has(c)); fresh.forEach(c => seen.add(c));
+      const sum = fresh.reduce((t, c) => t + per(c), 0); return [q, sum > 0 ? sum : null]; }));
+  })();
+  const boughtFigs = (() => {
+    // a purchase's questions come one after the other, each opening "Bought at Rs … a metre (… m)."; its first carries its figure
+    const lead = q => String(q.text || "").match(/^Bought at Rs [^ ]+ a metre \([^)]*\)\./);
+    let last = null;
+    return new Map(qs.bought.map(q => { const k = q.code + "\u0001" + ((lead(q) || [""])[0]); const first = k !== last; last = k;
+      return [q, first && q.above_range ? q.above_range : null]; }));
+  })();
   // a question's short line: its first sentence; a long one cut before its bracket, or at a word, with "…" (the whole is folded under it)
   const firstWords = t => { const s = String(t), m = s.match(/^(.{20,}?[.?])(\s|$)/); let w = m ? m[1] : s;
     if (w.length > 96) { const b = w.indexOf(" (", 20), c = w.indexOf(": ", 20); const at = [b, c].filter(x => x > 0 && x <= 96); w = at.length ? w.slice(0, Math.min(...at)) + " …" : w.slice(0, w.lastIndexOf(" ", 92)) + " …"; }
@@ -73,12 +88,16 @@ function renderSupplier(main) {
     more.addEventListener("click", () => { const on = li.classList.toggle("open"); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "Less" : "Details"; });
     const lead = q.code && fig === null ? `${q.code}: ` : "";
     return fill(li, h("div", { class: "spq-head" }, fig !== null && fig !== undefined ? [h("b", { class: "spq-fig" }, lakh(fig)), ` above the range · ${q.code}: `] : lead,
-      h("span", { class: "spq-short" }, firstWords(lead && text.startsWith(q.code) ? text.slice(q.code.length).replace(/^[:\s]+/, "") : text)), " ", more),
+      h("span", { class: "spq-short" }, firstWords(q.code && text.startsWith(q.code) ? text.slice(q.code.length).replace(/^[:\s]+/, "") : text)), " ", more),          // the code said once
       h("div", { class: "spq-body" }, text));
   };
   const qlist = (items, figOf, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => qItem(q, figOf ? figOf(q) : null))) : h("p", { class: "muted" }, empty);
   fill(main, h("div", { class: "sp-page" }, crumbs,
-    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about, "About " + d.name)), line),
+    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about(), "About " + d.name),
+        // freight not set: said beside the title (its words behind the ⓘ), as the warning it was under the title before
+        fr && !fr.set ? h("span", { class: "sp-warn noprint", title: fr.words }, "Freight not set") : null), line,
+        // on paper, what is behind the ⓘ is printed under the title, as before (the freight basis, the dates, the method)
+        h("div", { class: "printonly sp-about" }, freightNote(fr), about().slice(1).filter(Boolean).map(x => h("p", { class: "muted" }, x)))),
       h("div", { class: "dicons noprint" }, can("do:draft") ? waBtn("Draft a message to the mill", () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key), { icon: "comment" }) : null,
         meeting,
         waIcon("pdf", "Print this page", () => print()),
@@ -101,8 +120,8 @@ function renderSupplier(main) {
       keyTile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost` : `Rs ${n0(T.won)} won`) : "", T.won < 0 ? "red" : "",
         T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes.` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "") + ".") : null)),
     h("section", { class: "sec spq" }, h("h2", {}, "Questions for the next meeting"),
-      h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, q => quotedFig(q.code), "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (Right cost › New cost › Bulk upload) to get questions on it."),
-      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, q => q.above_range ?? null, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
+      h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, q => quotedFigs.get(q), "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (Right cost › New cost › Bulk upload) to get questions on it."),
+      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, q => boughtFigs.get(q), !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
       qs.general.length ? [h("h3", {}, "Also"), qlist(qs.general, null, "")] : null,
       d.hint ? h("p", { class: "muted noprint" }, d.hint) : null),
     Q.rows.length ? h("section", { class: "sec" }, h("h2", {}, "Quoted now"), h("p", { class: "muted" }, counts(Q) + "."), h("ul", { class: "mon" }, money(Q, false)), swipe(), table(Q.rows, "Quote", true),
