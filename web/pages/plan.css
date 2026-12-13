@@ -1,5 +1,12 @@
-/* FE-Purchases-Plan: Plan purchases' own look (web/pages/plan.js; cut from calculator.css, 7 Dec 2026). */
-.plan-list { display: grid; gap: 10px; margin: 8px 0 16px; }
-.plan-hist summary { cursor: pointer; font-size: 13px; }
+/* FE-Purchases-Plan: Plan purchases' own look (web/pages/plan.js; cut from calculator.css, 7 Dec 2026; the look of 13 Dec
+   2026: the one line and Download Excel on one row, the rows in Right cost's table). */
+.plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 8px 0 12px; }
+.plan-head .sub { margin: 0; }
+.plan-list { margin: 0 0 16px; }
+.plan-hist summary { cursor: pointer; font-size: var(--rp-fs-label); }
 /* Purchases' one tab row first in the page's box: as near the title as the frame's own tab row (Look v2 frame pass, 10 Dec 2026) */
 .pg > .purchtabs:first-child .tabs { margin-top: -10px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .plan-dl::part(base) { min-height: 44px; }
+}
+.plan-hcount { white-space: nowrap; }

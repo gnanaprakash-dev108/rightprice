@@ -5,7 +5,7 @@
 (function () {
   const { may, api, day, tile, table, closePopups, popStep, closeByUser, leave, needsDb, priceChart,
     priceSpan, rangeWords, periodBar, periodQuery, otherTable, apartTiles, imports, toCheck, outliers,
-    takeFreight, basisNote, benchFar } = window.RP_PUR;
+    takeFreight, basisNote, benchFar, keyTile, waBtn } = window.RP_PUR;
   // ---------------------------------------------------------------- the price popup: one fabric code
   async function openHistory(code, per) {
     closePopups();
@@ -36,14 +36,19 @@
       h("p", { class: "muted" }, specLine),
       periodBar(x, per2 => openHistory(code, per2)),
       h("div", { class: "stiles" },
-        !ip.lines && x.imports && x.imports.in_period ? tile("Bought", "No domestic purchase", `in the period; ${n0(x.imports.in_period)} import ${x.imports.in_period === 1 ? "line" : "lines"}, kept apart (below)` + (outside ? `; ${outside} domestic outside it` : "")) :
-        tile("Bought", `${n0(ip.lines)} ${ip.lines === 1 ? "purchase" : "purchases"}`, `${n0(ip.metres)} m on ${ip.orders} ${ip.orders === 1 ? "order" : "orders"} in the period` + (outside ? `; ${outside} more outside it` : "")),
-        tile("Price paid", ip.lines ? (ip.lines > 1 ? priceSpan(ip.low, ip.high) : `Rs ${n2(ip.low)}`) : "None", x.lines.length ? `last on ${day(x.lines[x.lines.length - 1].date)}` + (ip.lines ? "" : " (outside the period)") : ""),
-        tile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") + (x.route_note ? `. ${x.route_note}` : "") + (g && g.unreliable ? ". Its Fab group is marked not reliable (data conflict); this fabric's own costing is fine." : "") : x.should_why, x.should && g && g.unreliable ? "amber" : ""),
-        g ? tile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `the Fab group price range: its median ${pc(g.range.lo)} to ${pc(g.range.hi)} (not the range against should-cost)` + ((g.mills || []).filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "") + `; median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders` : `on ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (needs ${g.min_for_range})`) : tile("Fab group", "Not grouped", x.not_grouped),
+        // one key figure and one short line a tile, the rest behind the ⓘ beside its label (the look of 13 Dec 2026)
+        !ip.lines && x.imports && x.imports.in_period ? keyTile("Bought", "No domestic purchase", "in the period", "", `In the period; ${n0(x.imports.in_period)} import ${x.imports.in_period === 1 ? "line" : "lines"}, kept apart (below)` + (outside ? `; ${outside} domestic outside it` : "") + ".") :
+        keyTile("Bought", `${n0(ip.lines)} ${ip.lines === 1 ? "purchase" : "purchases"}`, `${n0(ip.metres)} m in the period`, "", `${n0(ip.metres)} m on ${ip.orders} ${ip.orders === 1 ? "order" : "orders"} in the period` + (outside ? `; ${outside} more outside it` : "") + "."),
+        keyTile("Price paid", ip.lines ? (ip.lines > 1 ? priceSpan(ip.low, ip.high) : `Rs ${n2(ip.low)}`) : "None", x.lines.length ? `last on ${day(x.lines[x.lines.length - 1].date)}` + (ip.lines ? "" : " (outside the period)") : ""),
+        keyTile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") : "not costed", x.should && g && g.unreliable ? "amber" : "",
+          x.should ? (x.should_on || "On today's rates") + (x.route_note ? `. ${x.route_note}` : "") + (g && g.unreliable ? ". Its Fab group is marked not reliable (data conflict); this fabric's own costing is fine." : "") : x.should_why),
+        g ? keyTile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `median Rs ${n2(g.range.median)}` : "too few orders for a range", "",
+          g.range.enough ? `The Fab group price range: its median ${pc(g.range.lo)} to ${pc(g.range.hi)} (not the range against should-cost)` + ((g.mills || []).filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "") + `; median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders.` : `On ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (needs ${g.min_for_range}).`)
+          : keyTile("Fab group", "Not grouped", "", "", x.not_grouped),
         g && g.benchmark && g.benchmark.mill ? (() => { const b = g.benchmark, own = [...new Set(x.lines.filter(inside).map(l => l.mill_key))].map(k => g.mills.find(m => m.key === k)).filter(m => m && m.vs_cheapest !== null && m.vs_cheapest !== undefined);
           const far = benchFar(b.median, x.should);
-          return tile("Cheapest regular mill", `Rs ${n2(b.median)}`, (far !== null ? `${pc(far)} against this code's should-cost: it may be a different quality or a one-off, check it before quoting it. ` : "") + (b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound: see the group page) in the group at its median; ` : "") + `${b.mill}'s median in ${g.code} (${n0(b.orders)} orders)` + own.map(m => m.key === b.key ? `; this code's mill ${m.name} is the benchmark` : `; this code's mill ${m.name}: median ${pc(m.vs_cheapest)} against it (${pc(m.vs_group)} against the group)`).join(""), own.some(m => m.vs_cheapest > 10) || far !== null ? "amber" : ""); })() : null),
+          return keyTile("Cheapest regular mill", `Rs ${n2(b.median)}`, millName(b.mill), own.some(m => m.vs_cheapest > 10) || far !== null ? "amber" : "",
+            (far !== null ? `${pc(far)} against this code's should-cost: it may be a different quality or a one-off, check it before quoting it. ` : "") + (b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound: see the group page) in the group at its median; ` : "") + `${b.mill}'s median in ${g.code} (${n0(b.orders)} orders)` + own.map(m => m.key === b.key ? `; this code's mill ${m.name} is the benchmark` : `; this code's mill ${m.name}: median ${pc(m.vs_cheapest)} against it (${pc(m.vs_group)} against the group)`).join("") + "."); })() : null),
       g && benchFar(g.range.median, x.should) !== null ? h("div", { class: "note warn bench-far" }, `Fab group ${g.code}'s median price paid, Rs ${n2(g.range.median)}, is ${pc(benchFar(g.range.median, x.should))} against this code's should-cost of Rs ${n2(x.should)}: the purchases may be of another quality or one-offs, or the costing may be off. Check before quoting either figure to a mill.`) : null,
       basisNote(),
       pts.length ? priceChart({ points: pts, series, marks, period: x.period, band: g && g.range.enough ? { lower: g.range.lower, upper: g.range.upper, label: `${g.code} price range` } : null, label: `Price over time for ${x.code}` }) : null,
@@ -58,8 +63,8 @@
       toCheck(x.to_check, "this code", false, () => { s.remove(); openHistory(code, per); }),
       apartTiles(x),
       otherTable(x.others, "this code", false, x.others_count),
-      h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => leave("#group/" + encodeURIComponent(g.code)) }, `Open Fab group ${g.code}`) : null,
-        h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")));
+      h("div", { class: "acts" }, g && may("page:groups") ? waBtn(`Open Fab group ${g.code}`, () => leave("#group/" + encodeURIComponent(g.code)), { appearance: "accent", variant: "brand" }) : null,
+        waBtn("Close", () => s.remove())));
   }
   window.RP_PUR.openHistory = openHistory;
 

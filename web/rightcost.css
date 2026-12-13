@@ -767,8 +767,12 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 /* the Supplier table: a mill's gap words go under its bar when the column is narrow, never cut short (above its band, the
    band's range makes the words long) */
 .suptab .bandbar { flex-wrap: wrap; row-gap: 2px; }
-/* IA v3: Right cost's Compare tab sits in the page like the other tabs (the panel's edge: its border-right, above) */
-.pgbox.rc-compare { margin-top: 12px; }
+/* IA v3: Right cost's Compare tab sits in the page like the other tabs (the panel's edge: its border-right, above).
+   FE-Kit's .pgbox is a size container (container-type: size: its height comes from the frame, never from what it holds);
+   in the tab's body, a plain block, it had no height and Compare drew nothing (live, 13 Dec 2026). Here it is as tall as
+   what it holds, and the tab's body scrolls under the tabs. */
+.pgbox.rc-compare { margin-top: 12px; container-type: inline-size; overflow: visible; }
+.main.fixed > .calc-body:has(> .rc-compare) { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* the account sheet on a phone: Uploads, Downloads and Notifications with their icons, under a thin line */
 .flyout .lnk .lico { display: grid; place-items: center; width: 20px; flex: none; }
 .flyout .lnk .lico svg { width: 20px; height: 20px; }

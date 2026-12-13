@@ -131,7 +131,7 @@ def run(data, check, cb):
                   f"{bar!r} {dl[:200]!r} {page.errors[:3]}")
             # ------------------------------------------------------------ the supplier page and the meeting sheets
             go(page, "supplier/" + urllib.request.quote(mk, safe=""), ".main")
-            page.wait_for_selector(f"a[href='#meeting/{urllib.request.quote(mk, safe='')}']")
+            page.wait_for_selector(f":is(a, wa-button)[href='#meeting/{urllib.request.quote(mk, safe='')}']")          # a wa-button since the look of 13 Dec 2026
             check("F2.5 meeting: the supplier page links to the mill's meeting sheet", not page.errors, str(page.errors[:3]))
             go(page, "meeting", ".ng-mills")
             mtxt = page.inner_text(".ng-mills")
@@ -149,7 +149,7 @@ def run(data, check, cb):
                   codes == [x["code"] for x in sheet["rows"]] and page.locator(".ng-fab .ng-agreed").count() == len(codes)
                   and f"Rs {_in(sheet['above_range_sure'], 0)}" in tots and "Apart: the tool unsure" in tots and not page.errors, f"{codes} {tots!r}")
             with page.expect_download() as got:
-                page.click(".ng-acts button:has-text('Download Excel')")
+                page.click(".ng-acts :is(button, wa-button):has-text('Download Excel')")
             dl_ = got.value
             check("F2.5 meeting: Download Excel gives the sheet as an Excel file named after the mill",
                   dl_.suggested_filename.endswith(".xlsx") and "meeting" in dl_.suggested_filename and open(dl_.path(), "rb").read(2) == b"PK",
@@ -167,11 +167,11 @@ def run(data, check, cb):
                   and on_paper["box"] == "solid" and a4, f"{on_paper} {sizes}")
             page.emulate_media(media="screen")
             page.fill(f".ng-agreed[aria-label='Agreed price of MUB1, Rs a metre']", "0")
-            page.click(".ng-save button:has-text('Save the agreed prices')")
+            page.click(".ng-save :is(button, wa-button):has-text('Save the agreed prices')")
             page.wait_for_selector(".ng-save .formmsg:not([hidden])")
             said = page.inner_text(".ng-save .formmsg")
             page.fill(f".ng-agreed[aria-label='Agreed price of MUB1, Rs a metre']", "243.5")
-            page.click(".ng-save button:has-text('Save the agreed prices')")
+            page.click(".ng-save :is(button, wa-button):has-text('Save the agreed prices')")
             page.wait_for_function("() => /agreed price saved/.test((document.querySelector('#toast') || {}).textContent || '')")
             page.wait_for_selector(".ng-agree:has-text('Recorded: Rs 243.50')")
             after = next(x for x in app.api("/api/meeting?mill=" + urllib.request.quote(mk))["rows"] if x["code"] == "MUB1")
@@ -184,6 +184,8 @@ def run(data, check, cb):
             club = app.api("/api/club")
             go(page, "club", ".main h1, .main h2")
             page.wait_for_timeout(300)
+            if club["clubs"]:          # the new look (13 Dec 2026): each club's codes in the table tool, drawn once AG Grid is in
+                page.wait_for_selector(".ng-club :is(tbody tr, .ag-row)", timeout=30000)
             mine = next((c for c in club["clubs"] if c["mill"] == MILL_A), None)
             ctext = page.inner_text(".main")
             check("F2.5 meeting: the sheet's A4 page size leaves with it (no other page gets a print page size)", not page.evaluate(cb.PAGE_RULES))

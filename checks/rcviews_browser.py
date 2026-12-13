@@ -11,6 +11,7 @@ with no sideways scroll, the colour key of the 8 groups once above the cards, "T
 opening the fabric. The 1366 x 900 fit and the List view are section 1b's (check_browser.py). `cb` is check_browser itself."""
 import io
 import time
+import urllib.parse
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 # Qlty-1's 8 cost groups and should-cost as /api/cost gives them when the section starts (setup() sets them: the database is the
@@ -184,6 +185,139 @@ def phone(page, app, check):
     check("Right cost at 390 x 844: a tap on a card opens the fabric", page.evaluate("location.hash") != "#rightcost", page.evaluate("location.hash"))
 
 
+# the Compare tab is seen, not only drawn (13 Dec 2026, track 3): on the live site it was blank, as FE-Kit's .pgbox is a size
+# container that had no height in the tab's body. A box drawn but 0 px tall passed every check that only waited for it, so
+# this one asks the browser what is on screen at the middle of the empty words (no list row) and of the first fabric's card
+# (one or two rows: the list answered with Qlty-1 once or twice), on a computer and a phone, and that the table at the foot
+# of the comparison can be scrolled to and seen
+SEEN = """sel => { const el = document.querySelector(sel), box = document.querySelector('.main .rc-compare'); if (!el || !box) return null;
+  el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + Math.min(r.height / 2, 12);
+  const at = document.elementFromPoint(x, y);
+  return { h: Math.round(box.getBoundingClientRect().height), seen: !!at && (at === el || el.contains(at)), y: Math.round(y), at: at ? at.tagName + '.' + at.className : null }; }"""
+
+
+def compare_tab(browser, app, check, cb):
+    q1 = [r for r in app.api("/api/list", {})["rows"] if (r.get("inputs") or {}).get("Fabric code") == "Qlty-1" and not r.get("problems")][:1]
+    for size, kw in (("1366 x 900", {"viewport": cb.DESK, "device_scale_factor": 1}), ("an iPhone 13", {"viewport": cb.PHONE, "device_scale_factor": 2, "is_mobile": True, "has_touch": True})):
+        for n in (0, 1, 2):
+            ctx = browser.new_context(service_workers="block", **kw)
+            ctx.add_init_script(cb.INIT)
+            page = ctx.new_page()
+            page.set_default_timeout(60000)
+            page.errors = []
+            page.on("pageerror", lambda e: page.errors.append(str(e)))
+            page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+            rows = [] if n == 0 else [dict(q1[0], id=q1[0]["id"] + str(i)) for i in range(n)] if q1 else []
+            def answer(route, _request=None, rows=rows):
+                got = route.fetch()
+                route.fulfill(response=got, json=dict(got.json(), rows=rows))
+            page.route("**/api/list", answer)
+            page.goto(f"{app.base}/?at={time.time()}#rightcost?new=compare")
+            page.wait_for_selector(".main .rc-compare > .pg " + ("p.empty" if n < 2 else ".card.hero .big"), timeout=60000)
+            first = page.evaluate(SEEN, ".main .rc-compare " + ("p.empty" if n < 2 else ".card.hero .big"))
+            last = page.evaluate(SEEN, ".main .rc-compare table.cmp tbody tr:last-child td") if n >= 2 else {"seen": True}
+            words = page.inner_text(".main .rc-compare").strip()
+            check(f"Right cost's Compare tab on {size} with {n} costed {'line' if n == 1 else 'lines'} is seen, not only drawn (live 13 Dec 2026: a blank "
+                  "page): " + ("its empty words, \"Comparing needs two costed fabrics ...\"" if n < 2 else "A's card, and the table at its foot once scrolled to"),
+                  bool(q1) and first and first["h"] > 60 and first["seen"] and last and last["seen"] and not page.errors
+                  and (("Comparing needs two costed fabrics" in words) if n < 2 else words.count("Rs ") >= 2),
+                  f"{first} {last} {words[:80]!r} {page.errors[:3]}")
+            ctx.close()
+
+
+def whatif_seen(browser, app, check, cb):
+    """What-if in the new look (13 Dec 2026, track 3; GP's live review: long help under each step, and on a phone two screens
+    before any result): one line under each step's title, the rest behind its ⓘ; on a computer the result (step 3) can be
+    scrolled to and is seen (the tab's body was cut at the window's foot); on a phone a link under the page's line takes
+    one tap to it."""
+    for size, kw in (("1366 x 900", {"viewport": cb.DESK, "device_scale_factor": 1}), ("an iPhone 13", {"viewport": cb.PHONE, "device_scale_factor": 2, "is_mobile": True, "has_touch": True})):
+        ctx = browser.new_context(service_workers="block", **kw)
+        ctx.add_init_script(cb.INIT)
+        page = ctx.new_page()
+        page.set_default_timeout(60000)
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+        page.goto(f"{app.base}/?at={time.time()}#rightcost")
+        page.click(".main .tabs .tab:has-text('What-if')")
+        page.wait_for_selector(".calc-whatif #wi-step-3 :is(.calc-grid, .crows)", timeout=60000)
+        page.wait_for_function("() => !CALC.whatif.busy")
+        phone = size != "1366 x 900"
+        if phone:
+            page.click(".calc-whatif .calc-toresult")
+            page.wait_for_function("() => { const r = document.getElementById('wi-step-3').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; }", timeout=10000)
+        else:
+            page.mouse.move(700, 600)
+            for _ in range(20):          # the wheel, as a person scrolls, until step 3's title is in the top half
+                if page.evaluate("() => document.querySelector('#wi-step-3 h3').getBoundingClientRect().top") < 450:
+                    break
+                page.mouse.wheel(0, 200)
+                page.wait_for_timeout(150)
+        got = page.evaluate("""() => { const s3 = document.getElementById('wi-step-3'), h = s3.querySelector('h3'); const r = h.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + 30, r.top + r.height / 2);
+          const steps = [...document.querySelectorAll('.calc-whatif .calc-step')];
+          return { seen: !!at && h.contains(at), top: Math.round(r.top), steps: steps.length,
+            info: steps.filter(x => x.querySelector(':scope > h3 .pginfo')).map(x => x.id),
+            paras: steps.flatMap(x => [...x.querySelectorAll(':scope > p.muted, :scope small.muted')].filter(p => p.offsetParent && p.textContent.length > 120).map(p => p.textContent.slice(0, 40))) }; }""")
+        check(f"What-if on {size} (new look, GP's review of 13 Dec 2026): one line per step, the rest behind each step's ⓘ (steps 1, 2, 4, 5); "
+              + ("a link under the page's line takes one tap to the result" if phone else "the result (step 3) is scrolled to and seen"),
+              got["seen"] and got["steps"] >= 5 and {"wi-step-1", "wi-step-2", "wi-step-4", "wi-step-5"} <= set(got["info"]) and not got["paras"] and not page.errors,
+              f"{got} {page.errors[:3]}")
+        ctx.close()
+
+
+def names(browser, app, q1, check, cb):
+    """The cold review of 13 Dec 2026: a Web Awesome control is named by its own label (a name on the host alone, or a <label for>
+    outside it, never reaches the box inside it), read as a screen reader reads it: What-if's pickers and its switch, a fabric's
+    Status and Remarks, the Negotiation pack's rows; and the tab drawn again once Web Awesome is in leaves alone a box the reader
+    is typing in (its words and its focus kept)."""
+    ctx = browser.new_context(viewport=cb.DESK, device_scale_factor=1, service_workers="block")
+    ctx.add_init_script(cb.INIT)
+    page = ctx.new_page()
+    page.set_default_timeout(60000)
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+    # Web Awesome held back until a figure is typed in What-if's plain box, then let in
+    held = []
+    page.route("**/vendor/webawesome-3.15.0/webawesome.js", lambda r: held.append(r))
+    page.goto(f"{app.base}/?at={time.time()}#rightcost")
+    page.click(".main .tabs .tab:has-text('What-if')")
+    page.wait_for_selector(".calc-whatif input[aria-label='The mill asks, per cent']", timeout=60000)
+    page.wait_for_function("() => !CALC.whatif.busy")
+    page.click(".calc-whatif input[aria-label='The mill asks, per cent']")
+    page.keyboard.type("12")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    for r in held:
+        r.continue_()
+    page.unroute("**/vendor/webawesome-3.15.0/webawesome.js")
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    page.wait_for_timeout(800)
+    typing = [bool(held)] + page.evaluate("""() => { const el = document.querySelector(".calc-whatif input[aria-label='The mill asks, per cent']");
+      return [el ? el.value : null, document.activeElement === el]; }""")
+    # drawn again (another tab and back): Web Awesome's controls, each named
+    page.click(".main .tabs .tab:has-text('Items')")
+    page.click(".main .tabs .tab:has-text('What-if')")
+    page.wait_for_selector(".calc-whatif wa-select", timeout=60000)
+    wi = [page.get_by_role("combobox", name="Move yarn by").count(), page.get_by_role("switch", name="Overhead and margin stay the same in rupees").count()]
+    page.goto(f"{app.base}/?at={time.time()}#item/" + urllib.parse.quote(f"Fabric list|{q1['id']}", safe=""))
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    page.wait_for_selector("wa-select#f-status", timeout=60000)
+    item = [page.get_by_role("combobox", name="Status").count(), page.get_by_role("textbox", name="Remarks").count()]
+    page.goto(f"{app.base}/?at={time.time()}#rightcost?new=pack")
+    page.wait_for_selector(".popup #pack-scope", timeout=60000)
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    pack = page.get_by_role("combobox", name="Rows in the pack").count()
+    check("Web Awesome's controls named for a screen reader (the cold review of 13 Dec 2026): What-if's \"Move yarn by\" and its switch, a fabric's "
+          "Status and Remarks, the pack's \"Rows in the pack\"; What-if drawn again once Web Awesome is in leaves a box being typed in alone (\"12\", focused)",
+          typing == [True, "12", True] and wi == [1, 1] and item == [1, 1] and pack == 1 and not page.errors,
+          f"typing {typing} what-if {wi} item {item} pack {pack} {page.errors[:3]}")
+    ctx.close()
+
+
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
@@ -213,6 +347,9 @@ def run(data, check, cb):
             page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
             phone(page, app, check)
             ctx.close()
+            compare_tab(browser, app, check, cb)
+            whatif_seen(browser, app, check, cb)
+            names(browser, app, q1, check, cb)
             browser.close()
     finally:
         app.stop()

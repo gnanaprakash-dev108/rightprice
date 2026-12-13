@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Right cost's phone search typed once the page is quiet (13 Dec 2026, PR 96, stage 2; GitHub's browser 6/6)
+
+- The failure: "Package B, third review: on a phone an unsure row's gap % and rupees are grey ..." read the first card 800 ms
+  after Enter and found a firm card, not the unsure code. The cause is not in stage 2's pages: on a fresh load Right cost's
+  list draws its toolbar again (a new search box) as each first answer comes in (alerts, statuses, settings), after the
+  cards are already drawn; a code filled in at that moment went with the old box, Enter searched for nothing, and the
+  list's first, firm card was read. Shown locally with those answers a little late: 2 of 25 loads lost the code the old
+  way, 0 of 25 the new way.
+- check_browser.py `search_cards(page, code)`: waits for the cards and for the page to be quiet, types the code (again if a
+  redraw took it), presses Enter and waits for the searched card itself. Used by Package B's second-review phone check and
+  the third-review one (which now also checks the card read is the unsure code's). No check dropped or loosened.
+
 ## The browser checks read AG Grid's tables (12 Dec 2026, branch dec11-integration; Dec 11 C15/C17, track 1's second step; not merged)
 
 - check_browser.py and checks/*_browser.py read today's table and AG Grid's both: `:is(tbody tr, .ag-row)`,
