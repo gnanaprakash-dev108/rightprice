@@ -173,6 +173,46 @@ def phone(page, app, check):
     check("Right cost at 390 x 844: a tap on a card opens the fabric", page.evaluate("location.hash") != "#rightcost", page.evaluate("location.hash"))
 
 
+# the Compare tab is seen, not only drawn (13 Dec 2026, track 3): on the live site it was blank, as FE-Kit's .pgbox is a size
+# container that had no height in the tab's body. A box drawn but 0 px tall passed every check that only waited for it, so
+# this one asks the browser what is on screen at the middle of the empty words (no list row) and of the first fabric's card
+# (one or two rows: the list answered with Qlty-1 once or twice), on a computer and a phone, and that the table at the foot
+# of the comparison can be scrolled to and seen
+SEEN = """sel => { const el = document.querySelector(sel), box = document.querySelector('.main .rc-compare'); if (!el || !box) return null;
+  el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + Math.min(r.height / 2, 12);
+  const at = document.elementFromPoint(x, y);
+  return { h: Math.round(box.getBoundingClientRect().height), seen: !!at && (at === el || el.contains(at)), y: Math.round(y), at: at ? at.tagName + '.' + at.className : null }; }"""
+
+
+def compare_tab(browser, app, check, cb):
+    q1 = [r for r in app.api("/api/list", {})["rows"] if (r.get("inputs") or {}).get("Fabric code") == "Qlty-1" and not r.get("problems")][:1]
+    for size, kw in (("1366 x 900", {"viewport": cb.DESK, "device_scale_factor": 1}), ("an iPhone 13", {"viewport": cb.PHONE, "device_scale_factor": 2, "is_mobile": True, "has_touch": True})):
+        for n in (0, 1, 2):
+            ctx = browser.new_context(service_workers="block", **kw)
+            ctx.add_init_script(cb.INIT)
+            page = ctx.new_page()
+            page.set_default_timeout(60000)
+            page.errors = []
+            page.on("pageerror", lambda e: page.errors.append(str(e)))
+            page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+            rows = [] if n == 0 else [dict(q1[0], id=q1[0]["id"] + str(i)) for i in range(n)] if q1 else []
+            def answer(route, _request=None, rows=rows):
+                got = route.fetch()
+                route.fulfill(response=got, json=dict(got.json(), rows=rows))
+            page.route("**/api/list", answer)
+            page.goto(f"{app.base}/?at={time.time()}#rightcost?new=compare")
+            page.wait_for_selector(".main .rc-compare > .pg " + ("p.empty" if n < 2 else ".card.hero .big"), timeout=60000)
+            first = page.evaluate(SEEN, ".main .rc-compare " + ("p.empty" if n < 2 else ".card.hero .big"))
+            last = page.evaluate(SEEN, ".main .rc-compare table.cmp tbody tr:last-child td") if n >= 2 else {"seen": True}
+            words = page.inner_text(".main .rc-compare").strip()
+            check(f"Right cost's Compare tab on {size} with {n} costed {'line' if n == 1 else 'lines'} is seen, not only drawn (live 13 Dec 2026: a blank "
+                  "page): " + ("its empty words, \"Comparing needs two costed fabrics ...\"" if n < 2 else "A's card, and the table at its foot once scrolled to"),
+                  bool(q1) and first and first["h"] > 60 and first["seen"] and last and last["seen"] and not page.errors
+                  and (("Comparing needs two costed fabrics" in words) if n < 2 else words.count("Rs ") >= 2),
+                  f"{first} {last} {words[:80]!r} {page.errors[:3]}")
+            ctx.close()
+
+
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
@@ -202,6 +242,7 @@ def run(data, check, cb):
             page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
             phone(page, app, check)
             ctx.close()
+            compare_tab(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()
