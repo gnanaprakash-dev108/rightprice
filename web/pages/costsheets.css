@@ -1,6 +1,11 @@
 /* FE-Rates-CostSheets: Rates and settings > Mill rate card > Mill cost sheets' own look (web/pages/costsheets.js). Its own
    file since the Look v2 frame pass (10 Dec 2026): its rules moved as they were from FE-Rates-Shared (web/pages/rates-shared.css).
    Colours: FE-Kit's --rp-* only. */
+/* the new look (13 Dec 2026): the mill's sheet comes in by Web Awesome's button; the browser's own file box is hidden */
+.pg .cs-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.pg .cs-up { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pg .cs-uprow { align-items: center; }
+.pg .cs-up .cs-hint { margin: 0; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   /* on a phone: one card a draft (each figure under its heading's name), the tick box a 44 px target, a row's summary as
      lines of text */
