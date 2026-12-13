@@ -213,6 +213,47 @@ def compare_tab(browser, app, check, cb):
             ctx.close()
 
 
+def whatif_seen(browser, app, check, cb):
+    """What-if in the new look (13 Dec 2026, track 3; GP's live review: long help under each step, and on a phone two screens
+    before any result): one line under each step's title, the rest behind its ⓘ; on a computer the result (step 3) can be
+    scrolled to and is seen (the tab's body was cut at the window's foot); on a phone a link under the page's line takes
+    one tap to it."""
+    for size, kw in (("1366 x 900", {"viewport": cb.DESK, "device_scale_factor": 1}), ("an iPhone 13", {"viewport": cb.PHONE, "device_scale_factor": 2, "is_mobile": True, "has_touch": True})):
+        ctx = browser.new_context(service_workers="block", **kw)
+        ctx.add_init_script(cb.INIT)
+        page = ctx.new_page()
+        page.set_default_timeout(60000)
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+        page.goto(f"{app.base}/?at={time.time()}#rightcost")
+        page.click(".main .tabs .tab:has-text('What-if')")
+        page.wait_for_selector(".calc-whatif #wi-step-3 :is(.calc-grid, .crows)", timeout=60000)
+        page.wait_for_function("() => !CALC.whatif.busy")
+        phone = size != "1366 x 900"
+        if phone:
+            page.click(".calc-whatif .calc-toresult")
+            page.wait_for_function("() => { const r = document.getElementById('wi-step-3').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; }", timeout=10000)
+        else:
+            page.mouse.move(700, 600)
+            for _ in range(20):          # the wheel, as a person scrolls, until step 3's title is in the top half
+                if page.evaluate("() => document.querySelector('#wi-step-3 h3').getBoundingClientRect().top") < 450:
+                    break
+                page.mouse.wheel(0, 200)
+                page.wait_for_timeout(150)
+        got = page.evaluate("""() => { const s3 = document.getElementById('wi-step-3'), h = s3.querySelector('h3'); const r = h.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + 30, r.top + r.height / 2);
+          const steps = [...document.querySelectorAll('.calc-whatif .calc-step')];
+          return { seen: !!at && h.contains(at), top: Math.round(r.top), steps: steps.length,
+            info: steps.filter(x => x.querySelector(':scope > h3 .pginfo')).map(x => x.id),
+            paras: steps.flatMap(x => [...x.querySelectorAll(':scope > p.muted, :scope small.muted')].filter(p => p.offsetParent && p.textContent.length > 120).map(p => p.textContent.slice(0, 40))) }; }""")
+        check(f"What-if on {size} (new look, GP's review of 13 Dec 2026): one line per step, the rest behind each step's ⓘ (steps 1, 2, 4, 5); "
+              + ("a link under the page's line takes one tap to the result" if phone else "the result (step 3) is scrolled to and seen"),
+              got["seen"] and got["steps"] >= 5 and {"wi-step-1", "wi-step-2", "wi-step-4", "wi-step-5"} <= set(got["info"]) and not got["paras"] and not page.errors,
+              f"{got} {page.errors[:3]}")
+        ctx.close()
+
+
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
@@ -243,6 +284,7 @@ def run(data, check, cb):
             phone(page, app, check)
             ctx.close()
             compare_tab(browser, app, check, cb)
+            whatif_seen(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()

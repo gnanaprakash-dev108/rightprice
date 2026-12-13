@@ -264,7 +264,7 @@ def section(ns):
 def v2_desktop(page):
     """Part F2 stage two (iFactory v2, GP 3 Dec 2026), on a computer: What-if's steps (the switch on by default, the claim's red line,
     the CSV download, the index clause's verdict), Mills' conversion by construction, a fabric's mill break-up saved."""
-    on = page.is_checked(".calc-whatif input[aria-label='Overhead and margin stay the same in rupees']")
+    on = page.evaluate("() => document.querySelector(\".calc-whatif [aria-label='Overhead and margin stay the same in rupees']\").checked")          # a wa-switch, or a tick box before Web Awesome is in
     steps = page.locator(".calc-whatif .calc-step").count()
     page.fill(".calc-whatif input[aria-label='The mill asks, per cent']", "30")
     page.dispatch_event(".calc-whatif input[aria-label='The mill asks, per cent']", "change")
@@ -272,7 +272,7 @@ def v2_desktop(page):
     line = page.inner_text(".calc-whatif .calc-claimline")
     red = page.locator(".calc-whatif .calc-claimline.red").count()
     with page.expect_download(timeout=60000) as dl:
-        page.click(".calc-whatif button:has-text('Download (CSV)')")
+        page.click(".calc-whatif :is(button, wa-button):has-text('Download (CSV)')")
     csv_head = open(dl.value.path(), encoding="utf-8-sig").readline()
     check("What-if (iFactory v2): five steps; the switch \"Overhead and margin stay the same in rupees\" on by default; a 30% claim gives the red "
           "line in rupees; Download (CSV) gives the table with Yarn kg/m", on and steps >= 5 and red == 1 and "Rs" in line and "more than" in line

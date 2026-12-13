@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track3-rightcost; GP approved the build, live review notes; not merged)
+
+GP's review: long help under each step, and on a phone two screens before any result. Now one line per step: what was
+written under steps 1, 2, 4 and 5 (and under the switch) is behind an ⓘ by the step's title. On a phone, a link under the
+page's line ("Result: justified +Rs x/m · n quotes still above ↓") takes one tap to step 3. On a computer the tab's body
+now scrolls under Right cost's tabs: it was cut at the window's foot (Right cost's page is a fixed frame), so steps 3-5
+could not be reached at 1366 x 800. Web Awesome's controls once its components are in (wa-select, wa-switch, wa-button,
+wa-input for the words boxes; the figure boxes and the sliders stay plain, the sliders aqua); the result's three figures
+are plain figures in the step, not cards inside its card; step numbers aqua with navy words; labels 12/500. Figures,
+requests and what is worked out unchanged. Checked: checks/rcviews_browser.py `whatif_seen` (g-rc), calculator_browser's
+What-if checks read the switch and the Download button whichever they are.
+
 ## No finishing shrinkage on the warp (12 Dec 2026, GP; track 6, branch dec11-t6-yarn; not merged)
 
 GP, 12 Dec 2026: no finishing shrinkage on the warp. The what-if's line-carry words no longer say the shrinkage is in the warp kg (`web/pages/rightcost-whatif.js`).
