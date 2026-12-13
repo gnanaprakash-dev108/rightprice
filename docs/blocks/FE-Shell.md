@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP approved: Yarn forecast titled "Yarn forecast" (crumb Market prices › Yarn forecast), Mill cost sheets titled "Mill cost
+  sheets", Home's page titled "Home" (its tab and the browser's tab too; the address stays `#dashboard`).
+- CONFIG.sections (web/shell-base.js): a tab with `{ own: true }` titles its page with its own label; web/rightcost.js
+  placeOf and renderPage use it, the crumb then Menu › Tab (› the page under it, if another). Purchases keeps "Purchases".
+- Purchases' chips (`.purchchips`) go through `RP.kit.chipRow`: one sliding row on a phone.
+- Right cost's crumb now shows on a phone too (web/rightcost.css no longer hides `.main.listpage .crumb`).
+- Checked: check_browser sections smoke, 1, 1c, package_d, phones, market, 2-forecast, g-rc, ordergroups.
+
 ## "Loading RightPrice…" that stayed: the cause, and a Reload line (13 Dec 2026, branch fix-loading; GP approved; not merged)
 
 - Cause, reproduced (a throwaway script, 60-80 loads a run, a page file changed every other load as a deploy does): a new

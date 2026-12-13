@@ -81,11 +81,13 @@ def desktop(page, app, theme, check, cb):
     row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
         const at = id => [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
         if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ((tr.cells || tr.querySelectorAll('.ag-cell'))[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
-    head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
+    # GP, 13 Dec 2026: the one page frame: the crumb "› Right cost" over the title, an ⓘ beside it; still no tiles over the list
+    head = page.evaluate("""() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head').length,
+        ((document.querySelector('.main > .crumb') || {}).textContent || '').replace(/\\s+/g, ' ').trim(), !!document.querySelector('.main .headrow > h1.rc-title + .pginfo')]""")
     want = [f"{x:.2f}" for x in QLTY1 + [SHOULD]]
     check(f"Right cost's Costing view ({theme}): Qlty-1's row reads {', '.join(want[:8])} and should-cost {want[8]} (Create cost's figures); "
-          "the plain heading \"Right cost\", no tiles, path or buttons over the list (part G3)",
-          row == want and head == ["Right cost", 0] and not page.errors,
+          "the heading \"Right cost\" with its crumb and ⓘ (the one page frame, GP 13 Dec 2026), no tiles or buttons over the list (part G3)",
+          row == want and head == ["Right cost", 0, "› Right cost", True] and not page.errors,
           f"{row} {head} {page.errors[:3]}")
     if theme != "light":
         return

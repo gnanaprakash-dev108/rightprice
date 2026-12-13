@@ -158,6 +158,24 @@ def run(data, check, cb):
                           f"q={po}" in hash4 and "match=exact" in hash4 and box == po and len(shown4) == want["total"]
                           and all(x.split("/")[0] == po for x in shown4) and not page.errors,
                           f"{hash4!r} box {box!r} {len(shown4)} of {want['total']} {page.errors[:3]}")
+                if phone:
+                    # GP, 13 Dec 2026 (look review, package B): the pill chips under the tab row are one row sliding sideways on
+                    # a phone, as the tab row (FE-Kit RP.kit.chipRow), with the chip picked in view: Purchases' (Order · Order
+                    # group), Yarn forecast's (its last chip picked) and Yarn prices' (All · Cotton · ...)
+                    rows_ = {}
+                    for addr, sel in (("order-groups", ".purchchips"), ("forecast/settings", ".yf-chiprow"), ("yarn", ".yp-chips")):
+                        page.goto(f"{app.base}/?at={time.time()}#{addr}")
+                        page.wait_for_selector(f".main {sel} > *", timeout=60000)
+                        page.wait_for_timeout(600)
+                        rows_[addr] = page.evaluate("""s => { const r = document.querySelector('.main ' + s), kids = [...r.children], box = r.getBoundingClientRect();
+                            const on = r.querySelector('.on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]'), o = on && on.getBoundingClientRect();
+                            return { tops: new Set(kids.map(k => Math.round(k.getBoundingClientRect().top))).size, row: r.classList.contains('rp-chiprow'),
+                              inView: !!o && o.left >= box.left - 1 && o.right <= box.right + 1, slides: getComputedStyle(r).overflowX === 'auto',
+                              sideways: document.documentElement.scrollWidth - innerWidth }; }""", sel)
+                    good = all(v["tops"] == 1 and v["row"] and v["inView"] and v["slides"] and v["sideways"] <= 1 for v in rows_.values())
+                    check("iPhone 13: the pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's, Yarn prices') are one row that "
+                          "slides sideways, the chip picked in view, nothing sideways on the page (GP, 13 Dec 2026)",
+                          good and not page.errors, f"{rows_} {page.errors[:3]}")
                 ctx.close()
             browser.close()
     finally:

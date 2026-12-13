@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The one page frame on Right cost (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: Right cost had no breadcrumb and no ⓘ. renderRightCost now draws the crumb (Home › Right cost) over the title, and an ⓘ
+  beside the title with what the page is (made once and moved into each new head, so an opened ⓘ stays open while the list
+  is drawn again). "+ New cost" keeps its place on the tab row on a phone (IA v3 Q4).
+- Checked: rcviews_browser.py (g-rc) reads the crumb and the ⓘ.
+
 ## The Columns panel stays open when Right cost's list is drawn again (13 Dec 2026, branch claude/project-thread-uk0rgw, PR 95; GitHub's browser 5/6)
 
 - **Why:** GitHub's browser 5/6 failed on main (since 524765b) and on PR 95: checks/all_uploads_browser.py waited 60 s for
