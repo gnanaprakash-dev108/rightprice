@@ -15,6 +15,15 @@
   const said = r => r.value === null ? (r.area === "weave" ? "undone: not decided" : "undone: back to the default")
     : r.area === "weave" ? (r.value.decision === "merge" ? `merged, keeping ${r.value.keep}` : "kept separate") : `${num(r.value[0])} to ${num(r.value[1])}`;
   const num = v => v === null || v === undefined ? "" : fmt(v, Number.isInteger(v) ? 0 : 2);
+  // the new look (13 Dec 2026): Web Awesome's buttons and drop-down (a phone: 44 px to tap); the limits' figure boxes stay
+  // plain, as every sheet's (dec11 C11)
+  const tap = () => typeof phone === "function" && phone();
+  function waBtn(label, o = {}) {
+    const b = h("wa-button", { size: tap() ? "medium" : o.size || "small", variant: o.variant || "neutral", appearance: o.variant === "brand" ? "accent" : "outlined",
+      style: tap() ? "--wa-form-control-height:44px" : null }, label);
+    if (o.onclick) b.addEventListener("click", o.onclick);
+    return b;
+  }
 
   RP.page("cost-checks", { title: "Create cost checks", section: "Rates and settings", tab: false, parent: "settings" }, async (arg, ctx) => {
     if (!can("do:edit_rates")) return [h("p", { class: "notice" }, "Create cost checks are for an admin or a rates editor.")];
@@ -27,7 +36,8 @@
 
     // ---------------------------------------------------------------- weave merge suggestions
     const pairCard = p => {
-      const dec = p.decision, keepSel = h("select", { "aria-label": `Name that stays: ${p.a} or ${p.b}` }, [p.a, p.b].map(n => h("option", { value: n }, n)));
+      const dec = p.decision, keepSel = h("wa-select", { class: "cc-keep", size: tap() ? "medium" : "small", label: `Name that stays: ${p.a} or ${p.b}`, value: p.a }, [p.a, p.b].map(n => h("wa-option", { value: n }, n)));
+      keepSel.value = p.a;
       const differs = p.routes.filter(r => r.diff !== 0);
       const how = p.same ? h("p", { class: "sub", style: "margin:4px 0" }, h("span", { class: "tag flat" }, "Cost the same"), " on every route (the example fabric with only the weave changed).")
         : h("div", {}, h("p", { class: "sub", style: "margin:4px 0" }, h("span", { class: "tag warn" }, "Cost differently"),
@@ -37,12 +47,12 @@
               h("td", { class: "n" }, r.diff === null ? "" : (r.diff > 0 ? "+" : r.diff < 0 ? "−" : "") + fmt(Math.abs(r.diff))))))));
       const state = !dec ? h("p", { class: "sub", style: "margin:4px 0" }, "Not decided: Create cost offers both names.")
         : h("p", { class: "sub", style: "margin:4px 0" }, h("b", {}, dec.decision === "merge" ? `Merged: Create cost offers ${dec.keep} only` : "Kept separate"),
-          ` · ${who(dec.by)}, ${when(dec.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(dec.name, "Decision undone: not decided again") }, "Undo"));
-      return h("div", { class: "cc-pair", "data-pair": p.key }, h("h3", { style: "margin:0" }, `${p.a}  ·  ${p.b}`), how, state,
+          ` · ${who(dec.by)}, ${when(dec.at)} `, waBtn("Undo", { onclick: () => undo(dec.name, "Decision undone: not decided again") }));
+      return h("div", { class: "cc-pair", "data-pair": p.key }, h("h3", { class: "cc-pairname" }, `${p.a}  ·  ${p.b}`), how, state,
         dec ? null : h("div", { class: "row-actions", style: "margin:6px 0 0;align-items:center" },
-          h("button", { type: "button", class: "btn", onclick: () => send("/api/cost-checks/weave", { a: p.a, b: p.b, decision: "separate" }, `${p.a} and ${p.b} kept separate`) }, "Keep separate"),
+          waBtn("Keep separate", { onclick: () => send("/api/cost-checks/weave", { a: p.a, b: p.b, decision: "separate" }, `${p.a} and ${p.b} kept separate`) }),
           h("span", { class: "sub", style: "margin:0" }, "or merge, keeping"), keepSel,
-          h("button", { type: "button", class: "btn primary", onclick: () => send("/api/cost-checks/weave", { a: p.a, b: p.b, decision: "merge", keep: keepSel.value }, `Merged: Create cost offers ${keepSel.value}`) }, "Merge")));
+          waBtn("Merge", { variant: "brand", onclick: () => send("/api/cost-checks/weave", { a: p.a, b: p.b, decision: "merge", keep: keepSel.value || p.a }, `Merged: Create cost offers ${keepSel.value || p.a}`) })));
     };
     const open = d.pairs.filter(p => !p.decision), done = d.pairs.filter(p => p.decision);
 
@@ -53,8 +63,8 @@
       return h("tr", { "data-field": l.field }, h("td", {}, h("b", {}, l.label), l.unit ? h("div", { class: "sub", style: "margin:0;font-size:12px" }, l.unit) : null),
         h("td", { "data-label": "Lowest" }, lo), h("td", { "data-label": "Highest" }, hi),
         h("td", { class: "sub", style: "font-size:12px", "data-label": "To begin with" }, `${num(l.default[0])} to ${num(l.default[1])}, ${l.why}`),
-        h("td", { class: "sub", style: "font-size:12px", "data-label": "Changed" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(l.changed.name, `${l.label}: back to the default`) }, "Undo")] : "not changed"),
-        h("td", {}, h("button", { type: "button", class: "btn small primary", onclick: () => send("/api/cost-checks/limits", { field: l.field, lo: lo.value, hi: hi.value }, `${l.label}: ${lo.value} to ${hi.value}`) }, "Save")));
+        h("td", { class: "sub", style: "font-size:12px", "data-label": "Changed" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, waBtn("Undo", { onclick: () => undo(l.changed.name, `${l.label}: back to the default`) })] : "not changed"),
+        h("td", {}, waBtn("Save", { variant: "brand", onclick: () => send("/api/cost-checks/limits", { field: l.field, lo: lo.value, hi: hi.value }, `${l.label}: ${lo.value} to ${hi.value}`) })));
     };
     const log = d.log.length ? h("details", { class: "cc-fold" }, h("summary", {}, `Record of decisions (${d.log.length})`),
       h("table", { class: "cc-diff" }, h("thead", {}, h("tr", {}, ["What", "Decision", "By", "When"].map(t => h("th", {}, t)))),

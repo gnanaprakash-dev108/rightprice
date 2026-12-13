@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Cold review fixes, track 5 (13 Dec 2026, branch look13-track5-admin; not merged)
+
+Fixes from the cold review: after a name or role is changed the focus stays on that person's box or drop-down (it jumped to the top of the page); who did a change reads through FE-Admin-Shared's one reading (RP_ADM.whoText / whoNode), so "<e-mail> via Claude" shows the name with its "via Claude"; a saved change lets go of the admin pages' list of names, so Change record shows a new name at once. Checked: check_browser admin (new check: each Web Awesome control's name for a screen reader, the focus kept, the new name in the change record; it fails on the code before the fix), 3, package_d, connector, rates; ruff; blocks_check.
+
+## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
+
+Users and roles: the one page frame (breadcrumb, title with its ⓘ, one line; the three paragraphs of the status, the always-admins and the app setting behind the ⓘ). Add a person with Web Awesome's text boxes, drop-down and Add button (its note behind an ⓘ). People and the record of changes on the one table (RP.table with the rows held in the browser: like and exact search, "Showing X of Y records", the sort, Role and Access filters, the Columns panel, a phone's cards); a person's name and role are Web Awesome's boxes in their cells; "Switch off" on one line. Added, Last change and Who show the person's name where the list knows it, the e-mail in its hover. What each role may do stays a sheet of tick boxes (Web Awesome's), its permission column kept in view sideways, its Save and Discard at its head. Every behaviour, request and permission check unchanged (look only). On a phone a person's card keeps its boxes inside the card (no box cut at the right edge).
+
+Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - The ⓘ beside "What each role may do" is named "About what each role may do".

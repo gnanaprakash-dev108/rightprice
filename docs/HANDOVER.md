@@ -155,8 +155,19 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   Suppliers' band column never capped; dragged widths kept per list, Reset to default on every list; a long list shows
   24 rows first, then the rest; phones keep cards; printing shows every row; while "Unsaved changes" asks, the address
   bar shows the page picked and Stay puts it back.
-- **Still to build after stage 4:** the other pages in the new look (T1 step 3, with Web Awesome in place of T3's
-  RPRates.ui helpers) and the elephant-goldfish look review.
+- **The other pages in the new look (13 Dec 2026, GP: 5 page tracks in 3 stages + a 6th track of fixes):** a live
+  page-by-page review first (Claude Doc https://claude.ai/artifact/6tpsCsVsqAJvBEzpizxxjz, which also holds the
+  builders' choices and the goldfish packages). Stage 1, Home, Market prices and the fixes on pages already in the new
+  look (cut figures, names not e-mails, no inner scroll bars, phone tab rows): PR 95, live 13 Dec. Stage 2, Right cost's
+  and Purchases' other pages: PR 96, live 13 Dec (build 09:42 UTC, deep_health ok, 0 errors). Stage 3, admin pages,
+  Users and roles, Mill cost sheets, Create cost checks, Claude connections: the next PR, merged only on GP's word.
+  Each track had a builder and a cold review; serious findings fixed (a cleared FX source saved under a real one;
+  Web Awesome boxes without a name for screen readers; the supplier page counting rupees per question).
+  Fixed on the way: main's red browser 5/6 (Right cost threw away an open Columns panel on a redraw) and a racy phone
+  search check (`search_cards`).
+- **Elephant-goldfish look review (13 Dec 2026, made-up data):** findings grouped into packages A-E in the review doc,
+  none built: A numbers that disagree, B page titles and frame, C names not e-mails everywhere, D phone inputs and tap
+  targets, E a fabric's page on a phone. GP picks which comes next.
 - **Known, not fixed (older):** a Right cost cell edit closed with Enter throws "node to be removed is no longer a
   child" (blur fires twice). A check's browser-block filter can pick 2-supplier without the 2-calc section it needs.
 - **"Loading RightPrice…" that stayed (fixed 13 Dec 2026, PR 97):** a new service worker took over mid-load (skipWaiting)
@@ -172,8 +183,9 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36; Right cost shows
      only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
      Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
-  2. The next build: the other pages in the new look plus the elephant-goldfish look review (recommended), or the
-     "Loading RightPrice…" investigation first.
+  2. Which goldfish package (A-E, in the review doc) comes next, and the new-look open questions there: Home's title
+     ("Dashboard" or "Home"); names on Claude connections, Yarn forecast and Exchange rates (a server change); the old
+     Qlty-1 line with no inputs (remove it and cost again).
   3. The iPhone notification test; the meeting sheet; the 68 IA v3 questions (docs, PR 84).
   4. One test restore of the backup (CLAUDE.md sections 9 and 11). The second Admin is done (GP, 13 Dec).
   5. PROGRESS.md "Open decisions for GP".

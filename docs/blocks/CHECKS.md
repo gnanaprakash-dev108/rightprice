@@ -16,6 +16,16 @@ Write a new entry at the top when a change is made in this block: the date, the 
   redraw took it), presses Enter and waits for the searched card itself. Used by Package B's second-review phone check and
   the third-review one (which now also checks the card read is the unsure code's). No check dropped or loosened.
 
+## Cold review fixes, track 5 (13 Dec 2026, stage 3)
+
+Fixes from the cold review: checks/foundation_browser.py adds a Users and roles check (the Web Awesome boxes, drop-downs, tick box and button found by their names for a screen reader; a rename keeps the focus on its box; Change record shows the new name straight after; it fails on the code before the fix); section "admin" is now also tagged FE-Users; package D finds Create cost checks' drop-down by its name ("Name that stays: Ribstop or Ripstop").
+
+## New look, track 5 (13 Dec 2026, stage 3; GP approved the build on 13 Dec 2026)
+
+Track 5 of the new look: the checks read the new markup, proving the same: the feature switch's row on the one table (rp_ui.ROW), Mill cost sheets' Apply by .cs-apply, Create cost checks' name kept picked from Web Awesome's drop-down and its Merge and Save by their role, Claude connections' "last used" in a heading or words, and the admin's list naming Bea Buyer with the e-mail in its hover.
+
+Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
+
 ## The browser checks read AG Grid's tables (12 Dec 2026, branch dec11-integration; Dec 11 C15/C17, track 1's second step; not merged)
 
 - check_browser.py and checks/*_browser.py read today's table and AG Grid's both: `:is(tbody tr, .ag-row)`,

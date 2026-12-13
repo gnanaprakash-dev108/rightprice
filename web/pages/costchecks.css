@@ -3,8 +3,12 @@
    and FE-Rates-Shared (web/pages/rates-shared.css). It is drawn inside Calculation settings' chip card: its pairs and folds
    are blocks with a line between them, not cards (no card in a card). Colours: FE-Kit's --rp-* only. */
 .pg .cc-h { font-size: var(--rp-fs-section); line-height: var(--rp-lh-section); font-weight: var(--rp-fw-section); margin: 22px 0 8px; }
+.pg .cc-pair h3.cc-pairname { font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); font-weight: 600; color: var(--text); margin: 0 0 4px; }          /* the pair's names: body 14/600, not a 12 px label */
+.pg .cc-pair .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pg .cc-keep { width: 220px; }
+.pg .cc-keep::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }          /* its name for a screen reader only: "or merge, keeping" says it */
 .pg .cc-pair { border: 0; border-top: 1px solid var(--rp-line); border-radius: 0; box-shadow: none; background: none; padding: 14px 0; margin: 0; }
-.pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: var(--rp-fs-body); width: auto; }          /* Look v2's body size (it was 13 px) */
 .pg .cc-diff th, .pg .cc-diff td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: left; }
 .pg .cc-diff .n { text-align: right; }
 .pg .cc-limits { width: 100%; border-collapse: collapse; }
@@ -23,5 +27,5 @@
   .pg table.cc-limits td:first-child, .pg table.cc-limits td.sub, .pg table.cc-limits td:last-child { grid-column: 1 / -1; }
   .pg table.cc-limits td[data-label]::before { content: attr(data-label); display: block; color: var(--rp-text2); font-size: 12px; }
   .pg table.cc-limits .cc-num { width: 100%; min-height: 44px; font-size: 16px; }
-  .pg table.cc-limits .btn, .pg .cc-pair .btn, .pg .cc-pair select { min-height: 44px; }
+  .pg .cc-keep { width: 100%; }
 }

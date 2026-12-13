@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
+
+Create cost checks: Web Awesome's buttons (Keep separate, Merge, Undo, Save) and drop-down (the name kept); the 13 px text of the cost differences to Look v2's 14 px body; each pair's names body 14/600 (it was the 12 px label style). The limits' figure boxes stay plain, as every sheet's.
+
+Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Its own style file, `web/pages/costchecks.css`: its rules moved as they were from FE-Kit (web/pages/common.css) and FE-Rates-Shared, merged (the pairs: a line between, no card).

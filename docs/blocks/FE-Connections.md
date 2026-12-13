@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Cold review fixes, track 5 (13 Dec 2026, branch look13-track5-admin; not merged)
+
+Fix from the cold review: Withdraw always asks first; where the app's own confirm box is missing it asks with the browser's own confirm (it went ahead without asking). Checked: check_browser connector.
+
+## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
+
+Claude connections: each list (Yours; an admin's Everyone else's) on the one table (RP.table with the rows held in the browser), each row still .cn-item; Withdraw a Web Awesome button (.cn-out); Works as stays the e-mail, as before (names would need /api/connections to send them: a question for GP, since the page is open to anyone let in and /api/users needs page:users); how to connect behind the ⓘ; Last used stays a column even when no connection was used yet (it says "never"). connections.css cut to the phone's card.
+
+Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
+
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
 
 One line under the title; the full lead (and the admin sentence) behind the ⓘ.
