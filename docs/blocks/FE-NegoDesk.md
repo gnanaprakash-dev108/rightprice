@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Last changed (table and card) and each change in History: the name, the e-mail in its hover (RP.kit.byWho); "someone" as before when the viewer may not see who. Look only on the pages: no figure, rate or costing rule changed.
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 Meeting sheet (a link) looks and sits as the buttons beside it: not underlined, centred, the same height; the desk bar's

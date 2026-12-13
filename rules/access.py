@@ -636,6 +636,20 @@ def names_of(emails):
     return {p["email"]: p["name"].strip() for p in got if (p.get("name") or "").strip()}
 
 
+def add_names(rows, *fields):
+    """Each row (a dict; changed in place, and the rows returned) with "<field>_name" beside each of the fields: the name
+    (Users and roles) of the address the field holds, "" where it has none (the page then shows the address as it is, and
+    not an address, the AI assistant or "<name> via Claude", as it is too). The address itself always stays (its hover:
+    RP.kit.byWho). Only the addresses the rows already carry are named, so call it on the rows exactly as this viewer gets
+    them: no one is shown who was not already shown (GP, 13 Dec 2026: names, not e-mails, everywhere)."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    names = names_of(r.get(f) for r in rows for f in fields)
+    for r in rows:
+        for f in fields:
+            r[f + "_name"] = names.get(str(r.get(f) or "").strip().lower(), "")
+    return rows
+
+
 def _person_of(me):
     setting = admins_setting()
     out = dict(me, on=setting is not None, role=None, from_setting=False, let_in=False, allowed=[], status=None, why=None,

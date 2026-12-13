@@ -9,8 +9,11 @@
   const { h, fmt, day, getJSON, toast, api } = RP.kit;
   const lakhs = v => { const a = Math.abs(v || 0); return a >= 1e7 ? `Rs ${(v / 1e7).toFixed(2)} crore` : a >= 1e5 ? `Rs ${(v / 1e5).toFixed(2)} lakh` : `Rs ${fmt(v || 0, 0)}`; };
   let D = { rows: [] }, T = null;
+  // who agreed or changed a row: by name (Users and roles), the address in its hover; the address where there is no name;
+  // "someone" when this viewer may not see who (GP, 13 Dec 2026: names, not e-mails)
+  const who = (by, name) => by ? RP.kit.byWho(by, name) : "someone";
   const hist = r => r.history.length ? h("details", { class: "plan-hist" }, h("summary", {}, `History (${r.history.length})`),
-    h("ul", {}, r.history.map(c => h("li", {}, `${c.what}: ${c.old ? c.old + " → " : ""}${c.new}`, h("span", { class: "muted" }, ` · ${c.by_whom || "someone"}, ${day(c.at)}`))))) : "";
+    h("ul", {}, r.history.map(c => h("li", {}, `${c.what}: ${c.old ? c.old + " → " : ""}${c.new}`, h("span", { class: "muted" }, " · ", who(c.by_whom, c.by_whom_name), `, ${day(c.at)}`))))) : "";
   const changed = r => r.updated_at !== r.added_at;
   const table = () => T || (T = RP.table({
     id: "plan", label: "Plan purchases", code: "fabric_code", exactWhole: true, key: r => r.id ?? `${r.fabric_code}|${r.mill}`, title: r => r.fabric_code,
@@ -25,19 +28,19 @@
       { id: "price", header: "Agreed Rs/m", num: true, value: r => r.price, cell: r => r.price === null ? h("span", { class: "muted" }, "No price") : fmt(r.price) },
       { id: "metres", header: "Metres", num: true, value: r => r.metres || null, cell: r => r.metres ? fmt(r.metres, 0) : "" },
       { id: "value", header: "Value", num: true, value: r => r.value || null, cell: r => r.value ? lakhs(r.value) : "" },
-      { id: "added_by", header: "Agreed by", value: r => r.added_by || "someone" },
+      { id: "added_by", header: "Agreed by", value: r => r.added_by_name || r.added_by || "someone", cell: r => who(r.added_by, r.added_by_name) },
       { id: "agreed_at", header: "Agreed on", value: r => String(r.added_at || "") || null, cell: r => day(r.added_at) },
-      { id: "updated_by", header: "Changed by", hidden: true, value: r => changed(r) ? r.updated_by || "someone" : null },
+      { id: "updated_by", header: "Changed by", hidden: true, value: r => changed(r) ? r.updated_by_name || r.updated_by || "someone" : null, cell: r => changed(r) ? who(r.updated_by, r.updated_by_name) : "" },
       { id: "updated_at", header: "Changed on", value: r => changed(r) ? String(r.updated_at || "") || null : null, cell: r => changed(r) ? day(r.updated_at) : "" },
       // in the table, the count of changes and an ⓘ beside it that opens each one (a click, a tap or Enter: FE-Kit's infoBtn;
       // a folded list would be cut by the row); a card folds them
       { id: "history", header: "History", sort: false, export: false, value: r => r.history.length || null,
         cell: r => r.history.length ? h("span", { class: "plan-hcount" }, `${r.history.length} ${r.history.length === 1 ? "change" : "changes"} `,
-          RP.kit.infoBtn(r.history.map(c => `${c.what}: ${c.old ? c.old + " → " : ""}${c.new} · ${c.by_whom || "someone"}, ${day(c.at)}`), `History of ${r.fabric_code}, ${r.mill}`)) : "" }],
+          RP.kit.infoBtn(r.history.map(c => h("p", {}, `${c.what}: ${c.old ? c.old + " → " : ""}${c.new} · `, who(c.by_whom, c.by_whom_name), `, ${day(c.at)}`)), `History of ${r.fabric_code}, ${r.mill}`)) : "" }],
     // a phone's card (and the card view): as the page's cards were
     card: r => ({ code: r.fabric_code, side: r.mill, icon: "fabric", desc: r.items_group || null,
       figs: [["Agreed Rs/m", r.price === null ? "No price" : fmt(r.price)], ["Metres", r.metres ? fmt(r.metres, 0) : ""], ["Value", r.value ? lakhs(r.value) : ""]],
-      lines: [`Agreed by ${r.added_by || "someone"}, ${day(r.added_at)}` + (changed(r) ? ` · changed by ${r.updated_by || "someone"}, ${day(r.updated_at)}` : ""), hist(r) || null] }),
+      lines: [["Agreed by ", who(r.added_by, r.added_by_name), `, ${day(r.added_at)}`, changed(r) ? [" · changed by ", who(r.updated_by, r.updated_by_name), `, ${day(r.updated_at)}`] : ""], hist(r) || null] }),
     empty: () => "No row agreed yet.",
   }));
 

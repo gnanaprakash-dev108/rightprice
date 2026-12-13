@@ -21,7 +21,7 @@ import pandas as pd
 
 import data_calculator as dc
 import store
-from rules import common
+from rules import access, common
 
 STEPS = ["Sourcing leads", "Negotiate", "Confirm"]
 STATUSES = ["Open", "Negotiation completed"]
@@ -343,6 +343,7 @@ def view(viewer=None):
                     "stake": f.get("stake"), "stake_unsure": f.get("stake_unsure"), "rs_above_range": f.get("rs_above_range"), "rs_above_range_unsure": f.get("rs_above_range_unsure"), "not_reliable": f.get("not_reliable") or [], "blend_unsure": f.get("blend_unsure") or [], "freight_not_set": f.get("freight_not_set") or [],
                     "unsure": f.get("unsure") or [], "seen_at": f.get("seen_at")})
     out.sort(key=lambda x: (x["status"] == AGREED, -(x["stake"] or 0), x["items_group"], x["mill"]))
+    access.add_names(out, "updated_by")          # who changed it last (as this viewer sees it): by name, the address in its hover (GP, 13 Dec 2026)
     return {"rows": out, "steps": STEPS, "statuses": STATUSES + [AGREED],
             "counts": {s: sum(1 for x in out if x["status"] == s) for s in STATUSES + [AGREED]}}
 
@@ -399,6 +400,7 @@ def change(payload, who="", viewer=None):
         if p.get("stamp") and p["stamp"] != stamp(d):
             from rules import rightcost
             by = d.get("updated_by") if viewer.all or rightcost.by_viewer(d.get("updated_by"), viewer) else ""
+            by = access.names_of([by]).get(str(by or "").lower()) or by          # by name where Users and roles has one (GP, 13 Dec 2026)
             raise common.Refused(409, STALE.format(by=by or "Someone", at=d.get("updated_at") or "a moment ago"))
         if d["status"] == AGREED and ("step" in fields or "status" in fields):
             raise common.Refused(409, "This row is Agreed: an admin opens it again before its step or status changes")
@@ -498,7 +500,7 @@ def log(desk_id=None, viewer=None):
         got = dc.desk_changes(c, int(desk_id) if desk_id not in (None, "") else None)
         owners = None if viewer.all else live_owners()
         got = _changes_seen(c, got, viewer, [d for d in dc.desk(c) if viewer.all or sees(viewer, d, owners)])
-    return {"changes": list(reversed(got))}
+    return {"changes": access.add_names(list(reversed(got)), "by_whom")}          # by name (GP, 13 Dec 2026)
 
 
 # ------------------------------------------------------------------ drafts, in GP's voice
@@ -602,6 +604,9 @@ def plan_view(viewer=None):
         r["history"] = [] if r["id"] in shared else list(reversed(hist.get(r["id"], [])))
         r["value"] = None if r["price"] is None or not r["metres"] else round(r["price"] * r["metres"])
     total = sum(r["value"] or 0 for r in rows)
+    # who agreed and changed it, and each change of its history (as this viewer sees them): by name, the address in its hover
+    access.add_names(rows, "added_by", "updated_by")
+    access.add_names([x for r in rows for x in r["history"]], "by_whom")
     return {"rows": list(reversed(rows)), "total": round(total), "total_words": lakh(total), "count": len(rows)}
 
 

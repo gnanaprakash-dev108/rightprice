@@ -715,6 +715,8 @@ def status():
     resume()
     with st.tx() as c:
         ups, total, latest = dl.uploads(c), dl.total(c), dl.latest_done(c)
+    from rules import access
+    access.add_names(ups, "uploaded_by")          # who uploaded each list: by name, the address in its hover (GP, 13 Dec 2026)
     return {"available": True, "codes": total, "uploads": ups, "latest": latest, "max_bytes": MAX_BYTES,
             "source": f"the Fab library (upload #{latest})" if latest else "no list uploaded yet: purchase codes have no PLM specification, so none is grouped or costed until one is",
             "who_may": "Uploading is an admin action (Admin and Rates editor: do:upload_fab_library, rules/access.py)."}
@@ -830,6 +832,8 @@ def code_page(code):
                last_in=word(row["seen_upload_id"]), in_latest=row["seen_upload_id"] == latest, latest=latest,
                changes=[{"upload": x["upload_id"], "filename": x["filename"], "by": x["uploaded_by"], "at": x["at"], "what": x["what"]} for x in changes],
                same_construction={"codes": same[0], "first": same[1]})
+    from rules import access
+    access.add_names([out["spec_from"], out["first_in"], out["last_in"], *out["changes"]], "by")          # by name (GP, 13 Dec 2026)
     return out
 
 

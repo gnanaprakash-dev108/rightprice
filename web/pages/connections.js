@@ -12,7 +12,7 @@
 
   async function withdraw(row, ctx) {
     const sure = typeof confirmBox === "function"
-      ? await confirmBox("Withdraw this connection?", `${row.app}${row.mine ? "" : ` (${row.email})`} will no longer reach RightPrice. It stops at its next request.`, "Withdraw", { danger: true })
+      ? await confirmBox("Withdraw this connection?", `${row.app}${row.mine ? "" : ` (${nameOf(row)})`} will no longer reach RightPrice. It stops at its next request.`, "Withdraw", { danger: true })
       : window.confirm(`Withdraw ${row.app}? It stops at its next request.`);          // never withdrawn without asking
     if (!sure) return;
     try { await postJSON("/api/connections/withdraw", { id: row.id }); toast("Connection withdrawn"); }
@@ -22,12 +22,13 @@
 
   // the new look (13 Dec 2026): each list (yours; an admin's everyone else's) on the one table (RP.table with the rows held
   // in the browser, as Right cost's list), Withdraw a Web Awesome button; whom a connection works as by name where Users
-  // and roles knows it (not yet: the e-mail, as before), the e-mail in its hover. Each row keeps .cn-item, its button .cn-out.
-  let D = { connections: [] }, NAMES = new Map();
+  // and roles knows it (the server's email_name; GP, 13 Dec 2026), the e-mail in its hover (RP.kit.byWho), the e-mail itself
+  // where there is no name. Each row keeps .cn-item, its button .cn-out.
+  let D = { connections: [] };
   const P = {}, T = {};
   const whereOf = row => row.host === "claude.ai" ? "Claude on the web, phone or desktop" : row.host ? `A program on ${row.host === "127.0.0.1" || row.host === "localhost" ? "your own computer" : row.host}` : "";
-  const nameOf = row => NAMES.get(String(row.email || "").toLowerCase()) || row.email;
-  const asNode = row => nameOf(row) === row.email ? row.email : h("span", { title: row.email }, nameOf(row));
+  const nameOf = row => row.email_name || row.email;
+  const asNode = row => RP.kit.byWho(row.email, row.email_name);
   const ends = row => when(row.until).split(",")[0];
   const out = row => {
     const tap = typeof phone === "function" && phone();
@@ -70,11 +71,8 @@
     const fold = [LEAD, "In Claude, open Settings, then Connectors, add RightPrice's address and press Connect."];
     if (d.admin) fold.push("As an admin you see everyone's connections and may withdraw any.");
     ctx.info(...fold);
-    // an admin's list names whom each works as: by name where Users and roles knows it (the e-mail as before otherwise);
     // Web Awesome's buttons in before the table fits its columns (a first visit: a few seconds at most)
-    const names = Promise.resolve(new Map());   // e-mails as before (13 Dec 2026): names would need /api/connections to send them (a question for GP)
-    const wa = window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 4000))]) : null;
-    [NAMES] = await Promise.all([names, wa]);
+    if (window.RP_WA) await Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 4000))]);
     D = d; P.ctx = ctx;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // drawn again (a withdrawal): the rows read again in place
     const off = d.switched_on ? null : h("div", { class: "notice info" }, "Claude's access is switched off on this server just now, so no connection works. An admin switches it on with the app setting RIGHTPRICE_MCP_TOKEN.");

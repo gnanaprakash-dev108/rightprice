@@ -8,6 +8,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 checks/ordergroups_browser.py, on a computer: Mill rate card's browser tab title, and every sortable AG Grid heading on Yarn forecast with no background and no border.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+checks/connector_browser.py: an admin's Everyone else shows the name with the e-mail in its hover (was: the e-mail), and /api/connections sends the name beside the kept e-mail only for the connections the person sees. checks/market_browser.py: new fx_names (Exchange rates' Entered by by name, the e-mail in its hover, for a Viewer and an admin; a made-up CHF rate of Jan 2020 that no purchase line uses). checks/p2_checks.py: access.add_names. After the review: checks/per_person_checks.py checks /api/plan, /api/desk and /api/desk/log as Buyer A and as the Admin (each `<field>_name` blank where the address is blank, else the name on Users and roles); fx_names takes its made-up CHF rate and its made-up person out of the run's database at its end.
+
 ## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - check_browser.py PAGES: Home, Yarn forecast (forecast, budget, forecast/report, forecast/settings) and Mill cost sheets

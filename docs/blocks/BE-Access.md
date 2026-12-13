@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+New `add_names(rows, *fields)` beside `names_of`: puts `<field>_name` beside each field of each row (the name in Users and roles, "" when none), the address kept as it was. Only the addresses the rows already carry are named, so it is called on the rows exactly as the viewer gets them (after any blanking): no one is shown who was not already shown. Used by the pages below. Checked: check_server access, assistant, connector; the suite's p2 check of add_names.
+
 ## names_of (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
 
 - rules/access.py names_of(addresses): {address: name} for the addresses given that have a name in Users and roles, so a

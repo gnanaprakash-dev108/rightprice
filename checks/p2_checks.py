@@ -289,6 +289,13 @@ def restore_checks(c, check, k):
           "person's address gives their name, any other (the AI assistant, an address not listed) none",
           all("by_name" in v for v in [r["after"]["in_use"]] + r["after"]["earlier"]) and named == {ed: "Made-up rates editor"},
           f"{named} {r['after']['in_use']}")
+    # the same for every page that says who did something (GP, 13 Dec 2026: names, not e-mails, everywhere): access.add_names
+    # puts "<field>_name" beside each field, keeps the address, and names only the addresses the rows already carry
+    rows = access.add_names([{"by": ed, "at": 1}, {"by": "AI assistant"}, {"by": ed.upper()}, {"by": ""}, None], "by")
+    check(f"{k} add_names: each row gets by_name beside by (kept as it was): a listed person's address their name, the AI "
+          "assistant, a blank or no row nothing",
+          rows == [{"by": ed, "at": 1, "by_name": "Made-up rates editor"}, {"by": "AI assistant", "by_name": ""},
+                   {"by": ed.upper(), "by_name": "Made-up rates editor"}, {"by": "", "by_name": ""}], str(rows))
     # the version just brought back holds v0's very rates: going back to v0 again is refused (the same rates) by the address
     # and by what the assistant's tool calls (the review of 3394deb: not on the page alone; the tool itself: assistant())
     from rules import rate_versions

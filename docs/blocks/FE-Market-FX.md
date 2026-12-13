@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Entered by: the person's name, the e-mail in its hover (RP.kit.byWho), put into the dataTable's cells once drawn (dataTable's cells are words only). Checked: check_browser market (new check fx_names: a Viewer and an admin). Look only on the pages: no figure, rate or costing rule changed.
+
 ## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
 
 - The two tables hug their columns and the page scrolls (no box of their own), the live review.
