@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- No sort of its own: the rows in the server's order by default, as before (the default "Agreed on, newest first" dropped).
+- History: the count of changes and an ⓘ beside it that opens each change (a click, a tap or Enter: FE-Kit's infoBtn), in place of a hover only.
+- Download Excel: RP_PUR.waBtn (a plain button until Web Awesome is in, or if it never comes).
+- checks/calculator_browser.py (2-calc): four made-up rows answered in the browser: the server's order, a like search, the Mill filter, a sort by a heading, the history opened by keyboard.
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
 ## The new look (13 Dec 2026, branch look13-track4-purchases)
 
 - The rows in the one table design: Right cost's table with the rows held in the browser (RP.table local: search, Showing X of Y, saved views, sort, a Mill filter, the Columns panel, a phone's cards). Columns: Fabric code, Mill, Items group, Agreed Rs/m, Metres, Value, Agreed by, Agreed on, Changed by (in Columns), Changed on, History (its count, each change in the hover; a card folds them). No Export as shown: the server has no address for it under page:plan_purchases; Download Excel stays, a Web Awesome button beside the one line.

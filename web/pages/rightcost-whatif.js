@@ -14,18 +14,21 @@ function wiButton(label, onclick, o = {}) {
 function wiSelect(choices, value, o = {}) {
   const v = x => (x === "" ? "-" : String(x));
   if (!wiWA()) { const s = h("select", { "aria-label": o.aria, class: o.cls || null }, choices.map(([k, t]) => h("option", { value: k }, t))); s.value = value; return s; }
-  const s = h("wa-select", { "aria-label": o.aria, label: o.label || null, size: "s", class: o.cls || null, value: v(value) }, choices.map(([k, t]) => h("wa-option", { value: v(k) }, t)));
+  const s = h("wa-select", { label: o.label || o.aria, size: "s", class: (o.label ? "" : "wi-ql ") + (o.cls || ""), value: v(value) }, choices.map(([k, t]) => h("wa-option", { value: v(k) }, t)));
   return s;
 }
 const wiVal = el => (el.localName === "wa-select" && el.value === "-" ? "" : el.value);
 function wiText(o) {
-  return wiWA() ? h("wa-input", { type: "text", size: "s", "aria-label": o.aria, label: o.label || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" })
+  return wiWA() ? h("wa-input", { type: "text", size: "s", label: o.label || o.aria, class: o.label ? null : "wi-ql", placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" })
     : h("input", { type: "text", "aria-label": o.aria, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" });
 }
 // a step's head: its number, its question, and an ⓘ holding what used to be written under it (one line per step, GP's review)
 const wiStep = (n, title, info, ...kids) => h("section", { class: "calc-step", id: "wi-step-" + n }, h("h3", {}, h("span", { class: "calc-stepno", "aria-hidden": "true" }, String(n)), title,
   info ? RP.kit.infoBtn([].concat(info), "About step " + n) : null), ...kids);
-if (window.RP_WA) RP_WA.ready.then(() => { if (typeof onRightCost === "function" && onRightCost() && state.tab === "whatif") render(); }, () => null);
+// (not while the reader is at work on the tab: a box focused or words typed in one; the plain controls stay until it is next drawn)
+const wiBusy = () => { const m = document.getElementById("main"), a = document.activeElement;
+  return !!m && ((a && a !== document.body && m.contains(a)) || [...m.querySelectorAll("input[type=text], input[type=number], input:not([type]), textarea")].some(x => x.value !== x.defaultValue)); };
+if (window.RP_WA) RP_WA.ready.then(() => { if (typeof onRightCost === "function" && onRightCost() && state.tab === "whatif" && !wiBusy()) render(); }, () => null);
 
 // ------------------------------------------------------------------ the What-if tab: iFactory's steps 1-5 (GP's order of 3 Dec 2026)
 /* Step 1 the move (yarn by a % or + Rs a kilo on every count, a count's new price, conversion by a %) with the switch
@@ -54,7 +57,8 @@ function calcWhatif() {
       inp.addEventListener("change", () => { if (inp.value === "") delete w.prices[x.key]; else w.prices[x.key] = Number(inp.value); calcRunWhatif(); });
       return h("label", { class: "calc-count" }, h("span", {}, x.key, h("small", { class: "muted" }, ` today Rs ${n2(x.today)}/kg`)), inp);
     }))) : null;
-  const keep = wiWA() ? h("wa-switch", { checked: w.keep, "aria-label": "Overhead and margin stay the same in rupees" }) : h("input", { type: "checkbox", checked: w.keep, "aria-label": "Overhead and margin stay the same in rupees" });
+  // Web Awesome's switch is named by the words in it (out of sight: the words beside it are seen)
+  const keep = wiWA() ? h("wa-switch", { checked: w.keep }, h("span", { class: "wi-hide" }, "Overhead and margin stay the same in rupees")) : h("input", { type: "checkbox", checked: w.keep, "aria-label": "Overhead and margin stay the same in rupees" });
   keep.addEventListener("change", () => { w.keep = keep.checked; calcRunWhatif(); });
   const s1 = wiStep(1, "What changed in yarn prices?", ["Move all yarn by a % or by rupees a kilo, or type a count's new price. Leave conversion at 0 for a yarn price claim.",
       "Overhead and margin stay the same in rupees (recommended): only the yarn part of the price moves, with process wastage (no finishing shrinkage on the warp: its wastage holds that loss). A mill's weaving, processing, overhead and margin do not cost more because yarn did. Off: a full re-cost, overhead and margin moving too."],

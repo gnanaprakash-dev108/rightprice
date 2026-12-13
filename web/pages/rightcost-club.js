@@ -17,8 +17,9 @@
       h("header", {}, h("b", {}, `${c.items_group} · ${c.mill}`), c.group_name ? h("div", { class: "muted" }, c.group_name) : null),
       h("p", {}, c.words), c.next_band && c.next_band.short_by ? h("p", { class: "muted" }, `The next band, ${c.next_band.band}, is ${fmt(c.next_band.short_by, 0)} m more.`) : null,
       // the new look (13 Dec 2026, track 3): the codes in the one table (the table tool, RP.grid: AG Grid on a computer, a
-      // card each on a phone), in place of a table box inside the club's card
-      RP.grid({ id: "club-codes", label: `Club ${c.items_group} · ${c.mill}`, unit: ["code", "codes"], local: { rows: () => c.codes }, search: null,
+      // card each on a phone), in place of a table box inside the club's card; an id of its own for each club (its Items
+      // group and mill), so no two tables on the page share one
+      RP.grid({ id: "club-codes-" + encodeURIComponent(`${c.items_group}|${c.mill}`), label: `Club ${c.items_group} · ${c.mill}`, unit: ["code", "codes"], local: { rows: () => c.codes }, search: null,
         export: { url: "/api/lists/rightcost/download", method: "POST", name: `Club ${c.items_group} ${c.mill}` }, classes: { table: "ng-ctable" },
         columns: [{ id: "code", head: "Code", pin: true, value: x => x.code, cell: x => h("span", {}, h("b", {}, x.code), x.sure ? null : h("span", { class: "tag warn" }, " unsure")) },
           { id: "metres", head: "Metres", num: true, value: x => x.metres, cell: x => h("span", {}, fmt(x.metres, 0), h("span", { class: "muted" }, ` ${x.metres_from}`)) },

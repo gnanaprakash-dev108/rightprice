@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- Each club's table has an id of its own (its Items group and mill), so no two tables on the page share one.
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
 ## The new look (13 Dec 2026, branch look13-track3-rightcost; not merged)
 
 Each club is a section of the page (its heading on the section size, its words, a line between clubs) and its codes are in

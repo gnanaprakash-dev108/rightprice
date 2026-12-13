@@ -37,12 +37,12 @@
       body.replaceChildren(...packView(p, move, ui.scope === "picked" ? "ticked on the list" : ui.scope.startsWith("sheet") ? first.sheets[Number(ui.scope.slice(5))].label : null));
     };
     const wa = waOn();
-    const pick = wa ? h("wa-select", { id: "pack-scope", "aria-label": "Rows in the pack", size: "s", value: ui.scope }, scopes.map(([v, t]) => h("wa-option", { value: v }, t)))
+    const pick = wa ? h("wa-select", { id: "pack-scope", label: "Rows in the pack", size: "s", value: ui.scope }, scopes.map(([v, t]) => h("wa-option", { value: v }, t)))
       : h("select", { id: "pack-scope", "aria-label": "Rows in the pack" }, scopes.map(([v, t]) => h("option", { value: v }, t)));
     pick.value = ui.scope;
     pick.addEventListener("change", () => { if (!pick.value) return; ui.scope = pick.value; draw(); });
     await draw();
-    return [h("div", { class: "pack-tools" }, h("label", { for: "pack-scope", class: "sub", style: "margin:0" }, "Rows:"), pick,
+    return [h("div", { class: "pack-tools" }, wa ? h("span", { class: "sub", style: "margin:0", "aria-hidden": "true" }, "Rows:") : h("label", { for: "pack-scope", class: "sub", style: "margin:0" }, "Rows:"), pick,          // Web Awesome's select is named by its own label (out of sight)
       wa ? h("wa-button", { variant: "brand", size: "s", class: "pack-print", onclick: printPack }, "Print") : h("button", { class: "btn primary pack-print", type: "button", onclick: printPack }, "Print"),
       wa ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "s", href: "#rightcost" }, "Back to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
   });

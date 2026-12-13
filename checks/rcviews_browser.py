@@ -11,6 +11,7 @@ with no sideways scroll, the colour key of the 8 groups once above the cards, "T
 opening the fabric. The 1366 x 900 fit and the List view are section 1b's (check_browser.py). `cb` is check_browser itself."""
 import io
 import time
+import urllib.parse
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 # Qlty-1's 8 cost groups and should-cost as /api/cost gives them when the section starts (setup() sets them: the database is the
@@ -254,6 +255,58 @@ def whatif_seen(browser, app, check, cb):
         ctx.close()
 
 
+def names(browser, app, q1, check, cb):
+    """The cold review of 13 Dec 2026: a Web Awesome control is named by its own label (a name on the host alone, or a <label for>
+    outside it, never reaches the box inside it), read as a screen reader reads it: What-if's pickers and its switch, a fabric's
+    Status and Remarks, the Negotiation pack's rows; and the tab drawn again once Web Awesome is in leaves alone a box the reader
+    is typing in (its words and its focus kept)."""
+    ctx = browser.new_context(viewport=cb.DESK, device_scale_factor=1, service_workers="block")
+    ctx.add_init_script(cb.INIT)
+    page = ctx.new_page()
+    page.set_default_timeout(60000)
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+    # Web Awesome held back until a figure is typed in What-if's plain box, then let in
+    held = []
+    page.route("**/vendor/webawesome-3.15.0/webawesome.js", lambda r: held.append(r))
+    page.goto(f"{app.base}/?at={time.time()}#rightcost")
+    page.click(".main .tabs .tab:has-text('What-if')")
+    page.wait_for_selector(".calc-whatif input[aria-label='The mill asks, per cent']", timeout=60000)
+    page.wait_for_function("() => !CALC.whatif.busy")
+    page.click(".calc-whatif input[aria-label='The mill asks, per cent']")
+    page.keyboard.type("12")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    for r in held:
+        r.continue_()
+    page.unroute("**/vendor/webawesome-3.15.0/webawesome.js")
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    page.wait_for_timeout(800)
+    typing = [bool(held)] + page.evaluate("""() => { const el = document.querySelector(".calc-whatif input[aria-label='The mill asks, per cent']");
+      return [el ? el.value : null, document.activeElement === el]; }""")
+    # drawn again (another tab and back): Web Awesome's controls, each named
+    page.click(".main .tabs .tab:has-text('Items')")
+    page.click(".main .tabs .tab:has-text('What-if')")
+    page.wait_for_selector(".calc-whatif wa-select", timeout=60000)
+    wi = [page.get_by_role("combobox", name="Move yarn by").count(), page.get_by_role("switch", name="Overhead and margin stay the same in rupees").count()]
+    page.goto(f"{app.base}/?at={time.time()}#item/" + urllib.parse.quote(f"Fabric list|{q1['id']}", safe=""))
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    page.wait_for_selector("wa-select#f-status", timeout=60000)
+    item = [page.get_by_role("combobox", name="Status").count(), page.get_by_role("textbox", name="Remarks").count()]
+    page.goto(f"{app.base}/?at={time.time()}#rightcost?new=pack")
+    page.wait_for_selector(".popup #pack-scope", timeout=60000)
+    page.wait_for_function("() => window.RP_WA && RP_WA.on()", timeout=60000)
+    pack = page.get_by_role("combobox", name="Rows in the pack").count()
+    check("Web Awesome's controls named for a screen reader (the cold review of 13 Dec 2026): What-if's \"Move yarn by\" and its switch, a fabric's "
+          "Status and Remarks, the pack's \"Rows in the pack\"; What-if drawn again once Web Awesome is in leaves a box being typed in alone (\"12\", focused)",
+          typing == [True, "12", True] and wi == [1, 1] and item == [1, 1] and pack == 1 and not page.errors,
+          f"typing {typing} what-if {wi} item {item} pack {pack} {page.errors[:3]}")
+    ctx.close()
+
+
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
@@ -285,6 +338,7 @@ def run(data, check, cb):
             ctx.close()
             compare_tab(browser, app, check, cb)
             whatif_seen(browser, app, check, cb)
+            names(browser, app, q1, check, cb)
             browser.close()
     finally:
         app.stop()

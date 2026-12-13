@@ -4,23 +4,28 @@
 /* The new look (13 Dec 2026, track 3): Web Awesome's controls once its components are in (RP_WA, web/pages/wa-kit.js),
    today's plain ones until then (the page is drawn again once they are in). Figure boxes (a price, the mill's cost lines)
    stay plain boxes. fpButton(words, onclick, {primary, cls, href}), fpSelect([[value, words]], value, {id, aria, disabled}),
-   fpText({id, aria, placeholder, value, maxlength, disabled}). */
+   fpText({id, aria, placeholder, value, maxlength, disabled}). A Web Awesome control is named by its own label (aria: the
+   words), kept out of sight (rightcost-item.css .fp-ql): a name on the host alone does not reach the box inside it. */
 const fpWA = () => !!(window.RP_WA && RP_WA.on());
 function fpButton(label, onclick, o = {}) {
   return fpWA() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", class: o.cls || null, href: o.href || null, disabled: o.disabled || null, onclick }, label)
     : h("button", { type: "button", class: "btn " + (o.primary ? "fill" : "line") + (o.cls ? " " + o.cls : ""), disabled: o.disabled || null, onclick }, label);
 }
 function fpSelect(choices, value, o = {}) {
-  const el = fpWA() ? h("wa-select", { id: o.id || null, "aria-label": o.aria || null, size: "s", value, disabled: o.disabled || null }, choices.map(([v, t]) => h("wa-option", { value: v }, t)))
+  const el = fpWA() ? h("wa-select", { id: o.id || null, label: o.aria || null, class: "fp-ql", size: "s", value, disabled: o.disabled || null }, choices.map(([v, t]) => h("wa-option", { value: v }, t)))
     : h("select", { id: o.id || null, "aria-label": o.aria || null, disabled: o.disabled || null }, choices.map(([v, t]) => h("option", { value: v }, t)));
   el.value = value;
   return el;
 }
 function fpText(o = {}) {
-  return fpWA() ? h("wa-input", { type: "text", id: o.id || null, size: "s", "aria-label": o.aria || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "", disabled: o.disabled || null })
+  return fpWA() ? h("wa-input", { type: "text", id: o.id || null, size: "s", label: o.aria || null, class: "fp-ql", placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "", disabled: o.disabled || null })
     : h("input", { type: "text", id: o.id || null, "aria-label": o.aria || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "", disabled: o.disabled || null });
 }
-if (window.RP_WA) RP_WA.ready.then(() => { if (state.detail && typeof render === "function") render(); }, () => null);
+// drawn again once they are in, unless the reader is at work on the page (a box or a button of it focused, or words typed
+// in a box): the plain controls stay until the page is next drawn, so nothing typed is lost and nothing is asked again
+const fpBusy = () => { const m = document.getElementById("main"), a = document.activeElement;
+  return !!m && ((a && a !== document.body && m.contains(a)) || [...m.querySelectorAll("input[type=text], input:not([type]), textarea")].some(x => x.value !== x.defaultValue)); };
+if (window.RP_WA) RP_WA.ready.then(() => { if (state.detail && typeof render === "function" && !fpBusy()) render(); }, () => null);
 // ------------------------------------------------------------------ detail page and quick view
 // a purchase's row (part F1, 1 Dec 2026): Right cost's own page lists the fabric list only, so a purchase's page (opened
 // from a supplier page, the Dashboard or an address) asks the server for its one row: /api/costs?key=<source|code>

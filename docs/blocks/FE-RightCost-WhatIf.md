@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- Its pickers and text boxes are named by their own label (out of sight); its switch by the words inside it (out of sight; the words beside it are seen).
+- Drawn again once Web Awesome is in only when the reader is not at work on the tab (a box focused, or words typed in one).
+- checks/rcviews_browser.py (g-rc): Web Awesome held back while "12" is typed in the claim box, then let in: the box keeps its words and focus; "Move yarn by" and the switch read by their names. checks/calculator_browser.py reads the switch by its place.
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
 ## The new look (13 Dec 2026, branch look13-track3-rightcost; GP approved the build, live review notes; not merged)
 
 GP's review: long help under each step, and on a phone two screens before any result. Now one line per step: what was

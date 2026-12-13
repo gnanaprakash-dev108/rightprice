@@ -225,6 +225,62 @@ def section(ns):
               page.locator(".main .tabs .tab.on, .main .title").count() >= 1 and wide[0] <= 1 and not page.errors, f"{wide} {page.errors[:3]}")
         page.context.close()
 
+    # Plan purchases on Right cost's table (the look of 13 Dec 2026; the cold review): a few made-up rows as /api/plan gives them
+    # (answered in the browser, nothing saved): the server's order kept as the default; a like search; the Mill filter; a sort
+    # by a heading; each row's history reached by keyboard (its ⓘ opened with Enter), not by hover alone (json, re, time: check_browser's)
+    pt = ".rpt[data-table='plan']"
+    plan_rows = [{"id": i + 1, "fabric_code": c, "mill": m, "items_group": g, "price": pr, "metres": mt, "value": round(pr * mt, 2), "added_by": "Asha",
+                  "added_at": a, "updated_by": "Ravi" if h else "Asha", "updated_at": u, "history": h}
+                 for i, (c, m, g, pr, mt, a, u, h) in enumerate([
+                     ("MUP-03", "MU Alpha Mills", "IG-1", 150.0, 1000, "2026-11-02T10:00:00", "2026-11-02T10:00:00", []),
+                     ("MUP-01", "MU Beta Mills", "IG-2", 180.5, 2500, "2026-11-20T10:00:00", "2026-11-25T09:00:00",
+                      [{"what": "Agreed price", "old": "175.00", "new": "180.50", "by_whom": "Ravi", "at": "2026-11-25T09:00:00"}]),
+                     ("MUP-04", "MU Alpha Mills", "IG-1", 120.25, 800, "2026-11-10T10:00:00", "2026-11-10T10:00:00", []),
+                     ("MUP-02", "MU Beta Mills", "IG-3", 200.0, 400, "2026-10-01T10:00:00", "2026-10-01T10:00:00", [])])]
+    plan_answer = json.dumps({"rows": plan_rows, "count": 4, "total": sum(r["value"] for r in plan_rows), "total_words": ""})
+    codes = f"""() => [...document.querySelectorAll("{pt} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map(r => ((r.querySelector('[data-col=fabric_code], [col-id=fabric_code]') || {{}}).textContent || '').trim())"""
+    shown_ = lambda n: page.wait_for_function("([s, n]) => document.querySelectorAll(s).length === n", arg=[f"{pt} :is(table, .rpag).grid :is(tbody tr, .ag-row)", n], timeout=15000)
+    page = tab("light")          # a fresh tab: nothing kept from another visit, no service worker yet (the answer below is the page's)
+    page.route(re.compile(r".*/api/plan$"), lambda r: r.fulfill(status=200, content_type="application/json", body=plan_answer))
+    page.goto(f"{app.base}/?at={time.time()}#plan")
+    page.wait_for_selector(f"{pt} :is(tbody tr, .ag-row)", timeout=60000)
+    page.wait_for_function("() => !window.RP_WA || RP_WA.on()")
+    page.wait_for_timeout(500)
+    first = [page.evaluate(codes), page.inner_text(f"{pt} .rctool .count")]
+    hist_btn = page.locator(f"{pt} .plan-hcount button.pginfo-btn")
+    hist_name = hist_btn.first.get_attribute("aria-label") if hist_btn.count() == 1 else None
+    hist_btn.first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    hist = page.evaluate("() => [...document.querySelectorAll('.plan-hcount .pginfo-pop')].filter(e => !e.hidden && e.getBoundingClientRect().height > 0).map(e => e.textContent.trim())")
+    page.keyboard.press("Escape")
+    page.fill(f"{pt} input.search", "beta")
+    shown_(2)
+    like = sorted(page.evaluate(codes))
+    page.fill(f"{pt} input.search", "")
+    shown_(4)
+    page.click(f"{pt} .rctool button[aria-label='Filters']")
+    page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr=mill]")
+    if not page.locator("#drawer .attr[data-attr=mill] .vals").count():
+        page.click("#drawer .attr[data-attr=mill] > button")
+    mills = page.evaluate("() => [...document.querySelectorAll('#drawer .attr[data-attr=mill] .vals label')].map(l => l.textContent.trim())")
+    page.check("#drawer .attr[data-attr=mill] input[value='MU Alpha Mills']")
+    page.click("#drawer .ft button:has-text('Apply')")
+    shown_(2)
+    alpha = page.evaluate(codes)
+    page.click(f"{pt} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=price]")
+    page.wait_for_timeout(500)
+    by_price = [page.evaluate(codes), page.get_attribute(f"{pt} :is(th, .ag-header-cell)[data-col=price]", "aria-sort")]
+    check("Plan purchases on Right cost's table (a few made-up rows): the server's order by default; a like search (\"beta\": its 2 rows); the Mill "
+          "filter (MU Alpha Mills: its 2); a click on Agreed Rs/m sorts them; a row's history opens from its ⓘ by keyboard (Enter), with its change",
+          first == [["MUP-03", "MUP-01", "MUP-04", "MUP-02"], "Showing 4 of 4 records"] and hist_name == "History of MUP-01, MU Beta Mills"
+          and hist == ["Agreed price: 175.00 → 180.50 · Ravi, 25 Nov 26"] and like == ["MUP-01", "MUP-02"]
+          and mills == ["MU Alpha Mills (2)", "MU Beta Mills (2)"] and alpha == ["MUP-03", "MUP-04"] and by_price[0] in (["MUP-03", "MUP-04"], ["MUP-04", "MUP-03"])
+          and by_price[1] in ("ascending", "descending") and by_price[0] == (["MUP-03", "MUP-04"] if by_price[1] == "descending" else ["MUP-04", "MUP-03"])
+          and not page.errors, f"{first} {hist_name!r} {hist} {like} {mills} {alpha} {by_price} {page.errors[:3]}")
+    page.context.close()
+
     # GP's additions (3 Dec 2026): a mill's own price sheet in its 41 columns (made up): its rate card and the freight said on the
     # check, the sheet's notes and the C2FO price as their own columns, the basis stated; Uploads shows the rate cards, the
     # templates and (an admin's) the settings; on a computer and an iPhone 13
@@ -270,7 +326,7 @@ def section(ns):
 def v2_desktop(page):
     """Part F2 stage two (iFactory v2, GP 3 Dec 2026), on a computer: What-if's steps (the switch on by default, the claim's red line,
     the CSV download, the index clause's verdict), Mills' conversion by construction, a fabric's mill break-up saved."""
-    on = page.evaluate("() => document.querySelector(\".calc-whatif [aria-label='Overhead and margin stay the same in rupees']\").checked")          # a wa-switch, or a tick box before Web Awesome is in
+    on = page.evaluate("() => document.querySelector(\".calc-whatif .calc-keep :is(wa-switch, input[type=checkbox])\").checked")          # a wa-switch (named by the words in it), or a tick box before Web Awesome is in
     steps = page.locator(".calc-whatif .calc-step").count()
     page.fill(".calc-whatif input[aria-label='The mill asks, per cent']", "30")
     page.dispatch_event(".calc-whatif input[aria-label='The mill asks, per cent']", "change")
