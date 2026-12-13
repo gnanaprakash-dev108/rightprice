@@ -184,6 +184,8 @@ def run(data, check, cb):
             club = app.api("/api/club")
             go(page, "club", ".main h1, .main h2")
             page.wait_for_timeout(300)
+            if club["clubs"]:          # the new look (13 Dec 2026): each club's codes in the table tool, drawn once AG Grid is in
+                page.wait_for_selector(".ng-club :is(tbody tr, .ag-row)", timeout=30000)
             mine = next((c for c in club["clubs"] if c["mill"] == MILL_A), None)
             ctext = page.inner_text(".main")
             check("F2.5 meeting: the sheet's A4 page size leaves with it (no other page gets a print page size)", not page.evaluate(cb.PAGE_RULES))

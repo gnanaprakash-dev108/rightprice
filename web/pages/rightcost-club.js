@@ -16,11 +16,20 @@
     const club = c => h("article", { class: "ng-club" },
       h("header", {}, h("b", {}, `${c.items_group} · ${c.mill}`), c.group_name ? h("div", { class: "muted" }, c.group_name) : null),
       h("p", {}, c.words), c.next_band && c.next_band.short_by ? h("p", { class: "muted" }, `The next band, ${c.next_band.band}, is ${fmt(c.next_band.short_by, 0)} m more.`) : null,
-      h("div", { class: "calc-tablebox" }, h("table", { class: "grid rc ng-ctable" },
-        h("thead", {}, h("tr", {}, ["Code", "Metres", "Alone: band", "Should-cost alone", "Together: band", "Should-cost together", "Saving Rs/m", "Saving Rs"].map((t, i) => h("th", { class: [1, 3, 5, 6, 7].includes(i) ? "n" : null }, t)))),
-        h("tbody", {}, c.codes.map(x => h("tr", {}, h("td", { "data-l": "Code" }, h("b", {}, x.code), x.sure ? null : h("span", { class: "tag warn" }, " unsure")), h("td", { class: "n", "data-l": "Metres" }, fmt(x.metres, 0), h("div", { class: "muted" }, x.metres_from)),
-          h("td", { "data-l": "Alone" }, x.band_alone), h("td", { class: "n", "data-l": "Should-cost alone" }, fmt(x.should_alone)), h("td", { "data-l": "Together" }, x.band_club), h("td", { class: "n", "data-l": "Should-cost together" }, fmt(x.should_club)),
-          h("td", { class: "n", "data-l": "Saving Rs/m" }, fmt(x.saving_per_m)), h("td", { class: "n", "data-l": "Saving Rs" }, fmt(x.saving, 0))))))),
+      // the new look (13 Dec 2026, track 3): the codes in the one table (the table tool, RP.grid: AG Grid on a computer, a
+      // card each on a phone), in place of a table box inside the club's card
+      RP.grid({ id: "club-codes", label: `Club ${c.items_group} · ${c.mill}`, unit: ["code", "codes"], local: { rows: () => c.codes }, search: null,
+        export: { url: "/api/lists/rightcost/download", method: "POST", name: `Club ${c.items_group} ${c.mill}` }, classes: { table: "ng-ctable" },
+        columns: [{ id: "code", head: "Code", pin: true, value: x => x.code, cell: x => h("span", {}, h("b", {}, x.code), x.sure ? null : h("span", { class: "tag warn" }, " unsure")) },
+          { id: "metres", head: "Metres", num: true, value: x => x.metres, cell: x => h("span", {}, fmt(x.metres, 0), h("span", { class: "muted" }, ` ${x.metres_from}`)) },
+          { id: "band_alone", head: "Alone: band", value: x => x.band_alone },
+          { id: "should_alone", head: "Should-cost alone", num: true, value: x => x.should_alone, cell: x => fmt(x.should_alone) },
+          { id: "band_club", head: "Together: band", value: x => x.band_club },
+          { id: "should_club", head: "Should-cost together", num: true, value: x => x.should_club, cell: x => fmt(x.should_club) },
+          { id: "saving_per_m", head: "Saving Rs/m", num: true, value: x => x.saving_per_m, cell: x => fmt(x.saving_per_m) },
+          { id: "saving", head: "Saving Rs", num: true, value: x => x.saving, cell: x => fmt(x.saving, 0) }],
+        card: x => ({ title: x.code + (x.sure ? "" : " (unsure)"), sub: `${fmt(x.metres, 0)} m (${x.metres_from}) · alone ${x.band_alone} · together ${x.band_club}`,
+          figs: [["Should-cost alone", fmt(x.should_alone)], ["Should-cost together", fmt(x.should_club)], ["Saving Rs/m", fmt(x.saving_per_m)], ["Saving Rs", fmt(x.saving, 0)]] }) }).node(),
       h("p", {}, h("b", {}, `Saving: Rs ${fmt(c.saving_sure, 0)} the tool is sure of`), c.saving_unsure ? ` · apart, Rs ${fmt(c.saving_unsure, 0)} it is unsure of` : ""),
       c.left_out.length ? h("p", { class: "muted" }, "Not in the club: " + c.left_out.map(x => `${x.code} (${x.why})`).join("; ")) : null);
     // look v2 (10 Dec 2026): the one line (the figures) stays; how it is worked out goes behind the ⓘ beside the title
