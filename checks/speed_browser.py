@@ -120,13 +120,14 @@ def waits(browser, app, check, cb):
     ctx.close()
 
 
-def boot_net(browser, app, check, cb):
-    """3b. The shared script not come: one line with Reload in place of the loading screen; Reload then opens the app."""
+def boot_net(browser, app, check, cb, script="pages/common.js", said="the shared script"):
+    """3b. A script of the start not come (the shared script; the shell's own, rightcost.js): one line with Reload in place of
+    the loading screen; Reload then opens the app."""
     ctx = browser.new_context(viewport=cb.DESK, service_workers="block")          # the worker would fetch past page.route
     ctx.add_init_script(cb.INIT)
     page = ctx.new_page()
     page.set_default_timeout(60000)
-    page.route("**/pages/common.js*", lambda r: r.abort())
+    page.route(f"**/{script}*", lambda r: r.abort())
     page.goto(f"{app.base}/?at={time.time()}#dashboard")
     shown = cb.until(page, "() => !!document.querySelector('#main > .bootfail')", timeout=20000)
     line = page.evaluate("""() => { const b = document.querySelector('#main > .bootfail'); if (!b) return null;
@@ -135,11 +136,11 @@ def boot_net(browser, app, check, cb):
                  size: cs.fontSize, radius: bs && bs.borderRadius, bg: bs && bs.backgroundColor, oneLine: (r => Math.abs(r(b.firstElementChild) - r(btn)) < 4)(e => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }) }; }""")
     good = bool(shown and line and line["text"] == "RightPrice did not finish loading. Reload" and line["buttons"] == 1 and not line["boot"]
                 and line["size"] == "14px" and line["radius"] == "8px" and line["bg"] == "rgb(43, 185, 189)" and line["oneLine"])
-    page.unroute("**/pages/common.js*")
+    page.unroute(f"**/{script}*")
     if shown:
         page.click("#main > .bootfail button")
     opened = cb.until(page, cb.DRAWN, arg=".pgbox > .pg", timeout=60000) and page.evaluate("() => !!(window.RP && RP.kit) && !document.querySelector('.bootfail')")
-    check("Speed: when the shared script does not come, the loading screen becomes one line, \"RightPrice did not finish loading.\" "
+    check(f"Speed: when {said} does not come, the loading screen becomes one line, \"RightPrice did not finish loading.\" "
           "with Reload (body 14 px, the aqua button, radius 8), never the loading screen for ever; Reload then opens the app",
           good and opened, f"{line} opened {opened}")
     ctx.close()
@@ -155,6 +156,7 @@ def run(data, check, cb):
             worker(browser, app, check, cb)
             waits(browser, app, check, cb)
             boot_net(browser, app, check, cb)
+            boot_net(browser, app, check, cb, "rightcost.js", "the shell's own script (rightcost.js)")
             browser.close()
     finally:
         app.stop()
