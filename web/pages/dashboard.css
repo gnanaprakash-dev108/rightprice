@@ -27,3 +27,9 @@
 
 /* the firm rupees by supplier (UI package B): each mill's link a 44 px target on a touch screen */
 @media (pointer: coarse) { .pg .firm-sup a { display: inline-block; padding: 12px 0; margin: -12px 0; } }
+
+/* no sideways scroll on Home at 1366 px (13 Dec 2026, the live review): panel 1's table lets its headers stay in view, so it
+   has no scroll box of its own and a too-wide table pushed the whole page sideways. Its column names (and panel 5's) wrap
+   at their words, two lines at most, so each column is as wide as its figures (CLAUDE.md Tables, 12 Dec 2026) */
+.pg table.cmp thead th, .pg .db-p5 thead th { white-space: normal; min-width: 9ch; vertical-align: bottom; }
+.pg table.cmp thead th:first-child { min-width: 0; }
