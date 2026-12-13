@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 4's look pieces (13 Dec 2026, branch look13-track4-purchases)
+
+- RP_PUR.waBtn, waIcon and keyTile (a Web Awesome button, an icon button, a key-figure tile with its ⓘ), and their CSS (.wab, .ktile, the header's buttons 44 px on a phone): used only by a supplier's page, a Fab group's, a code's, Purchase files, Samples vs bulk and the price popup. Nothing else in the block changed.
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## The tick box's cell on AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15, track 1's second step; not merged)
 
 - A click beside a row's tick box, in its cell, ticks it on AG Grid's table too (`ticks`).

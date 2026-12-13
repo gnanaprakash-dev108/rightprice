@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look of a code's page (13 Dec 2026, branch look13-track4-purchases; the list itself unchanged)
+
+- #fab-library/<code>: the title first (Fabric list · PLM fabric code behind its ⓘ), its construction the one line under it; Price over time, Open Fab group and print in the header as Web Awesome buttons; each tile one key figure and one short line, the rest behind its ⓘ.
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - Purchases › Fabric › Fabric list: the title Purchases, the crumb "Purchases › Fabric list" (a code's page: "Purchases › Fabric list › <code>", its own title kept), the browser tab "Fabric list · Purchases"; a code page's small line "Fabric list · PLM fabric code".
