@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The phone's money strip with freight (13 Dec 2026, branch look14-de, fix after the cold review)
+
+- A fabric whose gap is against should-cost + freight also shows the "Should-cost + freight Rs/m" row (with its freight) in the phone's strip, as the Item tab does (the row now in moneyFields, shared by both), so the strip's figures add up. No figure or rule changed.
+- Checked: check_browser.py `look14_de` (package_e section): a fabric-list row given a made-up freight in the browser only shows the four rows, equal to its Item tab. Its tags gain FE-Rates-Settings and FE-Market-FXIn (it opens Calculation settings and Bring in exchange rates).
+
 ## A phone's first screen shows the money (13 Dec 2026, branch look14-de, look review package E; GP approved)
 
 - On a phone, under the verdict: the mill's quote (or the price paid), should-cost and the gap ("Against should-cost"), the same words and figures as the Item tab (one helper, moneyFields, feeds both). The head's icon buttons fold into one Actions menu (the shared menu: a bottom sheet on a phone). A computer is unchanged: icon buttons, no strip. No figure or rule changed.

@@ -1497,11 +1497,18 @@ def look14_de(browser, p, app, check):
     (their name on Users and roles, else their e-mail's part before @), "RP" only for nobody. E: a fabric's page on a phone
     shows the quote, should-cost and the gap under the verdict on its first screen, as its Item tab writes them, and folds the
     head's actions into one Actions menu; a computer keeps its icon buttons and shows no strip."""
-    def open_(device, addr, who=None):
+    def open_(device, addr, who=None, rows=None):
         conf = dict(p.devices[device]) if device else {"viewport": DESK, "device_scale_factor": 1}
         conf.pop("default_browser_type", None)
         ctx = browser.new_context(**conf, service_workers="block", extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who} if who else None)
         page = ctx.new_page(); page.errors = []
+        if rows:            # Right cost's rows as the server sends them, changed by rows(list) in the browser only (no data changed)
+            def answer(route):
+                res = route.fetch(); d = res.json()
+                if isinstance(d, dict) and isinstance(d.get("rows"), list):
+                    rows(d["rows"])
+                route.fulfill(response=res, json=d)
+            page.route("**/api/costs", answer)
         page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.set_default_timeout(60000)
@@ -1560,6 +1567,25 @@ def look14_de(browser, p, app, check):
           bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
           and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in Create cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
           f"{first} {items} remarks {remarks} {errs}")
+    # E, a fabric whose gap is against should-cost + freight: the strip shows that row too, as the Item tab, so its figures add
+    # up. The freight is made up in the browser only (the made-up data sets no freight): Rs 3.50 a metre on this row
+    def freighted(rows):
+        for r in rows:
+            if r.get("source") == "Fabric list" and r.get("id") == row["id"]:
+                r.update(freight=3.5, should_delivered=round(r["should"] + 3.5, 2), basis_label="should-cost + freight",
+                         gap=round(r["price"] - r["should"] - 3.5, 2), gap_pct=round(100 * (r["price"] - r["should"] - 3.5) / (r["should"] + 3.5), 1))
+    page = open_("iPhone 13", addr, rows=freighted)
+    fr = page.evaluate("""() => { const d = document.querySelector('.dhead .dmoney'); if (!d || !d.getClientRects().length) return null;
+        const item = Object.fromEntries([...document.querySelectorAll('.form2 .f')].map(f => [...f.children].map(c => c.textContent.trim())));
+        const strip = [...d.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]);
+        return { strip, same: strip.every(([k, v]) => item[k] === v) }; }""")
+    errs = page.errors[:3]
+    page.context.close()
+    want = f"{row['should'] + 3.5:.2f}"
+    check("Look review E: on an iPhone 13 a fabric whose gap is against should-cost + freight shows the quote, should-cost, should-cost + freight "
+          "(with its freight) and the gap against should-cost + freight under the verdict, the same words and figures as its Item tab",
+          bool(fr) and [k for k, _ in fr["strip"]] == ["Mill's quote Rs/m", "Should-cost Rs/m", "Should-cost + freight Rs/m", "Against should-cost + freight"]
+          and fr["same"] and fr["strip"][2][1].replace(",", "").startswith(want) and "freight Rs 3.50" in fr["strip"][2][1] and not errs, f"{fr} {want} {errs}")
     page = open_(None, addr)
     desk_e = page.evaluate("""() => [!!(e => e && e.getClientRects().length)(document.querySelector('.dmoney')),
         [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
@@ -2321,7 +2347,7 @@ def block_labels(data, check):
 
 SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 22, "2-fabric": 4, "2-supplier": 4, "2-prices": 25,
             "2-packageb": 16, "2-forecast": 9, "2-classic": 1, "2-groups": 5, "2-library": 3, "2-pilot": 5, "2-files": 11,
-            "phones": 180, "package_d": 140, "package_e": 70, "3": 265, "admin": 11, "blocks": 45,
+            "phones": 180, "package_d": 140, "package_e": 85, "3": 265, "admin": 11, "blocks": 45,
             "home_money": 10,       # part Home money (checks/home_money_browser.py)
             "f25": 9,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 25,               # part P2 (checks/p2_browser.py)
@@ -2425,7 +2451,7 @@ CHECK_TAGS = {
                   "FE-Rates-Settings", "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
                   "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-Users", "BE-Settings"],
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
-                  "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard"],
+                  "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Market-FXIn"],
     "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
     "admin": ["FE-Shell", "FE-Kit", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
               "BE-Platform"],

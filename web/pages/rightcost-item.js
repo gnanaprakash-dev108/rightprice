@@ -57,12 +57,15 @@ function moneyFields(r) {
   const po = r.source === "Purchase orders";
   return { price: [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on letters of intent (ZLOI; listed below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
     should: ["Should-cost Rs/m", n2(r.should)],
+    // part P1 (4 Dec 2026): one basis per fabric, labelled: the gap, the verdict, the brief and the ladder are all against it
+    delivered: r.basis_label === "should-cost + freight" ? ["Should-cost + freight Rs/m", `${n2(r.should_delivered)} (freight Rs ${n2(r.freight)})`] : ["", ""],
     gap: [`Against ${r.basis_label || "should-cost"}`, r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""] };
 }
-// a phone's first screen (package E): the quote (or the price paid), should-cost and the gap under the verdict; hidden on a
-// computer (rightcost-item.css), where the Item tab shows them as before
+// a phone's first screen (package E): the quote (or the price paid), should-cost (and should-cost + freight where the gap is
+// against it, so the figures add up) and the gap under the verdict; hidden on a computer (rightcost-item.css), where the Item
+// tab shows them as before
 function moneyStrip(r) {
-  const m = moneyFields(r), rows = [m.price, m.should, m.gap].filter(([, v]) => v !== "" && v !== null && v !== undefined);
+  const m = moneyFields(r), rows = [m.price, m.should, m.delivered, m.gap].filter(([, v]) => v !== "" && v !== null && v !== undefined);
   return rows.length ? h("dl", { class: "dmoney", "aria-label": "Price, should-cost and gap" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))])) : null;
 }
 function fields(r) {
@@ -71,8 +74,7 @@ function fields(r) {
     // money first, as in the list: the price, should-cost, the gap, the verdict and both ranges
     money.price,
     money.should,
-    // part P1 (4 Dec 2026): one basis per fabric, labelled: the gap, the verdict, the brief and the ladder are all against it
-    r.basis_label === "should-cost + freight" ? ["Should-cost + freight Rs/m", `${n2(r.should_delivered)} (freight Rs ${n2(r.freight)})`] : ["", ""],
+    money.delivered,
     money.gap,
     r.open_at !== null && r.open_at !== undefined && r.band === "Push" ? ["Opening and aim", `Open at Rs ${n2(r.open_at)}; aim Rs ${n2(r.top_of_range)} (the top of the range against ${r.basis_label || "should-cost"}; the counter ladder's)`] : ["", ""],
     ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
