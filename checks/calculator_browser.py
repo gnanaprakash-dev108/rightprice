@@ -7,6 +7,12 @@ check_browser.py's section "2-calc" calls section() with one line, passing its n
 # a heading's help: its description (AG Grid's table, C16) or, on today's table, its aria-label
 HEAD_HELP = "(g.getAttribute('aria-describedby') ? (document.getElementById(g.getAttribute('aria-describedby')) || {}).textContent || '' : g.getAttribute('aria-label') || '')"
 
+# the words of the choice picked in a select, a plain one or Web Awesome's (the new look, 13 Dec 2026)
+PICKED = """sel => { const el = document.querySelector(sel); if (!el) return null;
+  const o = el.localName === 'select' ? el.selectedOptions[0] : [...el.querySelectorAll('wa-option')].find(x => x.value === el.value);
+  return o ? o.textContent.trim() : null; }"""
+
+
 def section(ns):
     """The section "2-calc", run with check_browser.py's names (ns: its globals and main()'s locals)."""
     globals().update(ns)
@@ -91,7 +97,7 @@ def section(ns):
     page.wait_for_selector(".main .rc-compare .card.hero .big")
     sides = {}
     for side in ("a", "b"):
-        label = page.locator(f"#cmp-{side} option:checked").inner_text()
+        label = page.evaluate(PICKED, f"#cmp-{side}")
         sides[label.split(" · ")[0]] = page.locator(".main .rc-compare .card.hero .big").nth(0 if side == "a" else 1).inner_text()
     want = {c_: f"Rs {app.api('/api/cost', listed[c_]['inputs'])['total_per_m']:,.2f} / m" for c_ in ("B-1", "B-2")}
     check("Compare: the two rows handed over from Right cost are A and B, each costed on today's rates", sides == want, f"{sides} against {want}")
@@ -101,9 +107,9 @@ def section(ns):
     open_at(page, "dashboard?new=pack", ".popup .pgbox > .pg")
     page.wait_for_selector(".popup .pack-title")
     pack_codes = sorted(page.locator(".popup .pack-table :is(tbody, .ag-row) td.pack-fab b").all_inner_texts())
-    check("Negotiation pack: made of the two rows handed over", page.locator("#pack-scope option:checked").inner_text() == "Rows ticked on the list (2)"
+    check("Negotiation pack: made of the two rows handed over", page.evaluate(PICKED, "#pack-scope") == "Rows ticked on the list (2)"
           and pack_codes == ["B-1", "B-2"] and "negotiation pack" in page.inner_text(".popup .pack-title"), str(pack_codes))
-    page.click(".popup .pack-tools .btn.primary")
+    page.click(".popup .pack-tools .pack-print")
     page.wait_for_function("() => window.__printed === 1")
     during = page.evaluate("""() => [document.body.classList.contains('printing-pack'), [...document.querySelectorAll('style')].some(s => /A4 landscape/.test(s.textContent))]""") + page.evaluate(look)
     count, landscape, text = pdf_text(page.pdf(prefer_css_page_size=True))
@@ -115,7 +121,7 @@ def section(ns):
           during == [True, True, "dark", THEME["dark"][0], THEME["light"][1]] and landscape and "negotiation pack" in text
           and "Back to Right cost" not in text and "Settings and account" not in text and white(edges) and after == [False, "dark", THEME["dark"][0], THEME["dark"][1]],
           f"{during} {count} pages, paper's corners {edges}, {after}")
-    page.click(".popup a:has-text('Back to Right cost')")
+    page.click(".popup :is(a, wa-button):has-text('Back to Right cost')")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]') && location.hash.startsWith('#rightcost')", timeout=30000)
     check("Negotiation pack: Back to Right cost closes the popup on Right cost", "new=" not in page.url)
     open_at(page, "dashboard?new=bulk", None)          # IA v3: New cost > Bulk upload (part H)
@@ -219,6 +225,62 @@ def section(ns):
               page.locator(".main .tabs .tab.on, .main .title").count() >= 1 and wide[0] <= 1 and not page.errors, f"{wide} {page.errors[:3]}")
         page.context.close()
 
+    # Plan purchases on Right cost's table (the look of 13 Dec 2026; the cold review): a few made-up rows as /api/plan gives them
+    # (answered in the browser, nothing saved): the server's order kept as the default; a like search; the Mill filter; a sort
+    # by a heading; each row's history reached by keyboard (its ⓘ opened with Enter), not by hover alone (json, re, time: check_browser's)
+    pt = ".rpt[data-table='plan']"
+    plan_rows = [{"id": i + 1, "fabric_code": c, "mill": m, "items_group": g, "price": pr, "metres": mt, "value": round(pr * mt, 2), "added_by": "Asha",
+                  "added_at": a, "updated_by": "Ravi" if h else "Asha", "updated_at": u, "history": h}
+                 for i, (c, m, g, pr, mt, a, u, h) in enumerate([
+                     ("MUP-03", "MU Alpha Mills", "IG-1", 150.0, 1000, "2026-11-02T10:00:00", "2026-11-02T10:00:00", []),
+                     ("MUP-01", "MU Beta Mills", "IG-2", 180.5, 2500, "2026-11-20T10:00:00", "2026-11-25T09:00:00",
+                      [{"what": "Agreed price", "old": "175.00", "new": "180.50", "by_whom": "Ravi", "at": "2026-11-25T09:00:00"}]),
+                     ("MUP-04", "MU Alpha Mills", "IG-1", 120.25, 800, "2026-11-10T10:00:00", "2026-11-10T10:00:00", []),
+                     ("MUP-02", "MU Beta Mills", "IG-3", 200.0, 400, "2026-10-01T10:00:00", "2026-10-01T10:00:00", [])])]
+    plan_answer = json.dumps({"rows": plan_rows, "count": 4, "total": sum(r["value"] for r in plan_rows), "total_words": ""})
+    codes = f"""() => [...document.querySelectorAll("{pt} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map(r => ((r.querySelector('[data-col=fabric_code], [col-id=fabric_code]') || {{}}).textContent || '').trim())"""
+    shown_ = lambda n: page.wait_for_function("([s, n]) => document.querySelectorAll(s).length === n", arg=[f"{pt} :is(table, .rpag).grid :is(tbody tr, .ag-row)", n], timeout=15000)
+    page = tab("light")          # a fresh tab: nothing kept from another visit, no service worker yet (the answer below is the page's)
+    page.route(re.compile(r".*/api/plan$"), lambda r: r.fulfill(status=200, content_type="application/json", body=plan_answer))
+    page.goto(f"{app.base}/?at={time.time()}#plan")
+    page.wait_for_selector(f"{pt} :is(tbody tr, .ag-row)", timeout=60000)
+    page.wait_for_function("() => !window.RP_WA || RP_WA.on()")
+    page.wait_for_timeout(500)
+    first = [page.evaluate(codes), page.inner_text(f"{pt} .rctool .count")]
+    hist_btn = page.locator(f"{pt} .plan-hcount button.pginfo-btn")
+    hist_name = hist_btn.first.get_attribute("aria-label") if hist_btn.count() == 1 else None
+    hist_btn.first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(500)
+    hist = page.evaluate("() => [...document.querySelectorAll('.plan-hcount .pginfo-pop')].filter(e => !e.hidden && e.getBoundingClientRect().height > 0).map(e => e.textContent.trim())")
+    page.keyboard.press("Escape")
+    page.fill(f"{pt} input.search", "beta")
+    shown_(2)
+    like = sorted(page.evaluate(codes))
+    page.fill(f"{pt} input.search", "")
+    shown_(4)
+    page.click(f"{pt} .rctool button[aria-label='Filters']")
+    page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr=mill]")
+    if not page.locator("#drawer .attr[data-attr=mill] .vals").count():
+        page.click("#drawer .attr[data-attr=mill] > button")
+    mills = page.evaluate("() => [...document.querySelectorAll('#drawer .attr[data-attr=mill] .vals label')].map(l => l.textContent.trim())")
+    page.check("#drawer .attr[data-attr=mill] input[value='MU Alpha Mills']")
+    page.click("#drawer .ft button:has-text('Apply')")
+    shown_(2)
+    alpha = page.evaluate(codes)
+    page.click(f"{pt} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col=price]")
+    page.wait_for_timeout(500)
+    by_price = [page.evaluate(codes), page.get_attribute(f"{pt} :is(th, .ag-header-cell)[data-col=price]", "aria-sort")]
+    check("Plan purchases on Right cost's table (a few made-up rows): the server's order by default; a like search (\"beta\": its 2 rows); the Mill "
+          "filter (MU Alpha Mills: its 2); a click on Agreed Rs/m sorts them; a row's history opens from its ⓘ by keyboard (Enter), with its change",
+          first == [["MUP-03", "MUP-01", "MUP-04", "MUP-02"], "Showing 4 of 4 records"] and hist_name == "History of MUP-01, MU Beta Mills"
+          and hist == ["Agreed price: 175.00 → 180.50 · Ravi, 25 Nov 26"] and like == ["MUP-01", "MUP-02"]
+          and mills == ["MU Alpha Mills (2)", "MU Beta Mills (2)"] and alpha == ["MUP-03", "MUP-04"] and by_price[0] in (["MUP-03", "MUP-04"], ["MUP-04", "MUP-03"])
+          and by_price[1] in ("ascending", "descending") and by_price[0] == (["MUP-03", "MUP-04"] if by_price[1] == "descending" else ["MUP-04", "MUP-03"])
+          and not page.errors, f"{first} {hist_name!r} {hist} {like} {mills} {alpha} {by_price} {page.errors[:3]}")
+    page.context.close()
+
     # GP's additions (3 Dec 2026): a mill's own price sheet in its 41 columns (made up): its rate card and the freight said on the
     # check, the sheet's notes and the C2FO price as their own columns, the basis stated; Uploads shows the rate cards, the
     # templates and (an admin's) the settings; on a computer and an iPhone 13
@@ -264,7 +326,7 @@ def section(ns):
 def v2_desktop(page):
     """Part F2 stage two (iFactory v2, GP 3 Dec 2026), on a computer: What-if's steps (the switch on by default, the claim's red line,
     the CSV download, the index clause's verdict), Mills' conversion by construction, a fabric's mill break-up saved."""
-    on = page.is_checked(".calc-whatif input[aria-label='Overhead and margin stay the same in rupees']")
+    on = page.evaluate("() => document.querySelector(\".calc-whatif .calc-keep :is(wa-switch, input[type=checkbox])\").checked")          # a wa-switch (named by the words in it), or a tick box before Web Awesome is in
     steps = page.locator(".calc-whatif .calc-step").count()
     page.fill(".calc-whatif input[aria-label='The mill asks, per cent']", "30")
     page.dispatch_event(".calc-whatif input[aria-label='The mill asks, per cent']", "change")
@@ -272,7 +334,7 @@ def v2_desktop(page):
     line = page.inner_text(".calc-whatif .calc-claimline")
     red = page.locator(".calc-whatif .calc-claimline.red").count()
     with page.expect_download(timeout=60000) as dl:
-        page.click(".calc-whatif button:has-text('Download (CSV)')")
+        page.click(".calc-whatif :is(button, wa-button):has-text('Download (CSV)')")
     csv_head = open(dl.value.path(), encoding="utf-8-sig").readline()
     check("What-if (iFactory v2): five steps; the switch \"Overhead and margin stay the same in rupees\" on by default; a 30% claim gives the red "
           "line in rupees; Download (CSV) gives the table with Yarn kg/m", on and steps >= 5 and red == 1 and "Rs" in line and "more than" in line
@@ -295,7 +357,7 @@ def v2_desktop(page):
     first_in.fill("999")
     first_in.dispatch_event("change")
     page.wait_for_selector(".calc-bu .calc-butot.red")
-    page.click(".calc-bu .btn.fill")
+    page.click(".calc-bu :is(.btn.fill, wa-button.bu-save)")
     page.wait_for_selector(".calc-bu p.muted:has-text('Saved 1 time')", timeout=30000)
     check("A fabric's Negotiation tab: the mill's own cost break-up, a line typed above should-cost shows red, and is saved with the mill's quote",
           not page.errors, str(page.errors[:3]))

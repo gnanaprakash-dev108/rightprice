@@ -115,3 +115,21 @@
 
 /* the group page's folded lists: a summary is a 44 px target (UI package B on phones) */
 details.fold > summary { padding: 12px 0; line-height: 20px; cursor: pointer; }
+/* Web Awesome's buttons of the pages in the look of 13 Dec 2026 (RP_PUR.waBtn, waIcon; used by those pages only): a long
+   label wraps on a phone instead of widening the page */
+wa-button.wab { max-width: 100%; }
+wa-button.wab::part(base) { height: auto; min-height: var(--rp-btn-h2); white-space: normal; text-align: left; line-height: 1.3; padding-top: 4px; padding-bottom: 4px; }
+wa-button.wab:not(:defined) { display: inline-block; font-weight: 600; padding: 6px 0; }
+/* a key-figure tile (RP_PUR.keyTile): its label with the ⓘ for the detail, one key figure (Look v2: 28/600), one short line;
+   a detail page's header (the title first, the actions on the right) with Web Awesome's buttons, 44 px on a phone */
+.ktile .sl { display: flex; align-items: center; gap: 2px; }
+.ktile .sb { font-size: var(--rp-fs-key); line-height: var(--rp-lh-key); font-weight: var(--rp-fw-key); }
+.ktile .ss { font-size: var(--rp-fs-caption); }
+.dhead:has(.dicons wa-button) { align-items: flex-start; }
+.dicons:has(wa-button) { align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  wa-button.wab::part(base) { min-height: 44px; }
+  wa-button.waib::part(base) { min-width: 44px; }
+  .ktile .sb { font-size: 22px; overflow-wrap: normal; }
+}
+.pdialog .ktile .sb { font-size: 20px; line-height: 1.3; }          /* the price popup's tiles are narrow: their figure at the section's size */

@@ -1,0 +1,16 @@
+/* FE-Purchases-SamplesBulk: Samples vs bulk's own look (#samples; its own style file since the look of 13 Dec 2026). The
+   toolbar: the two views as buttons, then the pickers (Web Awesome's selects). Colours from FE-Kit's variables only. */
+.smpbar { align-items: center; margin: 4px 0 6px; }
+.smpbar .smpview { display: inline-flex; gap: 6px; margin: 0; }
+.smpbar wa-select.smpsel { width: min(440px, 100%); }
+.smpbar wa-select.smpsel + wa-select.smpsel { width: min(280px, 100%); }
+@media (max-width: 699.98px) {
+  .smpbar .smpview { width: 100%; }
+  .smpbar wa-select.smpsel, .smpbar wa-select.smpsel + wa-select.smpsel { width: 100%; }
+  .smpbar wa-select.smpsel::part(combobox) { min-height: 44px; }
+}
+/* the tables fit their content and hug it (CLAUDE.md, tables 12 Dec 2026): this page is the one with .smpbar */
+.rp-purch:has(> .smpbar) .gridscroll.sup { min-height: 0; }
+.rp-purch:has(> .smpbar) .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+/* a picker's name is its own label (read out with the box), kept out of sight: the toolbar says what each is */
+.smpbar wa-select.smpsel::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

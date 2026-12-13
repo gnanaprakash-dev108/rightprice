@@ -2,19 +2,33 @@
    every group and sub-cost, the difference, a sentence naming the largest differences, and the choices that differ. */
 (function () {
   "use strict";
-  const { h, fmt, rs, day, pct, blank, postJSON, dataTable, pageHead, GROUP_COLOR } = RP.kit;
+  const { h, fmt, rs, day, pct, blank, postJSON, dataTable, GROUP_COLOR } = RP.kit;
   const state = RP.state;
+  /* the new look (13 Dec 2026, track 3): Web Awesome's controls once its components are in (waited for a moment while the
+     list comes; today's plain ones if they are not in by then) */
+  const waOn = () => !!(window.RP_WA && RP_WA.on());
+  const waWait = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 2500))]) : null;
+  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", class: o.cls || null, href: o.href || null, onclick }, label)
+    : o.href ? h("a", { class: "btn" + (o.primary ? " primary" : " small"), href: o.href, onclick }, label) : h("button", { class: "btn small", type: "button", onclick }, label);
 
   RP.page("compare", { title: "Compare", popup: true }, async (arg, ctx) => {
     const { ready, payload } = RP.cost;
-    const list = state.list = await (await postJSON("/api/list", {})).json();
+    const [list] = await Promise.all([postJSON("/api/list", {}).then(r => r.json()), waWait()]);
+    state.list = list;
     const sources = [];
     if (state.sel && ready(state.sel)) sources.push({ id: "now", label: "Open in Create cost now" + (state.sel["Fabric code"] ? ": " + state.sel["Fabric code"] : ""), inputs: payload(state.sel) });
     for (const r of list.rows) if (r.inputs && !r.problems.length) sources.push({ id: r.id, label: [r.mill["Fab Code"], r.supplier, r.description, "added " + day(r.added)].filter(v => !blank(v)).join(" · "), inputs: r.inputs });
-    // look v2 (10 Dec 2026): one line; the rest folds under it (a tab of Right cost has no ⓘ of its own)
-    const head = pageHead("Compare", "Two fabrics from the list side by side, both on today's rates.", "Two suppliers' quotes for one fabric, or one fabric built two ways.");
-    if (sources.length < 2) return [...head, h("div", { class: "card" }, h("p", { class: "empty" }, "Comparing needs two costed fabrics in the list. Upload a mill's sheet on Right cost (New cost › Bulk upload), or cost a fabric and press Add to list; a fabric open on Create cost counts as one."), h("a", { class: "btn primary", href: "#cost", onclick: e => { e.preventDefault(); ctx.tab("cost"); } }, "Create cost"))];
-    const pickBox = (id, label, start) => { const sel = h("select", { id }, sources.map(s => h("option", { value: s.id }, s.label))); sel.value = sources[start].id; return [h("div", { class: "field" }, h("label", { for: id }, label), sel), sel]; };
+    // the new look (13 Dec 2026): one line, the rest behind the ⓘ beside it (a tab of Right cost has no title of its own)
+    const head = [h("p", { class: "sub cmp-lead" }, "Two fabrics from the list side by side, both on today's rates. ", RP.kit.infoBtn(["Two suppliers' quotes for one fabric, or one fabric built two ways: every group and sub-cost, the difference, the largest differences named, and the choices that differ."], "About Compare"))];
+    if (sources.length < 2) return [...head, h("div", { class: "card cmp-empty" }, h("p", { class: "empty" }, "Comparing needs two costed fabrics in the list. Upload a mill's sheet on Right cost (New cost › Bulk upload), or cost a fabric and press Add to list; a fabric open on Create cost counts as one."), button("Create cost", e => { e.preventDefault(); ctx.tab("cost"); }, { primary: true, href: "#cost" }))];
+    const pickBox = (id, label, start) => {
+      const sel = waOn() ? h("wa-select", { id, label, size: "s", value: sources[start].id }, sources.map(s => h("wa-option", { value: s.id }, s.label)))
+        : h("select", { id }, sources.map(s => h("option", { value: s.id }, s.label)));
+      sel.value = sources[start].id;
+      sel.picked = sources[start].id;          // what is picked, kept here too: Web Awesome's select reads its value only once it is on the page
+      sel.addEventListener("change", () => { sel.picked = sel.value; });
+      return [waOn() ? h("div", { class: "field" }, sel) : h("div", { class: "field" }, h("label", { for: id }, label), sel), sel];
+    };
     state.cmp = state.cmp || {};
     // two rows handed over from Right cost or the list
     try { const ids = JSON.parse(sessionStorage.getItem("rp-compare-ids") || "null"); sessionStorage.removeItem("rp-compare-ids"); if (ids && ids.length === 2) state.cmp = { a: ids[0], b: ids[1] }; } catch (e) { /* none handed over */ }
@@ -24,15 +38,15 @@
     let turn = 0;
     const run = async () => {
       const mine = ++turn;
-      state.cmp = { a: sa.value, b: sb.value };
-      const A = sources.find(s => s.id === sa.value), B = sources.find(s => s.id === sb.value);
+      state.cmp = { a: sa.picked, b: sb.picked };
+      const A = sources.find(s => s.id === sa.picked), B = sources.find(s => s.id === sb.picked);
       if (A.id === B.id) return out.replaceChildren(h("div", { class: "notice info" }, "Choose two different costings."));
       out.replaceChildren(h("p", { class: "empty" }, "Costing both..."));
       try { const [ra, rb] = await Promise.all([A, B].map(async s => (await postJSON("/api/cost", s.inputs)).json())); if (mine === turn) out.replaceChildren(...compareView(A, ra, B, rb)); }
       catch (e) { if (mine === turn) out.replaceChildren(h("div", { class: "notice err", role: "alert" }, "One of these can no longer be costed: " + e.message)); }
     };
     sa.addEventListener("change", run); sb.addEventListener("change", run); run();
-    return [...head, h("div", { class: "card" }, h("div", { class: "fields" }, fa, fb), h("div", { class: "row-actions" }, h("button", { class: "btn small", type: "button", onclick: () => { const t = sa.value; sa.value = sb.value; sb.value = t; run(); } }, "Swap A and B"))), out];
+    return [...head, h("div", { class: "card cmp-pick" }, h("div", { class: "fields" }, fa, fb), h("div", { class: "row-actions" }, button("Swap A and B", () => { const t = sa.picked; sa.value = sa.picked = sb.picked; sb.value = sb.picked = t; run(); }))), out];
   });
 
   function compareView(A, ra, B, rb) {

@@ -21,12 +21,11 @@ function renderSupplier(main) {
   $("#selbar").hidden = true;
   const crumbs = RP.kit.crumb("Purchases", ["Suppliers", "#suppliers"], d ? d.name : sp.key);
   crumbs.classList.add("noprint");          // FE-Kit's one breadcrumb, kept off paper as before
-  if (sp.error) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error));          // the tab row: under the title once there is one
-  if (!d) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, "Loading…"));
+  if (sp.error) return fill(main, h("div", { class: "sp-page" }, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error)));          // the tab row: under the title once there is one
+  if (!d) return fill(main, h("div", { class: "sp-page" }, crumbs, purchTabs(), h("div", { class: "empty" }, "Loading…")));
   const B = d.bought, Q = d.quoted, T = d.tracker, qs = d.questions;
   const openRow = r => { const row = state.rows.find(x => x.source === r.source && (r.id ? x.id === r.id : x.code === r.code)) || (r.source === "Purchase orders" ? Object.assign({}, r) : null); if (row) { openDetail(row); state.detail.tab = "negotiation"; tabMemo(keyOf(row), "negotiation"); } };
   const code = r => h("button", { type: "button", class: "code", onclick: () => openRow(r) }, r.code);
-  const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const counts = side => BAND_WORDS.filter(([b]) => side.counts[b]).map(([b, w]) => `${n0(side.counts[b])} ${w}`).join("; ");
   const firmPush = side => (side.counts.Push || 0) - (side.push_unsure || 0);
   const money = (side, bought) => [
@@ -47,29 +46,83 @@ function renderSupplier(main) {
     h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, code(r)), h("td", { class: "w desc", title: r.description ? "Order remark: " + r.description : null }, constr(r) || h("span", { class: "muted" }, "construction not known")), h("td", { class: "n" }, r.band === "Not reliable (data conflict)" ? h("span", { class: "muted" }, "Not reliable (data conflict)") : n2(r.should)), h("td", { class: "n" }, n2(r.price), r.tracked && r.sheet_price && Math.abs(r.sheet_price - r.price) >= 0.005 ? h("div", { class: "muted" }, `${r.tracked === "Agreed" ? "agreed" : "now"}; sheet ${n2(r.sheet_price)}`) : null), h("td", { class: "n" }, pc(r.gap_pct)), h("td", { class: "n" }, n0(r.metres)),
       h("td", { class: "w" }, r.duplicate_of ? "Repeats " + r.duplicate_of : [r.tracked === "Agreed" ? h("b", {}, "Agreed \u00B7 ") : null, bandPill(r.band), r.trust ? h("div", {}, trustBadge(r, true)) : null]), h("td", { class: "n" }, r.above_range ? n0(r.above_range) : r.above_range_unsure ? h("span", { class: "muted", title: "The tool is unsure of this verdict: not in the totals" }, `(${n0(r.above_range_unsure)}, unsure)`) : ""),
       withNego ? h("td", { class: "w" }, (() => { const row = state.rows.find(x => x.source === r.source && x.id === r.id); return row ? val(row, "nego") : ""; })()) : null)))));
-  const qlist = (items, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => h("li", {}, q.text || q))) : h("p", { class: "muted" }, empty);
   const shown = sp.all ? B.rows : B.rows.slice(0, 25);
   const trackWords = t => (t.warnings.length ? "Check a step · " : "") + (t.status === "Agreed" ? `Agreed Rs ${n2(t.agreed)}` + (t.first === null ? " (no mill quote recorded)" : t.won_per_m === 0 ? " (the first quote)" : ` (${n2(Math.abs(t.won_per_m))} ${t.won_per_m > 0 ? "below" : "above"} the first quote of ${n2(t.first)})`)
     : (t.reopened !== null ? "Open again: " : "Open: ") + (t.latest !== null ? `mill at Rs ${n2(t.latest)}` : "no mill quote yet") + (t.counter !== null ? `, our counter Rs ${n2(t.counter)}` : ""));
-  fill(main, crumbs, freightNote(d.freight),
-    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Supplier" + (d.names.length > 1 ? " \u00B7 also written " + d.names.slice(1).join(", ") : "")), h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)),
-      // the page's footnote, behind the ⓘ beside the title (look v2, 10 Dec 2026)
-      window.RP_PUR.info("Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric.", "About " + d.name)), d.line && d.line.gap !== null ? h("div", { class: "millline" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null, h("div", { class: "muted" }, `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`)),
-      h("div", { class: "dicons noprint" }, can("do:draft") ? h("button", { type: "button", class: "btn line", onclick: () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key) }, "Draft a message to the mill") : null, ib("pdf", "Print this page", () => print()),
-        typeof negoSupplierLink === "function" ? negoSupplierLink(d.key) : null,     // part F2.5: the mill's meeting sheet
-        ib("pin", "Show this mill's fabrics in the list", () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; }))),
-    purchTabs(),          // Purchases' one tab row, under the title (FE-Shell)
+  // the look of 13 Dec 2026 (GP's live review): the title first; the freight basis, the other spellings and the dates behind
+  // its ⓘ; one line under it (what was paid against should-cost); the actions as Web Awesome buttons
+  const { waBtn, waIcon, keyTile, info } = window.RP_PUR;
+  const fr = d.freight;
+  const about = () => [fr ? h("p", {}, fr.words + " ", !fr.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null) : null,
+    d.names.length > 1 ? `Also written ${d.names.slice(1).join(", ")}.` : null,
+    `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`,
+    "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."];
+  // part F2.5: the mill's meeting sheet, shown to whom the Negotiation desk is (FE-RightCost-Shared's negoWhenShown: a placeholder
+  // until the switch is known), as a Web Awesome button with the address negoSupplierLink gives
+  const meeting = typeof negoWhenShown === "function" ? negoWhenShown(() => waBtn("Meeting sheet", null, { href: "#meeting/" + encodeURIComponent(d.key) })) : null;
+  const line = d.line && d.line.gap !== null ? h("div", { class: "millline lead1" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null;
+  // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper).
+  // The figure is the server's, and each rupee of it is shown once (never the same money twice, the cold review of 13 Dec
+  // 2026): on the first question of each purchase (the server's figure for it, its twins at the same price already added in)
+  // and on the first question that names each quoted code (its own or as "the same holds for"), the codes it names first summed.
+  const quotedFigs = (() => {
+    const per = code => { const r = Q.rows.find(x => x.code === code && !x.duplicate_of) || Q.rows.find(x => x.code === code); return r && r.above_range ? r.above_range : 0; };
+    const seen = new Set();
+    return new Map(qs.quoted.map(q => { const fresh = [q.code, ...(q.also || [])].filter(c => !seen.has(c)); fresh.forEach(c => seen.add(c));
+      const sum = fresh.reduce((t, c) => t + per(c), 0); return [q, sum > 0 ? sum : null]; }));
+  })();
+  const boughtFigs = (() => {
+    // a purchase's questions come one after the other, each opening "Bought at Rs … a metre (… m)."; its first carries its figure
+    const lead = q => String(q.text || "").match(/^Bought at Rs [^ ]+ a metre \([^)]*\)\./);
+    let last = null;
+    return new Map(qs.bought.map(q => { const k = q.code + "\u0001" + ((lead(q) || [""])[0]); const first = k !== last; last = k;
+      return [q, first && q.above_range ? q.above_range : null]; }));
+  })();
+  // a question's short line: its first sentence; a long one cut before its bracket, or at a word, with "…" (the whole is folded under it)
+  const firstWords = t => { const s = String(t), m = s.match(/^(.{20,}?[.?])(\s|$)/); let w = m ? m[1] : s;
+    if (w.length > 96) { const b = w.indexOf(" (", 20), c = w.indexOf(": ", 20); const at = [b, c].filter(x => x > 0 && x <= 96); w = at.length ? w.slice(0, Math.min(...at)) + " …" : w.slice(0, w.lastIndexOf(" ", 92)) + " …"; }
+    return w; };
+  const qItem = (q, fig) => {
+    const text = q.text || q, li = h("li", { class: "spq-item" });
+    const more = h("button", { type: "button", class: "spq-more noprint", "aria-expanded": "false" }, "Details");
+    more.addEventListener("click", () => { const on = li.classList.toggle("open"); more.setAttribute("aria-expanded", String(on)); more.textContent = on ? "Less" : "Details"; });
+    const lead = q.code && fig === null ? `${q.code}: ` : "";
+    return fill(li, h("div", { class: "spq-head" }, fig !== null && fig !== undefined ? [h("b", { class: "spq-fig" }, lakh(fig)), ` above the range · ${q.code}: `] : lead,
+      h("span", { class: "spq-short" }, firstWords(q.code && text.startsWith(q.code) ? text.slice(q.code.length).replace(/^[:\s]+/, "") : text)), " ", more),          // the code said once
+      h("div", { class: "spq-body" }, text));
+  };
+  const qlist = (items, figOf, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => qItem(q, figOf ? figOf(q) : null))) : h("p", { class: "muted" }, empty);
+  fill(main, h("div", { class: "sp-page" }, crumbs,
+    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about(), "About " + d.name),
+        // freight not set: said beside the title (its words behind the ⓘ), as the warning it was under the title before
+        fr && !fr.set ? h("span", { class: "sp-warn noprint", title: fr.words }, "Freight not set") : null), line,
+        // on paper, what is behind the ⓘ is printed under the title, as before (the freight basis, the dates, the method)
+        h("div", { class: "printonly sp-about" }, freightNote(fr), about().slice(1).filter(Boolean).map(x => h("p", { class: "muted" }, x)))),
+      h("div", { class: "dicons noprint" }, can("do:draft") ? waBtn("Draft a message to the mill", () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key), { icon: "comment" }) : null,
+        meeting,
+        waIcon("pdf", "Print this page", () => print()),
+        waIcon("pin", "Show this mill's fabrics in the list", () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; }))),
+    purchTabs(),          // Purchases' one tab row and its chips, under the title (FE-Shell)
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
+    // one key figure and one short line a tile; the rest behind the ⓘ beside its label (13 Dec 2026)
     h("div", { class: "stiles" },
-      tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres_all ?? B.metres)} m · ${lakh(B.value_all ?? B.value)} paid` : "none on record"),
-      tile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : lakh(B.above_range), [(firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range"), B.push_unsure ? [" \u00B7 apart: ", lakh(B.above_range_unsure), ` on ${n0(B.push_unsure)} Push the tool is unsure of`] : null, (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "")], B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
-      tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
-      tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
-      tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
-    h("section", { class: "sec" }, h("h2", {}, "Questions for the next meeting"),
-      h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (Right cost › New cost › Bulk upload) to get questions on it."),
-      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
-      qs.general.length ? [h("h3", {}, "Also"), qlist(qs.general, "")] : null,
+      keyTile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${lakh(B.value_all ?? B.value)} paid` : "none on record",
+        "", B.fabrics ? `${n0(B.metres_all ?? B.metres)} m · ${lakh(B.value_all ?? B.value)} paid.` : null),
+      keyTile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : lakh(B.above_range),
+        firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"}, firm` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range",
+        B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : "",
+        h("p", {}, (firmPush(B) ? `On ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "None the tool is sure of" : "No fabric above its range"),
+          B.push_unsure ? [" · apart: ", lakh(B.above_range_unsure), ` on ${n0(B.push_unsure)} Push the tool is unsure of`] : null, (B.unsure_high ? ` · ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : ""), ".")),
+      keyTile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range` : "no quote in the fabric list", "",
+        Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` · ${n0(Q.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "") + (Q.agreed ? ` · ${Q.agreed} agreed` : "") + (Q.duplicates ? ` · ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") + "." : null),
+      keyTile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet yet", "",
+        !d.sums.length && !Q.sheets ? "No price sheet from this mill has been uploaded." : null),
+      keyTile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost` : `Rs ${n0(T.won)} won`) : "", T.won < 0 ? "red" : "",
+        T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes.` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "") + ".") : null)),
+    h("section", { class: "sec spq" }, h("h2", {}, "Questions for the next meeting"),
+      h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, q => quotedFigs.get(q), "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (Right cost › New cost › Bulk upload) to get questions on it."),
+      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, q => boughtFigs.get(q), !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
+      qs.general.length ? [h("h3", {}, "Also"), qlist(qs.general, null, "")] : null,
       d.hint ? h("p", { class: "muted noprint" }, d.hint) : null),
     Q.rows.length ? h("section", { class: "sec" }, h("h2", {}, "Quoted now"), h("p", { class: "muted" }, counts(Q) + "."), h("ul", { class: "mon" }, money(Q, false)), swipe(), table(Q.rows, "Quote", true),
       Q.not_costed.length ? h("p", { class: "muted" }, "Not costed: " + Q.not_costed.map(n => `${n.code} (${n.why})`).join("; ") + ".") : null) : null,
@@ -80,15 +133,15 @@ function renderSupplier(main) {
     B.rows.length ? h("section", { class: "sec" }, h("h2", {}, "Bought"),
       // one headline (the recheck of 2 Dec 2026): the firm Push money and its fabrics; the unsure below it, folded
       firmPush(B) ? h("p", { class: "headline" }, h("b", {}, `Push: ${lakh(B.above_range)} on ${n0(firmPush(B))} ${firmPush(B) === 1 ? "fabric" : "fabrics"}`), " ",
-        h("button", { type: "button", class: "btn small", onclick: () => { sp.only = sp.only === "push" ? null : "push"; sp.all = true; render(); } }, sp.only === "push" ? "Show every fabric" : `See the ${n0(firmPush(B))}`)) : null,
+        waBtn(sp.only === "push" ? "Show every fabric" : `See the ${n0(firmPush(B))}`, () => { sp.only = sp.only === "push" ? null : "push"; sp.all = true; render(); })) : null,
       h("ul", { class: "mon" }, money(B, true)[0]),
       h("details", { class: "fold" }, h("summary", {}, "What the tool is unsure of, and the rest (not in the figure above)"), h("p", { class: "muted" }, counts(B) + "."), h("ul", { class: "mon" }, money(B, true).slice(1))),
       swipe(), table(sp.only === "push" ? B.rows.filter(r => r.band === "Push" && !(r.trust && r.trust.level !== "firm")) : shown, "Paid", false),
-      B.rows.length > shown.length ? h("p", { class: "noprint" }, h("button", { type: "button", class: "btn line", onclick: () => { sp.all = true; render(); } }, `Show all ${n0(B.rows.length)} (the ${shown.length} with the most money above the range are shown)`)) : null,
+      B.rows.length > shown.length ? h("p", { class: "noprint" }, waBtn(`Show all ${n0(B.rows.length)} (the ${shown.length} with the most money above the range are shown)`, () => { sp.all = true; render(); })) : null,
       B.rows.length > shown.length ? h("p", { class: "muted printonly" }, `The ${shown.length} purchases with the most money above the range are printed, of ${n0(B.rows.length)}.`) : null) : null,
     d.returned && d.returned.lines ? returnedSection(d.returned, "this mill") : null,          // returned to supplier: a quality flag (GP, 1 Dec 2026)
     typeof RP_PURCH !== "undefined" && (d.outliers || []).length ? h("section", { class: "sec" }, RP_PURCH.outliers(d.outliers, "this mill", true)) : null,      // stage 2
     typeof RP_PURCH !== "undefined" && (d.to_check || []).length ? h("section", { class: "sec" }, RP_PURCH.toCheck(d.to_check, "this mill", true, () => loadSupplier())) : null,
     d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchases › Order, filtered by this mill).") : null,
-    typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null);      // imports, apart (GP, 28 Nov 2026)
+    typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null));      // imports, apart (GP, 28 Nov 2026)
 }

@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- RP_PUR.waBtn and waIcon draw today's plain button until Web Awesome's components are in, or for good if they never come (offline, refused); once they are in, the plain one is swapped in place for Web Awesome's (RP_PUR.waLater: no redraw, nothing asked again), unless it has left the page or is in use. Size "s" (as track 3; Web Awesome 3.15 warns on "small"). o.pressed: a toggle's picked state put on the inner button a screen reader reads.
+- keyTile: on paper the detail behind the ⓘ is printed under the tile (it was before the new look).
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
+## Track 4's look pieces (13 Dec 2026, branch look13-track4-purchases)
+
+- RP_PUR.waBtn, waIcon and keyTile (a Web Awesome button, an icon button, a key-figure tile with its ⓘ), and their CSS (.wab, .ktile, the header's buttons 44 px on a phone): used only by a supplier's page, a Fab group's, a code's, Purchase files, Samples vs bulk and the price popup. Nothing else in the block changed.
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## The tick box's cell on AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15, track 1's second step; not merged)
 
 - A click beside a row's tick box, in its cell, ticks it on AG Grid's table too (`ticks`).

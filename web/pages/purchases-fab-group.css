@@ -1,0 +1,11 @@
+/* FE-Purchases-FabGroup: a Fab group's page's own look (#group/<group>; its own style file since the look of 13 Dec 2026,
+   CLAUDE.md "each page has its own style file"). Inside .rp-purch (Purchases' shared look, purchases-shared.css); colours
+   only from FE-Kit's variables (web/pages/common.css). */
+/* the title first, its ⓘ beside it, the construction the one line under it; the actions on the right */
+.fg-page .dhead .lead1 { margin: 4px 0 0; }
+/* tables fit their content and hug it when narrower than the card (CLAUDE.md, tables 12 Dec 2026); no empty box under a short table */
+.fg-page .gridscroll.sup { min-height: 0; }
+.fg-page .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+/* freight not set: a small warning tag beside the title (its words behind the ⓘ); on paper the whole note under it */
+.fg-page .fg-warn { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: var(--rp-fs-label); font-weight: 600; white-space: nowrap; background: var(--rp-amber-soft); color: var(--rp-amber); }
+.fg-page .fg-about p { margin: 2px 0; font-size: var(--rp-fs-caption); }

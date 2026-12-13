@@ -327,6 +327,10 @@ RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid
   const cg = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col^=cg]')];
   const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => (t.getAttribute('aria-describedby') ? (document.getElementById(t.getAttribute('aria-describedby')) || {}).textContent : t.getAttribute('aria-label')) === 'Cost break-up, Rs per metre');          // AG Grid's heading: its help is its description (C16)
   return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
+# the new look (13 Dec 2026): a page drawing Web Awesome's controls is drawn again once they are in; a check acts after that
+WA_SETTLED = "() => !window.RP_WA || RP_WA.on()"
+# a choice set in a select, a plain one or Web Awesome's, as a person's pick does (its change event)
+SET_VALUE = "([sel, v]) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); return el.value; }"
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
 INIT = """addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") setTimeout(() => { window.__ctrlF = e.defaultPrevented; }); });
 window.__printed = 0; window.print = () => { window.__printed++; };"""
@@ -1342,7 +1346,8 @@ def package_d(browser, p, app, check):
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
         # IA v3: #rates opens the Rate card; Dec 11 E5: its Weaving card shows the weaving rates, their Basis off the screen
         page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
-        texts[addr] = page.evaluate("document.querySelector('.main').innerText")
+        # Purchase files' tiles keep their detail behind the ⓘ beside the label (the look of 13 Dec 2026): its words read whole
+        texts[addr] = page.evaluate("document.querySelector('.main').innerText" if addr != "purchase-files" else "document.querySelector('.main').textContent")
     page.goto(f"{app.base}/#ratecard"); ready(page)
     wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
     if wt.count():
@@ -3342,13 +3347,22 @@ def main():
                     side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
                     legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
                     counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
-                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
+                page.tap(".main .smpview :is(a, button, wa-button):has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
                 mill_view = page.inner_text(".main")
                 check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
                       "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
                       all(x <= ph_s["w"] for x in ph_s["sel"]) and ph_s["side"] <= 0 and ph_s["per"] and "/m" in ph_s["legend"] and ph_s["inplot"] == 0
                       and ph_s["counts"] == 0 and ph_s["tap"].startswith("Tap a dot") and ("by Fab group" in mill_view or "has no Fab group" in mill_view) and not page.errors,
                       f"{ph_s} {mill_view[-200:]!r} {page.errors[:3]}")
+                # the cold review of 13 Dec 2026: Web Awesome's controls named for a screen reader (a select by its own label; the
+                # picked view's button pressed, on the button a screen reader reads)
+                page.wait_for_function(WA_SETTLED, timeout=60000)
+                page.wait_for_selector(".main .smpview wa-button", timeout=60000)
+                page.wait_for_timeout(500)
+                smp_names = [page.get_by_role("button", name="By mill", pressed=True).count(), page.get_by_role("button", name="By Fab group", pressed=False).count(),
+                             page.get_by_role("combobox", name="Mill").count()]
+                check("Samples vs bulk: its view buttons say which is picked (By mill pressed, By Fab group not) and its picker is named (Mill), as a screen reader reads them",
+                      smp_names == [1, 1, 1] and not page.errors, f"{smp_names} {page.errors[:3]}")
                 page.context.close()
 
             # ---------------------------------------------------------------- 2. the main paths, each in a fresh tab
@@ -3528,7 +3542,7 @@ def main():
                     raise
                 brief = page.inner_text(".brief:not(.flagged):not(.tracker)")      # (a fabric-list row's quote alert is a .brief too)
                 should = float(brief.split("should-cost is Rs ")[1].split(";")[0].replace(",", ""))
-                page.click(".brief:not(.flagged):not(.tracker) .btn.fill")
+                page.click(".brief:not(.flagged):not(.tracker) :is(.btn.fill, wa-button.brief-open)")          # the new look (13 Dec 2026): a Web Awesome button once it is in
                 page.wait_for_selector(".popup .hero .big")
                 got = float(page.inner_text(".popup .hero .big").replace("Rs", "").replace("/ m", "").replace(",", ""))
                 check("Right cost: the Negotiation tab's Create cost, after a reload on the fabric's page, opens the popup at the brief's should-cost",
@@ -3579,6 +3593,45 @@ def main():
                       and "Questions for the next meeting" in text and count >= 1, f"{count} pages")
                 off = type_on_paper(page, [".dhead h1", ".stile .sb"])
                 check("The supplier page prints its type at the size it has on screen (nothing zooms or scales it in print)", not off, "; ".join(off))
+                page.context.close()
+                # the questions' rupee figures (the cold review of 13 Dec 2026: never the same money twice): the server's answer
+                # as it can come, made up in the browser (nothing saved): two purchases, one asked about in three questions, each
+                # carrying its figure, the first with a twin at the same price added in; three quoted codes, the first question
+                # naming two of them ("the same holds for"), then more questions on each
+                sup_key = urllib.parse.unquote(where["supplier"].split("/", 1)[1])
+                real_sp = app.api("/api/supplier?mill=" + urllib.parse.quote(sup_key, safe=""))
+
+                def sup_answer(route):
+                    d = json.loads(json.dumps(real_sp))
+                    rows = d["bought"]["rows"]
+                    # as rules/supplier.py writes them: each question of a purchase carries its figure, the first also its twin's
+                    d["questions"]["bought"] = [
+                        {"code": "MU-P1", "also": ["MU-TWIN"], "above_range": 20000 + 1111, "text": "Bought at Rs 150.00 a metre (1,000 m). First ask?"},
+                        {"code": "MU-P1", "also": [], "above_range": 20000, "text": "Bought at Rs 150.00 a metre (1,000 m). Second ask?"},
+                        {"code": "MU-P1", "also": [], "above_range": 20000, "text": "Bought at Rs 150.00 a metre (1,000 m). Third ask?"},
+                        {"code": "MU-P2", "also": [], "above_range": 5000, "text": "Bought at Rs 120.00 a metre (500 m). Its ask?"},
+                        {"code": "MU-P2", "also": [], "above_range": 5000, "text": "Bought at Rs 120.00 a metre (500 m). Another ask?"}]
+                    made = {"source": "Fabric list", "id": None, "description": None, "route": None, "weave": None, "warp": None, "weft": None, "epi": None,
+                            "ppi": None, "width": None, "should": 100.0, "price": 110.0, "gap": 10.0, "gap_pct": 10.0, "metres": 1000, "excess": 10000, "band": "Push",
+                            "range": None, "problems": [], "why_unsure": None, "placeholders": [], "sheet_price": None, "first_quote": None, "rates": None,
+                            "trust": None, "above_range_unsure": 0}
+                    base = dict((rows or d["quoted"]["rows"] or [made])[0], source="Fabric list", tracked=None, duplicate_of=None)
+                    d["quoted"]["rows"] = [dict(base, code="MU-QA", above_range=5000), dict(base, code="MU-QB", above_range=7000), dict(base, code="MU-QC", above_range=0)]
+                    d["questions"]["quoted"] = [{"code": "MU-QA", "also": ["MU-QB"], "text": "MU-QA: first ask. (The same holds for MU-QB.)"},
+                                                {"code": "MU-QA", "also": [], "text": "MU-QA: second ask."}, {"code": "MU-QB", "also": [], "text": "MU-QB: its own ask."},
+                                                {"code": "MU-QC", "also": [], "text": "MU-QC: nothing above the range."}]
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
+                page = tab()
+                page.route(re.compile(r".*/api/supplier\?.*"), sup_answer)
+                open_at(page, where["supplier"], None)
+                page.wait_for_selector(".sp-page .spq .qs")
+                figs = page.evaluate("() => [...document.querySelectorAll('.sp-page .spq ol.qs')].map(ol => [...ol.querySelectorAll('.spq-fig')].map(b => b.textContent))")
+                want_b = [page.evaluate("v => lakh(v)", 21111), page.evaluate("v => lakh(v)", 5000)]
+                want_q = [page.evaluate("v => lakh(v)", 12000)]
+                n_items = page.evaluate("() => [...document.querySelectorAll('.sp-page .spq ol.qs')].map(ol => ol.children.length)")
+                check("The supplier page's questions: a rupee figure only on the first question of each purchase (its twin at the same price "
+                      "added in, as the server gives it) and of each quoted code (codes asked together summed), so no purchase's or quote's "
+                      "rupees are shown twice", figs[:2] == [want_q, want_b] and not any(figs[2:]) and n_items[:2] == [4, 5] and not page.errors, f"{figs} want {want_q} {want_b} items {n_items} {page.errors[:3]}")
                 page.context.close()
                 page = tab()
                 open_at(page, "yarn")
@@ -3893,10 +3946,11 @@ def main():
                 check("Package B: status and remarks kept in a browser are moved to the server once (with who and when), and the Item tab says they are kept on the server",
                       moved_b.get("status") == "To negotiate" and moved_b.get("remarks") == "kept in this browser" and moved_b.get("by") == "buyer.b@example.com"
                       and "kept on the server" in itext and "this browser only" not in itext and not page.errors, f"{moved_b} {page.errors[:3]}")
-                page.click(".main button:has-text('Edit status and remarks')")
-                page.select_option("#f-status", "In negotiation")
-                page.fill("#f-remarks", "asked for the break-up")
-                page.click(".main button.btn.fill:has-text('Save')")
+                page.wait_for_function(WA_SETTLED)          # the new look: the page is drawn again once Web Awesome is in; act after that
+                page.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
+                page.evaluate(SET_VALUE, ["#f-status", "In negotiation"])
+                page.fill(":is(input#f-remarks, #f-remarks input)", "asked for the break-up")
+                page.click(".main .d-acts :is(button.btn.fill, wa-button[variant=brand]):has-text('Save')")
                 # (the moved values already say "Last changed by buyer.b@example.com": wait for the save itself to land on the server;
                 # on GitHub's run of ff0908c the check read the server before it had)
                 for _ in range(120):
@@ -3912,13 +3966,14 @@ def main():
                 other.wait_for_selector("#f-status")
                 other.wait_for_function("() => document.querySelector('#f-status').value === 'In negotiation'", timeout=30000)
                 check("Package B: a status and remark saved on the Item tab are on the server for everyone (another browser shows them), with each change recorded",
-                      now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
+                      now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value(":is(input#f-remarks, #f-remarks input)") == "asked for the break-up"
                       and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
                 # 5. the Log tab (the second review of package B): each change once, in a browser that never kept status and remarks of
                 # its own too, with who made it ("not signed in" where the sign-in names no one, as off Azure) and the app's date form
-                other.click(".main button:has-text('Edit status and remarks')")
-                other.select_option("#f-status", "Agreed")
-                other.click(".main button.btn.fill:has-text('Save')")
+                other.wait_for_function(WA_SETTLED)
+                other.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
+                other.evaluate(SET_VALUE, ["#f-status", "Agreed"])
+                other.click(".main .d-acts :is(button.btn.fill, wa-button[variant=brand]):has-text('Save')")
                 other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed')", timeout=30000)
                 other.click(".main .tabs .tab:has-text('Log')")
                 other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
@@ -4013,7 +4068,8 @@ def main():
                         page.evaluate(f"location.hash = '#supplier/' + encodeURIComponent({json.dumps(mill_u['key'])})")
                         page.wait_for_selector(".stiles .stile .ss")
                         page.wait_for_timeout(600)
-                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
+                        # the tile's detail is behind the ⓘ beside its label since the look of 13 Dec 2026 (its words in the tile all the same)
+                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss, .stile .pginfo-pop')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
                     short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
                     # the unsure rupees are written as the firm figure is (lakh: "Rs 1.03 lakh" from one lakh up), never the tap-for-full
                     # figure (rsShort); the made-up data first reached one lakh with the costing method of 8 Dec 2026
@@ -4047,7 +4103,7 @@ def main():
                 # the browser's own offline event comes a moment later and puts back the bar's plain "You're offline": let it come
                 # first, or it can cover the refusal the click shows (a race seen on 12 Dec 2026)
                 page.wait_for_function("() => navigator.onLine === false"); page.wait_for_timeout(500)
-                page.click(".main button:has-text('Edit status and remarks')")
+                page.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
                 page.wait_for_timeout(300)
                 item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
                 item_closed = page.locator("#f-status[disabled]").count() == 1
@@ -4188,7 +4244,7 @@ def main():
                 page.click(".dicons button[aria-label='Price over time (purchase history)']")
                 page.wait_for_selector(".pdialog .pchart svg circle.dotm")
                 head = page.inner_text(".pdialog .phead h2")
-                page.click(f".pdialog .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".pdialog .acts :is(button, wa-button):has-text('Open Fab group {rich['group']}')")          # a wa-button since the look of 13 Dec 2026
                 # the fabric's page has a heading of the same kind: wait for the group's own
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: a purchase order's page opens its price popup, and the popup opens its Fab group's page",
@@ -4287,7 +4343,7 @@ def main():
                             raise
                 page.click(f".main .libfound .grid :is(tbody tr, .ag-row) button.code:has-text('{rich['code']}')")
                 page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
-                page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".main .dicons wa-button:has-text('Open Fab group {rich['group']}')")          # in the header, a wa-button since the look of 13 Dec 2026
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 via = page.url
                 import pandas as pd
@@ -4351,7 +4407,7 @@ def main():
                 with open(files["orders"], "wb") as f:
                     f.write(purchase_file(rich["code"]))
                 page.set_input_files(".main .uprow input[type=file]", files["orders"])
-                page.click(".main .uprow button:has-text('Upload')")
+                page.click(".main .uprow :is(button, wa-button):has-text('Upload')")          # a wa-button since the look of 13 Dec 2026
                 # read (three uploads, all read), or the page said why not (a refusal on the page, or a toast that nothing was sent)
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')

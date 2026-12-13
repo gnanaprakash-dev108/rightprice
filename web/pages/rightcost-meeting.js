@@ -20,6 +20,12 @@ function noMetres(n) {
   const rs = v => v === null || v === undefined ? "" : `Rs ${fmt(v)}`;
   const today = () => RP.kit.todayIso();          // India's today
   const { shown, notYet } = RP_RC;
+  // the new look (13 Dec 2026, track 3): Web Awesome's buttons once its components are in (waited for a moment while the
+  // sheet comes; today's plain ones if not by then); the agreed-price boxes stay plain boxes (on paper, a line to write on)
+  const waOn = () => !!(window.RP_WA && RP_WA.on());
+  const waWait = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 2500))]) : null;
+  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", href: o.href || null, onclick }, label)
+    : o.href ? h("a", { class: "btn line", href: o.href }, label) : h("button", { type: "button", class: o.primary ? "btn fill" : "btn line", onclick }, label);
 
   async function mills(ctx) {
     const [m, q] = await Promise.all([getJSON("/api/meeting/mills"), getJSON("/api/quotes/requote")]);
@@ -67,11 +73,11 @@ function noMetres(n) {
   }
 
   async function sheet(mill, ctx) {
-    const s = await getJSON("/api/meeting?mill=" + encodeURIComponent(mill));
+    const [s] = await Promise.all([getJSON("/api/meeting?mill=" + encodeURIComponent(mill)), waWait()]);
     const typed = {};
     const date = dateBox({ value: today(), max: today(), label: "The meeting's date (dd/mm/yyyy)" });
     const say = h("p", { class: "formmsg", role: "alert", hidden: true });
-    const save = h("button", { type: "button", class: "btn fill", onclick: async () => {
+    const save = button("Save the agreed prices", async () => {
       const prices = Object.fromEntries(Object.entries(typed).filter(([, v]) => String(v).trim() !== ""));
       const bad = Object.entries(prices).find(([, v]) => !(Number(v) >= 1 && Number(v) <= 50000));
       if (!Object.keys(prices).length) { say.textContent = "Type at least one agreed price, Rs a metre."; say.hidden = false; return; }
@@ -81,20 +87,21 @@ function noMetres(n) {
       try { const got = await (await postJSON("/api/meeting/agreed", { mill: s.mill_key, stamp: s.stamp, date: date.value, prices })).json();
         toast(`${got.saved.length} agreed ${got.saved.length === 1 ? "price" : "prices"} saved to the tracker and the Negotiation desk`); ctx.reload(); }
       catch (e) { say.textContent = e.message; say.hidden = false; save.disabled = false; }
-    } }, "Save the agreed prices");
+    }, { primary: true });
     const nf = s.no_figures.length;
+    // the new look: the sheet's basis and what Save does behind the ⓘ beside the title (the basis still prints on the sheet)
+    ctx.info(s.basis.line + " " + s.how, can("do:record_steps") ? "Save the agreed prices: each price is kept as the Agreed step in the negotiation tracker (with the mill's quote as its first step when none is recorded) and as a line on the Negotiation desk row, whose step moves to Confirm. Marking the desk row Agreed stays an admin's." : null);
     return [h("div", { class: "ng-sheet" }, h("style", {}, "@media print { @page { size: A4; margin: 12mm; } }"),      // A4 for this sheet only: it goes when the page does
       h("div", { class: "ng-top" }, h("div", {}, h("h2", { class: "ng-mill-h" }, s.mill), h("p", { class: "muted" }, `Meeting sheet · ${day(s.today)} · ${s.fabrics} ${s.fabrics === 1 ? "fabric" : "fabrics"}, the most rupees above the range first`)),
-        h("div", { class: "ng-acts noprint" }, h("button", { type: "button", class: "btn line", onclick: () => print() }, "Print"),
-          h("button", { type: "button", class: "btn line", onclick: async () => { try { await RP.kit.download(await RP.kit.api("/api/meeting/download?mill=" + encodeURIComponent(s.mill_key)), `RightPrice_meeting_${s.mill}.xlsx`); } catch (e) { toast(e.message, false); } } }, "Download Excel"),
-          h("a", { class: "btn line", href: "#supplier/" + encodeURIComponent(s.mill_key) }, "Supplier page"), h("a", { class: "btn line", href: "#meeting" }, "Every mill"))),
+        h("div", { class: "ng-acts noprint" }, button("Print", () => print(), { primary: true }),
+          button("Download Excel", async () => { try { await RP.kit.download(await RP.kit.api("/api/meeting/download?mill=" + encodeURIComponent(s.mill_key)), `RightPrice_meeting_${s.mill}.xlsx`); } catch (e) { toast(e.message, false); } }),
+          button("Supplier page", null, { href: "#supplier/" + encodeURIComponent(s.mill_key) }), button("Every mill", null, { href: "#meeting" }))),
       h("div", { class: "ng-tots" }, h("div", {}, h("span", { class: "ng-l" }, "Rs above the top of the range, the tool sure"), h("b", {}, `Rs ${fmt(s.above_range_sure, 0)}`), h("small", { class: "muted" }, ` on ${s.sure_fabrics} ${s.sure_fabrics === 1 ? "fabric" : "fabrics"}` + noMetres(s.sure_no_metres))),
         h("div", {}, h("span", { class: "ng-l" }, "Apart: the tool unsure"), h("b", {}, `Rs ${fmt(s.above_range_unsure, 0)}`), h("small", { class: "muted" }, ` on ${s.unsure_fabrics} ${s.unsure_fabrics === 1 ? "fabric" : "fabrics"}` + noMetres(s.unsure_no_metres))),
         nf ? h("div", {}, h("span", { class: "ng-l" }, "No figures"), h("b", {}, String(nf)), h("small", { class: "muted" }, " (should-cost not to be relied on, or not costed)")) : null),
-      h("p", { class: "muted ng-basis" }, s.basis.line + " " + s.how),
+      h("p", { class: "muted ng-basis printonly" }, s.basis.line + " " + s.how),          // on paper as before; on screen behind the title's ⓘ
       s.rows.map(x => fabric(x, typed)),
-      can("do:record_steps") ? h("div", { class: "ng-save noprint" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "The meeting's date"), date), save, say,
-        h("p", { class: "muted" }, "Each price is kept as the Agreed step in the negotiation tracker (with the mill's quote as its first step when none is recorded) and as a line on the Negotiation desk row, whose step moves to Confirm. Marking the desk row Agreed stays an admin's.")) : null)];
+      can("do:record_steps") ? h("div", { class: "ng-save noprint" }, h("div", { class: "ng-saverow" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "The meeting's date"), date), save), say) : null)];
   }
 
   RP.page("meeting", { title: "Meeting sheet", rail: "costs" }, async (arg, ctx) => {

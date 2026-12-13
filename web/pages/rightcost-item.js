@@ -1,6 +1,31 @@
 /* Right cost: a fabric's page (detail page, its tabs, quick view), the negotiation tracker and the draft to the mill.
    Split from web/rightcost.js on 1 Dec 2026, moved as it was. */
 "use strict";
+/* The new look (13 Dec 2026, track 3): Web Awesome's controls once its components are in (RP_WA, web/pages/wa-kit.js),
+   today's plain ones until then (the page is drawn again once they are in). Figure boxes (a price, the mill's cost lines)
+   stay plain boxes. fpButton(words, onclick, {primary, cls, href}), fpSelect([[value, words]], value, {id, aria, disabled}),
+   fpText({id, aria, placeholder, value, maxlength, disabled}). A Web Awesome control is named by its own label (aria: the
+   words), kept out of sight (rightcost-item.css .fp-ql): a name on the host alone does not reach the box inside it. */
+const fpWA = () => !!(window.RP_WA && RP_WA.on());
+function fpButton(label, onclick, o = {}) {
+  return fpWA() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", class: o.cls || null, href: o.href || null, disabled: o.disabled || null, onclick }, label)
+    : h("button", { type: "button", class: "btn " + (o.primary ? "fill" : "line") + (o.cls ? " " + o.cls : ""), disabled: o.disabled || null, onclick }, label);
+}
+function fpSelect(choices, value, o = {}) {
+  const el = fpWA() ? h("wa-select", { id: o.id || null, label: o.aria || null, class: "fp-ql", size: "s", value, disabled: o.disabled || null }, choices.map(([v, t]) => h("wa-option", { value: v }, t)))
+    : h("select", { id: o.id || null, "aria-label": o.aria || null, disabled: o.disabled || null }, choices.map(([v, t]) => h("option", { value: v }, t)));
+  el.value = value;
+  return el;
+}
+function fpText(o = {}) {
+  return fpWA() ? h("wa-input", { type: "text", id: o.id || null, size: "s", label: o.aria || null, class: "fp-ql", placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "", disabled: o.disabled || null })
+    : h("input", { type: "text", id: o.id || null, "aria-label": o.aria || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "", disabled: o.disabled || null });
+}
+// drawn again once they are in, unless the reader is at work on the page (a box or a button of it focused, or words typed
+// in a box): the plain controls stay until the page is next drawn, so nothing typed is lost and nothing is asked again
+const fpBusy = () => { const m = document.getElementById("main"), a = document.activeElement;
+  return !!m && ((a && a !== document.body && m.contains(a)) || [...m.querySelectorAll("input[type=text], input:not([type]), textarea")].some(x => x.value !== x.defaultValue)); };
+if (window.RP_WA) RP_WA.ready.then(() => { if (state.detail && typeof render === "function" && !fpBusy()) render(); }, () => null);
 // ------------------------------------------------------------------ detail page and quick view
 // a purchase's row (part F1, 1 Dec 2026): Right cost's own page lists the fabric list only, so a purchase's page (opened
 // from a supplier page, the Dashboard or an address) asks the server for its one row: /api/costs?key=<source|code>
@@ -54,7 +79,7 @@ function quickView(r) {
   document.querySelectorAll(".side").forEach(e => e.remove());
   const p = h("aside", { class: "side", "aria-label": "Quick view" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, h("h2", {}, r.code), ib("x", "Close", () => p.remove())),
     h("div", { style: "color:var(--text2);font-size:12px" }, r.description || ""), h("dl", { class: "kv" }, fields(r).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v instanceof Node ? v : String(v))])),
-    h("div", { style: "margin-top:14px;display:flex;gap:8px" }, h("button", { type: "button", class: "btn fill", onclick: () => { p.remove(); openDetail(r); } }, "Open"), h("button", { type: "button", class: "btn line", onclick: () => openCostPopup(r) }, "Open in Create cost")));
+    h("div", { class: "qv-acts" }, fpButton("Open", () => { p.remove(); openDetail(r); }, { primary: true }), fpButton("Open in Create cost", () => openCostPopup(r))));
   document.body.append(p);
 }
 // the tab a fabric was left on, so a reload or Back returns to it (this browser tab only)
@@ -73,35 +98,36 @@ function renderDetail(main) {
   if (!r && state.detail.key.startsWith("Purchase orders|") && state.poRows[state.detail.key] !== false) { loadRow(state.detail.key); return fill(main, RP.kit.skeleton("page")); }
   if (!r) { if (!state.loaded) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
   const d = state.detail, k = keyOf(r);
-  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", r.source === "Purchase orders" ? [h("button", { type: "button", onclick: () => { location.hash = "#suppliers"; } }, "Purchases: suppliers"), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(r.mill || ""); } }, r.supplier)]
-    : h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
+  // the one page frame (the new look, 13 Dec 2026): FE-Kit's breadcrumb, the title on the type scale, one tab row
+  const crumbs = r.source === "Purchase orders" ? RP.kit.crumb(["Purchases: suppliers", "#suppliers"], [r.supplier, "#supplier/" + encodeURIComponent(r.mill || "")], r.code)
+    : RP.kit.crumb([CONFIG.appName, "#rightcost"], r.code);
   const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
   const headIcons = h("div", { class: "dicons" }, r.source === "Purchase orders" ? null : ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
   const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
-  const tabs = h("div", { class: "tabs dtabs", role: "tablist" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
+  const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
   let content;
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
-    const statusIn = h("select", { id: "f-status", disabled: !d.editing || null }, STATUS.map(o => h("option", {}, o))); statusIn.value = edit.status || "Not started";
-    const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
-    content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : can("do:record_steps") ? h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks") : null),
+    const statusIn = fpSelect(STATUS.map(o => [o, o]), edit.status || "Not started", { id: "f-status", aria: "Status", disabled: !d.editing });
+    const remIn = fpText({ id: "f-remarks", aria: "Remarks", value: edit.remarks || "", disabled: !d.editing });
+    content = [h("div", { class: "d-acts" }, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : can("do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
-      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
+      h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
     if (r.band === "Not reliable (data conflict)") content = h("div", { class: "empty" }, (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost is shown for it until the Fab library is corrected.");
     else if (r.buckets) content = costingTab(r);
     else if (r.source === "Fabric list" && r.should != null && r.costed_on) { content = h("div", { class: "buckets" }, "Working it out…"); fullRowCosting(r, content); }   // part F2: the list leaves the cost lines out
-    else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost")));
+    else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, fpButton("Open in Create cost", () => openCostPopup(r), { primary: true })));
     else { content = h("div", { class: "buckets" }, "Working it out…"); liveCosting(r, content); }
   } else if (d.tab === "negotiation") {
     const brief = h("div", { class: "brief" }, "Working it out\u2026"), slot = h("div", {}, trackerCard(r));
     const al = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null;
-    const flagged = al ? h("div", { class: "brief flagged" }, h("h3", { style: "margin:0 0 6px;font-size:15px" }, "Flagged on this quote" + (al.state === "seen" ? " (marked seen)" : al.state === "agreed" ? " (agreed since)" : "")),
+    const flagged = al ? h("div", { class: "brief flagged" }, h("h3", {}, "Flagged on this quote" + (al.state === "seen" ? " (marked seen)" : al.state === "agreed" ? " (agreed since)" : "")),
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
-      !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
+      !can("do:mark_seen") ? null : al.state === "live" ? fpButton("Mark seen (for everyone)", () => markSeen([r.id])) : al.state === "seen" ? fpButton("Bring the alert back", () => markSeen([r.id], true)) : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
     content = [flagged, brief, typeof negoLadderCard === "function" ? negoLadderCard(r) : null,          // part F2.5: the counter ladder
       quotesCard(r),                                                            // part P2: every mill's quote, side by side
@@ -135,9 +161,9 @@ function costingTab(r, when) {
     r.freight_line && when !== "today" ? h("div", { class: "bk freight" }, h("span", { title: r.freight_line.text }, r.freight_line.text), h("span"), h("span", { style: "text-align:right" }, "+" + n2(r.freight_line.amount)), h("span")) : null,
     r.freight_line && when !== "today" ? h("div", { class: "bk tot" }, h("span", {}, "Should-cost delivered (with freight)"), h("span"), h("span", { style: "text-align:right" }, n2(r.should + r.freight_line.amount)), h("span")) : null,
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
-    h("p", { style: "color:var(--text2);font-size:11px" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
-    when !== "today" && r.rates ? h("p", { class: "rates-note", style: "color:var(--text2);font-size:11px" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
-    h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost"),
+    h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
+    when !== "today" && r.rates ? h("p", { class: "rates-note d-note" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
+    fpButton("Open in Create cost", () => openCostPopup(r), { primary: true }),
     costLines(r));
 }
 // part P2 (gap study rows 7 and 12): every cost line under the groups, how it is worked out and its share of the price, then
@@ -151,8 +177,7 @@ function costLines(r) {
     const how = t => (RP.kit && RP.kit.plainBasis ? RP.kit.plainBasis(t) : t).replace(/ x /g, " × ");
     const share = v => v === null || v === undefined ? "" : v.toFixed(1).replace("-", "−") + "%";
     const g = d.gsm_check, yarn = `${(d.warp_kg * 1000).toFixed(1)} g warp + ${(d.weft_kg * 1000).toFixed(1)} g weft = ${(d.yarn_kg * 1000).toFixed(1)} g a metre`;
-    fill(box, h("h3", {}, "Cost lines"),
-      h("p", { class: "clsub" }, "How each part of the should-cost is worked out: Rs a metre and its share of the should-cost (before freight). Lines at Rs 0.00 are left out."),
+    fill(box, h("h3", {}, "Cost lines", RP.kit.infoBtn(["How each part of the should-cost is worked out: Rs a metre and its share of the should-cost (before freight). Lines at Rs 0.00 are left out."], "About the cost lines")),
       d.note ? h("p", { class: "p2note" }, d.note) : null,
       d.lines.filter(b => b.lines.length || Math.abs(b.amount) >= 0.005).map(b => h("div", { class: "clg" },
         h("div", { class: "clh" }, h("span", {}, b.name), h("span", { class: "a" }, n2(b.amount)), h("span", { class: "s" }, share(b.share))),
@@ -197,10 +222,10 @@ function quotesCard(r) {
             q.not_compared ? h("dd", { class: "qwhy" }, q.not_compared) : null],
           h("dt", {}, "Verdict"), h("dd", {}, q.band || "")),
         q.lowest_words ? h("p", { class: "qwhy" }, q.lowest_words + ".") : null,
-        q.this ? null : h("button", { type: "button", class: "btn line", onclick: () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } } }, "Open this quote"));
+        q.this ? null : fpButton("Open this quote", () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } }));
     const counted = qs.filter(q => q.counts || q.this), apart = qs.filter(q => !q.counts && !q.this);
-    fill(box, h("h3", {}, "Every mill's quote"),
-      h("p", { class: "clsub qsummary" }, (d.summary ? d.summary + " " : "") + d.how),
+    fill(box, h("h3", {}, "Every mill's quote", d.how ? RP.kit.infoBtn([d.how], "How the quotes are set side by side") : null),
+      d.summary ? h("p", { class: "clsub qsummary" }, d.summary) : null,
       h("div", { class: "qgrid" }, counted.map(card)),
       apart.length ? [h("h4", { class: "qapart" }, `Set aside, not counted: ${apart.length} ${apart.length === 1 ? "quote" : "quotes"} from ${d.set_aside_mills} ${d.set_aside_mills === 1 ? "mill" : "mills"}`),
         h("div", { class: "qgrid qgrid-apart" }, apart.map(card))] : null);
@@ -250,8 +275,8 @@ async function negotiationTab(r, box) {
       h("ul", {}, h("li", {}, `Range against ${x.basis_label || "should-cost"} for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
         b.weak.length ? h("li", {}, "Why no target: " + b.weak.join("; ") + ".") : null, (b.caveats || []).map(c => h("li", {}, c)),
         x.above_should_rs !== null && x.above_should_rs !== undefined ? h("li", {}, `On ${n0(x.metres)} m that is Rs ${n0(Math.abs(x.above_should_rs))} ${x.above_should_rs >= 0 ? "above" : "below"} ${x.basis_label || "should-cost"}` + (x.above_range_rs > 0 ? `; Rs ${n0(x.above_range_rs)} of it above the top of the range.` : ".")) : null),
-      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost"),
-        r.supplier && !done && can("do:draft") ? h("button", { type: "button", class: "btn line", onclick: () => draftDialog({ type: "fabric", key: keyOf(r) }, r.supplier, r.mill) }, "Draft a message to the mill") : null));
+      h("div", { class: "d-acts" }, fpButton(tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost", () => openCostPopup(r), { primary: true, cls: "brief-open" }),
+        r.supplier && !done && can("do:draft") ? fpButton("Draft a message to the mill", () => draftDialog({ type: "fabric", key: keyOf(r) }, r.supplier, r.mill)) : null));
   } catch (e) { box.textContent = "Could not work it out: " + e.message; }
 }
 
@@ -286,15 +311,14 @@ function trackerCard(r) {
   const box = h("div", { class: "brief tracker" });
   const steps = rec ? rec.events : [];           // in the server's order: by date, the agreed price last on its day
   const lastKind = steps.length ? steps[steps.length - 1].kind : null, dr = drafts[k] || {};
-  const kind = h("select", { "aria-label": "What happened" }, state.negoKinds.map(x => h("option", {}, x)));
-  kind.value = dr.kind || (!lastKind ? "Mill's quote" : lastKind === "Our counter" || lastKind === "Agreed" ? "Mill's revised quote" : "Our counter");
+  const kind = fpSelect(state.negoKinds.map(x => [x, x]), dr.kind || (!lastKind ? "Mill's quote" : lastKind === "Our counter" || lastKind === "Agreed" ? "Mill's revised quote" : "Our counter"), { aria: "What happened" });
   const minDay = (() => { const d = new Date(today() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 730); return d.toISOString().slice(0, 10); })();
   const price = h("input", { type: "number", step: "0.01", min: "0", inputmode: "decimal", placeholder: "Rs per metre", "aria-label": "Price, Rs per metre", value: dr.price ?? (!rec && r.price ? r.price : "") });
   const date = RP.kit.dateBox({ value: dr.date || today(), max: today(), min: minDay, label: "Date (dd/mm/yyyy)" });          // dd/mm/yyyy whatever the browser's language
-  const note = h("input", { type: "text", maxlength: "500", placeholder: "Note (optional): what was said", "aria-label": "Note", value: dr.note || "" });
+  const note = fpText({ maxlength: "500", placeholder: "Note (optional): what was said", aria: "Note", value: dr.note || "" });
   const msg = h("p", { class: "formmsg", role: "alert", hidden: true }), say = t => { msg.textContent = t; msg.hidden = !t; };
   const asked = { stamp: null, at: 0 }; let busy = false;
-  const btn = h("button", { type: "button", class: "btn fill" }, "Record");
+  const btn = fpButton("Record", null, { primary: true, cls: "rec" });
   const keep = () => { drafts[k] = { kind: kind.value, price: price.value, date: date.value, note: note.value }; };
   [kind, price, date, note].forEach(el => { el.addEventListener("input", keep); el.addEventListener("change", keep); });
   const add = async () => {
@@ -320,7 +344,7 @@ function trackerCard(r) {
   };
   const words = rec ? negoWords(rec, should, briefShould[k] || r.should_delivered ? r.basis_label : null) : null;
   const other = r.duplicate_of ? state.rows.find(x => x.source === r.source && x.code === r.duplicate_of && !x.duplicate_of) : null, otherN = other && negoOf(keyOf(other));
-  fill(box, h("h3", { style: "margin:0 0 6px;font-size:15px" }, "Where it stands with the mill"),
+  fill(box, h("h3", {}, "Where it stands with the mill", RP.kit.infoBtn(["Kept on the server: everyone using RightPrice sees the same steps (this page looks for new ones every half minute). Steps run in date order; on one day the agreed price comes last. What was won is the mill's first quote less the agreed price, times the metres; a fabric with a step to check is not counted until it is put right."], "About the steps")),
     !rec && r.duplicate_of ? null : !rec ? h("p", { style: "margin:4px 0 10px;color:var(--text2)" }, "Nothing recorded yet. Record the mill's quote, then each counter and revision, and the agreed price.")
       : h("p", { style: "margin:4px 0 10px" }, h("b", { class: s_.status === "Agreed" && s_.won_per_m < 0 ? "loss" : null }, words[0]), words[1].map(w => " · " + w)),
     rec && s_.warnings.length ? h("ul", { class: "warns" }, s_.warnings.map(w => h("li", {}, w))) : null,
@@ -332,10 +356,9 @@ function trackerCard(r) {
     r.duplicate_of && !rec ? h("p", { style: "margin:4px 0 0" }, `This row repeats the order of ${r.duplicate_of}, so its negotiation is kept there and the order is counted once. `,
         otherN ? h("b", {}, `On ${r.duplicate_of}: ${val(other, "nego")}. `) : `Nothing is recorded on ${r.duplicate_of} yet. `, other ? h("button", { type: "button", class: "code", onclick: () => { openDetail(other); state.detail.tab = "negotiation"; tabMemo(keyOf(other), "negotiation"); } }, `Open ${r.duplicate_of}`) : null)
       : !can("do:record_steps") ? h("p", { style: "margin:4px 0 0;color:var(--text2)" }, `Your role (${RPA.me.role}) may look at the steps but not record them.`)
-      : s_ && s_.status === "Agreed" && !(state.detail && state.detail.further) && !drafts[k] ? h("div", {}, h("button", { type: "button", class: "btn line", onclick: () => { state.detail.further = true; render(); } }, "The price was reopened: record a further step"))
+      : s_ && s_.status === "Agreed" && !(state.detail && state.detail.further) && !drafts[k] ? h("div", {}, fpButton("The price was reopened: record a further step", () => { state.detail.further = true; render(); }))
       : [h("div", { class: "stepform" }, kind, price, date, note, btn), msg],
-    r.duplicate_of && rec ? h("p", { style: "margin:8px 0 0;font-size:12px" }, `This row repeats the order of ${r.duplicate_of}: it is not counted in what was won. Keep the steps on ${r.duplicate_of}.`) : null,
-    h("p", { style: "margin:8px 0 0;font-size:12px;color:var(--text2)" }, "Kept on the server: everyone using RightPrice sees the same steps (this page looks for new ones every half minute). Steps run in date order; on one day the agreed price comes last. What was won is the mill's first quote less the agreed price, times the metres; a fabric with a step to check is not counted until it is put right."));
+    r.duplicate_of && rec ? h("p", { style: "margin:8px 0 0;font-size:12px" }, `This row repeats the order of ${r.duplicate_of}: it is not counted in what was won. Keep the steps on ${r.duplicate_of}.`) : null);
   btn.addEventListener("click", add);
   [price, note].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") add(); }));
   return box;
@@ -409,10 +432,10 @@ function calcBreakup(r) {
     const tm = given.reduce((a, l) => a + Number(val(l.name)), 0), ts = given.reduce((a, l) => a + l.should, 0);
     const inputs = v.lines.map(l => { const inp = h("input", { type: "number", step: "0.01", inputmode: "decimal", value: val(l.name), "aria-label": `${l.name}: the mill's Rs a metre`, disabled: !can("do:record_steps") || null });
       inp.addEventListener("change", () => { typed[l.name] = inp.value; fill(box, ...draw(v)); }); return inp; });
-    const save = can("do:record_steps") ? h("button", { type: "button", class: "btn fill", disabled: !given.length || null, onclick: async () => {
+    const save = can("do:record_steps") ? fpButton(`Save with ${v.mill || "the mill"}'s quote`, async () => {
       try { const lines = Object.fromEntries(given.map(l => [l.name, Number(val(l.name))]));
         const nv = await calcJSON("/api/calculator/breakup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, lines }) });
-        delete CALC_BU[k]; fill(box, ...draw(nv)); toast("Break-up saved with " + (v.mill || "the mill") + "'s quote"); } catch (e) { toast(e.message, false); } } }, `Save with ${v.mill || "the mill"}'s quote`) : null;
+        delete CALC_BU[k]; fill(box, ...draw(nv)); toast("Break-up saved with " + (v.mill || "the mill") + "'s quote"); } catch (e) { toast(e.message, false); } }, { primary: true, cls: "bu-save", disabled: !given.length }) : null;
     const rows = v.lines.map((l, i) => phone()
       ? h("div", { class: "calc-burow" }, h("div", {}, h("b", {}, l.name), h("small", { class: "muted" }, ` ${l.group} · should-cost Rs ${n2(l.should)}`)), h("div", { class: "calc-row" }, inputs[i], gapCell(l)))
       : h("tr", {}, h("td", {}, l.name, h("small", { class: "muted" }, ` ${l.group}`)), h("td", { class: "n" }, n2(l.should)), h("td", { class: "n" }, inputs[i]), h("td", { class: "n" }, gapCell(l))));
@@ -478,8 +501,8 @@ function negoHistory(r) {
       card: x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
         h("div", {}, h("b", {}, x.mill), " · ", x.quoted_on ? RP.kit.day(x.quoted_on) : "no date", " ", flag(x)),
         h("div", {}, `Rs ${n2(x.price)}` + (x.should_delivered !== null ? ` · should-cost + freight Rs ${n2(x.should_delivered)} · gap Rs ${n2(x.gap)}` : "") + (x.metres ? ` · ${n0(x.metres)} m` : "")), why(x)) }).node();
-    fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, `Every quote of ${v.code} from ${v.mills} ${v.mills === 1 ? "mill" : "mills"}, the newest first; a quote cleared from Right cost stays here with its figures then. ` +
-      `A mill's latest quote is flagged Re-quote when it is older than ${v.days} days, or the yarn rates or an index it rests on moved beyond ±${v.band_pct}% since.`), list);
+    fill(box, h("h3", {}, "Quote history", RP.kit.infoBtn([`A quote cleared from Right cost stays here with its figures then. A mill's latest quote is flagged Re-quote when it is older than ${v.days} days, or the yarn rates or an index it rests on moved beyond ±${v.band_pct}% since.`], "About the quote history")),
+      h("p", { class: "muted" }, `Every quote of ${v.code} from ${v.mills} ${v.mills === 1 ? "mill" : "mills"}, the newest first.`), list);
   }).catch(e => fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, e.message)));
   return box;
 }

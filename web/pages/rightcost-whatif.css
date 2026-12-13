@@ -13,8 +13,8 @@
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .calc-slider { min-width: 0; width: 100%; }
 }
-.calc-step > h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-.calc-stepno { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #1E5B8B); color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.calc-step > h3 { margin: 0 0 6px; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); display: flex; align-items: center; gap: 8px; }
+.calc-stepno { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--rp-aqua); color: var(--rp-on-aqua); font-size: 12px; font-weight: 600; flex: none; }
 .calc-ixf select { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; max-width: 100%; }
 .calc-keep { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
 .calc-keep small { display: block; font-size: 12px; }
@@ -25,9 +25,36 @@
 .calc-ixf > * { min-width: 0; }
 .calc-ixverdict { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
 .calc-ixadd { margin: 8px 0; }
-.calc-ixadd summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.calc-ixadd summary { cursor: pointer; font-weight: 600; color: var(--rp-link); min-height: 32px; display: flex; align-items: center; }
 .calc-ixread { margin: 4px 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .calc-ixf select, .calc-ixadd summary { min-height: 44px; }
   .calc-ixf { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the new look (13 Dec 2026, track 3; GP's live review): one line per step, the rest behind the ⓘ by its title; the tab's
+   body scrolls under Right cost's tabs on a computer (it was cut at the window's foot: steps 3-5 out of reach); the result's
+   figures are plain figures in the step, not cards inside its card; on a phone a link to the result under the one line */
+.main.fixed > .calc-body:has(> div > .calc-whatif) { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.calc-whatif .calc-lead { margin: 0 0 4px; }
+.calc-whatif .calc-f .cl { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-label); }
+.calc-step > h3 .pginfo { margin-left: 2px; }
+.calc-whatif .calc-tiles .stile { border: 0; box-shadow: none; background: var(--rp-card2); }
+.calc-whatif .calc-keep { align-items: center; }
+.calc-whatif .calc-dl { margin: 2px 0 8px; }
+.calc-whatif wa-select { min-width: 220px; max-width: 100%; }
+.calc-whatif .calc-ixf wa-select, .calc-whatif .calc-ixf wa-input { min-width: 0; width: 100%; }
+.calc-whatif .calc-risecode { min-width: 260px; }
+.calc-whatif input[type="range"] { accent-color: var(--rp-aqua); }
+.calc-toresult { display: block; min-height: 44px; margin: 4px 0; padding: 11px 14px; line-height: 22px; border-radius: var(--rp-radius-ctl); background: var(--rp-aqua-soft); color: var(--rp-link); font-weight: 600; text-decoration: none; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-whatif wa-select, .calc-whatif .calc-risecode { min-width: 0; width: 100%; }
+  .calc-whatif wa-button { min-height: 44px; }
+  .calc-whatif wa-button::part(base) { min-height: 44px; }
+  .calc-whatif .calc-dl > * { flex: 1 1 120px; }
+}
+/* a Web Awesome control's name is its own label, kept out of sight (the words beside it, or its step, say what it is): a
+   name on the host alone does not reach the box inside it (the cold review of 13 Dec 2026) */
+wa-select.wi-ql::part(form-control-label), wa-input.wi-ql::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.calc-whatif wa-switch .wi-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.calc-whatif wa-switch::part(label) { margin: 0; padding: 0; }

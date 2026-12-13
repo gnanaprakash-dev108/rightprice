@@ -1,14 +1,13 @@
 /* FE-Meeting: the meeting sheets' own look (web/pages/rightcost-meeting.js; cut from nego.css, 7 Dec 2026), on screen
    and on paper. */
 /* the meeting sheets */
-.ng-mills { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 8px 0 16px; }
-.ng-mill { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); text-decoration: none; color: var(--text); }
-.ng-h2 { font-size: 16px; margin: 14px 0 4px; }
+.rpg-cards .ng-mill { display: block; padding: 10px 12px; text-decoration: none; color: var(--text); }
+.ng-h2 { font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); margin: 20px 0 4px; }
 .ng-reqs { display: grid; gap: 6px; }
 .ng-req { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 .ng-sheet { max-width: 1000px; }
 .ng-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: flex-start; }
-.ng-mill-h { margin: 0; font-size: 20px; }
+.ng-mill-h { margin: 0; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); }
 .ng-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ng-acts .btn { text-decoration: none; }
 .ng-tots { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 4px; }
@@ -37,7 +36,14 @@
   .ng-agreed { border: 0; border-bottom: 1px solid #000; border-radius: 0; background: #fff !important; width: 160px; }
   .ng-agreed::-webkit-outer-spin-button, .ng-agreed::-webkit-inner-spin-button { display: none; }
 }
-/* part F3-B: the meeting sheets' mills, the quotes to re-quote and a fabric's quote history in the shared table (grid.js) */
-.rpg-scroll.ng-mills { display: block; margin: 0; }
-.rpg-t .ng-mill { display: inline; padding: 0; border: 0; background: none; }
-.rpg-cards.ng-mills { margin: 0; }
+/* part F3-B: the meeting sheets' mills, the quotes to re-quote and a fabric's quote history in the shared table (grid.js);
+   the new look (13 Dec 2026): the mills' class is on AG Grid's box too, so it sets no layout of its own (it had made the
+   table a grid of 220 px boxes, its rows cut) */
+.ng-mill { color: var(--rp-link); text-decoration: none; }
+.ng-acts wa-button { text-decoration: none; }
+.ng-save { border: 0; padding: 0; }
+.ng-save .ng-saverow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+@media (max-width: 700px) {
+  .ng-acts wa-button { flex: 1 1 140px; }
+  .ng-acts wa-button::part(base), .ng-save wa-button::part(base) { min-height: 44px; }
+}

@@ -30,6 +30,12 @@ Checked: check_browser phones.
 - **web/rightcost.css (the Supplier list's cells):** a mill's name is one line capped with "…", the whole name in its hover
   (GP's fix 1); the note under it and the band's words still wrap. Page: Purchases > Supplier > Suppliers.
 
+## Right cost's Compare tab seen again (13 Dec 2026, branch look13-track3-rightcost; not merged)
+
+`web/rightcost.css`, the rule for the Compare tab's box (`.pgbox.rc-compare`) only: an inline-size container as tall as
+what it holds (FE-Kit's `.pgbox` is a size container, 0 px tall in the tab's body: the live tab was blank), and the tab's
+body (`.calc-body` holding it) scrolls under the tabs on a computer. Nothing else in the shell changed. See FE-Compare.md.
+
 ## Ask before leaving: Stay steps back (12 Dec 2026, branch dec11-integration, after merging stage 1; not merged)
 
 - web/rightcost.js: on Stay the router goes back to the page's own step (a new step taken back, Back or Forward undone, by
