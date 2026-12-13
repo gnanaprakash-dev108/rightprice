@@ -99,6 +99,17 @@ def desktop(page, app, theme, check, cb):
     click = page.evaluate("() => [!document.getElementById('tip').hidden && document.getElementById('tip').textContent, state.tab, location.hash]")
     check("Right cost's Group items tab says \"Coming soon\" on hover and on click, and opens nothing (part G1)",
           hover == "Coming soon" and click == ["Coming soon", "items", "#rightcost"], f"{hover!r} {click}")
+    # the Columns panel open stays open when the list is drawn again (the cost groups or the quote alerts coming in, a look every
+    # 30 s): a drawing landing just after the click closed it, so GitHub's browser 5/6 waited for it in vain (13 Dec 2026)
+    page.click(".gridwrap > .colside button")
+    page.wait_for_selector(".colpanel")
+    offered = page.evaluate("() => [...document.querySelectorAll('.colpanel label[data-col]')].map(l => l.dataset.col)")
+    page.evaluate("() => render()")
+    kept = page.evaluate("""() => [document.querySelectorAll('.colpanel').length, !!document.querySelector('.main .gridwrap > .colpanel'),
+        [...document.querySelectorAll('.colpanel label[data-col]')].map(l => l.dataset.col)]""")
+    page.evaluate("() => document.querySelectorAll('.colpanel').forEach(e => e.remove())")
+    check("Right cost's Columns panel, open, stays open when the list is drawn again (the cost groups or the quote alerts coming in, a look "
+          "every 30 s): one panel, in the new table's box, the same columns", bool(offered) and kept == [1, True, offered], f"{offered} {kept}")
     # the ⋮ of Items: Quote uploads (n) and Download Excel (today's menu); nothing else moved into it
     page.click(".rctool button[aria-label='More']")
     items_more = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
