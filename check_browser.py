@@ -1249,7 +1249,7 @@ def package_d(browser, p, app, check):
     rip = page.locator(".cc-pair[data-pair='Ribstop|Ripstop']")
     words = rip.inner_text()
     # the new look (13 Dec 2026): the name kept is Web Awesome's drop-down, picked as a person picks it; Merge its button
-    rip.get_by_role("combobox").click(); rip.get_by_role("option", name="Ripstop", exact=True).click(); rip.get_by_role("button", name="Merge").click()
+    rip.get_by_role("combobox", name="Name that stays: Ribstop or Ripstop").click(); rip.get_by_role("option", name="Ripstop", exact=True).click(); rip.get_by_role("button", name="Merge").click()
     page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select, wa-select') && !!document.querySelector('.cc-limits'); }")
     limits = page.locator(".cc-limits :is(tbody tr, .ag-row)").count()
     decided = page.evaluate("(() => { const d = [...document.querySelectorAll('.pg details')].find(x => /^Decided/.test(x.querySelector('summary').textContent)); return !!d && d.open && /\\(not signed in\\), /.test(d.textContent) && !!d.querySelector('button, wa-button'); })()")
@@ -2304,7 +2304,7 @@ CHECK_TAGS = {
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                   "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard"],
     "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
-    "admin": ["FE-Shell", "FE-Kit", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
+    "admin": ["FE-Shell", "FE-Kit", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
               "BE-Platform"],
     "home_money": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Fabric-Page", "FE-RightCost-Shared", "BE-Dashboard"],
     "f25": ["FE-Shell", "FE-Kit", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",

@@ -28,9 +28,20 @@ async function loadUsers() {
   if (state.users) render();
 }
 async function uaChange(path, body, done) {
-  try { await uaPost(path, body); RPA.msg = ""; toast(done); }
-  catch (e) { RPA.msg = e.message; toast(e.message, false); }
+  // the person's box or drop-down in use keeps the focus once the page is drawn again with the change (data-ua-key)
+  const at = document.activeElement && document.activeElement.closest ? document.activeElement.closest("[data-ua-key]") : null, key = at && at.dataset.uaKey;
+  try {
+    await uaPost(path, body); RPA.msg = ""; toast(done);
+    if (window.RP_ADM) RP_ADM.forgetNames();          // the other admin pages read the names again (a rename shows at once)
+  } catch (e) { RPA.msg = e.message; toast(e.message, false); }
   await loadUsers();
+  if (key) uaRefocus(key);
+}
+function uaRefocus(key, tries = 20) {
+  requestAnimationFrame(() => {
+    const el = [...document.querySelectorAll(".ua-page [data-ua-key]")].find(e => e.dataset.uaKey === key);
+    if (el) { if (document.activeElement !== el) el.focus(); } else if (tries) uaRefocus(key, tries - 1);
+  });
 }
 function auditWords(a) {
   const d = a.detail || {};
@@ -64,8 +75,9 @@ function uaBtn(words, o = {}) {
   b.addEventListener("keydown", e => e.stopPropagation());
   return b;
 }
-const uaWho = who => { const n = who && UA.names.get(String(who).toLowerCase()); return n ? h("span", { title: who }, n) : who; };
-const uaWhoText = who => (who && UA.names.get(String(who).toLowerCase())) || who || "";
+// who did it: the admin pages' one reading (FE-Admin-Shared), so "<e-mail> via Claude" keeps its "via Claude" here too
+const uaWho = who => RP_ADM.whoNode(who, UA.names, who);
+const uaWhoText = who => RP_ADM.whoText(who, UA.names) || "";
 function uaPeopleTable() {
   return UA.T.people || (UA.T.people = RP.table({ id: "users-people", label: "People", code: "email", exactWhole: true, key: p => p.email, title: p => p.email,
     local: { rows: () => (UA.view || {}).people || [] }, sort: { field: "email", dir: "asc" },
@@ -85,12 +97,12 @@ function uaPeopleTable() {
     empty: () => "Nobody matches." }));
 }
 function uaName(p) {
-  const v = UA.view, nm = uaCtl("wa-input", { size: "small", value: p.name, maxlength: "120", label: "Name of " + p.email, placeholder: "Name", disabled: !v.permissions_on || null });
+  const v = UA.view, nm = uaCtl("wa-input", { size: "small", value: p.name, maxlength: "120", label: "Name of " + p.email, placeholder: "Name", disabled: !v.permissions_on || null, "data-ua-key": "name|" + p.email });
   nm.addEventListener("change", () => uaChange("/api/users/change", { email: p.email, name: nm.value }, "Name saved"));
   return nm;
 }
 function uaRole(p) {
-  const v = UA.view, sel = uaCtl("wa-select", { size: "small", label: "Role of " + p.email, value: p.role, disabled: !v.permissions_on || null }, v.roles.map(r => h("wa-option", { value: r }, r)));
+  const v = UA.view, sel = uaCtl("wa-select", { size: "small", label: "Role of " + p.email, value: p.role, disabled: !v.permissions_on || null, "data-ua-key": "role|" + p.email }, v.roles.map(r => h("wa-option", { value: r }, r)));
   sel.addEventListener("change", () => { if (sel.value && sel.value !== p.role) uaChange("/api/users/change", { email: p.email, role: sel.value }, `${p.email} is now ${sel.value}`); });
   return h("div", { class: "ua-role" }, sel, v.setting_admins.includes(p.email) && p.role !== "Admin" ? h("div", { class: "muted" }, "Admin while in the app setting") : null);
 }

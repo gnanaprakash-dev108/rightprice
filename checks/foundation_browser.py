@@ -1,6 +1,7 @@
 """Part F0's browser checks (3 Dec 2026), called from check_browser.py's section "admin" with one line: the admin's pages
 under Settings and account (web/pages/admin-*.js). `cb` is check_browser itself (its App, the desktop size, the start-up
 script, the console messages ignored, the "page ready" test), so this file needs nothing else from it."""
+import re
 import time
 import urllib.error
 import urllib.request
@@ -85,6 +86,45 @@ def run(data, check, cb):
             st = [_status(app.base + a, buyer) for a in ("/api/admin/audit", "/api/admin/errors", "/api/admin/flags")]
             check("F0 pages: a Buyer is not offered them, and the server refuses the Buyer's requests for them (403)",
                   not any(w in menu for w in ("Change record", "Error log", "Feature switches", "Database health")) and st == [403, 403, 403], f"{st} {menu[:200]!r}")
+            page.context.close()
+
+            # Users and roles (the review of 13 Dec 2026): each Web Awesome box, drop-down, tick box and button has its own
+            # name for a screen reader (Web Awesome's inner box takes it from its label attribute); a rename keeps the focus on
+            # its box; and the change record, opened again straight after, shows the new name (the names are read again)
+            try:
+                app.api("/api/users/add", {"email": admin, "role": "Admin", "name": "Gee One"}, who=admin)
+            except Exception:  # noqa: BLE001 - already added by an earlier run on this data
+                pass
+            page = person(admin)
+            page.goto(f"{app.base}/?at={time.time()}#audit")
+            page.wait_for_function("e => [...document.querySelectorAll('.main [title]')].some(x => x.title === e && x.textContent === 'Gee One')", arg=admin)
+            page.evaluate("location.hash = '#users'")
+            page.wait_for_selector(".main .ua-page wa-input")
+            named = {"name box": page.get_by_role("textbox", name=f"Name of {buyer}"), "role": page.get_by_role("combobox", name=f"Role of {buyer}"),
+                     "e-mail to add": page.get_by_role("textbox", name="E-mail address"), "role to add": page.get_by_role("combobox", name="Role", exact=True),
+                     "switch": page.get_by_role("button", name=f"Switch {buyer} off"), "tick box": page.get_by_role("checkbox", name=re.compile(r"^Buyer: "))}
+            missing = [k for k, loc in named.items() if not loc.count()]
+            box = page.get_by_role("textbox", name=f"Name of {admin}")
+            box.fill("Gee Two")
+            box.press("Enter")
+            page.wait_for_function("e => (RPA.view && RPA.view.people || []).some(p => p.email === e && p.name === 'Gee Two')", arg=admin)
+            try:
+                page.wait_for_function("k => (document.activeElement && document.activeElement.dataset || {}).uaKey === k", arg=f"name|{admin}", timeout=5000)
+                kept = True
+            except Exception:  # noqa: BLE001 - reported below
+                kept = False
+            focus = page.evaluate("() => (document.activeElement || {}).tagName + ' ' + ((document.activeElement || {}).dataset || {}).uaKey")
+            page.evaluate("location.hash = '#audit'")
+            try:
+                # who did each change: the name, the e-mail in its hover (the record's "what" also says the new name, so not that)
+                page.wait_for_function("e => (w => w.length && w.every(x => x.textContent === 'Gee Two'))([...document.querySelectorAll('.main [title]')].filter(x => x.title === e))",
+                                       arg=admin, timeout=10000)
+                renamed = True
+            except Exception:  # noqa: BLE001 - reported below
+                renamed = False
+            check("Users and roles: every Web Awesome control has its own name for a screen reader; a rename keeps the focus on its box; "
+                  "the change record shows the new name straight after",
+                  not missing and kept and renamed and not page.errors, f"missing {missing} focus {focus!r} renamed {renamed} {page.errors[:3]}")
             page.context.close()
             browser.close()
     finally:

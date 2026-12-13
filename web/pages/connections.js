@@ -13,7 +13,7 @@
   async function withdraw(row, ctx) {
     const sure = typeof confirmBox === "function"
       ? await confirmBox("Withdraw this connection?", `${row.app}${row.mine ? "" : ` (${row.email})`} will no longer reach RightPrice. It stops at its next request.`, "Withdraw", { danger: true })
-      : true;
+      : window.confirm(`Withdraw ${row.app}? It stops at its next request.`);          // never withdrawn without asking
     if (!sure) return;
     try { await postJSON("/api/connections/withdraw", { id: row.id }); toast("Connection withdrawn"); }
     catch (e) { toast(e.message, false); }

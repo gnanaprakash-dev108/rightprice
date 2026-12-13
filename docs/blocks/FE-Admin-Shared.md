@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Cold review fixes, track 5 (13 Dec 2026, branch look13-track5-admin; not merged)
+
+Fixes from the cold review: the list of names (kept 30 s) is let go at once when Users and roles saves a change (RP_ADM.forgetNames), so a rename shows on Change record straight after. Checked: check_browser admin (the new Users and roles check).
+
 ## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
 
 RP_ADM gains btn (Web Awesome's button; its words for a screen reader in a visually hidden part, as wa-button passes no aria-label), names, whoText and whoNode (a person's name from GET /api/users where known, the e-mail in its hover) and waReady (the components in before a table with them fits its columns).

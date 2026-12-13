@@ -920,11 +920,11 @@ a row opens Order > Order on that order's lines only.
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (`RPA`, `can`, render), FE-Kit, BE-Access.
+**Depends on:** FE-Shell (`RPA`, `can`, render), FE-Kit, FE-Admin-Shared (`RP_ADM`: who did a change, by name), BE-Access.
 
-**Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
+**Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes") and admin ("Users and roles: every Web Awesome control has its own name"); check_server access part (access_checks).
 
-**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, 3
+**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, 3, admin
 
 ### FE-Admin-Shared
 

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Cold review fixes, track 5 (13 Dec 2026, branch look13-track5-admin; not merged)
+
+Fixes from the cold review: checks/foundation_browser.py adds a Users and roles check (the Web Awesome boxes, drop-downs, tick box and button found by their names for a screen reader; a rename keeps the focus on its box; Change record shows the new name straight after; it fails on the code before the fix); section "admin" is now also tagged FE-Users; package D finds Create cost checks' drop-down by its name ("Name that stays: Ribstop or Ripstop").
+
 ## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
 
 Track 5 of the new look: the checks read the new markup, proving the same: the feature switch's row on the one table (rp_ui.ROW), Mill cost sheets' Apply by .cs-apply, Create cost checks' name kept picked from Web Awesome's drop-down and its Merge and Save by their role, Claude connections' "last used" in a heading or words, and the admin's list naming Bea Buyer with the e-mail in its hover.

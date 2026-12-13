@@ -36,10 +36,12 @@
   };
   /* who did something: the person's name where Users and roles knows it, the e-mail in its hover (GP, 13 Dec 2026). The
      names come from the same list Users and roles shows (GET /api/users, open to whoever sees these pages); without it the
-     e-mail is shown as before. "<e-mail> via Claude" keeps its "via Claude". */
+     e-mail is shown as before. "<e-mail> via Claude" keeps its "via Claude". The list is kept 30 s, and let go at once
+     when Users and roles saves a change (forgetNames), so a new name shows on the next page. */
   let namesAsk = null;
   const names = () => namesAsk || (namesAsk = getJSON("/api/users").then(d => new Map((d.people || []).filter(p => p.name).map(p => [String(p.email).toLowerCase(), p.name])), () => new Map())
-    .finally(() => setTimeout(() => { namesAsk = null; }, 30000)));
+    .finally(() => { const mine = namesAsk; setTimeout(() => { if (namesAsk === mine) namesAsk = null; }, 30000); }));
+  const forgetNames = () => { namesAsk = null; };
   const whoText = (who, map) => {
     const m = /^(\S+@\S+?)( via Claude)?$/.exec(String(who || "")), name = m && map && map.get(m[1].toLowerCase());
     return name ? name + (m[2] || "") : who;
@@ -52,5 +54,5 @@
   /* Web Awesome's components in before a table with its buttons is drawn: the table fits its columns to what it draws
      first, and a button not yet upgraded is narrower than it will be (at most a few seconds, on a first visit) */
   const waReady = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 4000))]) : Promise.resolve();
-  window.RP_ADM = { when, failed, shut, btn, waReady, names, whoText, whoNode };
+  window.RP_ADM = { when, failed, shut, btn, waReady, names, forgetNames, whoText, whoNode };
 })();
