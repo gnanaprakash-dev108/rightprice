@@ -106,6 +106,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 
 ## 6. Reporting
 
+- **One figure, the latest (GP, 13 Dec 2026):** notes and reports give a calculation's latest figure only (Qlty-1 =
+  Rs 174.36 on GP's rates), never its older values beside it.
+
 - Report to GP in **short, plain words**. No jargon, file paths or commit hashes unless asked.
 - Say what is done, what is live, what waits on GP, and the time left.
 
@@ -131,7 +134,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Memory lost between sessions:** update this file and docs/HANDOVER.md at the end of every job, not only at the end
   of a session.
 - **Speed pressure skipping review:** the end-of-day cold review always stays.
-- **One admin only:** remind GP to make a second Admin.
+- **One admin only:** done; GP made a second Admin (13 Dec 2026).
 - **Backups never restored:** guide GP through one test restore.
 - **Mistakes on live:** read-only tools on live; merge only on green checks.
 
@@ -162,8 +165,7 @@ GP asked for this: say it at once, kindly and in one line, when:
   finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
   shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
   Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 174.36/m on GP's
-  rates (Rs 177.66 with the warp divided by (1 - shrinkage), 11-12 Dec 2026; Rs 177.43 before K 0.000591); Rs 173.30 on
-  the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  rates; Rs 173.30 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
   wastage).
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
   tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the

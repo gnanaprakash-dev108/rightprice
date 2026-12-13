@@ -98,8 +98,8 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   not say `no-referrer` (header or `<meta>`), or Allow posts `Origin: null` and Azure's front layer answers a blank 403.
 
 - **Costing method v2 and the new Print / PDF: merged and live (9 Dec 2026, PR 81).** GP's corrected method
-  (CLAUDE.md §12): EPI and PPI are finished counts; shrinkage divides the warp kg only (no longer: no finishing shrinkage on the warp, 12 Dec 2026); process wastage and overhead are %
-  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 177.43/m then (Rs 174.36 since 12 Dec). Settings "PPI is" (Finished / Greige) and
+  (CLAUDE.md §12): EPI and PPI are finished counts; no finishing shrinkage on the warp (12 Dec 2026); process wastage and overhead are %
+  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 174.36/m on GP's rates. Settings "PPI is" (Finished / Greige) and
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
   Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
@@ -140,7 +140,7 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   - Stage 1, the rate sheets (parts D, E, F, G: one Save writes one rate version): PR 88 (5dcd0c0). Live 12 Dec.
   - Notes: PR 84 (10 Dec docs) and PR 89 (Dec 11-12 notes, the "split work" rule in CLAUDE.md section 8).
   - Stage 3, yarn prices (part K) and no finishing shrinkage on the warp (part L): PR 90 (596b451). Live 12 Dec: build
-    596b451, deep_health ok, recent errors 0. Made-up Qlty-1 173.30; on GP's rates expected 174.36 (was 177.66): GP to
+    596b451, deep_health ok, recent errors 0. Made-up Qlty-1 173.30; on GP's rates expected 174.36: GP to
     confirm on the live site.
   - Stage 2, look step 1 (Web Awesome + AG Grid loaded after idle), Purchases' Order group (J4, J9-J13), Right cost per
     person and Bulk upload (parts H, I): PR 91 (200dd7c). Live 12 Dec: build 200dd7c, migration 180_line_owner.sql
@@ -170,13 +170,13 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   claude/peaceful-gates-22pf80-* and worktree-agent-* branches). They are records only; main holds the merged work.
 - **Migrations:** 180 is used; the next free number is 190.
 - **Waiting on GP (ask these first in a new chat):**
-  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36 (was 177.66); Right cost shows
+  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36; Right cost shows
      only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
      Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
   2. The next build: the other pages in the new look plus the elephant-goldfish look review (recommended), or the
      "Loading RightPrice…" investigation first.
   3. The iPhone notification test; the meeting sheet; the 68 IA v3 questions (docs, PR 84).
-  4. Make a second Admin; one test restore of the backup (CLAUDE.md sections 9 and 11).
+  4. One test restore of the backup (CLAUDE.md sections 9 and 11). The second Admin is done (GP, 13 Dec).
   5. PROGRESS.md "Open decisions for GP".
 
 ## Next work
