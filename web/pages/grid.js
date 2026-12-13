@@ -540,13 +540,15 @@
       if (o.local || !("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
       const ag = mode() === "cards" ? null : g.el.querySelector(".rpag .ag-grid-viewport");          // AG Grid's scroll box (dec11 C15)
       const sc = ag || (mode() === "cards" ? null : g.el.querySelector(".rpg-scroll"));
-      const inner = !!ag || (sc && getComputedStyle(sc).maxHeight !== "none");
+      // a box that grows with its rows (rpag-grow: a page that scrolls, GP 13 Dec 2026) never scrolls up and down: the page is watched
+      const inner = (!!ag && !ag.closest(".rpag-grow")) || (!ag && sc && getComputedStyle(sc).maxHeight !== "none");
       const end = ag ? [...ag.querySelectorAll(".ag-row")].pop() : inner ? sc.querySelector("table.rpg-t tbody tr:last-child") : g.el.querySelector(".rpg-more");
       if (!end) return;
       const root = inner ? sc : null;
       if (scroller !== root) {
-        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled);
-        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true });
+        // the page's own scroll (its box, not the window, on a computer) reaches the window in its capture phase only
+        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled, { capture: !scroller });
+        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true, capture: !root });
       }
       // its first report (just after a page came): the end out of view, a scroll the reader made before it counts no more
       let firstReport = true;

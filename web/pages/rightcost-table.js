@@ -988,13 +988,15 @@ function itemsGroupCell(r) {
       // AG Grid's scroll box (dec11 C15): its last row; today's table: its last row in its own scroll box
       const ag = view() === "list" ? L.el.querySelector(".rpag .ag-grid-viewport") : null;
       const box = ag || (view() === "list" ? L.el.querySelector(".gridscroll") : L.el.querySelector(".cards, .crows"));
-      const inner = !!ag || (!!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY));
+      // a box that grows with its rows (rpag-grow: a page that scrolls, GP 13 Dec 2026) never scrolls up and down: the page is watched
+      const inner = (!!ag && !ag.closest(".rpag-grow")) || (!ag && !!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY));
       const end = ag ? [...ag.querySelectorAll(".ag-row")].pop() : inner ? box.querySelector(view() === "list" ? "tbody tr:last-child" : ".card:last-of-type") : L.el.querySelector(".rpt-more");
       if (!end) return;
       const root = inner ? box : null;
       if (scroller !== root) {
-        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled);
-        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true });
+        // the page's own scroll (its box, not the window, on a computer) reaches the window in its capture phase only
+        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled, { capture: !scroller });
+        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true, capture: !root });
       }
       let firstReport = true;
       watch = new IntersectionObserver(es => {
