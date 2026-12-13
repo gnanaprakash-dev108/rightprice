@@ -4067,11 +4067,12 @@ def main():
                     wa_pick(page, ".pg #yf-yarn", flat_b["yarn"])
                     page.wait_for_selector(f".pg .card h2:has-text('{flat_b['yarn']}: the 12 months ahead')")
                     ftext = page.inner_text(".pg .yf-body")
-                # the live review (13 Dec 2026): the label said once (the card's heading); the tiles ahead say "flat" beside their month
+                # the live review (13 Dec 2026): the label said once above the list of every yarn (the card's heading; the list's
+                # "Used" column says it of each flat yarn); the tiles ahead say "flat" beside their month
                 tiles_b = page.inner_text(".pg .stat:has-text('In 6 months')") + page.inner_text(".pg .stat:has-text('In 12 months')") if flat_b else ""
                 check("Package B: after a training, a yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat' in the main text, once, and its tiles ahead say flat",
                       fc_b["trained"] and (flat_b is None or (fc_b["flat_label"] == "No better than today's price: shown flat" and fc_b["flat_label"] in page.inner_text(".pg .yf-body .card h2")
-                                                                and ftext.count(fc_b["flat_label"]) == 1 and "flat: today's rate" in tiles_b and not page.errors)),
+                                                                and page.inner_text(".pg .yf-body > div:nth-child(2)").count(fc_b["flat_label"]) == 1 and "flat: today's rate" in tiles_b and not page.errors)),
                       f"{(flat_b or {}).get('yarn')} {page.errors[:3]}")
                 if flat_b:
                     page.context.close()
