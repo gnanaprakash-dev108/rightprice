@@ -142,7 +142,7 @@ def run(data, check, cb):
                       "when each was allowed and last used, and Withdraw; nothing sideways, no error",
                       "Claude connections" in txt and page.locator(".cn-item").count() == 2 and "Allowed" in txt and "last used" in txt.lower()          # a heading on a computer (13 Dec 2026), words on a phone
                       and page.locator(".cn-out").first.is_visible() and wide <= 1 and not page.errors and "Everyone else" not in txt,
-                      f"{wide} px {page.errors[:3]} {txt[:200]!r}")
+                      f"{wide} px {page.locator('.cn-item').count()} rows {page.locator('.cn-out').first.is_visible()} {page.errors[:3]} {txt[:200]!r}")
                 page.context.close()
 
             page = person(bea, sizes[0][1])

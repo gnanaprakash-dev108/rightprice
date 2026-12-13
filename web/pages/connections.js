@@ -53,7 +53,7 @@
       { id: "where", header: "Where", width: 220, value: r => whereOf(r) || null, cell: whereOf },
       ...(others ? [{ id: "email", header: "Works as", width: 180, value: nameOf, cell: asNode }] : []),
       { id: "allowed_at", header: "Allowed", width: 150, value: r => String(r.allowed_at || "") || null, cell: r => when(r.allowed_at) },
-      { id: "last_used_at", header: "Last used", width: 150, value: r => String(r.last_used_at || "") || null, cell: r => when(r.last_used_at) },
+      { id: "last_used_at", header: "Last used", width: 150, keepEmpty: true, value: r => String(r.last_used_at || "") || null, cell: r => when(r.last_used_at) },
       { id: "until", header: "Ends by", width: 120, value: r => String(r.until || "") || null, cell: ends },
       { id: "acts", header: "Actions", width: 120, cap: 0, sort: false, export: false, cell: out }],
     card: r => card(r, others), empty: () => "No connection here." }));

@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## New look, track 5 (13 Dec 2026, branch look13-track5-admin; GP approved the build on 13 Dec 2026; not merged)
 
-Claude connections: each list (Yours; an admin's Everyone else's) on the one table (RP.table with the rows held in the browser), each row still .cn-item; Withdraw a Web Awesome button (.cn-out); Works as by name where Users and roles knows it (an admin's list), the e-mail in its hover; how to connect behind the ⓘ. connections.css cut to the phone's card.
+Claude connections: each list (Yours; an admin's Everyone else's) on the one table (RP.table with the rows held in the browser), each row still .cn-item; Withdraw a Web Awesome button (.cn-out); Works as by name where Users and roles knows it (an admin's list), the e-mail in its hover; how to connect behind the ⓘ; Last used stays a column even when no connection was used yet (it says "never"). connections.css cut to the phone's card.
 
 Look only: no figure, rate or rule changed. Checked: ruff, node --check, tools/blocks_check.py, check_browser for these blocks; screenshots at 1366 x 800 and an iPhone 13.
 

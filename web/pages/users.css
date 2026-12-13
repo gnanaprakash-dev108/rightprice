@@ -39,7 +39,7 @@
 .ua-grid td.pending { box-shadow: inset 0 0 0 2px var(--cta); }
 .ua-tick { color: var(--text2); font-weight: 600; }
 /* a phone's card of a person */
-.ua-pcard { display: grid; gap: 6px; min-width: 0; }
+.ua-pcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }          /* its boxes no wider than the card */
 .ua-pcard.off { color: var(--text2); }
 @media (max-width: 900px) {
   .ua-form wa-input, .ua-form wa-select, .ua-form wa-button { flex: 1 1 100%; }
@@ -48,4 +48,7 @@
   .ua-grid th.lbl, .ua-grid td.lbl { min-width: 150px; max-width: 170px; }
   .ua-ctl::part(input), .ua-ctl::part(display-input) { font-size: 16px; }          /* no zoom on an iPhone */
   .ua-ctl { --wa-form-control-height: 44px; }
+}
+@media (max-width: 900px) {
+  .ua-pcard wa-input.ua-ctl, .ua-pcard .ua-role wa-select { width: 100%; }
 }
