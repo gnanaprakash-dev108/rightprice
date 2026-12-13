@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Agreed by, Changed by, the history (ⓘ and the card's fold) and the phone card's line: the name, the e-mail in its hover (RP.kit.byWho); search, sort and export by the name. Look only on the pages: no figure, rate or costing rule changed.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - No sort of its own: the rows in the server's order by default, as before (the default "Agreed on, newest first" dropped).

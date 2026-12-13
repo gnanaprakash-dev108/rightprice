@@ -694,6 +694,9 @@ def connections(headers):
     out["connections"] = [{"id": g["id"], "email": g["email"], "mine": g["email"] == p["email"], "app": g["client_label"],
                            "host": g["redirect_host"], "device": g["device"], "allowed_at": _iso(g["created_at"]),
                            "last_used_at": _iso(g["last_used_at"]), "until": _iso(g["consent_until"])} for g in rows]
+    # whom each works as: by name (Users and roles), the e-mail in its hover; only the addresses this person already sees
+    # (their own, or everyone's for an admin) (GP, 13 Dec 2026: names, not e-mails)
+    access.add_names(out["connections"], "email")
     return out
 
 

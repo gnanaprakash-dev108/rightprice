@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Who uploaded each purchase file and who settled each disagreement: the name, the e-mail in its hover (RP.kit.byWho). Look only on the pages: no figure, rate or costing rule changed.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - The DELETE box: a plain text box until Web Awesome is in (or for good if it never comes), then Web Awesome's, named by its own label (out of sight); never swapped while being typed in. Its buttons through RP_PUR.waBtn (plain first).

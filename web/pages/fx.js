@@ -9,6 +9,14 @@
   const { h, day, getJSON, dataTable, can } = RP.kit;
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const monthWords = ym => `${MON[+String(ym).slice(5, 7) - 1]} ${String(ym).slice(0, 4)}`;
+  // "Entered by": the person's name in the cell (Users and roles), the address in its hover; the address where there is no
+  // name (GP, 13 Dec 2026: names, not e-mails). dataTable's cells are words: each one is put in after it is drawn (no filter
+  // here, so it is drawn once)
+  const named = (table, list) => {
+    const at = [...table.querySelectorAll("thead th")].findIndex(th => th.textContent === "Entered by");
+    if (at >= 0) table.querySelectorAll("tbody tr").forEach((tr, i) => { const td = tr.children[at], r = list[i]; if (td && r) td.replaceChildren(RP.kit.byWho(r.entered_by, r.entered_by_name)); });
+    return table;
+  };
 
   RP.page("fx", { title: "Exchange rates", section: "Prices", v3: true }, async (arg, ctx) => {
     let d;
@@ -25,9 +33,9 @@
         dataTable({ columns: ["Currency", "Month", "Import lines", "Rate in force (Rs)", "Source"], rows: need.map(x => [x.currency, monthWords(x.month), x.lines, x.rate === null ? "no rate yet" : x.rate, x.source || ""]) },
           { label: "Months and currencies the purchase history needs" })) : h("p", { class: "sub" }, "No import line is in the purchase history yet."),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Rates in force")),
-        held.length ? dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Note", "Entered by", "On"], rows: held.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.note, r.entered_by, day(r.entered_at)]) }, { label: "Rates in force" })
+        held.length ? named(dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Note", "Entered by", "On"], rows: held.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.note, r.entered_by, day(r.entered_at)]) }, { label: "Rates in force" }), held)
           : h("p", { class: "empty" }, "No rate entered yet; until then import lines show their own currency only.", can("do:edit_rates") ? [" ", h("a", { href: "#fx-in" }, "Bring in exchange rates")] : null)),
       kept.length ? h("details", { class: "card" }, h("summary", {}, `Kept, not in force (${kept.length})`),
-        dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Why", "Entered by", "On"], rows: kept.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.removed_why || "", r.entered_by, day(r.entered_at)]) }, { label: "Rates kept" })) : null)];
+        named(dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Why", "Entered by", "On"], rows: kept.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.removed_why || "", r.entered_by, day(r.entered_at)]) }, { label: "Rates kept" }), kept)) : null)];
   });
 })();

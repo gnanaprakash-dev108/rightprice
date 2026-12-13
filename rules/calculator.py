@@ -222,7 +222,14 @@ def settings_view():
                          for k, (d, what, _) in SETTINGS.items()],
             "choices": {"calc_price_basis": [[k, w] for k, w in BASIS_WORDS.items()], "calc_feature": [[k, w] for k, w in FEATURE_STATES.items()],
                         "calc_index_band": [[k, w] for k, w in BAND_RULES.items()]},
-            "basis": basis(), "log": log}
+            "basis": basis(), "log": _named(log, "by")}
+
+
+def _named(rows, *fields):
+    """The rows with "<field>_name" beside who did it (rules/access.py add_names): by name on screen, the address in its
+    hover (GP, 13 Dec 2026: names, not e-mails)."""
+    from rules import access
+    return access.add_names(rows, *fields)
 
 
 def settings_change(payload, who=""):
@@ -1685,7 +1692,9 @@ def view(viewer=None):
         cards_ = dc.cards(c)
     for x in cards_:
         x["words"] = mill_sheet.card_words(x)
-    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mappings": [dict(x, mapping=json.loads(x["mapping"]), whose="uploader" if x["mill_key"].startswith("by:") else "mill") for x in maps], "mills": by_mill(rows),
+    _named(ups, "uploaded_by")          # after the blanking above: only who this viewer already sees is named
+    maps = _named([dict(x, mapping=json.loads(x["mapping"]), whose="uploader" if x["mill_key"].startswith("by:") else "mill") for x in maps], "saved_by")
+    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mappings": maps, "mills": by_mill(rows),
             "basis": basis(), "rate_cards": list(reversed(cards_)), "settings": settings(),
             "negotiate_first": [f"Fabric list|{r['id']}" for r in negotiate_first(rows)],
             "freight": app_settings.freight(), "terms_default": dict(TERMS_DEFAULT, words=terms_words(TERMS_DEFAULT)),

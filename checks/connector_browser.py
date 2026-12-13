@@ -167,10 +167,19 @@ def run(data, check, cb):
             txt = page.inner_text(".main")
             if shots:
                 page.screenshot(path=os.path.join(shots, "connections-admin-desktop.png"), full_page=True)
-            # e-mails as before (13 Dec 2026): names would need /api/connections to send them (a question for GP)
-            check("Claude connections: an admin sees everyone's, with whom each works as", "Everyone else" in txt and bea in txt and not page.errors,
-                  txt[:300])
+            # whom each works as by name, the e-mail in its hover (GP, 13 Dec 2026: names, not e-mails; /api/connections sends
+            # email_name beside the e-mail, which stays)
+            hover = page.locator(".cn-item .bywho").evaluate_all("els => els.map(e => [e.textContent, e.title])")
+            check("Claude connections: an admin sees everyone's, with whom each works as by name, the e-mail in its hover",
+                  "Everyone else" in txt and "Bea Buyer" in txt and bea not in txt and ["Bea Buyer", bea] in hover and not page.errors,
+                  f"{hover} {txt[:300]!r}")
             page.context.close()
+            # the name only beside an e-mail this person already sees: an admin every one, Bea only her own
+            seen_a, seen_b = app.api("/api/connections", who=admin)["connections"], app.api("/api/connections", who=bea)["connections"]
+            check("Claude connections: the server sends the name beside the e-mail (kept), only for the connections the person sees",
+                  any(r["email"] == bea and r.get("email_name") == "Bea Buyer" for r in seen_a)
+                  and seen_b and all(r["email"] == bea and r["mine"] and r.get("email_name") == "Bea Buyer" for r in seen_b),
+                  f"{[(r['email'], r.get('email_name')) for r in seen_a]} {[(r['email'], r.get('email_name')) for r in seen_b]}")
             browser.close()
     finally:
         app.stop()

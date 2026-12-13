@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/purchases/uploads: each upload's `uploaded_by_name`; GET /api/purchases/uploads/{id}: each disagreement's `settled_by_name` (rules/access.py add_names). The e-mails stay. Checked: check_server for this block.
+
 ## Stage 2 review fix: the blank order (12 Dec 2026, branch claude/dec12-stage2; not merged)
 
 rules/order_groups.py: one rule for an order's number (`coalesce(po_number, '')`) in _groups, the count and _details, so a line with no order number is one row and "Showing X of Y" counts it; that row's details are read by its blank number (never IN (NULL)). Checked: check_server ordergroups (a made-up blank-order line).

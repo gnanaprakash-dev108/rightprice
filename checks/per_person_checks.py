@@ -406,6 +406,33 @@ def _review(c, check, server, k, a_ids, b_ids, mixed_id):  # noqa: C901
           "A's name, the Admin's do not", one.status_code == 200 and two.status_code == 200 and (two.json().get("row") or {}).get("updated_by") == A
           and "MU A two" in said(log_a2) and "MUP7B001" not in said(log_a2) and "MU admin two" not in [x["new"] for x in log_a2] and mine_or_app(log_a2),
           str([one.status_code, two.status_code, [(x["by_whom"], x["new"]) for x in log_a2][-4:]]))
+    # names, not e-mails (GP, 13 Dec 2026; access.add_names): Plan purchases and the Negotiation desk, as a Buyer and as an
+    # Admin, give "<field>_name" beside each address: blank where the address is blank (hidden from this viewer or none), else
+    # the person's name on Users and roles (an address not listed there: none)
+    c.post("/api/desk/agree", json={"id": mixed_id}, headers=h(ADM))         # the row agreed again: Plan purchases has its rows
+    listed = {p["email"].lower(): (p.get("name") or "").strip() for p in c.get("/api/users", headers=h(GP)).json().get("people") or []}
+    seen_n, bad_n = {}, []
+    for who in (A, ADM):
+        dsk = c.get("/api/desk", headers=h(who)).json().get("rows") or []
+        lg = c.get("/api/desk/log", params={"id": mixed_id}, headers=h(who)).json().get("changes") or []
+        pl = c.get("/api/plan", headers=h(who)).json().get("rows") or []
+        for what, recs, fields in (("desk", dsk, ("updated_by",)), ("desk log", lg, ("by_whom",)), ("plan", pl, ("added_by", "updated_by")),
+                                   ("plan history", [x for r in pl for x in r.get("history") or []], ("by_whom",))):
+            for r in recs:
+                for f in fields:
+                    e, n = str(r.get(f) or "").strip(), r.get(f + "_name")
+                    want = listed.get(e.lower(), "") if e else ""
+                    seen_n.setdefault((who, what), set()).add((e, n))
+                    if n != want:
+                        bad_n.append((who, what, f, e, n, want))
+    named = {n for v in seen_n.values() for _, n in v if n}
+    check(f"{k} names, not e-mails: /api/plan and the Negotiation desk (/api/desk, /api/desk/log), as Buyer A and as the Admin, carry "
+          "<field>_name beside each address: blank where the address is blank (hidden from that viewer), else the person's name on "
+          "Users and roles",
+          not bad_n and {"Ann Buyer", "Ada Admin"} <= named and all(seen_n.get((w, x)) for w in (A, ADM) for x in ("desk", "plan"))
+          and any(e == "" and n == "" for e, n in seen_n.get((A, "plan"), ())),
+          str(bad_n[:5]) + " " + str({f"{w.split('@')[0]} {x}": sorted(v)[:4] for (w, x), v in seen_n.items()})[:600])
+    c.post("/api/desk/agree", json={"id": mixed_id, "undo": True}, headers=h(ADM))
 
     # who kept a shared upload: the one-at-a-time upload ("Added from Create cost" of the day) carries whoever added its first line
     row = lambda code: dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": MILL7, "Quoted price (Rs/m)": 181, "Order quantity (m)": 1000})

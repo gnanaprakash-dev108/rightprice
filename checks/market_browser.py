@@ -39,6 +39,7 @@ def run(data, check, cb):
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
             yarn_format(browser, app, check, cb)
+            fx_names(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()
@@ -193,6 +194,42 @@ def viewer(browser, app, check, cb):
           and "Bring in prices" not in v["cotton tabs"] and "Bring in exchange rates" not in v["fx tabs"] and v["cotton-in"] == 0
           and a["ways"] == 3 and a["sources"] == 1 and "Bring in prices" in a["cotton tabs"] and "Bring in exchange rates" in a["fx tabs"] and a["cotton-in"] == 1
           and not v["errors"] and not a["errors"], json.dumps(seen)[:600])
+
+
+def fx_names(browser, app, check, cb):
+    """GP, 13 Dec 2026 (names, not e-mails, everywhere): Exchange rates says who entered a rate by name (Users and roles), the
+    e-mail in its hover; the server sends entered_by_name beside entered_by (kept). A made-up rate for a currency and month no
+    purchase line has (nothing else on the page or any figure moves)."""
+    editor = "fx.editor@example.com"
+    try:
+        app.api("/api/users/add", {"email": editor, "role": "Rates editor", "name": "Made-up FX editor"}, who=ADMIN)
+    except Exception:  # noqa: BLE001 - kept from an earlier run on the same database
+        pass
+    seen, got = {}, []
+    try:
+        app.api("/api/fx-rates", {"currency": "CHF", "month": "2020-01", "rate": 61.5, "source": "rate paid", "note": "made up"}, who=editor)
+        got = [r for r in app.api("/api/fx-rates", who=VIEWER)["rates"] if r["currency"] == "CHF" and r["month"] == "2020-01"]
+        for who in (VIEWER, ADMIN):
+            page = tab(browser, cb, who)
+            open_at(page, app, "fx")
+            page.wait_for_selector(".fx-page .bywho")
+            seen[who] = {"hover": page.locator(".fx-page .bywho").evaluate_all("els => els.map(e => [e.textContent, e.title])"),
+                         "text": page.inner_text(".fx-page"), "errors": page.errors[:3]}
+            page.context.close()
+    finally:
+        # the check's made-up rate and person taken out of the run's database again (the app has no way to delete either:
+        # a rate is only replaced, a person only switched off), and each kind's store_state moved on as the app's own
+        # writes do, so every app on this database reads them afresh
+        import psycopg
+        with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+            conn.execute("DELETE FROM fx_rate WHERE currency = 'CHF' AND month = '2020-01-01' AND entered_by = %s", (editor,))
+            conn.execute("DELETE FROM app_user WHERE email = %s", (editor,))
+            conn.execute("UPDATE store_state SET version = version + 1 WHERE kind IN ('fx', 'users')")
+    check("Exchange rates (GP, 13 Dec 2026): who entered a rate shows by name, the e-mail in its hover (for a Viewer and an admin); "
+          "the server keeps the e-mail beside the name",
+          got and got[-1]["entered_by"] == editor and got[-1]["entered_by_name"] == "Made-up FX editor"
+          and all(["Made-up FX editor", editor] in v["hover"] and editor not in v["text"] and not v["errors"] for v in seen.values()),
+          json.dumps(seen)[:600])
 
 
 def old_addresses(browser, app, check, cb):

@@ -63,7 +63,7 @@
         u.rows_skipped !== null ? `${n0(u.rows_skipped - (u.rows_other || 0))} left out, not stored` : null].filter(Boolean).join(" · ") : "";
       return h("tr", { class: files.open === u.id ? "picked" : null },
         h("td", {}, h("button", { type: "button", class: "code", onclick: async () => { files.open = files.open === u.id ? null : u.id; files.detail = null; if (files.open) { try { files.detail = await api("/api/purchases/uploads/" + u.id); } catch (e) { toast(e.message, false); } } render(); } }, `#${u.id}`)),
-        h("td", { class: "w" }, fileWords(u.filename), h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""}` + (u.file_date_from ? ` · ${isoWords(u.file_date_from)}` : ""))),
+        h("td", { class: "w" }, fileWords(u.filename), h("div", { class: "muted" }, day(u.uploaded_at), u.uploaded_by ? [" by ", RP.kit.byWho(u.uploaded_by, u.uploaded_by_name)] : "", u.file_date_from ? ` · ${isoWords(u.file_date_from)}` : "")),
         h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
         h("td", { class: "w" }, counts, u.status === "done" ? h("div", { class: "muted" }, `${n0(u.fabrics_new || 0)} new fabric codes, ${n0(u.groups_new || 0)} new Fab groups, ${n0(u.mills_new || 0)} new mills`) : null));
     };
@@ -191,7 +191,7 @@
       h("p", { class: "muted" }, "Which of the two is newer could not be told: not from what they cover (their latest document dates, a report date), and not from when they were saved, because they were saved at the very same moment, or one of them has no saved date it can be dated by (none, or one after it was uploaded). So nothing was guessed: the history's figures were kept." +
         (u.disagree_open ? " An admin can keep them, or take this file's." : u.disagreements.some(x => x.settled_as === "file") ? " Settled: this file's figures were taken." : " Settled: the history's figures were kept.")),
       u.disagree_open && may("do:upload_purchases") ? h("div", { class: "acts" }, waBtn("Keep the history's figures", () => settle("kept")), waBtn("Take this file's figures", () => settle("file"), { appearance: "accent", variant: "brand" })) : null,
-      table(["Order", "Item", "Kept (from)", "This file says", "Settled"], u.disagreements.map(x => [x.po, x.item, wide(side(x.kept) + (x.kept.file ? ` [${x.kept.file}]` : "")), wide(side(x.file)), x.settled_at ? `${day(x.settled_at)}${x.settled_by ? " by " + x.settled_by : ""}: ${x.settled_as === "file" ? "this file's taken" : "the history's kept"}` : "open"]), []),
+      table(["Order", "Item", "Kept (from)", "This file says", "Settled"], u.disagreements.map(x => [x.po, x.item, wide(side(x.kept) + (x.kept.file ? ` [${x.kept.file}]` : "")), wide(side(x.file)), x.settled_at ? [day(x.settled_at), x.settled_by ? [" by ", RP.kit.byWho(x.settled_by, x.settled_by_name)] : "", `: ${x.settled_as === "file" ? "this file's taken" : "the history's kept"}`] : "open"]), []),
       u.disagree_count > u.disagreements.length ? h("p", { class: "muted" }, `The first ${u.disagreements.length} are shown; settling covers all ${n0(u.disagree_count)}.`) : null];
   }
   function skippedView(u) {

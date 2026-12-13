@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Works as: the person's name (the server's email_name), the e-mail in its hover (RP.kit.byWho), the e-mail where there is no name; the Withdraw question names the person by name. The page's own names map, always empty, is gone. Checked: check_browser connector (updated: the name shows, the e-mail is in the hover and not on screen). Look only on the pages: no figure, rate or costing rule changed.
+
 ## Cold review fixes, track 5 (13 Dec 2026, branch look13-track5-admin; not merged)
 
 Fix from the cold review: Withdraw always asks first; where the app's own confirm box is missing it asks with the browser's own confirm (it went ahead without asking). Checked: check_browser connector.

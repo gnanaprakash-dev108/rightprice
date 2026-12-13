@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+GET /api/forecast: the run's `asked_by_name`; GET /api/yarn-data/settings: each change's `by_name` (rules/access.py add_names). The e-mails stay. Checked: check_server for this block.
+
 ## Quote rows per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 The budget view's `_fabrics` and `budget_choices` read only the quote lines the person sees (purchases are everyone's).

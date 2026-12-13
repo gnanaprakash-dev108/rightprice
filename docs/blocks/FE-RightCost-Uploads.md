@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Uploaded by, Saved by (layouts kept), each upload's card and the settings' Last changed: the name, the e-mail in its hover (RP.kit.byWho); search, sort and export by the name. Look only on the pages: no figure, rate or costing rule changed.
+
 ## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
 
 One line under the title; the lead in full and the method behind the ⓘ. The lists' headers 600 (were 800), cells 13 px.

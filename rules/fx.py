@@ -100,6 +100,8 @@ def rates():
             r["removed_why"] = "replaced: a rate paid holds for this month" if kind_of(r["source"]) != "paid" else "replaced by a later rate paid"
     needed = [{"currency": cur, "month": m, "lines": n, "rate": (tab.get((cur, m)) or {}).get("rate"), "source": (tab.get((cur, m)) or {}).get("source")}
               for cur, m, n in need]
+    from rules import access
+    access.add_names(rows, "entered_by")          # who entered each rate: by name, the address in its hover (GP, 13 Dec 2026)
     return {"rule": RULE, "sources": list(SOURCES), "rates": rows, "needed": needed,
             "missing": sum(1 for x in needed if x["rate"] is None)}
 

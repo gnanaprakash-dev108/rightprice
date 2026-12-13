@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
+
+Who uploaded a list (the Latest list tile, each upload's line, Specification from, Corrected by later lists): the name, the e-mail in its hover (RP.kit.byWho); in an ⓘ's words, the name (else the e-mail). Look only on the pages: no figure, rate or costing rule changed.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - A code's page on paper: "Fabric list · PLM fabric code" (behind the ⓘ on screen) printed under the title again, and each tile's detail under the tile. Buttons plain until Web Awesome is in (RP_PUR.waBtn).
