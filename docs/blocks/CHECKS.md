@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- check_browser.py PAGES: Home, Yarn forecast (forecast, budget, forecast/report, forecast/settings) and Mill cost sheets
+  headings; package D's crumbs read "› Home", "› Market prices › Yarn forecast" and "› Right cost".
+- rcviews_browser.py: Right cost's head has its crumb and ⓘ (no tiles still).
+- ordergroups_browser.py: a new iPhone 13 check of the chip rows (one row, sliding, picked in view); the section is tagged
+  FE-Market-YarnForecast and FE-Market-Yarn too.
+
 ## Right cost's phone search typed once the page is quiet (13 Dec 2026, PR 96, stage 2; GitHub's browser 6/6)
 
 - The failure: "Package B, third review: on a phone an unsure row's gap % and rupees are grey ..." read the first card 800 ms

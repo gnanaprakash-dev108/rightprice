@@ -12,7 +12,11 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **A block or page GP names covers every page under it** (GP, 7 Dec 2026: "FE-Purchases" includes Fab groups). If
   a question narrows GP's words, say plainly what is left out.
 - Before building, say the plan back in short, plain words: what changes, on which pages, and what stays as it is.
-  Build only after GP confirms.
+  Build only after GP confirms, except as below.
+- **Start once GP has set the order (GP, 13 Dec 2026):** when GP has picked the work and its order, start building at
+  once on the recommended defaults. Stop to ask only for what clashes with one of GP's rules, changes a should-cost or a
+  rate, changes who may see or do something, or deletes data. When a plan does need GP's OK, ask it on a decision card
+  (not only in a message), and give times counted from GP's OK.
 
 ## 2. Corrections
 

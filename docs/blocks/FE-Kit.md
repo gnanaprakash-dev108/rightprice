@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- A phone's chip row keeps 4 px above and below (with a matching negative margin, so nothing moves): a chip's focus ring is no longer clipped by the row's sideways scroll.
+- Checked: checks/ordergroups_browser.py (the room on each chip row).
+
+## Chip rows slide on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
+
+- GP: the pill chips under the tab row wrapped to 2-3 rows on a phone; make them one row that slides sideways, like the tab
+  row, with the picked chip in view.
+- New `RP.kit.chipRow(el)` (web/pages/common.js) shares the tab row's code (`slideRow`): class `rp-chiprow`; on a phone
+  (common.css) one row, sliding sideways, no scrollbar, the edge fades; the chip picked (`.on`, aria-pressed, aria-selected,
+  aria-current) kept in view. A computer wraps as before.
+- `slideRow` (tabRow too) now finds the picked item's place from its box (the row's own position: relative made the old
+  offsetLeft sum off by the row's offset) and waits up to a second for a row made before its page is on screen.
+- Checked: ordergroups_browser.py's new phone check (Purchases', Yarn forecast's, Yarn prices' chips).
+
 ## tabRow beside a page's main button (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1, PR 95)
 
 - No change to `RP.kit.tabRow`: on a phone the row it makes now shares its line with the page's main button (FE-Shell's

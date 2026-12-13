@@ -58,7 +58,7 @@
       out);
   }
 
-  RP.page("dashboard", { title: "Dashboard", section: "Home" }, async (arg, ctx) => {
+  RP.page("dashboard", { title: "Home", section: "Home" }, async (arg, ctx) => {
     // offline (web/offline.js) the fabric list cannot be asked for (it is a POST, never kept): the rest of the page still shows
     const [ins, list] = await Promise.all([getJSON("/api/insights"), postJSON("/api/list", {}).then(r => r.json()).catch(e => { if (navigator.onLine === false) return { rows: [] }; throw e; })]);
     state.list = list;
