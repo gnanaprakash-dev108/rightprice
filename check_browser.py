@@ -3955,7 +3955,8 @@ def main():
                         page.evaluate(f"location.hash = '#supplier/' + encodeURIComponent({json.dumps(mill_u['key'])})")
                         page.wait_for_selector(".stiles .stile .ss")
                         page.wait_for_timeout(600)
-                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
+                        # the tile's detail is behind the ⓘ beside its label since the look of 13 Dec 2026 (its words in the tile all the same)
+                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss, .stile .pginfo-pop')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
                     short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
                     # the unsure rupees are written as the firm figure is (lakh: "Rs 1.03 lakh" from one lakh up), never the tap-for-full
                     # figure (rsShort); the made-up data first reached one lakh with the costing method of 8 Dec 2026

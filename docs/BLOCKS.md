@@ -247,6 +247,7 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 **Files:**
 - `web/pages/supplier-page.js`
+- `web/pages/supplier-page.css`
 
 **Requests:** calls `GET /api/supplier` (a supplier's page).
 
