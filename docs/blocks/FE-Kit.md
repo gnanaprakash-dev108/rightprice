@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
+
+- `web/pages/wa-kit.js`: "textarea" added to the components loaded (Fabric cost ahead's fabric codes box). Nothing else in FE-Kit changed.
+
 ## AG Grid inside the one table, columns fitted to their content (12 Dec 2026, branch dec11-integration; GP's Dec 11 job, prompt part C15-C27, track 1's second step; not merged)
 
 - **web/pages/ag-table.js (new, RP.ag):** draws a list's table with AG Grid Community 36.3.0 on a computer (C16: a phone

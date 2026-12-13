@@ -59,3 +59,5 @@
   /* the cards are the rows: their box neither scrolls nor draws a frame round them */
   .pg .ib-page .table-wrap:has(table.ib-sources), .pg .ib-page .table-wrap:has(table.edit) { max-height: none; overflow: visible; border: 0; border-radius: 0; }
 }
+/* the field's own label is above the box: Web Awesome's (and its "required" star) is not drawn again */
+.pg .ib-page wa-input::part(form-control-label), .pg .ib-page wa-select::part(form-control-label) { display: none; }
