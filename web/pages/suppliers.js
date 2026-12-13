@@ -61,7 +61,8 @@ const suppliersList = () => supList.L || (supList.L = RP.table({
   open: x => { location.hash = "#supplier/" + encodeURIComponent(x.key); },
   columns: SUP_COLS.map(c => c.id === "name"
     ? { id: "name", header: c.label(), sortLabel: c.sort, width: c.width, pin: true, sort: true, firstDir: "asc", cell: x => h("div", { class: "supname" }, supMillLink(x), supZNote(x)), value: x => x.name }
-    : { id: c.id, header: c.label(), sortLabel: c.sort, width: c.width, num: !!c.n, sort: true, firstDir: "desc",
+    : { id: c.id, header: c.label(), sortLabel: c.sort, width: c.width, num: !!c.n, cap: c.id === "band" ? 0 : undefined,          // the band's words never cut (Dec 11 C24)
+      sort: true, firstDir: "desc",
       can: ["quoted", "returned", "metres_uncosted"].includes(c.id) ? () => !supEmpty(c.id) : null,
       cell: x => c.show(x, supSpan()), value: c.id === "band" ? supBandWords : x => x[c.id] }),
   source: RP.grid.server("/api/suppliers", { rows: "suppliers" }),

@@ -81,9 +81,9 @@
     if (el && !el.rpOgRows) {
       el.rpOgRows = true;
       el.addEventListener("click", e => {
-        const td = e.target.closest("td");
-        if (e.target.closest("input, a, button, label, .ck") || !td || !td.closest("table.grid tbody") || td.querySelector("input.cb")) return;          // the tick box's cell ticks
-        const cell = e.target.closest("tr").querySelector("td[data-col='order']"), po = cell ? cell.textContent.trim() : "";
+        const td = e.target.closest("td, .ag-cell"), tr = e.target.closest("tr, .ag-row");          // today's table or AG Grid's (Dec 11 C15)
+        if (e.target.closest("input, a, button, label, .ck") || !td || !tr || !tr.closest("table.grid tbody, .rpag.grid") || td.querySelector("input.cb")) return;          // the tick box's cell ticks
+        const cell = tr.querySelector("td[data-col='order']"), po = cell ? cell.textContent.trim() : "";
         const r = po && L.rows.find(x => x.po === po);
         if (r) openOrder(L, r);
       });

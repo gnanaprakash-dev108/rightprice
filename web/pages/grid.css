@@ -53,8 +53,46 @@ table.grid.rpg-t { table-layout: auto; width: max-content; min-width: 100%; }
   .rpg-bar, .rpg-more, .colpanel { display: none !important; }
   .rpg-scroll { max-height: none !important; overflow: visible !important; border: 0; }
 }
+/* AG Grid's table on paper (dec11 C15): every row shown, the box as tall as its rows, the pinned cells in their own place */
+@media print {
+  .gridwrap.rpag-wrap { display: flex !important; overflow: visible !important; }          /* an inline box never breaks across pages */
+  .rpag { height: auto !important; max-width: none !important; }
+  .rpag .ag-root-wrapper, .rpag .ag-root-wrapper-body, .rpag .ag-root, .rpag .ag-grid-viewport { height: auto !important; overflow: visible !important; }
+  .rpag .ag-grid-pinned-left-cells { position: static !important; z-index: auto !important; }
+  .rpag .ag-grid-scrolling-cells { z-index: auto !important; }          /* painted in the row's order: the pinned cells first */
+  .rpag .ag-row { break-inside: avoid; }
+  .pg .card:has(.rpag), .rpt:has(.rpag) { break-inside: auto; }          /* a card with a table starts on the page it reaches */
+}
 /* part F3-B: a row that opens something (a list's onRow) */
 .rpg-t tr.click { cursor: pointer; }
 .rpg-t tr.click:hover td, .rpg-t tr.click:focus-visible td { background: var(--selected, rgba(0,0,0,.04)); }
 .rpg-card.click { cursor: pointer; }
 .rpg-moreerr .err { color: var(--rp-red); }
+/* dec11 C15-C27 (track 1 step 2): AG Grid draws the list tables on a computer (web/pages/ag-table.js). The box hugs its
+   columns and rows (its width and height set by the script); the Columns rail at its right edge; the page's own <td> sits in
+   AG Grid's cell with display: contents, so its words, buttons and pills look as before. */
+.gridwrap.rpag-wrap { display: inline-flex; width: fit-content; max-width: 100%; flex: 0 1 auto; align-self: flex-start; vertical-align: top; }
+.main.listpage .gridwrap.rpag-wrap { flex: 0 1 auto; }
+.rpag-col { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
+.rpag, .rpag.grid { display: block; min-width: 0; max-width: 100%; height: 300px; font-size: var(--rp-fs-body); }
+.rpag .ag-root-wrapper { border: 0; border-radius: 0; }
+.rpag .ag-header-cell-resize { right: 0; width: 4px; }          /* the drag handle inside its head (not cut off by it), in its padding (never over the words) */
+.rpag-td { display: contents; }
+.rpag .ag-cell { display: flex; align-items: center; line-height: var(--rp-lh-body); font-variant-numeric: tabular-nums; min-height: 40px; }
+.rpag .ag-cell-wrapper, .rpag .ag-cell-value { flex: 1 1 auto; min-width: 0; width: 100%; overflow: hidden; }
+.rpag .rpag-in { min-width: 0; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 3px 0; }
+.rpag.rpag-measure .rpag-in { width: max-content !important; max-width: none !important; }          /* for a moment while the columns are measured (ag-table.js natural) */
+.rpag .ag-right-aligned-cell .rpag-in { text-align: right; }
+.rpag .ag-header-cell { font-weight: var(--rp-fw-label); font-size: var(--rp-fs-label); line-height: var(--rp-lh-label); color: var(--rp-label, var(--text2)); }
+.rpag .ag-header-cell.rpag-sortable { cursor: pointer; }
+.rpag .ag-header-cell.rpag-n .ag-header-cell-comp-wrapper { justify-content: flex-end; text-align: right; }
+.rpag .rpag-head { display: inline-flex; align-items: flex-end; gap: 2px; min-width: 0; }
+.rpag .rpag-head .hl { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: break-word; }
+.rpag .rpag-head .sorted { color: var(--link); margin-left: 4px; }
+.rpag .rpag-head .mark { color: var(--link); font-size: 12px; margin-left: 2px; }
+.rpag .ag-row.picked { background: var(--selected); }
+.rpag .ag-cell-last-left-pinned { box-shadow: 4px 0 6px -4px rgba(15, 23, 42, .18); }
+.rpag .ag-cell .cb, .rpag .ag-header-cell .cb { margin: 0; }
+.rpag .ag-cell.changed { background: var(--edited); }
+.rpag-col > .more { padding: 8px 12px; }
+.rpag .ag-cell .c2 { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; line-clamp: unset; }          /* C24: a capped words column on one line, "…", the whole text in its hover */

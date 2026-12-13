@@ -84,7 +84,7 @@ def run(data, check, cb):
             check("Home money: each tile, pressed, shows the list behind it (Negotiate first, the codes, paid against should-cost by mill, what "
                   "was bought by mill) and says it is pressed",
                   [h_ for h_, _ in heads.values()] == ["Negotiate first", "Codes above the range", "Paid against should-cost, by mill", "What was bought, by mill"]
-                  and all(pr == "true" for _, pr in heads.values()) and page.locator(".hm-body tbody tr").count() == len(d["bought_by_mill"]), str(heads))
+                  and all(pr == "true" for _, pr in heads.values()) and page.locator(".hm-body :is(tbody tr, .ag-row)").count() == len(d["bought_by_mill"]), str(heads))
             tiles.nth(0).click()
             row = d["negotiate"][0]
             page.locator(".hm-body ol.hm-list > li").first.get_by_role("button", name="Open the brief").click()

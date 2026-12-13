@@ -31,13 +31,13 @@ def _distinct_orders(app, counts=True):
 
 def _drawn(page, sel, phone):
     page.wait_for_function("""([t, ph]) => { const e = document.querySelector(t);
-        return e && !e.querySelector('.skel, .rp-skel') && (e.querySelector(ph ? '.crow, .card' : 'table.grid tbody tr') || /No records/.test(e.textContent))
+        return e && !e.querySelector('.skel, .rp-skel') && (e.querySelector(ph ? '.crow, .card' : ':is(table, .rpag).grid :is(tbody tr, .ag-row)') || /No records/.test(e.textContent))
           && /records?/.test(e.textContent); }""", arg=[sel, phone], timeout=60000)
     page.wait_for_timeout(300)
 
 
 def _rows(page, sel, phone):
-    return page.evaluate("([t, ph]) => document.querySelectorAll(t + (ph ? ' .crows .crow, ' + t + ' .cards .card' : ' table.grid tbody tr')).length", [sel, phone])
+    return page.evaluate("([t, ph]) => document.querySelectorAll(t + (ph ? ' .crows .crow, ' + t + ' .cards .card' : ' :is(table, .rpag).grid :is(tbody tr, .ag-row)')).length", [sel, phone])
 
 
 def run(data, check, cb):
@@ -66,7 +66,7 @@ def run(data, check, cb):
                 crumb = re.sub(r"\s+", " ", page.inner_text(".main .crumb")).strip()
                 first = _rows(page, T, phone)
                 asked1 = [u for u in page.asked if urllib.parse.urlsplit(u).path == API]
-                cell = "" if phone else page.inner_text(f"{T} table.grid tbody tr:first-child td[data-col='order']").strip()
+                cell = "" if phone else page.inner_text(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):first-child td[data-col='order']").strip()
                 check(f"Order group ({look}): the title Purchases, the crumb Purchases › Order group, the tab Order group · Purchases; "
                       f"\"Showing {PAGE} of N records\" (a phone: \"{PAGE} of N records\"), N the distinct orders of the purchase lines that count; only the first page of {PAGE} asked for; "
                       "the order number in full",
@@ -78,10 +78,10 @@ def run(data, check, cb):
                 if phone:
                     page.mouse.move(195, 500)
                 else:
-                    page.hover(f"{T} .gridscroll")
+                    page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
                 page.mouse.wheel(0, 200000)
                 try:
-                    page.wait_for_function("([t, ph, n]) => document.querySelectorAll(t + (ph ? ' .crows .crow, ' + t + ' .cards .card' : ' table.grid tbody tr')).length >= n",
+                    page.wait_for_function("([t, ph, n]) => document.querySelectorAll(t + (ph ? ' .crows .crow, ' + t + ' .cards .card' : ' :is(table, .rpag).grid :is(tbody tr, .ag-row)')).length >= n",
                                            arg=[T, phone, 2 * PAGE], timeout=30000)
                 except Exception:  # noqa: BLE001 - said by the check
                     pass
@@ -99,13 +99,13 @@ def run(data, check, cb):
                     pick.click()
                 else:
                     po = cell
-                    page.click(f"{T} table.grid tbody tr:first-child td[data-col='date']")
+                    page.click(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):first-child td[data-col='date']")
                 page.wait_for_function("() => location.hash.startsWith('#purchase-lines/')", timeout=30000)
                 _drawn(page, TL, phone)
                 page.wait_for_timeout(500)
                 hash_ = urllib.parse.unquote(urllib.parse.unquote(page.evaluate("location.hash")))
                 want = app.api("/api/purchases/lines?" + urllib.parse.urlencode({"po": po, "counts": "counts", "limit": 500}))
-                shown = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=\"order\"]')].map(e => e.textContent.trim())", TL)
+                shown = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=\"order\"]')].map(e => e.textContent.trim())", TL)
                 chips = page.evaluate("t => [...document.querySelectorAll(t + ' .chips .chip')].map(e => e.textContent.replace('✕', '').trim())", TL)
                 count2 = page.inner_text(f"{TL} .count") if page.locator(f"{TL} .count").count() else ""
                 check(f"Order group ({look}): a row's click opens Order › Order filtered by that order (the address carries po=<order> and the "
@@ -135,15 +135,15 @@ def run(data, check, cb):
                     _drawn(page, T, phone)
                     page.fill(f"{T} input.search", po)
                     page.click(f"{T} .rctool button[aria-label^='Exact search']")
-                    page.wait_for_function("([t, po]) => { const c = document.querySelectorAll(t + ' table.grid tbody td[data-col=order]'); "
+                    page.wait_for_function("([t, po]) => { const c = document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=order]'); "
                                            "return c.length === 1 && c[0].textContent.trim() === po; }", arg=[T, po], timeout=30000)
-                    page.click(f"{T} table.grid tbody tr:first-child td[data-col='date']")
+                    page.click(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):first-child td[data-col='date']")
                     page.wait_for_function("() => location.hash.startsWith('#purchase-lines/')", timeout=30000)
                     _drawn(page, TL, phone)
                     page.wait_for_timeout(800)
                     hash4 = urllib.parse.unquote(urllib.parse.unquote(page.evaluate("location.hash")))
                     box = page.input_value(f"{TL} input.search")
-                    shown4 = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody td[data-col=\"order\"]')].map(e => e.textContent.trim())", TL)
+                    shown4 = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=\"order\"]')].map(e => e.textContent.trim())", TL)
                     check("Order group's exact search on an order number finds that order; its row opens Order › Order with that search carried "
                           "(the address and the search box) in place of Order's own earlier search, on the same lines as the row",
                           f"q={po}" in hash4 and "match=exact" in hash4 and box == po and len(shown4) == want["total"]

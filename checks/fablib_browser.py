@@ -33,10 +33,10 @@ TOOLBAR = """sel => { const t = document.querySelector(sel); if (!t) return null
   return [...t.children].map(e => { const svg = e.querySelector(':scope > svg');
     return [e.tagName.toLowerCase() + [...e.classList].filter(c => c !== 'on').sort().map(c => '.' + c).join(''),
             svg ? svg.innerHTML.replace(/\\s+/g, ' ').trim() : '', e.getAttribute('aria-label') || '', e.querySelectorAll('button').length]; }); }"""
-HEADS = """t => [...document.querySelectorAll(t + ' table.grid thead th')].filter(x => x.dataset.col).map(x => x.textContent.replace(/[▲▼▾]/g, '').trim())"""
-COLS = """t => [...document.querySelectorAll(t + ' table.grid thead th')].map(x => x.dataset.col || (x.querySelector('input.cb') ? 'select' : ''))"""
-CODES = """t => [...document.querySelectorAll(t + ' table.grid tbody tr td[data-col=code]')].map(x => x.textContent.trim())"""
-ROWS = """t => document.querySelectorAll(t + ' table.grid tbody tr').length"""
+HEADS = """t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(thead th, .ag-header-cell)')].filter(x => x.dataset.col).map(x => x.textContent.replace(/[▲▼▾]/g, '').trim())"""
+COLS = """t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(thead th, .ag-header-cell)')].map(x => x.dataset.col || (x.querySelector('input.cb') ? 'select' : ''))"""
+CODES = """t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row) td[data-col=code]')].map(x => x.textContent.trim())"""
+ROWS = """t => document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row)').length"""
 
 
 def run(data, check, cb):
@@ -89,7 +89,7 @@ def drawn(page):
     """The table has its answer drawn: rows (or cards, or the empty state), no grey outline, nothing loading."""
     page.wait_for_function("""t => { const e = document.querySelector(t); if (!e || e.querySelector('.skel, .rp-skel')) return false;
         if (e.querySelector('.rpt-more button[disabled]')) return false;
-        return !!e.querySelector('table.grid tbody tr, .cards .card, .crows .crow, .empty, .rp-empty, [class*=empty]'); }""", arg=T, timeout=60000)
+        return !!e.querySelector(':is(table, .rpag).grid :is(tbody tr, .ag-row), .cards .card, .crows .crow, .empty, .rp-empty, [class*=empty]'); }""", arg=T, timeout=60000)
     page.wait_for_timeout(300)
 
 
@@ -150,7 +150,7 @@ def toolbar(page, app, look, check):
     page.goto(f"{app.base}/?at={time.time()}#rightcost")
     page.wait_for_selector(".rctool .count", timeout=120000)
     page.evaluate("setView('list')")
-    page.wait_for_selector(".grid tbody tr td .code")
+    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
     rc = page.evaluate(TOOLBAR, ".rctool")
     fresh(page, app)
     errors0 = len(page.errors)
@@ -170,12 +170,12 @@ def toolbar(page, app, look, check):
     check(f"Fab library ({look}): \"Showing {PAGE} of {total} records\" (a page of {PAGE}), the saved view Default, sorted by Purchases",
           count == f"Showing {PAGE} of {total} records" and bar["saved"].startswith("Default") and bar["sort"].startswith("Purchases"), f"{count!r} {bar}")
     cols = page.evaluate(COLS, T)
-    head = page.evaluate("t => { const th = document.querySelector(t + ' table.grid thead th'); return !!th && th.classList.contains('pin') && !!th.querySelector('input.cb[aria-label=\"Select all loaded rows\"]'); }", T)
+    head = page.evaluate("t => { const th = document.querySelector(t + ' :is(table, .rpag).grid :is(thead th, .ag-header-cell)'); return !!th && (th.classList.contains('pin') || !!th.closest('.ag-grid-pinned-left-cells')) && !!th.querySelector('input.cb[aria-label=\"Select all loaded rows\"]'); }", T)
     rail = page.locator(f"{T} .gridwrap > .colside button:has-text('Columns')").count()
     check(f"Fab library ({look}): the column header starts with the select tick box (pinned), then the Fabric code (pinned); the default "
           "columns; the Columns rail at the table's right edge",
           head and cols == ["select", "code", "construction", "product", "group", "bought"] and rail == 1
-          and page.evaluate("t => [...document.querySelectorAll(t + ' table.grid thead th.pin')].length", T) == 2, f"{cols} {head} {rail}")
+          and page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell)')].length", T) == 2, f"{cols} {head} {rail}")
     # the old table is gone
     check(f"Fab library ({look}): the old table tool's toolbar and table are gone (no .rpg)", page.locator(".main .libfound .rpg, .main .rpg-bar").count() == 0)
 
@@ -241,7 +241,7 @@ def search(page, app, look, check, rich):
     count1 = page.inner_text(f"{T} .rctool .count")
     run(part, "exact")
     q2 = last_query(page)
-    empty2 = page.locator(f"{T} table.grid tbody tr").count() == 0 and "No records to view" in page.inner_text(T)
+    empty2 = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count() == 0 and "No records to view" in page.inner_text(T)
     chip2 = page.locator(f"{T} .chips .chip.bad", has_text=f"No Results For: {part}").count()
     run(f"{code.lower()}, NOSUCHCODE1", "exact")
     codes3 = page.evaluate(CODES, T)
@@ -308,15 +308,15 @@ def views(page, app, look, check, total):
 def sort(page, app, look, check):
     fresh(page, app)
     errors0 = len(page.errors)
-    act(page, lambda: page.click(f"{T} table.grid thead th[data-col='code']"))
-    q1, aria1, codes1 = last_query(page), page.get_attribute(f"{T} th[data-col='code']", "aria-sort"), page.evaluate(CODES, T)
+    act(page, lambda: page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='code']"))
+    q1, aria1, codes1 = last_query(page), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col='code']", "aria-sort"), page.evaluate(CODES, T)
     want1 = [r["code"] for r in app.api(API + f"?sort=code&dir=asc&limit={PAGE}")["results"]]
-    act(page, lambda: page.click(f"{T} table.grid thead th[data-col='code']"))
-    q2, aria2, codes2 = last_query(page), page.get_attribute(f"{T} th[data-col='code']", "aria-sort"), page.evaluate(CODES, T)
+    act(page, lambda: page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='code']"))
+    q2, aria2, codes2 = last_query(page), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col='code']", "aria-sort"), page.evaluate(CODES, T)
     want2 = [r["code"] for r in app.api(API + f"?sort=code&dir=desc&limit={PAGE}")["results"]]
-    unsortable = page.evaluate("t => (document.querySelector(t + \" th[data-col='construction']\") || {}).getAttribute('aria-sort')", T)
+    unsortable = page.evaluate("t => (document.querySelector(t + \" :is(th, .ag-header-cell)[data-col='construction']\") || {}).getAttribute('aria-sort')", T)
     n = len(asked(page))
-    page.click(f"{T} table.grid thead th[data-col='construction']")
+    page.click(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='construction']")
     page.wait_for_timeout(600)
     still = len(asked(page)) == n
     check(f"Fab library ({look}): a click on the Fabric code header sorts by it on the server, A to Z (aria-sort ascending, the rows the server's), "
@@ -355,7 +355,7 @@ def filters_and_export(page, app, look, check, total):
     chip = [x.strip() for x in page.locator(f"{T} .chips .chip").all_inner_texts()]
     dot = page.locator(f"{T} .rctool button[aria-label='Filters'] .dot").count()
     count = page.inner_text(f"{T} .rctool .count")
-    rows_ok = page.evaluate("t => [...document.querySelectorAll(t + ' table.grid tbody tr td[data-col=bought]')].every(x => x.textContent.trim() !== 'Not bought')", T)
+    rows_ok = page.evaluate("t => [...document.querySelectorAll(t + ' :is(table, .rpag).grid :is(tbody tr, .ag-row) td[data-col=bought]')].every(x => x.textContent.trim() !== 'Not bought')", T)
     check(f"Fab library ({look}): the Filters panel holds \"Bought or not\" (Bought, Not bought); Bought applied asks the server for bought=yes, "
           f"says so in a chip and a dot on the funnel, and counts the server's total ({yes} of {total})",
           attrs == ["Bought or not"] and vals == ["Bought", "Not bought"] and q.get("bought") == "yes" and any(c.startswith("Bought or not: Bought") for c in chip)
@@ -378,7 +378,7 @@ def filters_and_export(page, app, look, check, total):
               name.endswith("." + fmt) and [text(x) for x in fh] == heads and len(frows) == yes and got == first,
               f"{name} {fh} vs {heads}; {len(frows)} rows vs {yes}; {got[:3]} vs {first[:3]}")
     # three rows ticked: ⋮ and the selection bar; the file of the ticked rows has those rows as the shown file has them
-    boxes = page.locator(f"{T} table.grid tbody tr td input.cb")
+    boxes = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row) td input.cb")
     for i in (0, 2, 4):
         boxes.nth(i).check()
     picked = [first[i] for i in (0, 2, 4)]
@@ -418,7 +418,7 @@ def cards(page, app, look, check):
     page.goto(f"{app.base}/?at={time.time()}#fab-library")
     drawn(page)
     page.click(f"{T} .rctool button[aria-label='List']")
-    page.wait_for_selector(f"{T} table.grid tbody tr")
+    page.wait_for_selector(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")
     check(f"Fab library ({look}): the card view shows the same codes as cards (with the size slider and the figures Fab group, Lines bought, "
           "Metres, Last Rs/m), is kept over a reload, a card's code opens the code's page; the list view again",
           got == codes and slider == 1 and figs == ["Fab group", "Lines bought", "Metres", "Last Rs/m"] and kept == len(codes) and len(page.errors) == errors0,
@@ -456,11 +456,11 @@ def on_phone(page, app, look, check, total):
           and len(page.errors) == errors0, f"{q1} {q2} {count2!r} {page.errors[errors0:][:3]}")
     # ⋮ > Rows > Table: the table, only the code pinned
     more_menu(page, "Table", phone=True)
-    page.wait_for_selector(f"{T} table.grid tbody tr")
-    pins = page.evaluate("t => [...document.querySelectorAll(t + ' .gridhead th.pin, ' + t + ' table.grid thead th.pin')].map(x => x.dataset.col || 'select')", T)
+    page.wait_for_selector(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")
+    pins = page.evaluate("t => [...document.querySelectorAll(t + ' .gridhead :is(th.pin, .ag-grid-pinned-left-cells .ag-header-cell), ' + t + ' :is(table, .rpag).grid :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell)')].map(x => x.dataset.col || 'select')", T)
     page.reload()
     drawn(page)
-    kept = page.locator(f"{T} table.grid tbody tr").count()
+    kept = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").count()
     check(f"Fab library ({look}): ⋮ > Rows > Table shows the table with only the Fabric code pinned, kept over a reload",
           pins == ["code"] and kept == min(PAGE, nb) and len(page.errors) == errors0, f"{pins} {kept} {page.errors[errors0:][:3]}")
     page.evaluate("k => localStorage.removeItem(k)", KEY)
@@ -470,18 +470,18 @@ def on_phone(page, app, look, check, total):
 def paging(page, app, look, phone, check, total):
     fresh(page, app)
     errors0 = len(page.errors)
-    rows_at = f"{T} " + (".crows .crow" if phone else "table.grid tbody tr")
+    rows_at = f"{T} " + (".crows .crow" if phone else ":is(table, .rpag).grid :is(tbody tr, .ag-row)")
     page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     first = [len(asked(page)), page.locator(rows_at).count()]
     page.evaluate("s => { document.querySelector(s).dataset.mark = 'kept'; }", rows_at)
     # a scroll made by the page itself (not the reader): nothing asked
-    page.evaluate("t => { const sc = document.querySelector(t + ' .gridscroll'); if (sc && getComputedStyle(sc).overflowY !== 'hidden') sc.scrollTop = 1e9; else document.querySelector(t + ' .rpt-more').scrollIntoView(); }", T)
+    page.evaluate("t => { const sc = document.querySelector(t + ' :is(.gridscroll, .ag-grid-viewport)'); if (sc && getComputedStyle(sc).overflowY !== 'hidden') sc.scrollTop = 1e9; else document.querySelector(t + ' .rpt-more').scrollIntoView(); }", T)
     page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     by_page = len(asked(page))
     # the reader's own wheel, a little at a time (as a reader scrolls), until the next page came
     if not phone:
-        page.evaluate("t => { document.querySelector(t + ' .gridscroll').scrollTop = 0; }", T)
-        page.hover(f"{T} .gridscroll")
+        page.evaluate("t => { document.querySelector(t + ' :is(.gridscroll, .ag-grid-viewport)').scrollTop = 0; }", T)
+        page.hover(f"{T} :is(.gridscroll, .ag-grid-viewport)")
     else:
         page.evaluate("() => scrollTo(0, 0)")
         page.mouse.move(200, 400)

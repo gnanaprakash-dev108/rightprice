@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A row's click on AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15, track 1's second step; not merged)
+
+- A row's click reads AG Grid's row as well as today's; the pointer cursor on AG Grid's rows (purchases-order-groups.css).
+
 ## The block is made (12 Dec 2026, branch dec11-t5-purchases; GP's Dec 11 job, part J9-J13, answer D7)
 
 - New page Purchases › Order › Order group (`#order-groups`, page:purchase_lines): one row per purchase order number over the
