@@ -4,6 +4,11 @@
 .upl-page .grid td[data-col="icon"], .upl-page .grid th[data-col="icon"] { text-align: center; padding: 0 4px; }
 .upl-page tr.upl-r { cursor: pointer; }
 .upl-page tr.upl-open td { background: var(--rp-selected); }
+/* the same on AG Grid's table (Dec 11 C15) */
+.upl-page .rpag .ag-cell[col-id="icon"] { padding: 0 4px; }
+.upl-page .rpag .ag-cell[col-id="icon"] .rpag-in { text-align: center; }
+.upl-page .rpag .ag-row.upl-r { cursor: pointer; }
+.upl-page .rpag .ag-row.upl-open { background: var(--rp-selected); }
 .upl-id { font-weight: 700; color: var(--rp-link); }
 
 /* the status icon: ✓ done, ⚠ failed lines or file, a turning ring while working, ◉ waiting for Import, … queued */

@@ -183,7 +183,10 @@ def _run(c, check, server):
           mid.get("status") == "working" and mid.get("lines_done") == 50 and b2.get("status") == "completed" and b2.get("records_shown") == "120 | 120"
           and b2.get("summary_shown") == "2 failed · 118 passed" and b2.get("status_words") == "Partly added"
           and all((lines2[n]["status"], lines2[n]["should"]) == (lines[n]["status"], lines[n]["should"]) for n in lines),
-          str({"mid": mid.get("lines_done"), "end": b2.get("records_shown"), "summary": b2.get("summary_shown")}))
+          str({"mid": mid.get("lines_done"), "mid_status": mid.get("status"), "end": b2.get("records_shown"), "summary": b2.get("summary_shown"),
+               "status": b2.get("status"), "words": b2.get("status_words"),
+               "differ": [(n, (lines2.get(n) or {}).get("status"), (lines2.get(n) or {}).get("should"), lines[n]["status"], lines[n]["should"])
+                          for n in lines if (lines2.get(n) or {}).get("status") != lines[n]["status"] or (lines2.get(n) or {}).get("should") != lines[n]["should"]][:5]}))
 
     # ---------------------------------------------------------------- the failed rows: listed, and an Excel to fix
     fl = b.get("failed_lines") or []

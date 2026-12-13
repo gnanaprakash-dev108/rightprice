@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## AG Grid's table, columns fitted (12 Dec 2026, branch dec11-integration; Dec 11 C15-C27, track 1's second step; not merged)
+
+- Right cost's list draws through RP.ag (FE-Kit) on a computer. Verdict capped at 132 px (its pill on two lines) and
+  Costing view's price at 100 px, so the Costing view's 15 columns fit 1440 px; rightcost-list.css carries the aqua band,
+  the Should-cost band and the two views' padding onto AG Grid's cells.
+
 ## Part H: Right cost per person (12 Dec 2026, dec11-t4-screens; pictures 13, 14; GP's answers 9a, D4)
 
 - H12: with no line of theirs, the empty state reads "No lines of yours yet"; the upload line and the Bulk upload button only

@@ -29,9 +29,9 @@ MILL_A, MILL_B = "MU Grid Weaving Co", "MU Grid Looms"
 G1, G2 = dict(EPI=132, PPI=76), dict(EPI=144, PPI=88)
 PRICE_MILL = "MU Grid Yarn Mill"
 
-HEADS = """g => [...document.querySelectorAll(`.rpg[data-grid="${g}"] table.rpg-t thead th`)].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
-CELLS = """([g, c]) => [...document.querySelectorAll(`.rpg[data-grid="${g}"] table.rpg-t tbody td[data-col="${c}"]`)].map(t => t.textContent.replace(/\\s+/g, ' ').trim())"""
-ROWS = """([g, ph]) => document.querySelectorAll(`.rpg[data-grid="${g}"] ` + (ph ? '.rpg-card' : 'table.rpg-t tbody tr')).length"""
+HEADS = """g => [...document.querySelectorAll(`.rpg[data-grid="${g}"] :is(table.rpg-t, .rpag.rpg-ag) :is(thead th, .ag-header-cell)`)].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
+CELLS = """([g, c]) => [...document.querySelectorAll(`.rpg[data-grid="${g}"] :is(table.rpg-t, .rpag.rpg-ag) :is(tbody, .ag-row) td[data-col="${c}"]`)].map(t => t.textContent.replace(/\\s+/g, ' ').trim())"""
+ROWS = """([g, ph]) => document.querySelectorAll(`.rpg[data-grid="${g}"] ` + (ph ? '.rpg-card' : ':is(table.rpg-t, .rpag.rpg-ag) :is(tbody tr, .ag-row)')).length"""
 
 
 def setup(app):
@@ -84,7 +84,7 @@ def lists(app, key):
 
 def drawn(page, gid, phone):
     page.wait_for_function("""([g, ph]) => { const e = document.querySelector(`.rpg[data-grid="${g}"]`);
-        return e && !e.querySelector('.skel, .rp-skel') && e.querySelector(ph ? '.rpg-card, .rpg-empty, table.rpg-t' : 'table.rpg-t tbody tr, .rpg-empty'); }""",
+        return e && !e.querySelector('.skel, .rp-skel') && e.querySelector(ph ? '.rpg-card, .rpg-empty, :is(table.rpg-t, .rpag.rpg-ag)' : ':is(table.rpg-t, .rpag.rpg-ag) :is(tbody tr, .ag-row), .rpg-empty'); }""",
                            arg=[gid, phone], timeout=60000)
     page.wait_for_timeout(300)
 
@@ -140,7 +140,7 @@ def one_small(page, app, lst, look, phone, check):
         drawn(page, gid, phone)
     open_()
     errors0 = len(page.errors)
-    rows_at = f".rpg[data-grid='{gid}'] " + (".rpg-card" if phone else "table.rpg-t tbody tr")
+    rows_at = f".rpg[data-grid='{gid}'] " + (".rpg-card" if phone else ":is(table.rpg-t, .rpag.rpg-ag) :is(tbody tr, .ag-row)")
 
     # ---- every row at once (no paging); a phone: as cards inside the screen, then the table chosen in the sheet
     n_all = page.evaluate(ROWS, [gid, phone])
@@ -154,7 +154,7 @@ def one_small(page, app, lst, look, phone, check):
         page.click(".bsheet .rpg-sheet button:has-text('Table')")
         close_sheet(page)
         drawn(page, gid, phone)
-        rows_at = f".rpg[data-grid='{gid}'] table.rpg-t tbody tr"
+        rows_at = f".rpg[data-grid='{gid}'] :is(table.rpg-t, .rpag.rpg-ag) :is(tbody tr, .ag-row)"
     else:
         check(f"F3-B {name} ({look}): every row in the table at once (all {lst['all']}, no paging)", n_all == lst["all"] > 0 and not more and len(page.errors) == errors0,
               f"{n_all} of {lst['all']} {page.errors[errors0:][:3]}")
@@ -167,9 +167,9 @@ def one_small(page, app, lst, look, phone, check):
         page.wait_for_timeout(200)
         close_sheet(page)
     else:
-        page.click(f".rpg[data-grid='{gid}'] table.rpg-t thead th[data-col='{lst['sort']}'] .rpg-sh")
+        page.click(f".rpg[data-grid='{gid}'] :is(table.rpg-t, .rpag.rpg-ag) :is(thead th, .ag-header-cell)[data-col='{lst['sort']}'] .rpg-sh")
     page.wait_for_timeout(300)
-    aria = page.get_attribute(f".rpg[data-grid='{gid}'] th[data-col='{lst['sort']}']", "aria-sort")
+    aria = page.get_attribute(f".rpg[data-grid='{gid}'] :is(th, .ag-header-cell)[data-col='{lst['sort']}']", "aria-sort")
 
     def opener(fmt):
         if phone:
@@ -183,11 +183,11 @@ def one_small(page, app, lst, look, phone, check):
         heads = [x for x in page.evaluate(HEADS, gid) if x != "Actions"]
         ids = page.evaluate(CELLS, [gid, idcol])
         fname, fh, frows = export(page, fmt, opener)
-        at = heads.index(page.evaluate("([g, c]) => document.querySelector(`.rpg[data-grid=\"${g}\"] th[data-col=\"${c}\"]`).textContent.replace(/[▲▼]/g, '').trim()", [gid, idcol]))
+        at = heads.index(page.evaluate("([g, c]) => document.querySelector(`.rpg[data-grid=\"${g}\"] :is(th, .ag-header-cell)[data-col=\"${c}\"]`).textContent.replace(/[▲▼]/g, '').trim()", [gid, idcol]))
         got = [text(r[at]) for r in frows] if frows and at < len(frows[0]) else []
         return fname, [text(x) for x in fh], frows, heads, ids, got
     fname, fh, frows, heads, ids, got = matches_shown("csv")
-    sort_head = page.evaluate("([g, c]) => document.querySelector(`.rpg[data-grid=\"${g}\"] th[data-col=\"${c}\"]`).textContent.replace(/[▲▼]/g, '').trim()", [gid, lst["sort"]])
+    sort_head = page.evaluate("([g, c]) => document.querySelector(`.rpg[data-grid=\"${g}\"] :is(th, .ag-header-cell)[data-col=\"${c}\"]`).textContent.replace(/[▲▼]/g, '').trim()", [gid, lst["sort"]])
     vals = [r[fh.index(sort_head)] for r in frows] if sort_head in fh else []
     have = [v for v in vals if text(v) != ""]
     # a figure's order checked strictly; a text's as the browser orders it (its own rules for numbers inside a word)
@@ -251,7 +251,7 @@ def one_small(page, app, lst, look, phone, check):
             close_sheet(page)
         else:
             page.click(f".rpg[data-grid='{gid}'] .colpanel button[aria-label='Close']")
-    th = f".rpg[data-grid='{gid}'] table.rpg-t th[data-col='{lst['hide']}']"
+    th = f".rpg[data-grid='{gid}'] :is(table.rpg-t, .rpag.rpg-ag) :is(th, .ag-header-cell)[data-col='{lst['hide']}']"
     was = page.locator(th).count()
     columns_panel()
     tick(False)
@@ -297,7 +297,7 @@ def review_b1(page, app, look, phone, check):
         page.click(".bsheet .rpg-sheet button:has-text('Table')")
         close_sheet(page)
     else:
-        head = ".rpg[data-grid='forecast-mill-prices'] table.rpg-t thead th[data-col='c1']"
+        head = ".rpg[data-grid='forecast-mill-prices'] :is(table.rpg-t, .rpag.rpg-ag) :is(thead th, .ag-header-cell)[data-col='c1']"
         page.click(head + " .rpg-sh")
         page.wait_for_timeout(200)
         if page.get_attribute(head, "aria-sort") != "ascending":
@@ -325,16 +325,20 @@ def review_b1(page, app, look, phone, check):
               and len(page.errors) == errors0, f"{smalls[:2]} {dflt[:2]} {page.errors[errors0:][:3]}")
     else:
         # a figure said in words sorts by its number (U+2212, Indian grouping), a month or a day in time order, a dash and words last
-        got = page.evaluate("""() => {
+        got = page.evaluate("""async () => {
             const box = document.createElement('div'); document.querySelector('.main').append(box);
             box.append(RP.kit.dataGrid({ columns: ['Name', 'When', 'Change'], rows: [['a', 'Mar 2026', '1'], ['b', '4 Dec 2025', '−3.2'], ['c', 'Jan 2026', '1,23,456.5'],
                 ['d', '—', 'not clear'], ['e', '2026-02-01', '+0.5 [−1.0, 2.0]'], ['f', 'Jan 2025', '']] }, { id: 'f3b-probe', label: 'Probe' }));
-            const g = box.querySelector('.rpg'), col = c => [...g.querySelectorAll(`tbody td[data-col="${c}"]`)].map(t => t.textContent.trim());
-            const click = c => g.querySelector(`thead th[data-col="${c}"] .rpg-sh`).click();
+            const g = box.querySelector('.rpg'), col = c => [...g.querySelectorAll(`:is(tbody, .ag-row) td[data-col="${c}"]`)].map(t => t.textContent.trim());
+            // dec11 C15: AG Grid's table is drawn a moment after the list (and again after a sort): wait for its rows
+            const drawn = async () => { await new Promise(r => setTimeout(r, 0)); for (let i = 0; i < 300; i++) { const t = g.querySelector('.rpag');
+                if (!t || (t.dataset.drawn && t.querySelector('.ag-row'))) return; await new Promise(r => requestAnimationFrame(r)); } };
+            const click = async c => { g.querySelector(`:is(thead th, .ag-header-cell)[data-col="${c}"] .rpg-sh`).click(); await drawn(); };
             const out = {};
-            click('c2'); if (g.querySelector('th[data-col="c2"]').getAttribute('aria-sort') !== 'ascending') click('c2'); out.up = col('c2');
-            click('c2'); out.down = col('c2');
-            click('c1'); if (g.querySelector('th[data-col="c1"]').getAttribute('aria-sort') !== 'ascending') click('c1'); out.when = col('c1');
+            await drawn();
+            await click('c2'); if (g.querySelector(':is(th, .ag-header-cell)[data-col="c2"]').getAttribute('aria-sort') !== 'ascending') await click('c2'); out.up = col('c2');
+            await click('c2'); out.down = col('c2');
+            await click('c1'); if (g.querySelector(':is(th, .ag-header-cell)[data-col="c1"]').getAttribute('aria-sort') !== 'ascending') await click('c1'); out.when = col('c1');
             box.remove(); localStorage.removeItem('rp-grid:f3b-probe:v1'); return out; }""")
         check("F3-B review (1366 px): a list's figures said in words sort by their number (−3.2 below 1, 1,23,456.5 highest, a sign and a range read), words "
               "and blanks last either way; months and days said in words in time order",
@@ -347,7 +351,7 @@ def review_b1(page, app, look, phone, check):
 def lines_page(page, app, phone):
     page.goto(f"{app.base}/?at={time.time()}#purchase-lines/all")
     page.wait_for_function("""ph => { const e = document.querySelector('.rpt[data-table="purchase-lines"]');          // part F3-C: Right cost's table (RP.table)
-        return e && e.querySelectorAll(ph ? '.crows .crow' : 'table.grid tbody tr').length >= 100; }""", arg=phone, timeout=60000)
+        return e && e.querySelectorAll(ph ? '.crows .crow' : ':is(table, .rpag).grid :is(tbody tr, .ag-row)').length >= 100; }""", arg=phone, timeout=60000)
     page.wait_for_timeout(800)
 
 
@@ -356,7 +360,7 @@ def lines_asked(page):
 
 
 def review4(page, app, look, phone, check):
-    rows_at = ".rpt[data-table='purchase-lines'] " + (".crows .crow" if phone else "table.grid tbody tr")
+    rows_at = ".rpt[data-table='purchase-lines'] " + (".crows .crow" if phone else ":is(table, .rpag).grid :is(tbody tr, .ag-row)")
     errors0 = len(page.errors)
     # 1. a further page answered from the offline copy (X-RP-Saved): refused, the rows kept, Try again asks the network
     page.asked.clear()
@@ -372,7 +376,7 @@ def review4(page, app, look, phone, check):
     if phone:
         page.mouse.move(195, 600)           # over the cards (not a control the last step left the pointer on)
     else:
-        page.hover(".rpt[data-table='purchase-lines'] .gridscroll")
+        page.hover(".rpt[data-table='purchase-lines'] :is(.gridscroll, .ag-grid-viewport)")
     page.mouse.wheel(0, 200000)
     try:
         page.wait_for_selector(".rpt[data-table='purchase-lines'] .rpt-moreerr button", timeout=30000)
@@ -397,7 +401,7 @@ def review4(page, app, look, phone, check):
     if phone:
         page.evaluate("() => scrollTo(0, 1e9)")
     else:
-        page.evaluate("() => { const s = document.querySelector('.rpt[data-table=\"purchase-lines\"] .gridscroll'); s.scrollTop = 1e9; }")
+        page.evaluate("() => { const s = document.querySelector('.rpt[data-table=\"purchase-lines\"] :is(.gridscroll, .ag-grid-viewport)'); s.scrollTop = 1e9; }")
     page.wait_for_timeout(1600)
     n0 = len(lines_asked(page))
     # a text box of the list's own (its search box: part F3-C moved its filters' text boxes into the Filters panel), focused where
@@ -410,7 +414,7 @@ def review4(page, app, look, phone, check):
     touch = """([sel, y0, y1]) => { const t = document.querySelector(sel); const at = y => new Touch({ identifier: 7, target: t, clientX: 100, clientY: y });
         t.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [at(y0)], changedTouches: [at(y0)] }));
         t.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [at(y1)], changedTouches: [at(y1)] })); }"""
-    area = ".rpt[data-table='purchase-lines'] " + (".crows" if phone else ".gridscroll")
+    area = ".rpt[data-table='purchase-lines'] " + (".crows" if phone else ":is(.gridscroll, .ag-grid-viewport)")
     if phone:
         page.evaluate("() => scrollTo(0, 1e9)")
         page.wait_for_timeout(1600)

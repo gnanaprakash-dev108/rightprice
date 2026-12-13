@@ -99,7 +99,7 @@ function returnedSection(x, whose) {
       el.rpTicks = true;
       el.addEventListener("click", e => {
         if (e.target.closest("input, a, button, label")) return;
-        const cell = e.target.closest("td, th"), cb = cell && cell.firstElementChild;
+        const cell = e.target.closest("td, th, .ag-cell, .ag-header-cell"), cb = cell && (cell.matches("td, th") ? cell.firstElementChild : cell.querySelector("input.cb"));          // AG Grid's cell too (Dec 11 C15)
         if (cb && cb.matches("input.cb")) cb.click();
       });
     }

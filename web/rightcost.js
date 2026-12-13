@@ -666,23 +666,36 @@ if (window.RP) {
   RP.beforeLeave = fn => { leaveGuards.add(fn); return () => leaveGuards.delete(fn); };
   RP.confirmLeave = () => { const list = unsavedNow(); return list.length ? askLeave(list) : Promise.resolve(true); };
 }
-// Stay puts the page's own history step back where it was (the Navigation API's index, where the browser has it): the
-// address picked was a new step (the side menu) or Back / Forward, so the same number of steps the other way, with no
-// redraw; without the API, the old address replaces the new one
-const navIndex = () => (window.navigation && navigation.currentEntry ? navigation.currentEntry.index : null);
-let shownHash = location.hash, shownIdx = navIndex(), leaveAsking = false, stepBack = false;
+let shownHash = location.hash, leaveAsking = false, skipHash = null, lastNav = null, leaveFrom = null;
+// how the address changed (the Navigation API, where the browser has it): the step it left (its index in the history), so Stay
+// returns there however many steps were taken while the box asked (a second Back), and the next Back asks again. A popup's
+// own step (pushState, no hashchange) is the step left when the person leaves from it, so Stay keeps it.
+if (window.navigation && navigation.addEventListener) navigation.addEventListener("navigate", e => {
+  const from = navigation.currentEntry;
+  lastNav = { type: e.navigationType, from: from && typeof from.index === "number" && from.index >= 0 ? from.index : null };
+});
 function routeGuarded() {
-  if (stepBack) { stepBack = false; if (location.hash === shownHash) { shownIdx = navIndex(); return; } }
-  if (leaveAsking) return;          // a box already asks: a second change waits for its answer
+  if (skipHash !== null && location.hash === skipHash) { skipHash = null; return; }          // Stay's own step back: nothing to draw
+  const nav = lastNav; lastNav = null;
+  if (leaveAsking) return;          // a box already asks: a second change waits for its answer (Stay returns past it too)
   const to = location.hash, list = to === shownHash ? [] : unsavedNow();
-  if (!list.length) { route(); shownHash = location.hash; shownIdx = navIndex(); return; }
+  if (!list.length) { route(); shownHash = location.hash; return; }
   leaveAsking = true;
+  leaveFrom = nav ? nav.from : null;
   askLeave(list).then(go => {
     leaveAsking = false;
-    if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; shownIdx = navIndex(); return; }
-    const now = navIndex(), d = shownIdx != null && now != null ? shownIdx - now : 0;
-    if (d === 1 || d === -1) { stepBack = true; history.go(d); }          // one step only: a popup's own step in between keeps the old way
-    else history.replaceState(history.state, "", shownHash || location.pathname + location.search);
+    const from = leaveFrom; leaveFrom = null;
+    if (go) { if (location.hash !== to) history.replaceState(history.state, "", to); route(); shownHash = location.hash; return; }
+    // Stay: back to the page's own step in the history (every step taken since undone, a new one or Back / Forward, by the index
+    // difference), so the history holds no second copy of the page and the next Back asks again; without the Navigation API, or
+    // with no step taken (an address replaced), the address is put back in place
+    const cur = window.navigation && navigation.currentEntry, steps = from !== null && cur && cur.index >= 0 ? cur.index - from : 0;
+    const back = steps ? navigation.entries()[from] : null;
+    if (back) {
+      const hash = new URL(back.url).hash;
+      skipHash = hash === location.hash ? null : hash;          // the same address: no hashchange comes
+      history.go(-steps);
+    } else history.replaceState(history.state, "", shownHash || location.pathname + location.search);
   });
 }
 addEventListener("hashchange", routeGuarded);
@@ -753,4 +766,4 @@ async function load(poll) {
   }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-applyTheme(); renderRail(); route(); shownHash = location.hash; shownIdx = navIndex(); load(); loadAlerts(); whoAmI(); loadItems();
+applyTheme(); renderRail(); route(); shownHash = location.hash; load(); loadAlerts(); whoAmI(); loadItems();

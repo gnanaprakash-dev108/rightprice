@@ -40,6 +40,7 @@ function columns(rows) {
 function resetColumns() {
   state.colOrder = null; state.colHidden.clear(); state.colShown.clear(); state.colWidth = {};
   store.set(colKey("colOrder"), null); store.set(colKey("colHidden"), []); store.set(colKey("colShown"), []); store.set(colKey("colWidth"), {});
+  if (typeof RP !== "undefined" && RP.ag) RP.ag.reset(rcAgSlot());          // AG Grid measures the columns afresh (dec11 C21)
 }
 // END COLUMNS
 const widthOf = c => state.colWidth[c.id] || (phone() && c.id === "code" ? 132 : c.width);          // a phone: the frozen code just wide enough to be read whole (package E follow-up)        // a phone: a narrow frozen code (the full code on its page)
@@ -58,8 +59,15 @@ function gridView(rows, skeleton) {
     },
     isPin, width: widthOf, cell: (r, c, cls, pinStyle) => cellFor(r, c, cls, pinStyle, state.pending[keyOf(r)]), rowClass: r => state.selection.has(keyOf(r)) ? "picked" : null,
     resize: startResize, tail, onScroll: sc => { if (sc.scrollTop + sc.clientHeight > sc.scrollHeight - 60) more(rows.length); }, chooser: () => columnChooser(),
-    tableClass: typeof rcTableClass === "function" ? rcTableClass() : null });          // the view's own look (web/pages/rightcost-list.css)
+    tableClass: typeof rcTableClass === "function" ? rcTableClass() : null,          // the view's own look (web/pages/rightcost-list.css)
+    // AG Grid (dec11 C15): a slot per view (its measured widths), the page drawn again once it is here, a width or an order
+    // dragged kept in the view's own keys (rc-col*)
+    slot: rcAgSlot(), giveWay: true, redraw: () => render(), key: keyOf, dragged: c => state.colWidth[c.id],
+    onWidth: (c, w) => { state.colWidth[c.id] = w; store.set(colKey("colWidth"), state.colWidth); },
+    onOrder: ids => { state.colOrder = RP.table.reorder(colOrder().map(c => c.id), ids); store.set(colKey("colOrder"), state.colOrder); render(); } });
 }
+const RC_AG = {};
+const rcAgSlot = () => { const k = colKey("ag"); return RC_AG[k] || (RC_AG[k] = {}); };
 function cellFor(r, c, cls, pinStyle, pend) {
   const k = keyOf(r), st = pinStyle(c);
   if (c.cell) return c.cell(r, c, cls, st);          // a view's own cell (IA v3 part G: web/pages/rightcost-list.js)
@@ -235,7 +243,14 @@ function itemsGroupCell(r) {
   // o: { cols, shown (the rows drawn), skeleton, picked(r), pickAll(rows, on), head(c), canSort(c), sortedBy(c) (true when the
   //      list is sorted by it), dir, onSort(c) (null: not sortable), isPin(c), width(c), cell(r, c, cls, pinStyle),
   //      rowClass(r), resize(e, c), tail (node), onScroll(scroller), chooser(), label }
+  // dec11 C15 (track 1 step 2): on a computer AG Grid draws the table (web/pages/ag-table.js), the same options handed to it;
+  // o.slot (an object the list keeps) and o.redraw (the list drawn again once AG Grid is here) say the list can. Until it
+  // is here, the grey outline; refused (offline on a first visit), today's table. A phone keeps today's table (C16).
   function grid(o) {
+    if (o.slot && !o.skeleton && RP.ag && RP.ag.usable()) {
+      if (RP.ag.ready() || RP.ag.want(o.redraw)) return agGrid(o);
+      if (RP.ag.usable()) return grid(Object.assign({}, o, { skeleton: true, tail: null }));
+    }
     const cols = o.cols;
     let left = 0; const lefts = {}; const pinned = cols.filter(o.isPin);
     for (const c of pinned) { lefts[c.id] = left; left += o.width(c); }
@@ -272,6 +287,30 @@ function itemsGroupCell(r) {
     const scroller = h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": o.label }, table, o.tail);
     if (o.onScroll) scroller.addEventListener("scroll", () => o.onScroll(scroller));
     return h("div", { class: "gridwrap" }, scroller, h("div", { class: "colside" }, tipOn(h("button", { type: "button", onclick: e => o.chooser(e.currentTarget) }, h("span", { html: svg("cols") }), "Columns"), "Show, hide or reorder columns")));
+  }
+  // the table drawn by AG Grid: the tick column's header box, each heading's words and sort mark, each cell the page's own
+  function agGrid(o) {
+    const cols = o.cols, shown = o.shown, pinned = cols.filter(o.isPin);
+    const allBox = h("input", { type: "checkbox", class: "cb", "aria-label": "Select all loaded rows" });
+    allBox.checked = shown.length > 0 && shown.every(o.picked);
+    allBox.indeterminate = !allBox.checked && shown.some(o.picked);
+    allBox.addEventListener("change", () => o.pickAll(shown, allBox.checked));
+    const cls = (c, extra) => [c.type === "num" || c.num ? "n" : "", o.isPin(c) ? "pin" : "", c === pinned[pinned.length - 1] ? "pinlast" : "", extra || ""].join(" ").trim();
+    const sortable = c => c.type !== "select" && !!o.head(c) && (!o.canSort || o.canSort(c));
+    const host = RP.ag.table({ slot: o.slot, giveWay: o.giveWay, cols, rows: shown, key: o.key, pinned: o.isPin, label: o.label, cls: "grid rc" + (o.tableClass ? " " + o.tableClass : ""),
+      head: c => c.type === "select" ? allBox : [h("span", { class: "hl" }, o.head(c), o.sortedBy(c) ? h("span", { class: "sorted" }, o.dir === "asc" ? "▲" : "▼") : null),
+        c.type && c.type.startsWith("edit") ? h("span", { class: "mark", title: "Editable" }, "▾") : null],
+      sorted: c => o.sortedBy(c) ? (o.dir === "asc" ? "ascending" : "descending") : null, canSort: sortable,
+      onSort: c => { if (sortable(c)) o.onSort(c); }, help: c => c.help, cell: (r, c) => o.cell(r, c, cls, () => null), rowClass: o.rowClass,
+      dragged: o.dragged || (() => null), onWidth: o.onWidth, onOrder: o.onOrder, onScroll: o.onScroll, drawn: o.drawn });
+    return h("div", { class: "gridwrap rpag-wrap" }, h("div", { class: "rpag-col" }, host, o.tail),
+      h("div", { class: "colside" }, tipOn(h("button", { type: "button", onclick: e => o.chooser(e.currentTarget) }, h("span", { html: svg("cols") }), "Columns"), "Show, hide or reorder columns")));
+  }
+  // the columns shown, in the order dragged to, put back among every column (those not shown keep their places)
+  function reorder(all, shownNow) {
+    const set = new Set(shownNow), out = all.slice(); let i = 0;
+    for (let j = 0; j < out.length; j++) if (set.has(out[j])) out[j] = shownNow[i++];
+    return out;
   }
   function row(o, r, cols, cls, pinStyle) {
     return h("tr", { class: o.rowClass ? o.rowClass(r) : null }, cols.map(c => o.cell(r, c, cls, pinStyle)));
@@ -487,6 +526,7 @@ function itemsGroupCell(r) {
     const view = () => isPhone() ? L.viewPhone : L.view;
     const setView = v => { if (isPhone()) L.viewPhone = v; else L.view = v; save(); paint(); };
     const keyOf_ = r => String(cfg.key ? cfg.key(r) : r.id);
+    L.ag = {};          // AG Grid's slot (web/pages/ag-table.js): the grid drawn and the widths it measured
 
     // ---------------------------------------------------------------- the columns (Right cost's rules)
     const usable = () => allCols.filter(c => !c.can || c.can());
@@ -793,7 +833,7 @@ function itemsGroupCell(r) {
         drop: (from, to) => { const o = colOrder().map(x => x.id); o.splice(o.indexOf(from), 1); o.splice(o.indexOf(to), 0, from); L.cols.order = o; save(); paint(); columnChooser(); },
         reset: () => {
           const was = { order: L.cols.order, hidden: [...L.cols.hidden], shown: [...L.cols.shown], widths: Object.assign({}, L.cols.widths) };
-          L.cols = { order: null, hidden: new Set(), shown: new Set(), widths: {} }; save(); paint(); columnChooser();
+          L.cols = { order: null, hidden: new Set(), shown: new Set(), widths: {} }; RP.ag.reset(L.ag); save(); paint(); columnChooser();
           toast("Columns set back to the default", true, { undo: () => {
             L.cols = { order: was.order, hidden: new Set(was.hidden), shown: new Set(was.shown), widths: was.widths }; save();
             const open = !!L.el.querySelector(".colpanel"); paint(); if (open) columnChooser(); toast("Columns as they were");
@@ -832,7 +872,12 @@ function itemsGroupCell(r) {
       return { cols: columns(), shown: L.rows, skeleton, picked, pickAll: (rows, on) => { rows.forEach(r => pick(r, on)); ticked(); },
         head: c => c.header, canSort: sortable, sortedBy: c => L.sort.field === c.id, dir: L.sort.dir, isPin, width: widthOf, cell, rowClass: r => [picked(r) ? "picked" : "", cfg.rowClass ? cfg.rowClass(r) || "" : ""].join(" ").trim() || null,
         onSort: c => { if (!sortable(c)) return; L.sort = { field: c.id, dir: L.sort.field === c.id ? (L.sort.dir === "asc" ? "desc" : "asc") : firstDir(c) }; save(); load(false); },
-        resize: startResize, tail: tail(), chooser: () => columnChooser(), label: cfg.label, tableClass: cfg.tableClass };
+        resize: startResize, tail: tail(), chooser: () => columnChooser(), label: cfg.label, tableClass: cfg.tableClass,
+        // AG Grid (dec11 C15): its slot, the list drawn again once it is here, a width or an order dragged kept in the view
+        slot: L.ag, redraw: () => { if (L.el.isConnected) paint(); }, key: keyOf_, dragged: c => L.cols.widths[c.id],
+        onWidth: (c, w) => { L.cols.widths[c.id] = w; save(); },
+        onOrder: ids => { L.cols.order = reorder(colOrder().map(c => c.id), ids.filter(id => id !== "select")); save(); paint(); },
+        drawn: () => watchEnd() };
     }
     const fig = (label, v, cls) => h("span", { class: "mv" + (cls ? " " + cls : "") }, h("small", {}, label), h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
     const openRow = r => { if (cfg.open) cfg.open(r); };
@@ -881,6 +926,11 @@ function itemsGroupCell(r) {
     // the rows of a further page added where they belong; false when the list must be drawn again
     function appendRows(rows) {
       const body = view() === "list" ? L.el.querySelector(".gridscroll table.grid tbody") : null, box = view() === "card" ? L.el.querySelector(".crows, .cards") : null;
+      // AG Grid's table (dec11 C15): the rows added to the grid drawn
+      if (view() === "list" && L.el.querySelector(".rpag") && RP.ag && RP.ag.append(L.ag, rows)) {
+        const all = L.el.querySelector(".rpag .ag-header-cell input.cb"); if (all) { all.checked = false; all.indeterminate = L.selection.size > 0; }
+        return true;
+      }
       if (body) {
         const o = gridOpts(false), cols = o.cols, pins = cols.filter(isPin); let lft = 0; const lefts = {}; for (const c of pins) { lefts[c.id] = lft; lft += widthOf(c); }
         const pinStyle = c => isPin(c) ? { left: lefts[c.id] + "px" } : null;
@@ -899,7 +949,7 @@ function itemsGroupCell(r) {
     // the count and the next page's place, after a page came (or failed)
     function tailState() {
       const was = L.el.querySelector(".rpt-more"), now = tail();
-      const at = L.el.querySelector(".gridscroll") || L.el.querySelector(".crows, .cards");
+      const at = L.el.querySelector(".rpag-col") || L.el.querySelector(".gridscroll") || L.el.querySelector(".crows, .cards");
       if (was && now) was.replaceWith(now); else if (was) was.remove(); else if (now && at) at.append(now);
       L.el.querySelectorAll(".count").forEach(c => { c.textContent = countWords(!c.closest(".chips")); });
       watchEnd();
@@ -935,9 +985,11 @@ function itemsGroupCell(r) {
       if (watch) { watch.disconnect(); watch = null; }
       endIn = false;
       if (!("IntersectionObserver" in window) || L.loading || L.error || L.total === null || L.rows.length >= L.total) return;
-      const box = view() === "list" ? L.el.querySelector(".gridscroll") : L.el.querySelector(".cards, .crows");
-      const inner = !!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY);
-      const end = inner ? box.querySelector(view() === "list" ? "tbody tr:last-child" : ".card:last-of-type") : L.el.querySelector(".rpt-more");
+      // AG Grid's scroll box (dec11 C15): its last row; today's table: its last row in its own scroll box
+      const ag = view() === "list" ? L.el.querySelector(".rpag .ag-grid-viewport") : null;
+      const box = ag || (view() === "list" ? L.el.querySelector(".gridscroll") : L.el.querySelector(".cards, .crows"));
+      const inner = !!ag || (!!box && !isPhone() && getComputedStyle(box).maxHeight !== "none" && /auto|scroll/.test(getComputedStyle(box).overflowY));
+      const end = ag ? [...ag.querySelectorAll(".ag-row")].pop() : inner ? box.querySelector(view() === "list" ? "tbody tr:last-child" : ".card:last-of-type") : L.el.querySelector(".rpt-more");
       if (!end) return;
       const root = inner ? box : null;
       if (scroller !== root) {
@@ -1080,5 +1132,5 @@ function itemsGroupCell(r) {
   }
 
   window.RP = window.RP || {};
-  RP.table = Object.assign(list, { toolbar, grid, columnsPanel, filterDrawer, sortSheet, unapplied, showing, searchChip, terms, VERSION });
+  RP.table = Object.assign(list, { toolbar, grid, reorder, columnsPanel, filterDrawer, sortSheet, unapplied, showing, searchChip, terms, VERSION });
 })();

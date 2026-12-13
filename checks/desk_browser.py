@@ -22,7 +22,7 @@ WANT_SIG = ["button.ib", "button.ib", "span.vdiv", "input.search", "button.ib[Se
 
 
 def rows_at(phone):
-    return f"{T} .crows .crow" if phone else f"{T} table.grid.desk-table tbody tr"
+    return f"{T} .crows .crow" if phone else f"{T} :is(table, .rpag).grid.desk-table :is(tbody tr, .ag-row)"
 
 
 def open_desk(page, app, phone):
@@ -73,10 +73,10 @@ def run(page, app, look, phone, check, mill_a):
               and count in (f"{n} of {n} records", "1 record") and page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
               and len(page.errors) == errors0, f"{got[:2]} {n} {sig} {count!r} {page.errors[errors0:][:3]}")
     else:
-        head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} table.grid.rc.desk-table thead th.pin input.cb[aria-label='Select all loaded rows']"),
-            rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} table.grid thead th.pin")].map(t => t.dataset.col || 'select'),
-            rows: document.querySelectorAll("{T} table.grid tbody tr").length, steps: document.querySelectorAll("{T} tbody td[data-col=step] select").length,
-            remarks: document.querySelectorAll("{T} tbody td[data-col=remarks] input[type=text]").length, old: !!document.querySelector('.rpg[data-grid=desk]'),
+        head = page.evaluate(f"""() => ({{ tick: !!document.querySelector("{T} :is(table, .rpag).grid.rc.desk-table :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell) input.cb[aria-label='Select all loaded rows']"),
+            rail: !!document.querySelector("{T} .gridwrap > .colside button"), pinned: [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th.pin, .ag-grid-pinned-left-cells .ag-header-cell)")].map(t => t.dataset.col || 'select'),
+            rows: document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length, steps: document.querySelectorAll("{T} :is(tbody, .ag-row) td[data-col=step] select").length,
+            remarks: document.querySelectorAll("{T} :is(tbody, .ag-row) td[data-col=remarks] input[type=text]").length, old: !!document.querySelector('.rpg[data-grid=desk]'),
             count: (document.querySelector("{T} .rctool .count") || {{}}).textContent }})""")
         check(f"Desk on Right cost's table ({look}): Right cost's toolbar (like and exact search, \"Showing X of Y records\", cards and list, saved "
               "views, sort, Filters, ⋮), the tick box column pinned with the Items group, the Columns rail; each row's Step and Remarks kept; the old table gone",
@@ -96,7 +96,7 @@ def run(page, app, look, phone, check, mill_a):
 
     # ---- 3. ⋮ Export CSV as shown (a computer): the headings shown (Actions left out), the rows the filter keeps
     if not phone:
-        heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(t => t.dataset.col !== 'acts').map(t => t.textContent.replace(/[▲▼]/g, '').trim())""")
+        heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].filter(t => t.dataset.col !== 'acts').map(t => t.textContent.replace(/[▲▼]/g, '').trim())""")
         page.click(f"{T} .rctool button[aria-label='More']")
         with page.expect_download(timeout=120000) as dl:
             page.click(".menu :is(button, wa-dropdown-item):has-text('Export CSV, as shown')")
@@ -109,15 +109,15 @@ def run(page, app, look, phone, check, mill_a):
     if not phone:
         page.evaluate("k => localStorage.removeItem(k)", KEY)
         open_desk(page, app, phone)
-        page.check(f"{T} table.grid tbody tr:nth-child(1) td.pin input.cb")
-        box = f"{T} table.grid tbody tr:nth-child(2) td[data-col=remarks] input"
+        page.check(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):nth-child(1) td.pin input.cb")
+        box = f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):nth-child(2) td[data-col=remarks] input"
         page.fill(box, "MU made-up remark")
         with page.expect_response(lambda r: r.url.endswith("/api/desk/change")):
             page.press(box, "Enter")
             page.locator(box).blur()
         page.wait_for_function("T => [...document.querySelectorAll(T + ' td[data-col=remarks] input')].some(i => i.value === 'MU made-up remark')", arg=T, timeout=30000)
         page.wait_for_timeout(800)
-        after = [page.locator(rows_at(phone)).count(), page.locator(f"{T} table.grid tbody td.pin input.cb:checked").count(), page.inner_text("#selbar .n")]
+        after = [page.locator(rows_at(phone)).count(), page.locator(f"{T} :is(table, .rpag).grid :is(tbody, .ag-row) td.pin input.cb:checked").count(), page.inner_text("#selbar .n")]
         saved = any(r.get("remarks") == "MU made-up remark" for r in app.api("/api/desk")["rows"])
         check(f"Desk on Right cost's table ({look}): a remark typed in its row is saved as before, and the rows are read again in place (every row, the tick kept)",
               saved and after == [n, 1, "1"] and len(page.errors) == errors0, f"{saved} {after} {n} {page.errors[errors0:][:3]}")
@@ -139,7 +139,7 @@ def run(page, app, look, phone, check, mill_a):
     filters(page, phone, [("status", "Agreed")])
     shown = " ".join(page.evaluate("s => [...document.querySelectorAll(s)].map(r => r.textContent)", rows_at(phone)))
     n_ag = page.locator(rows_at(phone)).count()
-    agreed_class = page.locator(f"{T} table.grid tbody tr.desk-agreed").count() if not phone else n_ag
+    agreed_class = page.locator(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row).desk-agreed").count() if not phone else n_ag
     want = sum(r["status"] == "Agreed" for r in real["rows"]) + (mine[0]["status"] != "Agreed")
     check(f"Desk on Right cost's table ({look}): Status: Agreed keeps a row agreed at a price (shown as \"Agreed at Rs …\", its row marked agreed), "
           "filtered by its status itself",
@@ -172,20 +172,20 @@ def run(page, app, look, phone, check, mill_a):
         got = page.evaluate(f"""() => [...document.querySelectorAll("{T} .crows .crow .desk-crow > div:first-child")].map(d => [...d.querySelectorAll('b')].map(b => b.textContent))""")
         named = None
     else:
-        got = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => [t.querySelector('td[data-col=items_group] b').textContent,
+        got = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(t => [t.querySelector('td[data-col=items_group] b').textContent,
             t.querySelector('td[data-col=mill]').textContent.trim()])""")
-        named = [page.get_attribute(f"{T} .rctool .selbtn[aria-label^='Sort by']", "aria-label"), page.get_attribute(f"{T} th[data-col=gap]", "aria-sort")]
+        named = [page.get_attribute(f"{T} .rctool .selbtn[aria-label^='Sort by']", "aria-label"), page.get_attribute(f"{T} :is(th, .ag-header-cell)[data-col=gap]", "aria-sort")]
     gaps = [r["gap"] for r in by_gap]
     check(f"Desk on Right cost's table ({look}): it opens sorted by the biggest Gap Rs/m first, a blank gap last"
           + ("" if phone else ", the toolbar naming the sort (Sort by: Gap Rs/m, descending)"),
           [tuple(x) for x in got] == want and len(want) == n and any(g is not None for g in gaps)
           and (phone or named == ["Sort by: Gap Rs/m", "descending"]) and len(page.errors) == errors0, f"{got} vs {want} {gaps} {named} {page.errors[errors0:][:3]}")
     if not phone:
-        page.click(f"{T} th[data-col=mill]")
+        page.click(f"{T} :is(th, .ag-header-cell)[data-col=mill]")
         page.wait_for_timeout(400)
         open_desk(page, app, phone)
         named = page.get_attribute(f"{T} .rctool .selbtn[aria-label^='Sort by']", "aria-label")
-        mills = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody td[data-col=mill]")].map(t => t.textContent.trim())""")
+        mills = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody, .ag-row) td[data-col=mill]")].map(t => t.textContent.trim())""")
         check(f"Desk on Right cost's table ({look}): a sort the reader chose (Mill) is kept over the default when the desk opens again",
               named == "Sort by: Mill" and mills == sorted(mills, key=str.lower) and len(page.errors) == errors0, f"{named} {mills} {page.errors[errors0:][:3]}")
 
@@ -193,7 +193,7 @@ def run(page, app, look, phone, check, mill_a):
             page.fill(f"{T} input.search", text)
             page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
             page.wait_for_timeout(500)
-            return [sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => t.querySelector('td[data-col=items_group] b').textContent
+            return [sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(t => t.querySelector('td[data-col=items_group] b').textContent
                 + ' | ' + t.querySelector('td[data-col=mill]').textContent.trim())""")), page.inner_text(f"{T} .chips")]
         codes = lambda r: {str(c["code"]).lower() for c in r["codes"]}
         one = next(r for r in rows if len(codes(r)) and not any(codes(r) & codes(x) for x in rows if x is not r))
@@ -210,15 +210,15 @@ def run(page, app, look, phone, check, mill_a):
         # (the code column, what the exact search reads), not the rows' inner ids, and finds those rows
         page.fill(f"{T} input.search", "")
         page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
-        page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {n}""")
-        ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].slice(0, 2).map(t => t.querySelector('td[data-col=items_group] b').textContent)""")
+        page.wait_for_function(f"""() => document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length === {n}""")
+        ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].slice(0, 2).map(t => t.querySelector('td[data-col=items_group] b').textContent)""")
         for i in (1, 2):
-            page.check(f"{T} table.grid tbody tr:nth-child({i}) td.pin input.cb")
+            page.check(f"{T} :is(table, .rpag).grid :is(tbody tr, .ag-row):nth-child({i}) td.pin input.cb")
         page.click("#selbar button[aria-label='Actions on the selected rows']")
         page.click(".menu :is(button, wa-dropdown-item):has-text('Search for exactly these')")
         page.wait_for_timeout(500)
         typed = page.input_value(f"{T} input.search")
-        found = sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => t.querySelector('td[data-col=items_group] b').textContent
+        found = sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(t => t.querySelector('td[data-col=items_group] b').textContent
             + ' | ' + t.querySelector('td[data-col=mill]').textContent.trim())"""))
         want3 = sorted(f"{r['items_group']} | {r['mill']}" for r in rows if r["items_group"] in ticked)
         check(f"Desk on Right cost's table ({look}): two rows ticked, the selection bar's \"Search for exactly these\" searches their Items groups "

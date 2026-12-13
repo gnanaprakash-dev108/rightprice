@@ -12,8 +12,10 @@ page's own card, its Download the file kept). On an iPhone 13: each list as rows
 Sort and filter, nothing sideways. No error on the page."""
 import csv
 import io
+import datetime as dt
 import json
 import time
+from zoneinfo import ZoneInfo
 
 URL = "/api/lists/uploads/download"
 LISTS = (("uploads", "uploads"), ("rate-cards", "rate_cards"), ("layouts", "mappings"))
@@ -25,7 +27,7 @@ LAYOUT = {"Fab Code": "Article", "EPI": "Ends", "PPI": "Picks", "Ex mill price":
 TOOLBAR = """t => { const b = document.querySelector(`.rpt[data-table="${t}"] .rctool`); return b ? [...b.children].map(e => e.matches('input.search') ? 'search' : e.getAttribute('aria-label')
     || (e.classList.contains('count') ? 'count' : e.classList.contains('selbtn') ? 'saved' : e.tagName === 'SPAN' && e.querySelector('button') ? 'sort'
     : [...e.classList].join('.'))) : null; }"""
-HEADS = """t => [...document.querySelectorAll(`.rpt[data-table="${t}"] table.grid thead th[data-col]`)].map(x => x.dataset.col)"""
+HEADS = """t => [...document.querySelectorAll(`.rpt[data-table="${t}"] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]`)].map(x => x.dataset.col)"""
 
 
 def _setup(app):
@@ -67,12 +69,19 @@ def _tab(browser, size, cb):
 def _open(page, app):
     page.goto(f"{app.base}/?at={time.time()}#uploads")
     page.wait_for_function("""() => ['uploads', 'rate-cards', 'layouts'].every(t => { const e = document.querySelector(`.rpt[data-table="${t}"]`);
-        return e && !e.querySelector('.skel') && e.querySelector('tbody tr, .card, .crow'); })""")
+        return e && !e.querySelector('.skel') && e.querySelector(':is(tbody tr, .ag-row), .card, .crow'); })""")
     page.wait_for_timeout(300)
 
 
+def _ist_day(stamp):
+    """The day of the month of a stored time as the page shows it, in India time (a time with no zone is UTC, as stored): the
+    UTC day differs from the page's from 18:30 UTC on."""
+    at = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return str((at if at.tzinfo else at.replace(tzinfo=dt.timezone.utc)).astimezone(ZoneInfo("Asia/Kolkata")).day)
+
+
 def _rows(page, t):
-    return page.locator(f".rpt[data-table='{t}'] table.grid tbody tr, .rpt[data-table='{t}'] .cards > .card, .rpt[data-table='{t}'] .crows > .crow").count()
+    return page.locator(f".rpt[data-table='{t}'] :is(table, .rpag).grid :is(tbody tr, .ag-row), .rpt[data-table='{t}'] .cards > .card, .rpt[data-table='{t}'] .crows > .crow").count()
 
 
 def run(browser, app, p, check, cb):
@@ -86,17 +95,17 @@ def run(browser, app, p, check, cb):
     for t, k in LISTS:
         col, name, field = SORT[t]
         sort_label = page.get_attribute(f".rpt[data-table='{t}'] .rctool button[aria-label^='Sort by:']", "aria-label")
-        aria = page.get_attribute(f".rpt[data-table='{t}'] thead th[data-col='{col}']", "aria-sort")
+        aria = page.get_attribute(f".rpt[data-table='{t}'] :is(thead th, .ag-header-cell)[data-col='{col}']", "aria-sort")
         newest = sorted((str(x.get(field) or "") for x in v[k]), reverse=True)[0]
-        first = page.evaluate(f"""() => document.querySelector(".rpt[data-table='{t}'] tbody tr td[data-col='{col}']").textContent.trim()""")
+        first = page.evaluate(f"""() => document.querySelector(".rpt[data-table='{t}'] :is(tbody tr, .ag-row) td[data-col='{col}']").textContent.trim()""")
         check(f"Uploads, {t} (1366 px): starts sorted by {name}, newest first, the sort named in the toolbar and on its heading",
-              sort_label == f"Sort by: {name}" and aria == "descending" and newest[:10].split("-")[-1].lstrip("0") in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
+              sort_label == f"Sort by: {name}" and aria == "descending" and _ist_day(newest) in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
         bar = page.evaluate(TOOLBAR, t)
         count = page.inner_text(f".rpt[data-table='{t}'] .rctool .count")
         ok_bar = bar is not None and len(bar) == len(want) and all(w is None or b == w for b, w in zip(bar, want)) and bar[1].startswith("Exact search")
         check(f"Uploads, {t} (1366 px): Right cost's toolbar in its order (like and exact search, the search, Showing X of Y, card and list, saved views, sort, filters, ⋮), "
               "the header's tick box, the Columns rail, every row",
-              ok_bar and count == (f"Showing {n[t]} of {n[t]} records" if n[t] > 1 else "1 record") and page.locator(f".rpt[data-table='{t}'] thead input.cb").count() == 1
+              ok_bar and count == (f"Showing {n[t]} of {n[t]} records" if n[t] > 1 else "1 record") and page.locator(f".rpt[data-table='{t}'] :is(thead, .ag-header) input.cb").count() == 1
               and page.locator(f".rpt[data-table='{t}'] .colside button").count() == 1 and _rows(page, t) == n[t] > 0, f"{bar} {count!r} {_rows(page, t)} of {n[t]}")
     # the Uploads' Mill filter, in the Filters drawer: the rows of that mill only; then cleared
     T = ".rpt[data-table='uploads']"
@@ -107,7 +116,7 @@ def run(browser, app, p, check, cb):
     page.click("#drawer .attr[data-attr='mill'] > button")
     page.check(f"#drawer .attr[data-attr='mill'] input.cb[value='{mill}']")
     page.click("#drawer button:has-text('Apply')")
-    page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {keeps}""")
+    page.wait_for_function(f"""() => document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length === {keeps}""")
     chip = page.locator(f"{T} .chips .chip").all_inner_texts()
     # the chip as the page shows it: a mill named as SAP writes it ("1290002    TUNGA COTTON MILLS", from the p1 section's
     # sheet when it ran first) reads with single spaces on the page
@@ -115,7 +124,7 @@ def run(browser, app, p, check, cb):
     check("Uploads (1366 px): the Mill and Kind filters in the Filters drawer; a mill ticked keeps its uploads only, said in a chip",
           _rows(page, "uploads") == keeps < n["uploads"] and any(one(mill) in one(c) for c in chip), f"{_rows(page, 'uploads')} of {keeps} {chip}")
     page.click(f"{T} .chips .chip button")
-    page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {n['uploads']}""")
+    page.wait_for_function(f"""() => document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length === {n['uploads']}""")
     # the cold review (7 Dec 2026): an exact search takes a name with spaces in it whole ("Mill Alpha" one entry, as the
     # Supplier list), a pasted comma list still each entry: on the rate cards (a mill's name) or else the layouts (a name)
     t2, k2, f2 = next(((t, k, f) for t, k, f in (("rate-cards", "rate_cards", "mill"), ("layouts", "mappings", "name")) if any(" " in one(x.get(f) or "") for x in v[k])), (None, None, None))
@@ -133,7 +142,7 @@ def run(browser, app, p, check, cb):
     if t2:
         page.fill(f"{X} .rctool input.search", "")
         page.click(f"{X} .rctool button[aria-label^='Exact search']")
-        page.wait_for_function(f"""() => document.querySelectorAll("{X} table.grid tbody tr").length === {n[t2]}""")
+        page.wait_for_function(f"""() => document.querySelectorAll("{X} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length === {n[t2]}""")
     check(f"Uploads (1366 px): an exact search of a name with a space ({name!r}, {t2}) finds it whole, case aside; a pasted comma list "
           "still each entry, the one no row has named in a No Results For chip",
           bool(t2) and whole == (want_n, []) and want_n > 0 and listed[0] == want_n and listed[1] == ["No Results For: No such mill (made up)"], f"{t2} {whole} {listed} {want_n}")
@@ -146,7 +155,7 @@ def run(browser, app, p, check, cb):
     page.click(".colpanel button[aria-label='Close']")
     check("Uploads (1366 px): the Columns panel at the right edge: a column unticked goes, Reset to default brings it back", gone and back, f"{gone} {back}")
     # ⋮ Export CSV, as shown: POSTed to the page's own address, the headings and the rows as shown
-    heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(x => x.dataset.col !== 'acts').map(x => x.querySelector('.hl').textContent.replace(/[▲▼]/g, '').trim())""")
+    heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].filter(x => x.dataset.col !== 'acts').map(x => x.querySelector('.hl').textContent.replace(/[▲▼]/g, '').trim())""")
     with page.expect_download() as dl:
         page.click(f"{T} .rctool button[aria-label='More']")
         page.click(".menu :is(button, wa-dropdown-item):has-text('Export CSV, as shown')")

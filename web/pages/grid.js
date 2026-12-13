@@ -352,7 +352,7 @@
           const o_ = ordered().filter(c => !c.pin).map(c => c.id), from = o_.indexOf(id), at = o_.indexOf(to);
           o_.splice(from, 1); o_.splice(at, 0, id); view.order = o_; keep(); paint();
         },
-        reset: () => { view.order = []; view.hidden = []; view.shown = []; keep(); paint(); toast("Columns set back to the default"); } });
+        reset: () => { view.order = []; view.hidden = []; view.shown = []; view.widths = {}; RP.ag.reset(g.ag); keep(); paint(); toast("Columns set back to the default"); } });
     }
     async function exportAs(fmt) {
       const cols = shownCols().map(c => c.id), q = query(0);
@@ -419,7 +419,14 @@
       try { v = c.cell ? c.cell(r) : r[c.id]; } catch (e) { v = ""; }
       return v === null || v === undefined ? "" : v;
     }
+    // dec11 C15 (track 1 step 2): on a computer AG Grid draws the table (web/pages/ag-table.js), each cell the same <td>; until
+    // it is here the grey outline, refused (offline on a first visit) today's table
+    g.ag = {};
     function table(cols) {
+      if (RP.ag && RP.ag.usable()) {
+        if (RP.ag.ready() || RP.ag.want(() => { if (g.el.isConnected) paint(); })) return agTable(cols);
+        if (RP.ag.usable()) return RP.kit.skeleton("table");
+      }
       const pin = cols.find(c => c.pin);
       const cls = c => [c.num ? "n" : "", c === pin ? "pin" : "", c.wide ? "w" : ""].join(" ").trim() || null;
       const head = h("tr", {}, cols.map(c => {
@@ -430,6 +437,19 @@
       }));
       const body = rowsOf(g.rows, cols);
       return h("div", { class: "gridscroll rpg-scroll" + (k.scroll ? " " + k.scroll : ""), tabindex: "0", role: "region", "aria-label": o.label }, h("table", { class: "grid rpg-t" + (k.table ? " " + k.table : "") }, h("thead", {}, head), h("tbody", {}, body)));
+    }
+    function agTable(cols) {
+      const pin = cols.find(c => c.pin);
+      const cls = c => [c.num ? "n" : "", c.wide ? "w" : "", c.tdClass || ""].join(" ").trim() || null;
+      return RP.ag.table({ slot: g.ag, cols: cols.map(c => Object.assign({}, c, { pin: c === pin, cap: c.cap !== undefined ? c.cap : c.num ? 0 : undefined })), rows: g.rows, label: o.label,
+        cls: "rpg-ag" + (k.table ? " " + k.table : "") + (k.scroll ? " " + k.scroll : ""), key: o.key, pinned: c => c.pin,
+        head: c => c.sort !== false ? h("button", { type: "button", class: "rpg-sh", title: "Sort by " + c.head }, c.head, view.sort.id === c.id ? h("span", { class: "sorted", "aria-hidden": "true" }, view.sort.dir === "asc" ? "▲" : "▼") : null)
+          : h("span", { class: "rpg-nh" }, c.head),
+        sorted: c => view.sort.id === c.id ? (view.sort.dir === "asc" ? "ascending" : "descending") : null, canSort: c => c.sort !== false, onSort: c => headClick(c),
+        cell: (r, c) => h("td", { class: cls(c), "data-col": c.id }, cellOf(r, c)), rowClass: r => [o.onRow ? "click" : "", o.rowClass ? o.rowClass(r) || "" : ""].join(" ").trim() || null,
+        onRow: o.onRow || null, dragged: c => view.widths[c.id], onWidth: (c, w) => { view.widths[c.id] = w; keep(); },
+        onOrder: ids => { view.order = RP.table.reorder(ordered().filter(c => !c.pin).map(c => c.id), ids.filter(id => !(all.find(c => c.id === id) || {}).pin)); keep(); paint(); },
+        drawn: () => watchEnd() });
     }
     function rowsOf(rows, cols) {
       const pin = cols.find(c => c.pin);
@@ -510,6 +530,7 @@
         const box = g.el.querySelector(".rpg-cards"); if (!box) return false;
         box.append(...cardsOf(rows)); return true;
       }
+      if (g.el.querySelector(".rpag") && window.RP.ag) return RP.ag.append(g.ag, rows);          // AG Grid's table (dec11 C15)
       const body = g.el.querySelector("table.rpg-t tbody"); if (!body) return false;
       body.append(...rowsOf(rows, shownCols())); return true;
     }
@@ -517,9 +538,10 @@
       if (watch) { watch.disconnect(); watch = null; }
       endIn = false;
       if (o.local || !("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
-      const sc = mode() === "cards" ? null : g.el.querySelector(".rpg-scroll");
-      const inner = sc && getComputedStyle(sc).maxHeight !== "none";
-      const end = inner ? sc.querySelector("table.rpg-t tbody tr:last-child") : g.el.querySelector(".rpg-more");
+      const ag = mode() === "cards" ? null : g.el.querySelector(".rpag .ag-grid-viewport");          // AG Grid's scroll box (dec11 C15)
+      const sc = ag || (mode() === "cards" ? null : g.el.querySelector(".rpg-scroll"));
+      const inner = !!ag || (sc && getComputedStyle(sc).maxHeight !== "none");
+      const end = ag ? [...ag.querySelectorAll(".ag-row")].pop() : inner ? sc.querySelector("table.rpg-t tbody tr:last-child") : g.el.querySelector(".rpg-more");
       if (!end) return;
       const root = inner ? sc : null;
       if (scroller !== root) {
