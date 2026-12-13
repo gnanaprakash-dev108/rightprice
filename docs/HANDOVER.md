@@ -166,8 +166,15 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   Fixed on the way: main's red browser 5/6 (Right cost threw away an open Columns panel on a redraw) and a racy phone
   search check (`search_cards`).
 - **Elephant-goldfish look review (13 Dec 2026, made-up data):** findings grouped into packages A-E in the review doc,
-  none built: A numbers that disagree, B page titles and frame, C names not e-mails everywhere, D phone inputs and tap
-  targets, E a fabric's page on a phone. GP picks which comes next.
+  A numbers that disagree, B page titles and frame, C names not e-mails everywhere, D phone inputs and tap targets, E a
+  fabric's page on a phone. B, D+E and C are live (13 Dec, PRs 100, 101, 102, one PR per package, each built, cold-reviewed
+  and merged on GP's word); the small follow-up (Home wording, Mill rate card's tab title, AG Grid's headings) is PR 103.
+  **A waits: GP reviews its logic first.** GP's answers (13 Dec): touch tablets get 16 px boxes too; a Buyer may keep
+  seeing who changed a plan row's history.
+- **Loading race still seen (13 Dec, after PR 97):** local check runs hit "Cannot destructure property 'h'" / "RP_RC is
+  not defined" / "window.RP_PUR undefined" on first load now and then (a page script running before the shared one);
+  on GitHub once in D+E's first run. Worth its own fix.
+- **Speed check margin:** "6,000 rows within" passed at 2.5-2.9 s on GitHub and failed once at 4.6 s (limit 4.5 s).
 - **Known, not fixed (older):** a Right cost cell edit closed with Enter throws "node to be removed is no longer a
   child" (blur fires twice). A check's browser-block filter can pick 2-supplier without the 2-calc section it needs.
 - **"Loading RightPrice…" that stayed (fixed 13 Dec 2026, PR 97):** a new service worker took over mid-load (skipWaiting)
@@ -183,9 +190,9 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36; Right cost shows
      only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
      Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
-  2. Which goldfish package (A-E, in the review doc) comes next, and the new-look open questions there: Home's title
-     ("Dashboard" or "Home"); names on Claude connections, Yarn forecast and Exchange rates (a server change); the old
-     Qlty-1 line with no inputs (remove it and cost again).
+  2. Package A (numbers that disagree) after GP reviews its logic; the old Qlty-1 line with no inputs (remove it and
+     cost again); the pages still showing e-mails that package C listed (cost checks, rates settings, blends, dated
+     rates, Our mills' prices, Order types, Fab group merges, What-if readings, a fabric's page).
   3. The iPhone notification test; the meeting sheet; the 68 IA v3 questions (docs, PR 84).
   4. One test restore of the backup (CLAUDE.md sections 9 and 11). The second Admin is done (GP, 13 Dec).
   5. PROGRESS.md "Open decisions for GP".
