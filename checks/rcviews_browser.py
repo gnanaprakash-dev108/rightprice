@@ -91,6 +91,23 @@ def desktop(page, app, theme, check, cb):
           f"{row} {head} {page.errors[:3]}")
     if theme != "light":
         return
+    # Right cost's ⓘ (made once, kept while the list is drawn again) opened, then the page left by its address: it is closed as
+    # the page is left (its listeners on the document gone with it) and comes back closed
+    page.click(".main .headrow > h1.rc-title + .pginfo .pginfo-btn")
+    page.wait_for_timeout(300)
+    was = page.evaluate("() => rcInfo.querySelector('.pginfo-btn').getAttribute('aria-expanded')")
+    page.evaluate("() => { location.hash = '#dashboard'; }")
+    page.wait_for_selector(".main .pgbox > .pg", timeout=60000)
+    left = page.evaluate("() => rcInfo.querySelector('.pginfo-btn').getAttribute('aria-expanded')")
+    page.evaluate("() => { location.hash = '#rightcost'; }")
+    page.wait_for_selector(".main .headrow > h1.rc-title + .pginfo", timeout=60000)
+    page.wait_for_timeout(300)
+    back = page.evaluate("""() => { const w = document.querySelector('.main .headrow > h1.rc-title + .pginfo'), p = w.querySelector('.pginfo-pop');
+        return [w.querySelector('.pginfo-btn').getAttribute('aria-expanded'), !p || p.hidden]; }""")
+    check("Right cost's ⓘ opened and the page left by its address: closed as it is left, and closed when Right cost is opened again",
+          was == "true" and left == "false" and back == ["false", True] and not page.errors, f"{was} {left} {back} {page.errors[:3]}")
+    page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=60000)
+    page.evaluate("() => { state.shown = 100000; render(); }")
     # Group items: Coming soon on hover and on click, nothing opened
     grp = page.locator(".main .tabs .tab", has_text="Group items")
     grp.hover()

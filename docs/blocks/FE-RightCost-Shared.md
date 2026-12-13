@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- Right cost's ⓘ (made once and reused) is closed as the page is left (an address change away from Right cost, or found detached when the head is drawn again), so it never comes back open and its listeners on the document go with it.
+- Checked: checks/rcviews_browser.py (opened, the page left by its address, closed on coming back).
+
 ## The one page frame on Right cost (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - GP: Right cost had no breadcrumb and no ⓘ. renderRightCost now draws the crumb (Home › Right cost) over the title, and an ⓘ

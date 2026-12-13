@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- The shell's tab row is named by its section (Yarn prices, Mill rate card), not by the page's title, so on Yarn forecast and Mill cost sheets the shell's tab row and the page's own chips no longer share one name.
+- Checked: checks/ordergroups_browser.py (Yarn forecast on a phone: the two names); check_browser.py 2-classic now expects Home as the title /classic opens.
+
 ## Page names and frame (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - GP approved: Yarn forecast titled "Yarn forecast" (crumb Market prices › Yarn forecast), Mill cost sheets titled "Mill cost

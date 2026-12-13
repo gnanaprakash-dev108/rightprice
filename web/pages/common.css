@@ -348,7 +348,8 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 /* a row of pill chips (RP.kit.chipRow; GP, 13 Dec 2026): on a phone one row that slides sideways, the chip picked in view */
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .rp-chiprow.rp-chiprow, .pg .rp-chiprow.rp-chiprow {          /* doubled: over a page's own wrapping row (.pg .yf-chiprow, .pg .chips) */
-   flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; scrollbar-width: none; overscroll-behavior-x: contain; }
+   flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; scrollbar-width: none; overscroll-behavior-x: contain;
+   padding-block: 4px; margin-block: -4px; }          /* room for a chip's focus ring, which the sideways scroll would clip; the row keeps its place */
   .rp-chiprow::-webkit-scrollbar { display: none; }
   .rp-chiprow > * { flex: none; white-space: nowrap; }
 }

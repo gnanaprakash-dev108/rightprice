@@ -4244,7 +4244,7 @@ def main():
                 page = tab()
                 page.goto(f"{app.base}/classic/")
                 page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-                check("A bookmark of the retired /classic opens the app", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Dashboard"
+                check("A bookmark of the retired /classic opens the app at Home", page.url.rstrip("/").split("#")[0] == app.base and page.inner_text(".main .title") == "Home"
                       and not page.errors, page.url)
                 page.context.close()
 

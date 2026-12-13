@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look14-b; not merged)
+
+- A phone's chip row keeps 4 px above and below (with a matching negative margin, so nothing moves): a chip's focus ring is no longer clipped by the row's sideways scroll.
+- Checked: checks/ordergroups_browser.py (the room on each chip row).
+
 ## Chip rows slide on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - GP: the pill chips under the tab row wrapped to 2-3 rows on a phone; make them one row that slides sideways, like the tab

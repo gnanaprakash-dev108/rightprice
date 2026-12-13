@@ -455,7 +455,7 @@ if (!RP.pages["all-uploads"]) {
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
-  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": title }, tabsOf.map(([k, label, o]) => {
+  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
     const soon = !!(o && o.soon), on = k === place.tab;
     const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
       onclick: soon ? null : () => { location.hash = "#" + k; } }, label);

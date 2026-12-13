@@ -171,10 +171,15 @@ def run(data, check, cb):
                             const on = r.querySelector('.on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]'), o = on && on.getBoundingClientRect();
                             return { tops: new Set(kids.map(k => Math.round(k.getBoundingClientRect().top))).size, row: r.classList.contains('rp-chiprow'),
                               inView: !!o && o.left >= box.left - 1 && o.right <= box.right + 1, slides: getComputedStyle(r).overflowX === 'auto',
+                              ring: parseFloat(getComputedStyle(r).paddingTop) >= 3 && parseFloat(getComputedStyle(r).paddingBottom) >= 3,
+                              shell: (document.querySelector('.main .framehead .tabs[role=tablist]') || {}).ariaLabel || null, own: r.getAttribute('aria-label'),
                               sideways: document.documentElement.scrollWidth - innerWidth }; }""", sel)
-                    good = all(v["tops"] == 1 and v["row"] and v["inView"] and v["slides"] and v["sideways"] <= 1 for v in rows_.values())
+                    good = all(v["tops"] == 1 and v["row"] and v["inView"] and v["slides"] and v["ring"] and v["sideways"] <= 1 for v in rows_.values())
+                    # the shell's tab row is named by its section (Yarn prices), the page's chips by the page (Yarn forecast): two names
+                    good = good and rows_["forecast/settings"]["shell"] == "Yarn prices" and rows_["forecast/settings"]["own"] == "Yarn forecast"
                     check("iPhone 13: the pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's, Yarn prices') are one row that "
-                          "slides sideways, the chip picked in view, nothing sideways on the page (GP, 13 Dec 2026)",
+                          "slides sideways, the chip picked in view with room for its focus ring, nothing sideways on the page (GP, 13 Dec 2026); on Yarn "
+                          "forecast the shell's tab row is named Yarn prices (its section), the chips Yarn forecast",
                           good and not page.errors, f"{rows_} {page.errors[:3]}")
                 ctx.close()
             browser.close()

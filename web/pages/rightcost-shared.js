@@ -151,10 +151,14 @@ window.RP_RC = (function () {
 /* GP, 13 Dec 2026 (look review, package B): the same page frame as every page: the crumb (Home › Right cost) over the title,
    and an ⓘ beside the title holding what the page is. On a phone "+ New cost" keeps its place at the right of the tab row
    (IA v3 Q4). The ⓘ is made once and moved into each new head, so one opened stays open while the list is drawn again. */
+/* Left open (by the keyboard, or an address typed), it is closed as the page is left, so it never comes back open and its
+   listeners on the document (a click outside, Escape) go with it: its own ⓘ button closes it, as a click on it would. */
 let rcInfo = null;
-const rcInfoBtn = () => rcInfo || (rcInfo = RP.kit.infoBtn([
+const rcInfoShut = () => { const b = rcInfo && rcInfo.querySelector(".pginfo-btn"); if (b && b.getAttribute("aria-expanded") === "true") b.click(); };
+addEventListener("hashchange", () => { if (rcInfo && (!rcInfo.isConnected || location.hash.slice(1).split(/[/?]/)[0] !== "rightcost")) rcInfoShut(); });
+const rcInfoBtn = () => { if (rcInfo && !rcInfo.isConnected) rcInfoShut(); return rcInfo || (rcInfo = RP.kit.infoBtn([
   "Every fabric costed: what it should cost ex-mill in Rs a metre, set against the mill's quote or the price paid, with a verdict (Push, Fair, Below, Ask break-up, Check quote).",
-  "You see your own lines and uploads; Admin, or a role given \"See everyone's Right cost\", sees everyone's. + New cost costs one fabric or brings in many (Bulk upload)."], "About Right cost"));
+  "You see your own lines and uploads; Admin, or a role given \"See everyone's Right cost\", sees everyone's. + New cost costs one fabric or brings in many (Bulk upload)."], "About Right cost")); };
 function renderRightCost(main) {
   const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch; it settles state.tab
   const rows = filtered(), items = state.tab === "items";
