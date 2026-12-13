@@ -13,7 +13,7 @@
     const on = window.RP_WA && RP_WA.on();
     if (!on && window.RP_WA && !waAsked) { waAsked = true; RP_WA.ready.then(() => { if (state.page && state.page.id === "samples") render(); }, () => null); }
     const at = Math.max(0, opts.findIndex(o => o[2]));
-    const box = on ? h("wa-select", { class: "smpsel", size: "small", label: null, "aria-label": label, value: String(at) }, opts.map(([v, t], i) => h("wa-option", { value: String(i) }, t)))
+    const box = on ? h("wa-select", { class: "smpsel", size: "s", label, value: String(at) }, opts.map(([v, t], i) => h("wa-option", { value: String(i) }, t)))
       : h("select", { class: "smpsel", "aria-label": label }, opts.map(([v, t], i) => h("option", { value: String(i), selected: i === at || null }, t)));
     box.addEventListener("change", e => { const o = opts[Number(e.target.value)]; if (o) pick(o[0]); });
     return box;
@@ -54,8 +54,7 @@
     // by Fab group, or a mill across its groups (the cold review of 2 Dec 2026): two buttons in the toolbar, the picked one
     // filled (the look of 13 Dec 2026: the page's one tab row is Purchases')
     const seg = h("div", { class: "smpview", role: "group", "aria-label": "Look at" }, [["group", "By Fab group"], ["mill", "By mill"]].map(([k, t]) => {
-      const b = waBtn(t, () => { if (smp.view === k) return; smp.view = k; render(); enterSamples(); }, { appearance: smp.view === k ? "filled" : "outlined", variant: smp.view === k ? "brand" : "neutral", cls: smp.view === k ? "on" : null });
-      b.setAttribute("aria-pressed", String(smp.view === k)); return b; }));
+      return waBtn(t, () => { if (smp.view === k) return; smp.view = k; render(); enterSamples(); }, { appearance: smp.view === k ? "filled" : "outlined", variant: smp.view === k ? "brand" : "neutral", cls: smp.view === k ? "on" : null, pressed: smp.view === k }); }));
     if (smp.view === "mill") {
       const mp = picker("Mill", (smp.list.mills || []).map(([k, n]) => [k, n, k === smp.millKey]), k => { smp.millKey = k; smp.millData = null; render(); enterSamples(); });
       const md = smp.millData;

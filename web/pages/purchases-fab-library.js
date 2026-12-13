@@ -210,7 +210,8 @@
     const stale = !d.in_latest ? `last in ${up(d.last_in)}; it keeps that specification` : null;
     fillP(main, top,
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", {}, d.code), info("Fabric list · PLM fabric code" + (d.product ? " · " + d.product : "") + ".", "About " + d.code)),
-        h("div", { class: "gname lead1" }, d.construction || "Its construction is blank in the PLM")),
+        h("div", { class: "gname lead1" }, d.construction || "Its construction is blank in the PLM"),
+        h("div", { class: "small printonly" }, "Fabric list · PLM fabric code" + (d.product ? " · " + d.product : ""))),          // on paper, what is behind the ⓘ
         h("div", { class: "dicons noprint" }, b && (b.lines || b.other_lines) && popupOk() && window.RP_PURCH ? waBtn("Price over time", () => RP_PURCH.openHistory(d.code), { icon: "chart" }) : null,
           g.code && may("page:groups") ? waBtn(`Open Fab group ${g.code}`, () => { location.hash = "#group/" + encodeURIComponent(g.code); }, { appearance: "accent", variant: "brand" }) : null,
           waIcon("pdf", "Print this page", () => print()))),

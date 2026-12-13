@@ -106,19 +106,46 @@ function returnedSection(x, whose) {
     return el;
   };
   /* Web Awesome's controls on the pages of track 4's new look (13 Dec 2026: a supplier's page, a Fab group's, a code's,
-     Purchase files, Samples vs bulk, the price popup): the same words and the same click as the plain button they replace.
-     Used by those pages only (FE-Supplier-Page, FE-Purchases-FabGroup, -FabLibrary's code page, -Files, -SamplesBulk,
-     -PricePopup). A wa-button is drawn as words until Web Awesome's components are in (web/pages/wa-kit.js), then as a button.
-     o: { appearance (outlined; "accent" with variant "brand": the aqua primary), variant, href, icon, cls, size } */
-  const waBtn = (label, onclick, o = {}) => h("wa-button", { size: o.size || "small", appearance: o.appearance || "outlined", variant: o.variant || "neutral",
-    href: o.href || null, download: o.download, class: "wab" + (o.cls ? " " + o.cls : ""), onclick: onclick || null },
-    o.icon ? h("wa-icon", { slot: "start", name: o.icon, "aria-hidden": "true" }) : null, label);
+     Purchase files, Samples vs bulk, the price popup, Plan purchases): the same words and the same click as the plain button
+     they replace. Until Web Awesome's components are in (web/pages/wa-kit.js), or if they never come (offline, refused),
+     today's plain control is drawn; once they are in, it is swapped in place for Web Awesome's (waLater: no redraw, nothing
+     asked of the server again), unless it has left the page or is in use (focused, or a box with words typed in it).
+     o: { appearance (outlined; "accent" with variant "brand": the aqua primary), variant, href, icon, cls, size, pressed } */
+  const waLater = (plain, make, then) => {
+    if (window.RP_WA && RP_WA.on()) { const el = make(); if (then) then(el); return el; }
+    if (window.RP_WA) RP_WA.ready.then(() => {
+      const a = document.activeElement;
+      if (!plain.isConnected || (a && (a === plain || plain.contains(a))) || (plain.value !== undefined && plain.value !== "" && plain.localName !== "button")) return;
+      const el = make(); plain.replaceWith(el); if (then) then(el);
+    }, () => null);
+    if (then) then(plain);
+    return plain;
+  };
+  // a toggle's picked state, on the inner button a screen reader reads (a wa-button's own attribute does not reach it)
+  const pressedOn = (el, on) => {
+    if (on === undefined) return;
+    if (el.localName !== "wa-button") return el.setAttribute("aria-pressed", String(!!on));
+    const put = () => { const b = el.shadowRoot && el.shadowRoot.querySelector("button, a"); if (b) b.setAttribute("aria-pressed", String(!!on)); };
+    customElements.whenDefined("wa-button").then(() => el.updateComplete).then(put, () => null);
+  };
+  const waBtn = (label, onclick, o = {}) => {
+    const strong = o.appearance === "accent" || o.appearance === "filled";
+    const plain = o.href ? h("a", { class: "btn " + (strong ? "fill" : "line") + (o.cls ? " " + o.cls : ""), href: o.href, download: o.download, onclick: onclick || null }, label)
+      : h("button", { type: "button", class: "btn " + (strong ? "fill" : "line") + (o.variant === "danger" ? " danger" : "") + (o.cls ? " " + o.cls : ""), onclick: onclick || null }, label);
+    return waLater(plain, () => h("wa-button", { size: o.size || "s", appearance: o.appearance || "outlined", variant: o.variant || "neutral",
+      href: o.href || null, download: o.download, class: "wab" + (o.cls ? " " + o.cls : ""), onclick: onclick || null },
+      o.icon ? h("wa-icon", { slot: "start", name: o.icon, "aria-hidden": "true" }) : null, label), el => pressedOn(el, o.pressed));
+  };
   // an icon alone: its name is its label (said by a screen reader, and in a tip on a computer)
-  const waIcon = (icon, label, onclick, o = {}) => tipOn(h("wa-button", { size: o.size || "small", appearance: "plain", variant: "neutral", class: "wab waib" + (o.cls ? " " + o.cls : ""), onclick },
-    h("wa-icon", { name: icon, label })), label);
+  const waIcon = (icon, label, onclick, o = {}) => waLater(ibIcon(icon, label, onclick, o.cls ? { class: "ib " + o.cls } : {}),
+    () => tipOn(h("wa-button", { size: o.size || "s", appearance: "plain", variant: "neutral", class: "wab waib" + (o.cls ? " " + o.cls : ""), onclick },
+      h("wa-icon", { name: icon, label })), label));
   // a key-figure tile: its label (with an ⓘ holding the detail), one key figure, one short line (look of 13 Dec 2026)
-  const keyTile = (label, big, line, cls, ...detail) => h("div", { class: "stile ktile" + (cls ? " " + cls : "") },
-    h("div", { class: "sl" }, label, info(detail, "About " + label)), h("div", { class: "sb" }, big), line ? h("div", { class: "ss" }, line) : null);
+  // (on paper the detail is printed under the tile, as it was before it went behind the ⓘ)
+  const keyTile = (label, big, line, cls, ...detail) => { const d = [detail].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== "");
+    return h("div", { class: "stile ktile" + (cls ? " " + cls : "") },
+      h("div", { class: "sl" }, label, info(d, "About " + label)), h("div", { class: "sb" }, big), line ? h("div", { class: "ss" }, line) : null,
+      d.length ? h("div", { class: "ss printonly" }, d.map(x => typeof x === "string" ? x + " " : x)) : null); };
   const secHead = (tag, words, ...more) => h(tag, { class: "sechead" }, words, info(more, typeof words === "string" ? "About " + words : null));
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
@@ -402,7 +429,7 @@ function returnedSection(x, whose) {
 
   // what the pages of Purchases read from here (each page's file takes the names it uses)
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
-    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, waBtn, waIcon, keyTile, SEP, ticks, priceChart,
+    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, waBtn, waIcon, waLater, keyTile, SEP, ticks, priceChart,
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
     periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,

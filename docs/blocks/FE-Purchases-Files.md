@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- The DELETE box: a plain text box until Web Awesome is in (or for good if it never comes), then Web Awesome's, named by its own label (out of sight); never swapped while being typed in. Its buttons through RP_PUR.waBtn (plain first).
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
 ## The new look (13 Dec 2026, branch look13-track4-purchases)
 
 - Its own style file (web/pages/purchases-files.css). Tiles: one key figure and one short line, the rest behind an ⓘ. Upload, Read them again, the dry run, Delete, Keep / Take and Show the first as Web Awesome buttons; the DELETE word box a wa-input. The uploads' table hugs its columns. The file box and its words (FILE BOX, TOO BIG) are unchanged.

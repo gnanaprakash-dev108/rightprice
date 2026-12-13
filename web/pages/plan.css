@@ -9,4 +9,4 @@
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .plan-dl::part(base) { min-height: 44px; }
 }
-.plan-hcount { cursor: help; text-decoration: underline dotted; }
+.plan-hcount { white-space: nowrap; }

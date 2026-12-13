@@ -4,7 +4,7 @@
 "use strict";
 (function () {
   const { may, known, api, day, crumbs, costingNote, tile, table, wide, needsDb, head, secHead, page, confirmBox,
-    reloadCosts, waBtn, keyTile } = window.RP_PUR;
+    reloadCosts, waBtn, waLater, keyTile } = window.RP_PUR;
   // the page draws inside .rp-purch (Purchases' look) and .pf-page, its own (purchases-files.css, the look of 13 Dec 2026)
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch pf-page" }, ...kids));
   // ---------------------------------------------------------------- #purchase-files: the admin upload
@@ -102,7 +102,12 @@
     const on = typeof RPA !== "undefined" && RPA.me && RPA.me.permissions_on;
     if (!on || !may("do:purge_purchases")) return null;
     const look = async () => { try { purge.plan = await api("/api/purchases/purge"); purge.error = null; } catch (e) { purge.error = e.message; } render(); };
-    const word = h("wa-input", { type: "text", size: "small", class: "pf-word", "aria-label": "Type DELETE to delete these lines for good", placeholder: "Type DELETE" });          // a Web Awesome box (13 Dec 2026): its .value as a text box's
+    // a Web Awesome box once its components are in (13 Dec 2026; a plain box until then, or if they never come), named by
+    // its own label (out of sight: the placeholder says it); its .value read as a text box's
+    const box = { el: null };
+    waLater(h("input", { type: "text", class: "pf-word", "aria-label": "Type DELETE to delete these lines for good", placeholder: "Type DELETE" }),
+      () => h("wa-input", { type: "text", size: "s", class: "pf-word", label: "Type DELETE to delete these lines for good", placeholder: "Type DELETE" }), el => { box.el = el; });
+    const word = { get value() { return box.el.value; } };
     const go = async () => {
       try {
         const r = await fetch("/api/purchases/purge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: purge.plan.plan, confirm: word.value.trim() }) });
@@ -119,7 +124,7 @@
       !p_ ? waBtn("Look at what would be deleted (dry run)", look)
         : !p_.lines ? h("p", { class: "note" }, "No line of another series is held: nothing to delete.")
         : h("div", {}, h("p", {}, `${n0(p_.lines)} lines: ` + p_.by_series.map(([k, n]) => `${k}: ${n0(n)}`).join(", ") + `; ${n0(p_.mills.length)} mills left with no line.`),
-            h("div", { class: "uprow" }, word, waBtn("Delete these lines for good", go, { appearance: "accent", variant: "danger" }))));
+            h("div", { class: "uprow" }, box.el, waBtn("Delete these lines for good", go, { appearance: "accent", variant: "danger" }))));
   }
   // FILE BOX: the file box and the words under it are made once and kept across the page's redraws (it redraws every two
   // seconds while a file is read, and redrew on choosing a file: the chosen file was lost, the cold review of 28 Nov), so a

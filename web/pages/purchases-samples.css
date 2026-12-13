@@ -12,3 +12,5 @@
 /* the tables fit their content and hug it (CLAUDE.md, tables 12 Dec 2026): this page is the one with .smpbar */
 .rp-purch:has(> .smpbar) .gridscroll.sup { min-height: 0; }
 .rp-purch:has(> .smpbar) .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+/* a picker's name is its own label (read out with the box), kept out of sight: the toolbar says what each is */
+.smpbar wa-select.smpsel::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

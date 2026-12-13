@@ -14,7 +14,7 @@
   const changed = r => r.updated_at !== r.added_at;
   const table = () => T || (T = RP.table({
     id: "plan", label: "Plan purchases", code: "fabric_code", exactWhole: true, key: r => r.id ?? `${r.fabric_code}|${r.mill}`, title: r => r.fabric_code,
-    local: { rows: () => D.rows }, sort: { field: "agreed_at", dir: "desc" },
+    local: { rows: () => D.rows },          // no sort of its own: the rows in the server's order, as before
     search: { placeholder: "Search a fabric code or mill", label: "Search the plan", like: "Search: the code, the mill or the Items group contains the words",
       exact: "Exact search: the fabric code is one of those typed", exactWord: "Exact code" },
     filters: [{ id: "mill", label: "Mill", options: L => [...new Set(L.all.map(r => r.mill).filter(Boolean))].sort().map(x => [x, x]) }],
@@ -29,9 +29,11 @@
       { id: "agreed_at", header: "Agreed on", value: r => String(r.added_at || "") || null, cell: r => day(r.added_at) },
       { id: "updated_by", header: "Changed by", hidden: true, value: r => changed(r) ? r.updated_by || "someone" : null },
       { id: "updated_at", header: "Changed on", value: r => changed(r) ? String(r.updated_at || "") || null : null, cell: r => changed(r) ? day(r.updated_at) : "" },
-      // in the table, the count of changes with each one in its hover (a folded list would be cut by the row); a card folds them
+      // in the table, the count of changes and an ⓘ beside it that opens each one (a click, a tap or Enter: FE-Kit's infoBtn;
+      // a folded list would be cut by the row); a card folds them
       { id: "history", header: "History", sort: false, export: false, value: r => r.history.length || null,
-        cell: r => r.history.length ? h("span", { class: "plan-hcount", title: r.history.map(c => `${c.what}: ${c.old ? c.old + " → " : ""}${c.new} · ${c.by_whom || "someone"}, ${day(c.at)}`).join("\n") }, `${r.history.length} ${r.history.length === 1 ? "change" : "changes"}`) : "" }],
+        cell: r => r.history.length ? h("span", { class: "plan-hcount" }, `${r.history.length} ${r.history.length === 1 ? "change" : "changes"} `,
+          RP.kit.infoBtn(r.history.map(c => `${c.what}: ${c.old ? c.old + " → " : ""}${c.new} · ${c.by_whom || "someone"}, ${day(c.at)}`), `History of ${r.fabric_code}, ${r.mill}`)) : "" }],
     // a phone's card (and the card view): as the page's cards were
     card: r => ({ code: r.fabric_code, side: r.mill, icon: "fabric", desc: r.items_group || null,
       figs: [["Agreed Rs/m", r.price === null ? "No price" : fmt(r.price)], ["Metres", r.metres ? fmt(r.metres, 0) : ""], ["Value", r.value ? lakhs(r.value) : ""]],
@@ -61,6 +63,7 @@
     const body = !d.rows.length ? RP.kit.emptyState({ icon: "inbox", title: "Nothing planned yet", line: "A row an admin marks Agreed on Right cost's Negotiation desk comes here, one row per fabric code and mill." })
       : h("div", { class: "plan-list" }, table().node());
     return [tabs, h("div", { class: "plan-head" }, h("p", { class: "sub" }, `${fmt(d.count, 0)} ${d.count === 1 ? "fabric" : "fabrics"} agreed` + (d.total ? `, ${lakhs(d.total)} at the agreed prices` : "") + ". Prices are delivered, before GST."),
-      h("wa-button", { size: "small", appearance: "outlined", variant: "neutral", class: "plan-dl", onclick: get }, h("wa-icon", { slot: "start", name: "download", "aria-hidden": "true" }), "Download Excel")), body];
+      // Download Excel: Web Awesome's button once its components are in, a plain one until then (or if they never come)
+      window.RP_PUR ? RP_PUR.waBtn("Download Excel", get, { icon: "download", cls: "plan-dl" }) : h("button", { type: "button", class: "btn line plan-dl", onclick: get }, "Download Excel")), body];
   });
 })();

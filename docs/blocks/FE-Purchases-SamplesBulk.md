@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
+
+- The pickers are named by their own label (out of sight), not by a name on the host that does not reach the box; size "s". By Fab group / By mill: the picked one's pressed state reaches the inner button a screen reader reads.
+- check_browser (1c): the view buttons' pressed state and the Mill picker's name, as a screen reader reads them.
+
+Checked: the browser sections 1c, 2-calc, 2-supplier, 2-groups, 2-library, 2-files, f25 and g-rc; blocks_check; ruff; node --check.
+
 ## The new look (13 Dec 2026, branch look13-track4-purchases)
 
 - Its own style file (web/pages/purchases-samples.css). By Fab group / By mill are two buttons in the toolbar (no second tab row under Purchases' own); the pickers are Web Awesome selects once its components are in (the page draws again then; before, or offline, today's select). Tiles: one key figure and one short line. Tables hug their columns.

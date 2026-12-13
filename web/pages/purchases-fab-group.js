@@ -63,12 +63,17 @@
     if (conflict) d.should = Object.assign({}, d.should, { median: null });
     const vsShould = sh.median && r.median && !conflict ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
     const zlIn = d.outliers.filter(o => o.date >= d.period.from && o.date <= d.period.to).length;     // ZLOI follows the period too
+    const aboutG = () => [`Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "") + ".", basisNote(), `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`];
     fillP(main, top,
       // the look of 13 Dec 2026: the title first; what the group is, the freight basis and the method behind its ⓘ; the
       // construction the one line under it; the actions as Web Awesome buttons
       h("div", { class: "dhead" }, h("div", {},
-        h("div", { class: "headrow" }, h("h1", {}, d.code), info([`Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "") + ".", basisNote(), `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`], `About Fab group ${d.code}`)),
-        h("div", { class: "gname lead1" }, d.name)),
+        h("div", { class: "headrow" }, h("h1", {}, d.code), info(aboutG(), `About Fab group ${d.code}`),
+          // freight not set: said beside the title (its words behind the ⓘ), as the warning it was before
+          FR.words && !FR.set ? h("span", { class: "fg-warn noprint", title: FR.words }, "Freight not set") : null),
+        h("div", { class: "gname lead1" }, d.name),
+        // on paper, what is behind the ⓘ is printed under the title, as before (what the group is, the freight basis, the method)
+        h("div", { class: "printonly fg-about" }, aboutG().map(x => typeof x === "string" ? h("p", { class: "muted" }, x) : x))),
         h("div", { class: "dicons noprint" }, may("page:rightcost") ? waBtn("Club orders", null, { href: "#club/" + encodeURIComponent(d.code) }) : null,          // part F2.5: fabrics to order together
           waIcon("pdf", "Print this page", () => print()))),
       purchTabs(),          // Purchases' one tab row, under the title (FE-Shell)
