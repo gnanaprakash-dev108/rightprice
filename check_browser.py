@@ -2683,6 +2683,24 @@ def main():
                 pg_.set_default_timeout(30000)
                 return pg_
 
+            def search_cards(page, code):
+                """Right cost's cards on a fresh load, searched for one code, the searched card itself waited for. The list draws its
+                toolbar again (a new search box) as each of its first answers comes in (alerts, statuses, settings), the cards already
+                drawn; words filled in at that moment went with the old box, Enter then searched for nothing and the first card read
+                was the list's first, firm one (GitHub's browser 6/6 on PR 96, 13 Dec 2026; 2 of 25 local loads with those answers
+                a little late). So: typed once the page is quiet, typed again if a redraw took the words."""
+                page.wait_for_selector(".cards .card .code")
+                try:
+                    page.wait_for_load_state("networkidle", timeout=10000)
+                except Exception:  # noqa: BLE001 - a page still busy after 10 s: typed all the same, the words checked below
+                    pass
+                for _ in range(3):
+                    page.fill("#search", code)
+                    if page.input_value("#search") == code:
+                        break
+                page.press("#search", "Enter")
+                page.wait_for_function("c => (document.querySelector('.cards .card') || {}).textContent?.startsWith(c)", arg=code, timeout=20000)
+
             # ---------------------------------------------------------------- the smoke test: every page once, on a computer and a phone
             if run_section("smoke"):
                 smoke(browser, p, app, rich, check)
@@ -4013,11 +4031,8 @@ def main():
                     page = device("iPhone SE")
                     open_at(page, "rightcost", None)
                     # the cards drawn, not their grey outline (.skcards, no code yet): typed while the first answer was still being
-                    # drawn, the search could be lost as the toolbar was drawn again (a solo run, 12 Dec 2026)
-                    page.wait_for_selector(".cards .card .code")
-                    page.fill("#search", uns["code"])
-                    page.press("#search", "Enter")
-                    page.wait_for_function("c => (document.querySelector('.cards .card') || {}).textContent?.startsWith(c)", arg=uns["code"], timeout=20000)
+                    # drawn, the search could be lost as the toolbar was drawn again (a solo run, 12 Dec 2026); search_cards
+                    search_cards(page, uns["code"])
                     ctext = page.inner_text(".cards .card")
                     names = page.evaluate("() => CONFIG.modules.costs.savedSearches.map(x => x.name)")
                     check("Package B: on a phone a row the tool is unsure of shows its gap as \"Gap Rs (total)\", not \"Overpaid\", and its badge whole; each saved search is offered once",
@@ -4046,16 +4061,12 @@ def main():
                 if uns:
                     page = device("iPhone SE")
                     open_at(page, "rightcost", None)
-                    # the cards drawn, not their grey outline (.skcards, no code yet): typed while the first answer was still being
-                    # drawn, the search could be lost as the toolbar was drawn again (a solo run, 12 Dec 2026)
-                    page.wait_for_selector(".cards .card .code")
-                    page.fill("#search", uns["code"])
-                    page.press("#search", "Enter")
-                    page.wait_for_timeout(800)
+                    # the searched card itself (search_cards), never a fixed 800 ms: the card read is the unsure code's (code below)
+                    search_cards(page, uns["code"])
                     soft = page.evaluate("""() => { const c = document.querySelector('.cards .card'), mv = [...c.querySelectorAll('.figs .mv')], b = c.querySelector('.bar');
                         const col = e => getComputedStyle(e.querySelector('b')).color;
                         return { soft: mv.filter(m => m.classList.contains('soft')).map(m => m.querySelector('small').textContent), price: col(mv[0]), gap: mv.filter(m => m.classList.contains('soft')).map(col),
-                                 bar: b.classList.contains('soft') && parseFloat(getComputedStyle(b).opacity) <= .5 }; }""")
+                                 bar: b.classList.contains('soft') && parseFloat(getComputedStyle(b).opacity) <= .5, code: c.querySelector('.code').textContent }; }""")
                     open_at(page, "item/" + "Purchase orders|" + uns["code"], None)
                     page.wait_for_selector(".dhead h1")
                     page.wait_for_timeout(500)
@@ -4076,7 +4087,7 @@ def main():
                     big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
                     check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
                           "the supplier page says the unsure rupees short as it does the firm figure (Rs 12.3 lakh, the full figure a tap away)",
-                          len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
+                          soft["code"] == uns["code"] and len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
                           and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and ("lakh" in apart[0].split("apart: ")[1].split(" on ")[0]) == big)) and not page.errors,
                           f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
                     page.context.close()
