@@ -1,6 +1,7 @@
 # RightPrice: status
 
-As of 10 December 2026 (`main` at f927ddb, all parts merged and live). Owner: GP. **The aim of the tool is a
+As of 13 December 2026 (stages 1-4 of the Dec 11 job merged and live; no open PRs). **Where an older rule here
+differs from CLAUDE.md, CLAUDE.md wins.** Owner: GP. **The aim of the tool is a
 better negotiation with the vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a
 mill better prepared. **A new build session starts with [docs/HANDOVER.md](docs/HANDOVER.md).**
 
@@ -42,7 +43,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
   sign-in and Claude holds that person's role; changes are recorded as "<name> via Claude". GP connected on 8 Dec 2026.
   Withdraw it at the user icon > Claude connections. Setup: docs/AZURE_DEPLOY.md.
 - **Costing method v2 (9 Dec 2026, PR 81):** GP's corrected method, CLAUDE.md §12 (finished EPI and PPI; shrinkage on the
-  warp kg only; wastage and overhead % of base; Qlty-1 = Rs 177.43/m; settings "PPI is" and "Overhead on").
+  wastage and overhead % of base; Qlty-1 = Rs 174.36/m, the latest figure; settings "PPI is" and "Overhead on").
 - **Create cost Print / PDF (9 Dec 2026, PR 81):** laid out as GP's reference (docs/reference/create-cost-print.pdf);
   "with chart" and "with paid for similar" off by default, 2 A4 pages.
 - **IA v3 (10 Dec 2026, PR 83):** the new side panel and phone bar, Market prices and Rates and settings as their own
@@ -65,7 +66,7 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 0. **Page-by-page rebuild (GP, 7 Dec 2026; in progress):** look, ease of use and some logic, one page at a time, GP
    names the next page from docs/PAGES.md. Done and live: Fab groups, Negotiation desk, Uploads (PR 72).
 
-1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done 7 Dec 2026);
+1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done, GP confirmed 13 Dec 2026);
    two-step sign-in on GP's GitHub account (done); the "Protect main" ruleset is Active (done 7 Dec 2026). No preview site for now (GP, 7 Dec 2026: keep B1; GP looks by eye after each merge).
 2. **First real quote round:** GP uploads one real round of mill quotes (Right cost > Upload quotes); Claude follows it end
    to end and fixes what trips him up. Until then the desk, meeting sheets, walk-away and quote history are empty.
@@ -88,7 +89,7 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 - Live: stage 4, the tables fitted to their content (PR 92), merged 13 Dec on GP's OK with its choices.
 - Next: the other pages in the new look and the elephant-goldfish look review.
 - Waiting on GP: the live check of stages 2, 3 and 4; the iPhone notification test; the meeting sheet; the 68 IA v3
-  questions; a second Admin; one test restore.
+  questions; one test restore.
 
 ## Open decisions for GP
 
