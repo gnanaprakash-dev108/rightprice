@@ -105,6 +105,20 @@ function returnedSection(x, whose) {
     }
     return el;
   };
+  /* Web Awesome's controls on the pages of track 4's new look (13 Dec 2026: a supplier's page, a Fab group's, a code's,
+     Purchase files, Samples vs bulk, the price popup): the same words and the same click as the plain button they replace.
+     Used by those pages only (FE-Supplier-Page, FE-Purchases-FabGroup, -FabLibrary's code page, -Files, -SamplesBulk,
+     -PricePopup). A wa-button is drawn as words until Web Awesome's components are in (web/pages/wa-kit.js), then as a button.
+     o: { appearance (outlined; "accent" with variant "brand": the aqua primary), variant, href, icon, cls, size } */
+  const waBtn = (label, onclick, o = {}) => h("wa-button", { size: o.size || "small", appearance: o.appearance || "outlined", variant: o.variant || "neutral",
+    href: o.href || null, download: o.download, class: "wab" + (o.cls ? " " + o.cls : ""), onclick: onclick || null },
+    o.icon ? h("wa-icon", { slot: "start", name: o.icon, "aria-hidden": "true" }) : null, label);
+  // an icon alone: its name is its label (said by a screen reader, and in a tip on a computer)
+  const waIcon = (icon, label, onclick, o = {}) => tipOn(h("wa-button", { size: o.size || "small", appearance: "plain", variant: "neutral", class: "wab waib" + (o.cls ? " " + o.cls : ""), onclick },
+    h("wa-icon", { name: icon, label })), label);
+  // a key-figure tile: its label (with an ⓘ holding the detail), one key figure, one short line (look of 13 Dec 2026)
+  const keyTile = (label, big, line, cls, ...detail) => h("div", { class: "stile ktile" + (cls ? " " + cls : "") },
+    h("div", { class: "sl" }, label, info(detail, "About " + label)), h("div", { class: "sb" }, big), line ? h("div", { class: "ss" }, line) : null);
   const secHead = (tag, words, ...more) => h(tag, { class: "sechead" }, words, info(more, typeof words === "string" ? "About " + words : null));
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
@@ -388,7 +402,7 @@ function returnedSection(x, whose) {
 
   // what the pages of Purchases read from here (each page's file takes the names it uses)
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
-    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, SEP, ticks, priceChart,
+    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, waBtn, waIcon, keyTile, SEP, ticks, priceChart,
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
     periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,

@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track4-purchases)
+
+- Its own style file at last (web/pages/purchases-fab-group.css; CLAUDE.md "each page has its own style file").
+- The title first: what the group is (codes, dates), the freight basis and the method behind the ⓘ; the construction the one line under it. Club orders and print as Web Awesome buttons; Show all a Web Awesome button.
+- Each tile: one key figure and one short line, the rest behind an ⓘ beside its label. Tables hug their columns; no empty box under the Returned to supplier table. No figure changed.
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - A Fab group's page: the crumb "Purchases › Fabric group › <group>" (its title, the group, kept).

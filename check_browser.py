@@ -1320,7 +1320,8 @@ def package_d(browser, p, app, check):
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
         # IA v3: #rates opens the Rate card; Dec 11 E5: its Weaving card shows the weaving rates, their Basis off the screen
         page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
-        texts[addr] = page.evaluate("document.querySelector('.main').innerText")
+        # Purchase files' tiles keep their detail behind the ⓘ beside the label (the look of 13 Dec 2026): its words read whole
+        texts[addr] = page.evaluate("document.querySelector('.main').innerText" if addr != "purchase-files" else "document.querySelector('.main').textContent")
     page.goto(f"{app.base}/#ratecard"); ready(page)
     wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
     if wt.count():
@@ -3315,7 +3316,7 @@ def main():
                     side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
                     legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
                     counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
-                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
+                page.tap(".main .smpview :is(a, wa-button):has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
                 mill_view = page.inner_text(".main")
                 check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
                       "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
@@ -3961,7 +3962,8 @@ def main():
                         page.evaluate(f"location.hash = '#supplier/' + encodeURIComponent({json.dumps(mill_u['key'])})")
                         page.wait_for_selector(".stiles .stile .ss")
                         page.wait_for_timeout(600)
-                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
+                        # the tile's detail is behind the ⓘ beside its label since the look of 13 Dec 2026 (its words in the tile all the same)
+                        apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss, .stile .pginfo-pop')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
                     short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
                     # the unsure rupees are written as the firm figure is (lakh: "Rs 1.03 lakh" from one lakh up), never the tap-for-full
                     # figure (rsShort); the made-up data first reached one lakh with the costing method of 8 Dec 2026
@@ -4116,7 +4118,7 @@ def main():
                 page.click(".dicons button[aria-label='Price over time (purchase history)']")
                 page.wait_for_selector(".pdialog .pchart svg circle.dotm")
                 head = page.inner_text(".pdialog .phead h2")
-                page.click(f".pdialog .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".pdialog .acts :is(button, wa-button):has-text('Open Fab group {rich['group']}')")          # a wa-button since the look of 13 Dec 2026
                 # the fabric's page has a heading of the same kind: wait for the group's own
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: a purchase order's page opens its price popup, and the popup opens its Fab group's page",
@@ -4215,7 +4217,7 @@ def main():
                             raise
                 page.click(f".main .libfound .grid :is(tbody tr, .ag-row) button.code:has-text('{rich['code']}')")
                 page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
-                page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".main .dicons wa-button:has-text('Open Fab group {rich['group']}')")          # in the header, a wa-button since the look of 13 Dec 2026
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 via = page.url
                 import pandas as pd
@@ -4279,7 +4281,7 @@ def main():
                 with open(files["orders"], "wb") as f:
                     f.write(purchase_file(rich["code"]))
                 page.set_input_files(".main .uprow input[type=file]", files["orders"])
-                page.click(".main .uprow button:has-text('Upload')")
+                page.click(".main .uprow :is(button, wa-button):has-text('Upload')")          # a wa-button since the look of 13 Dec 2026
                 # read (three uploads, all read), or the page said why not (a refusal on the page, or a toast that nothing was sent)
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')

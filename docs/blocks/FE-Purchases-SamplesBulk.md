@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track4-purchases)
+
+- Its own style file (web/pages/purchases-samples.css). By Fab group / By mill are two buttons in the toolbar (no second tab row under Purchases' own); the pickers are Web Awesome selects once its components are in (the page draws again then; before, or offline, today's select). Tiles: one key figure and one short line. Tables hug their columns.
+- check_browser: By mill tapped as a wa-button.
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - No change to the page: section 1 of check_browser now checks its tab row (Check tags: 1 added).

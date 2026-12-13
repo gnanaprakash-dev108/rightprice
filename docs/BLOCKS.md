@@ -247,6 +247,7 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 **Files:**
 - `web/pages/supplier-page.js`
+- `web/pages/supplier-page.css`
 
 **Requests:** calls `GET /api/supplier` (a supplier's page).
 
@@ -436,7 +437,7 @@ one row per fabric code and mill, with the agreed price, the metres, who agreed 
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (the look it shares: `web/pages/rightcost-shared.css`), BE-NegoDesk.
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (the look it shares: `web/pages/rightcost-shared.css`), FE-RightCost-List (RP.table, Right cost's table, since 13 Dec 2026), BE-NegoDesk.
 
 **Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Plan purchases on"); check_server calculator_checks.
 
@@ -791,6 +792,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/purchases-fab-group.js`
+- `web/pages/purchases-fab-group.css`
 
 **Requests:** calls `GET /api/groups/{code}`.
 
@@ -825,6 +827,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/purchases-files.js`
+- `web/pages/purchases-files.css`
 
 **Requests:** calls `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/purge`, `POST /api/purchases/purge`.
 
@@ -880,6 +883,7 @@ a row opens Order > Order on that order's lines only.
 
 **Files:**
 - `web/pages/purchases-samples.js`
+- `web/pages/purchases-samples.css`
 
 **Requests:** calls `GET /api/purchases/samples`.
 

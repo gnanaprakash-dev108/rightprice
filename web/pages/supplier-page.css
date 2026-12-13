@@ -1,0 +1,25 @@
+/* FE-Supplier-Page: a supplier's page's own look (#supplier/<mill>; the look of 13 Dec 2026, GP's live review). Colours
+   only from FE-Kit's variables (web/pages/common.css). The tiles, the sections and the tables keep the shell's look
+   (web/rightcost.css); what is the page's own is here. */
+/* the title first, its ⓘ beside it, one line under it; the actions on the right */
+.sp-page .dhead .lead1 { margin: 4px 0 0; color: var(--rp-text2); }
+/* the questions: a short numbered list, each with its rupee figure in bold, the whole question folded under it */
+.sp-page .sec .qs { font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); padding-left: 22px; margin: 4px 0 12px; }
+.sp-page .sec .qs li { margin-bottom: 6px; }
+.sp-page .spq-fig { font-weight: 600; color: var(--rp-red); }
+.sp-page .spq-more { border: 0; background: none; color: var(--rp-link); font: inherit; font-size: var(--rp-fs-label); font-weight: 500; padding: 0 2px; cursor: pointer; }
+.sp-page .spq-more:hover { text-decoration: underline; }
+.sp-page .spq-body { display: none; margin: 4px 0 2px; color: var(--rp-text2); }
+.sp-page .spq-item.open .spq-body { display: block; }
+.sp-page .spq-item.open .spq-short { display: none; }
+/* a table narrower than its card hugs its columns (CLAUDE.md, tables 12 Dec 2026); a wider one scrolls in its own box sideways */
+.sp-page .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .sp-page .spq-more { min-height: 44px; padding: 0 6px; margin: -12px 0; vertical-align: middle; }
+}
+@media print {
+  .sp-page .spq-body { display: block; color: #333; }
+  .sp-page .spq-short, .sp-page .spq-more { display: none; }
+  .sp-page .spq-fig { color: #a00 !important; }
+}
+.sp-page .gridscroll.sup { min-height: 0; }          /* no empty box under a short table (Returned to supplier) */

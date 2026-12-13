@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track4-purchases)
+
+- The rows in the one table design: Right cost's table with the rows held in the browser (RP.table local: search, Showing X of Y, saved views, sort, a Mill filter, the Columns panel, a phone's cards). Columns: Fabric code, Mill, Items group, Agreed Rs/m, Metres, Value, Agreed by, Agreed on, Changed by (in Columns), Changed on, History (its count, each change in the hover; a card folds them). No Export as shown: the server has no address for it under page:plan_purchases; Download Excel stays, a Web Awesome button beside the one line.
+- How a row comes here is behind the ⓘ beside the title (it was folded under the line).
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Purchases' one tab row (FE-Shell) sits as near the title as the frame's own tab row.

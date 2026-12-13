@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track4-purchases)
+
+- Its own style file (web/pages/purchases-files.css). Tiles: one key figure and one short line, the rest behind an ⓘ. Upload, Read them again, the dry run, Delete, Keep / Take and Show the first as Web Awesome buttons; the DELETE word box a wa-input. The uploads' table hugs its columns. The file box and its words (FILE BOX, TOO BIG) are unchanged.
+- check_browser: Upload clicked as a wa-button; the review of f733785's wording check reads the page's text whole (the tile's detail is behind its ⓘ).
+
+Checked: check_browser.py on these blocks (RIGHTPRICE_CHECK_BLOCKS), blocks_check, ruff, node --check; screenshots on made-up data at 1366 x 800 and an iPhone 13.
+
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
 
 One line under the title; who may upload, the SAP columns and how the files are read moved behind the ⓘ. The purge note moved into an ⓘ.
