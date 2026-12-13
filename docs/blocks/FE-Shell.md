@@ -4,6 +4,27 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## "Loading RightPrice…" that stayed: the cause, and a Reload line (13 Dec 2026, branch fix-loading; GP approved; not merged)
+
+- Cause, reproduced (a throwaway script, 60-80 loads a run, a page file changed every other load as a deploy does): a new
+  version's service worker took over at once (skipWaiting) while a page was being opened under the one before; the browser
+  then cut the scripts that one was still answering (net::ERR_ABORTED), so web/pages/common.js or rightcost.js never ran and
+  the page stayed on "Loading RightPrice…" ("RP is not defined", "render is not defined"). 3, 1 and 1 such loads in three runs
+  before; none in 180 loads with skipWaiting taken out of install, one in a fourth run of 70 under a busy machine (the browser
+  started the waiting worker as the last page closed while the next one opened: a narrow window the Reload line covers).
+- web/sw.js: no skipWaiting. A new version waits until no page of the app is open on the old worker; until then the old one
+  serves the new page (the page and each new ?v= file from the network). A first visit starts its worker at once, as before.
+- web/offline.js (first script): when a script of the app's own failed to load or to run during the start, or RP.kit is
+  missing when the scripts are done, or the scripts have not all come in 60 s, the loading screen becomes one line,
+  "RightPrice did not finish loading." with Reload. A shell that has drawn is left alone. web/rightcost.html: its look in the
+  page's own early style (FE-Kit's variables, with the palette's values when no style file came): body 14 px (15 on a phone),
+  the aqua button with navy words, radius 8.
+- Not proven: the two stalls seen in the checks (12 and 13 Dec) ran with one version throughout; the same cut scripts are the
+  likely cause, not shown there.
+- Checked: checks/speed_browser.py (section speed) 3a, a worker of another version registered while the app is open waits
+  (fails with skipWaiting back), 3b, common.js refused: the line with Reload, and Reload opens the app; the smoke test; ruff;
+  blocks_check.
+
 ## A phone's main button back in the tab row (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1, PR 95; GitHub's browser 5/6)
 
 - **web/rightcost.css (phone only):** on a phone held upright, Right cost's + New cost and Purchases' Upload purchase file are

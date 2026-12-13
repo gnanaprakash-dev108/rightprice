@@ -8,7 +8,10 @@ whatever the background work does. `cb` is check_browser itself (its App, DESK, 
    Right cost's list then: the rows at once and again after 8 s (marked as the page's own look, X-RP-Poll), no more in 20 s.
 2. The service worker: the Poppins files, Latin and Latin Extended, kept at install; of 230 API answers the newest 200
    kept and the oldest gone; a look of the page's own (X-RP-Poll) never kept; offline, a kept answer still answers,
-   marked with the time it was kept."""
+   marked with the time it was kept.
+3. The start (13 Dec 2026, "Loading RightPrice…" that stayed): a new version's worker registered while a page of the app is
+   open waits (it never takes over a page mid-load, which cut the scripts the worker before it was answering); and when the
+   shared script (web/pages/common.js) does not come, the loading screen becomes one line with Reload, which opens the app."""
 import json
 import time
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
@@ -92,6 +95,57 @@ def worker(browser, app, check, cb):
     ctx.close()
 
 
+def waits(browser, app, check, cb):
+    """3a. A worker of another version, registered while the app is open on this one, waits: the page keeps its worker."""
+    ctx = browser.new_context(viewport=cb.DESK)
+    ctx.add_init_script(cb.INIT)
+    page = ctx.new_page()
+    page.set_default_timeout(60000)
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+    page.wait_for_function(cb.DRAWN, arg=".pgbox > .pg", timeout=60000)
+    page.evaluate("() => navigator.serviceWorker.ready.then(() => true)")
+    if not page.evaluate("() => !!navigator.serviceWorker.controller"):
+        page.reload()
+        page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000)
+    got = page.evaluate("""async () => {
+        const was = navigator.serviceWorker.controller.scriptURL;
+        const reg = await navigator.serviceWorker.register('/sw.js?v=check-next-version', { scope: '/' });
+        for (let t = 0; t < 120 && !reg.waiting && !(reg.active && reg.active.scriptURL.endsWith('check-next-version')); t++)
+          await new Promise(r => setTimeout(r, 250));
+        await new Promise(r => setTimeout(r, 1000));
+        return { kept: navigator.serviceWorker.controller.scriptURL === was, waiting: !!reg.waiting && reg.waiting.scriptURL.endsWith('check-next-version') }; }""")
+    check("Speed: a new version's service worker, installed while a page of the app is open, waits and never takes over that page "
+          "(taking over mid-load cut the scripts the worker before it was answering: \"Loading RightPrice…\" stayed)",
+          got["kept"] and got["waiting"], str(got))
+    ctx.close()
+
+
+def boot_net(browser, app, check, cb, script="pages/common.js", said="the shared script"):
+    """3b. A script of the start not come (the shared script; the shell's own, rightcost.js): one line with Reload in place of
+    the loading screen; Reload then opens the app."""
+    ctx = browser.new_context(viewport=cb.DESK, service_workers="block")          # the worker would fetch past page.route
+    ctx.add_init_script(cb.INIT)
+    page = ctx.new_page()
+    page.set_default_timeout(60000)
+    page.route(f"**/{script}*", lambda r: r.abort())
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+    shown = cb.until(page, "() => !!document.querySelector('#main > .bootfail')", timeout=20000)
+    line = page.evaluate("""() => { const b = document.querySelector('#main > .bootfail'); if (!b) return null;
+        const btn = b.querySelector('button'), cs = getComputedStyle(b), bs = btn && getComputedStyle(btn);
+        return { text: b.innerText.replace(/\\s+/g, ' ').trim(), buttons: b.querySelectorAll('button').length, boot: !!document.querySelector('#main .boot'),
+                 size: cs.fontSize, radius: bs && bs.borderRadius, bg: bs && bs.backgroundColor, oneLine: (r => Math.abs(r(b.firstElementChild) - r(btn)) < 4)(e => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }) }; }""")
+    good = bool(shown and line and line["text"] == "RightPrice did not finish loading. Reload" and line["buttons"] == 1 and not line["boot"]
+                and line["size"] == "14px" and line["radius"] == "8px" and line["bg"] == "rgb(43, 185, 189)" and line["oneLine"])
+    page.unroute(f"**/{script}*")
+    if shown:
+        page.click("#main > .bootfail button")
+    opened = cb.until(page, cb.DRAWN, arg=".pgbox > .pg", timeout=60000) and page.evaluate("() => !!(window.RP && RP.kit) && !document.querySelector('.bootfail')")
+    check(f"Speed: when {said} does not come, the loading screen becomes one line, \"RightPrice did not finish loading.\" "
+          "with Reload (body 14 px, the aqua button, radius 8), never the loading screen for ever; Reload then opens the app",
+          good and opened, f"{line} opened {opened}")
+    ctx.close()
+
+
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
@@ -100,6 +154,9 @@ def run(data, check, cb):
             browser = rp_ui.launch(p)
             looks(browser, app, check, cb)
             worker(browser, app, check, cb)
+            waits(browser, app, check, cb)
+            boot_net(browser, app, check, cb)
+            boot_net(browser, app, check, cb, "rightcost.js", "the shell's own script (rightcost.js)")
             browser.close()
     finally:
         app.stop()

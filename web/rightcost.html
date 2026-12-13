@@ -28,6 +28,11 @@
   .boot p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
   .boot i { display: block; height: 14px; border-radius: 7px; background: rgba(120, 120, 100, .14); margin-bottom: 12px; }
   @media (prefers-reduced-motion: reduce) { .boot .bootline::after { animation: none; width: 100%; } }
+  /* the scripts did not all come (web/offline.js): one line with Reload in place of the above; here, as a style file may not have come either */
+  .bootfail { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 26px 8px; font-family: var(--rp-font, Poppins, "Segoe UI", system-ui, sans-serif); font-size: var(--rp-fs-body, 14px); line-height: var(--rp-lh-body, 1.4286); color: var(--rp-text, #0f172a); }
+  .bootfail button { font-family: inherit; font-size: inherit; font-weight: 500; line-height: inherit; height: 36px; padding: 0 16px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--rp-primary, #2bb9bd); color: var(--rp-on-primary, #0f172a); }
+  @media (max-width: 699.98px), (max-height: 499.98px) { .bootfail { font-size: var(--rp-fs-body, 15px); line-height: var(--rp-lh-body, 1.4667); } }          /* body 15 on a phone, as FE-Kit */
 </style>
 <script>
   // the colours chosen (Light or Dark), or the device's (System: nothing kept), set before first paint

@@ -7,6 +7,38 @@
    - the kept answers are one person's: when another person signs in on this browser, or at Log out, they are deleted.
    Seen outside: RPOffline (forget, saved, online). Plain JavaScript, no build step. */
 "use strict";
+// the safety net of the start (13 Dec 2026): when a script of the shell did not load (cut off, refused, a network error) or
+// failed as it ran, the app cannot start and "Loading RightPrice…" would stay for ever. Once every script has had its turn
+// (DOMContentLoaded), or after BOOT_LIMIT if they never all arrive, the loading screen becomes one line with Reload; a shell
+// that has drawn is left as it is. Here, in the first script, because an inline script would be outside the stricter CSP.
+(function () {
+  const BOOT_LIMIT = 60000;
+  let broken = false, started = false;          // started: DOMContentLoaded seen (the deferred scripts run before it, readyState "interactive")
+  const ours = src => { try { return new URL(src, location.href).origin === location.origin; } catch (e) { return false; } };
+  addEventListener("error", e => {
+    if (started) return;          // after the start: a page's own error, not the start's
+    const t = e.target;
+    if (t && t.tagName === "SCRIPT" ? ours(t.src) : e.filename && ours(e.filename)) broken = true;
+  }, true);
+  function failed() {
+    const boot = document.querySelector("#main > .boot");
+    if (!boot) return;          // the shell has drawn
+    const line = document.createElement("div"), words = document.createElement("span"), again = document.createElement("button");
+    line.className = "bootfail"; line.setAttribute("role", "alert");
+    words.textContent = "RightPrice did not finish loading.";
+    again.type = "button"; again.textContent = "Reload";
+    again.addEventListener("click", () => location.reload());
+    line.append(words, again);
+    boot.replaceWith(line);
+  }
+  const limit = setTimeout(failed, BOOT_LIMIT);
+  document.addEventListener("DOMContentLoaded", () => {
+    started = true;
+    clearTimeout(limit);
+    // after the other scripts' own DOMContentLoaded work: the shell's state then
+    setTimeout(() => { if (broken || !(window.RP && window.RP.kit)) failed(); }, 0);
+  });
+})();
 window.RPOffline = (function () {
   const bar = () => document.getElementById("offline");
   // "09 Dec 26 9:05 PM", India time, as every page writes a time (FE-Kit's when)

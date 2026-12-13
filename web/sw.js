@@ -1,6 +1,7 @@
 /* RightPrice offline (package C, 30 Nov 2026): the service worker of the app added to a phone's home screen.
    Registered by web/offline.js as /sw.js?v=<version>; the version is the deployed code's (server.py index()), so every
-   deploy is a new worker whose install starts new caches and whose activate removes the old ones.
+   deploy is a new worker whose install starts new caches and whose activate removes the old ones. It takes over once no
+   page of the app is open on the worker before it (no skipWaiting: see install).
 
    What it does, for requests of the app's own pages only:
    - the page itself (/ and its addresses): network first; offline, the copy saved at the last visit
@@ -47,7 +48,11 @@ self.addEventListener("install", event => {
         await Promise.all([...new Set(assets)].map(a => fetch(a, { credentials: "same-origin" }).then(r => r.ok && !r.redirected && (!a.includes("?v=") || /immutable/i.test(r.headers.get("Cache-Control") || "")) ? cache.put(a, r) : null).catch(() => null)));
       }
     } catch (e) { /* offline at install: the next visit fills the cache */ }
-    await self.skipWaiting();
+    // no skipWaiting (13 Dec 2026, the "Loading RightPrice…" stall): a worker that took over at once made the one it
+    // replaced redundant, and the browser cut the requests that one was still answering for a page being opened (its
+    // scripts: net::ERR_ABORTED, and the page stayed on "Loading RightPrice…"). A new version now waits until no page of the
+    // app is open on the old one; meanwhile the old worker serves the new page as before (the page from the network, each
+    // new ?v= file from the network). A first visit has no worker to wait for: this one starts at once, as before.
   })());
 });
 
