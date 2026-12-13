@@ -1490,6 +1490,98 @@ def package_d(browser, p, app, check):
     check("Package D: on a phone the Dashboard's lead and method are behind the ⓘ beside the title, nothing sideways", hid and "Panels 1, 2 and 4" in opened and wide and not page.errors, f"{hid} {opened[:80]!r} {wide} {page.errors[:3]}")
 
 
+def look14_de(browser, p, app, check):
+    """Look review packages D and E (GP, 13 Dec 2026). D1: on a phone every text box and drop-down shows its words at 16 px (iOS
+    then never zooms in on a tap), plain boxes and Web Awesome's alike; a computer keeps its own sizes. D2: on a phone the
+    page's buttons, tabs and boxes are 44 px to tap, nothing sideways. D3: the avatar shows the signed-in person's own initials
+    (their name on Users and roles, else their e-mail's part before @), "RP" only for nobody. E: a fabric's page on a phone
+    shows the quote, should-cost and the gap under the verdict on its first screen, as its Item tab writes them, and folds the
+    head's actions into one Actions menu; a computer keeps its icon buttons and shows no strip."""
+    def open_(device, addr, who=None):
+        conf = dict(p.devices[device]) if device else {"viewport": DESK, "device_scale_factor": 1}
+        conf.pop("default_browser_type", None)
+        ctx = browser.new_context(**conf, service_workers="block", extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who} if who else None)
+        page = ctx.new_page(); page.errors = []
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.set_default_timeout(60000)
+        page.goto(f"{app.base}/?at={time.time()}#{addr}")
+        page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me && document.documentElement.classList.contains('wa-ready')")
+        ready(page); page.wait_for_timeout(400)
+        return page
+    BOXES = """() => { const seen = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+        const plain = [...document.querySelectorAll('.main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), .main select, .main textarea')].filter(seen)
+          .map(e => parseFloat(getComputedStyle(e).fontSize));
+        const wa = [...document.querySelectorAll('.main wa-input, .main wa-select, .main wa-textarea')].filter(seen)
+          .map(e => { const i = e.shadowRoot && e.shadowRoot.querySelector('[part~=input], [part~=display-input], [part~=textarea]'); return i ? parseFloat(getComputedStyle(i).fontSize) : 0; });
+        return { plain, wa, sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+    TAPS = """() => [...document.querySelectorAll('.main .pg button:not(.code):not(.linkish):not(.chiplink), .main .pg wa-button, .main .tabs .tab, .main .dicons .ib')]
+        .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+        .map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)]; })
+        .filter(([w, h]) => w < 44 || h < 44)"""
+    # D1 and D2: Calculation settings (plain drop-downs and number boxes), Bring in exchange rates (Web Awesome's boxes)
+    font, small = {}, {}
+    for addr in ("settings", "fx-in", "rightcost"):
+        page = open_("iPhone 13", addr)
+        font[addr] = page.evaluate(BOXES)
+        small[addr] = page.evaluate(TAPS)
+        page.context.close()
+    desk = open_(None, "settings")
+    desk_font = desk.evaluate(BOXES)
+    desk.context.close()
+    phone_ok = all(f["plain"] + f["wa"] and min(f["plain"] + f["wa"]) >= 16 and f["sideways"] <= 1 for f in font.values())
+    check("Look review D1: on an iPhone 13 every text box and drop-down of Calculation settings, Bring in exchange rates and Right cost shows 16 px words "
+          "(iOS does not zoom on a tap), nothing sideways; on a computer Calculation settings keeps its smaller boxes",
+          phone_ok and desk_font["plain"] and max(desk_font["plain"]) < 16, f"phone {font} computer {desk_font}")
+    check("Look review D2: on an iPhone 13 the buttons, tabs and icon buttons of Calculation settings, Bring in exchange rates and Right cost are 44 px or more both ways",
+          not any(small.values()), str(small)[:600])
+    # E: a fabric of the fabric list (a mill's quote), on a phone and on a computer
+    row = next((r for r in app.costs() if r["source"] == "Fabric list" and r.get("price") and r.get("should") is not None and r.get("gap") is not None), None)
+    if not row:
+        check("Look review E: a fabric-list row with a quote and a should-cost to open", False, "none in the data")
+        return
+    addr = "item/" + urllib.parse.quote(f"Fabric list|{row['id']}", safe="")
+    page = open_("iPhone 13", addr)
+    first = page.evaluate("""() => { const d = document.querySelector('.dhead .dmoney'); if (!d || !d.getClientRects().length) return null;
+        const r = d.getBoundingClientRect(), v = document.querySelector('.dhead .dtrust').getBoundingClientRect();
+        const item = Object.fromEntries([...document.querySelectorAll('.form2 .f')].map(f => [...f.children].map(c => c.textContent.trim())));
+        const strip = [...d.querySelectorAll('dt')].map(t => [t.textContent, t.nextElementSibling.textContent]);
+        return { strip, same: strip.every(([k, v]) => item[k] === v), inView: r.bottom <= innerHeight && r.top >= v.bottom - 1,
+          acts: [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label')) }; }""")
+    page.tap(".dhead .fp-acts"); page.wait_for_selector(".bsheet .msheet [role=menuitem]"); page.wait_for_timeout(400)
+    items = page.evaluate("[...document.querySelectorAll('.bsheet .msheet [role=menuitem]')].map(b => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height)])")
+    page.locator(".bsheet .msheet [role=menuitem]", has_text="Remarks").tap(); page.wait_for_timeout(700)
+    remarks = page.evaluate("(document.activeElement || {}).id === 'f-remarks' || !!(document.activeElement && document.activeElement.closest('#f-remarks'))")
+    errs = page.errors[:3]
+    page.context.close()
+    labels = [k for k, _ in (first or {}).get("strip", [])]
+    check("Look review E: a fabric's page on an iPhone 13 shows the mill's quote, should-cost and the gap under the verdict on its first screen, the same words "
+          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in Create cost; 44 px rows) and Remarks works",
+          bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
+          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in Create cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
+          f"{first} {items} remarks {remarks} {errs}")
+    page = open_(None, addr)
+    desk_e = page.evaluate("""() => [!!(e => e && e.getClientRects().length)(document.querySelector('.dmoney')),
+        [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
+    page.context.close()
+    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its four icon buttons (no Actions menu)",
+          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in Create cost"]], str(desk_e))
+    # D3: the avatar's letters, on a computer and a phone
+    got = {}
+    for device in (None, "iPhone 13"):
+        page = open_(device, "rightcost", who="bea.buyer@example.com")
+        mail = page.inner_text("#avatar").strip()
+        named = page.evaluate("() => { RPA.me = Object.assign({}, RPA.me, { name: 'Asha Rao' }); meInitials(); return document.querySelector('#avatar').textContent; }")
+        page.context.close()
+        page = open_(device, "rightcost")
+        nobody = page.inner_text("#avatar").strip()
+        page.context.close()
+        got[device or "computer"] = [mail, named, nobody]
+    check("Look review D3: the avatar shows the signed-in person's initials: from the e-mail's part before @ (bea.buyer gives BB), from their name on Users "
+          "and roles when it has one (Asha Rao gives AR), RP with nobody signed in; on a computer and an iPhone 13",
+          all(v == ["BB", "AR", "RP"] for v in got.values()), str(got))
+
+
 def package_e(browser, p, app, check):
     """Package E (30 Nov 2026, GP's choice: the phone app follows his Mailhub app). On a phone: the side panel is a bar of tabs
     at the foot (Home, Right cost, New cost, Prices, Account; 56 px, a 12 px name under each icon, the current one marked,
@@ -4440,6 +4532,7 @@ def main():
                 package_d(browser, p, app, check)
             if run_section("package_e"):
                 package_e(browser, p, app, check)
+                look14_de(browser, p, app, check)
             browser.close()
         app.stop()
 
