@@ -24,7 +24,7 @@ function noMetres(n) {
   // sheet comes; today's plain ones if not by then); the agreed-price boxes stay plain boxes (on paper, a line to write on)
   const waOn = () => !!(window.RP_WA && RP_WA.on());
   const waWait = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 2500))]) : null;
-  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "small", href: o.href || null, onclick }, label)
+  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", href: o.href || null, onclick }, label)
     : o.href ? h("a", { class: "btn line", href: o.href }, label) : h("button", { type: "button", class: o.primary ? "btn fill" : "btn line", onclick }, label);
 
   async function mills(ctx) {

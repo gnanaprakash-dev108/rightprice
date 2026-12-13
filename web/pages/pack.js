@@ -20,7 +20,7 @@
     const move = lu && lu.pct !== "" && lu.pct !== undefined && Number(lu.pct) ? { [lu.yarn]: Number(lu.pct) } : null;
     let first;
     const emptyWords = () => [h("div", { class: "empty" }, h("b", {}, "Nothing to put in a pack yet. "), "The pack is made from the quotes in Right cost: upload a mill's price sheet there (New cost › Bulk upload), then come back here.",
-      can("do:upload") ? h("p", {}, waOn() ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "small", href: "#rightcost" }, "Go to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Go to Right cost")) : null)];
+      can("do:upload") ? h("p", {}, waOn() ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "s", href: "#rightcost" }, "Go to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Go to Right cost")) : null)];
     try { [first] = await Promise.all([postJSON("/api/pack", Object.assign({ empty_ok: true }, move ? { yarn_pct: move } : {})).then(r => r.json()), waWait()]); }
     catch (e) { return [h("p", { class: "notice err" }, "The pack could not be made: " + e.message)]; }
     if (first.empty) return emptyWords();
@@ -37,14 +37,14 @@
       body.replaceChildren(...packView(p, move, ui.scope === "picked" ? "ticked on the list" : ui.scope.startsWith("sheet") ? first.sheets[Number(ui.scope.slice(5))].label : null));
     };
     const wa = waOn();
-    const pick = wa ? h("wa-select", { id: "pack-scope", "aria-label": "Rows in the pack", size: "small", value: ui.scope }, scopes.map(([v, t]) => h("wa-option", { value: v }, t)))
+    const pick = wa ? h("wa-select", { id: "pack-scope", "aria-label": "Rows in the pack", size: "s", value: ui.scope }, scopes.map(([v, t]) => h("wa-option", { value: v }, t)))
       : h("select", { id: "pack-scope", "aria-label": "Rows in the pack" }, scopes.map(([v, t]) => h("option", { value: v }, t)));
     pick.value = ui.scope;
     pick.addEventListener("change", () => { if (!pick.value) return; ui.scope = pick.value; draw(); });
     await draw();
     return [h("div", { class: "pack-tools" }, h("label", { for: "pack-scope", class: "sub", style: "margin:0" }, "Rows:"), pick,
-      wa ? h("wa-button", { variant: "brand", size: "small", class: "pack-print", onclick: printPack }, "Print") : h("button", { class: "btn primary pack-print", type: "button", onclick: printPack }, "Print"),
-      wa ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "small", href: "#rightcost" }, "Back to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
+      wa ? h("wa-button", { variant: "brand", size: "s", class: "pack-print", onclick: printPack }, "Print") : h("button", { class: "btn primary pack-print", type: "button", onclick: printPack }, "Print"),
+      wa ? h("wa-button", { variant: "neutral", appearance: "outlined", size: "s", href: "#rightcost" }, "Back to Right cost") : h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
   });
 
   function packView(p, move, scopeNote) {

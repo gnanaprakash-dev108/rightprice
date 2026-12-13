@@ -8,7 +8,7 @@
      list comes; today's plain ones if they are not in by then) */
   const waOn = () => !!(window.RP_WA && RP_WA.on());
   const waWait = () => window.RP_WA ? Promise.race([RP_WA.ready.catch(() => null), new Promise(ok => setTimeout(ok, 2500))]) : null;
-  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "small", class: o.cls || null, href: o.href || null, onclick }, label)
+  const button = (label, onclick, o = {}) => waOn() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", class: o.cls || null, href: o.href || null, onclick }, label)
     : o.href ? h("a", { class: "btn" + (o.primary ? " primary" : " small"), href: o.href, onclick }, label) : h("button", { class: "btn small", type: "button", onclick }, label);
 
   RP.page("compare", { title: "Compare", popup: true }, async (arg, ctx) => {
@@ -22,7 +22,7 @@
     const head = [h("p", { class: "sub cmp-lead" }, "Two fabrics from the list side by side, both on today's rates. ", RP.kit.infoBtn(["Two suppliers' quotes for one fabric, or one fabric built two ways: every group and sub-cost, the difference, the largest differences named, and the choices that differ."], "About Compare"))];
     if (sources.length < 2) return [...head, h("div", { class: "card cmp-empty" }, h("p", { class: "empty" }, "Comparing needs two costed fabrics in the list. Upload a mill's sheet on Right cost (New cost › Bulk upload), or cost a fabric and press Add to list; a fabric open on Create cost counts as one."), button("Create cost", e => { e.preventDefault(); ctx.tab("cost"); }, { primary: true, href: "#cost" }))];
     const pickBox = (id, label, start) => {
-      const sel = waOn() ? h("wa-select", { id, label, size: "small", value: sources[start].id }, sources.map(s => h("wa-option", { value: s.id }, s.label)))
+      const sel = waOn() ? h("wa-select", { id, label, size: "s", value: sources[start].id }, sources.map(s => h("wa-option", { value: s.id }, s.label)))
         : h("select", { id }, sources.map(s => h("option", { value: s.id }, s.label)));
       sel.value = sources[start].id;
       sel.picked = sources[start].id;          // what is picked, kept here too: Web Awesome's select reads its value only once it is on the page

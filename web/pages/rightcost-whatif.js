@@ -8,18 +8,18 @@
    (its options need a value) and read back as "" (wiVal). */
 const wiWA = () => !!(window.RP_WA && RP_WA.on());
 function wiButton(label, onclick, o = {}) {
-  return wiWA() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "small", class: o.cls || null, onclick }, label)
+  return wiWA() ? h("wa-button", { variant: o.primary ? "brand" : "neutral", appearance: o.primary ? "accent" : "outlined", size: "s", class: o.cls || null, onclick }, label)
     : h("button", { type: "button", class: "btn" + (o.primary ? " fill" : "") + (o.cls ? " " + o.cls : ""), onclick }, label);
 }
 function wiSelect(choices, value, o = {}) {
   const v = x => (x === "" ? "-" : String(x));
   if (!wiWA()) { const s = h("select", { "aria-label": o.aria, class: o.cls || null }, choices.map(([k, t]) => h("option", { value: k }, t))); s.value = value; return s; }
-  const s = h("wa-select", { "aria-label": o.aria, label: o.label || null, size: "small", class: o.cls || null, value: v(value) }, choices.map(([k, t]) => h("wa-option", { value: v(k) }, t)));
+  const s = h("wa-select", { "aria-label": o.aria, label: o.label || null, size: "s", class: o.cls || null, value: v(value) }, choices.map(([k, t]) => h("wa-option", { value: v(k) }, t)));
   return s;
 }
 const wiVal = el => (el.localName === "wa-select" && el.value === "-" ? "" : el.value);
 function wiText(o) {
-  return wiWA() ? h("wa-input", { type: "text", size: "small", "aria-label": o.aria, label: o.label || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" })
+  return wiWA() ? h("wa-input", { type: "text", size: "s", "aria-label": o.aria, label: o.label || null, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" })
     : h("input", { type: "text", "aria-label": o.aria, placeholder: o.placeholder || null, maxlength: o.maxlength || null, value: o.value || "" });
 }
 // a step's head: its number, its question, and an ⓘ holding what used to be written under it (one line per step, GP's review)

@@ -18,3 +18,25 @@
 /* part P1: every mill's quote on a fabric's page: the quotes set aside under their own heading */
 .qside .qapart { margin: 12px 0 6px; font-size: 13px; color: var(--text2); }
 .qside .qgrid-apart .qcard { border-style: dashed; }
+/* the new look (13 Dec 2026, track 3): Web Awesome's controls on the page; each section's own help behind the ⓘ by its
+   heading; the quotes and the quote history are sections of the tab, not cards holding cards; the costing notes at 12 px */
+.main .dhead + .rp-tabrow, .main .dtabs { margin-top: 12px; }
+.d-acts { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.d-note { color: var(--rp-text2); font-size: var(--rp-fs-caption); margin: 10px 0 0; }
+.brief > h3, .brief.flagged > h3, .tracker > h3 { margin: 0 0 6px; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); display: flex; align-items: center; gap: 6px; }
+.clines > h3 { display: flex; align-items: center; gap: 6px; }
+.brief.qside, .brief.ng-card:has(.rpg) { background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+.calc-bu .calc-tablebox { border: 0; box-shadow: none; padding: 0; background: none; }
+.form2 .f wa-select, .form2 .f wa-input { width: 100%; }
+.stepform wa-select { flex: 0 1 220px; min-width: 180px; }
+.stepform wa-input { flex: 1 1 220px; min-width: 0; }
+.qv-acts { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .stepform wa-select, .stepform wa-input { flex: 1 1 100%; }
+  .d-acts wa-button, .qv-acts wa-button, .tracker wa-button, .brief wa-button { flex: 1 1 auto; }
+  .d-acts wa-button::part(base), .qv-acts wa-button::part(base), .tracker wa-button::part(base), .brief wa-button::part(base), .calc-bu wa-button::part(base) { min-height: 44px; height: auto; white-space: normal; }
+}
+.brief.qside { max-width: 1100px; }
+.qside .qgrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.qside .qfig { grid-template-columns: minmax(96px, 1fr) minmax(0, 1.3fr); font-size: var(--rp-fs-label); }
+.qside .qfig dd { overflow-wrap: anywhere; }

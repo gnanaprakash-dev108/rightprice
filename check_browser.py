@@ -303,6 +303,10 @@ RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid
   const cg = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)[data-col^=cg]')];
   const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => (t.getAttribute('aria-describedby') ? (document.getElementById(t.getAttribute('aria-describedby')) || {}).textContent : t.getAttribute('aria-label')) === 'Cost break-up, Rs per metre');          // AG Grid's heading: its help is its description (C16)
   return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
+# the new look (13 Dec 2026): a page drawing Web Awesome's controls is drawn again once they are in; a check acts after that
+WA_SETTLED = "() => !window.RP_WA || RP_WA.on()"
+# a choice set in a select, a plain one or Web Awesome's, as a person's pick does (its change event)
+SET_VALUE = "([sel, v]) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); return el.value; }"
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
 INIT = """addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") setTimeout(() => { window.__ctrlF = e.defaultPrevented; }); });
 window.__printed = 0; window.print = () => { window.__printed++; };"""
@@ -3497,7 +3501,7 @@ def main():
                     raise
                 brief = page.inner_text(".brief:not(.flagged):not(.tracker)")      # (a fabric-list row's quote alert is a .brief too)
                 should = float(brief.split("should-cost is Rs ")[1].split(";")[0].replace(",", ""))
-                page.click(".brief:not(.flagged):not(.tracker) .btn.fill")
+                page.click(".brief:not(.flagged):not(.tracker) :is(.btn.fill, wa-button.brief-open)")          # the new look (13 Dec 2026): a Web Awesome button once it is in
                 page.wait_for_selector(".popup .hero .big")
                 got = float(page.inner_text(".popup .hero .big").replace("Rs", "").replace("/ m", "").replace(",", ""))
                 check("Right cost: the Negotiation tab's Create cost, after a reload on the fabric's page, opens the popup at the brief's should-cost",
@@ -3835,10 +3839,11 @@ def main():
                 check("Package B: status and remarks kept in a browser are moved to the server once (with who and when), and the Item tab says they are kept on the server",
                       moved_b.get("status") == "To negotiate" and moved_b.get("remarks") == "kept in this browser" and moved_b.get("by") == "buyer.b@example.com"
                       and "kept on the server" in itext and "this browser only" not in itext and not page.errors, f"{moved_b} {page.errors[:3]}")
-                page.click(".main button:has-text('Edit status and remarks')")
-                page.select_option("#f-status", "In negotiation")
-                page.fill("#f-remarks", "asked for the break-up")
-                page.click(".main button.btn.fill:has-text('Save')")
+                page.wait_for_function(WA_SETTLED)          # the new look: the page is drawn again once Web Awesome is in; act after that
+                page.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
+                page.evaluate(SET_VALUE, ["#f-status", "In negotiation"])
+                page.fill(":is(input#f-remarks, #f-remarks input)", "asked for the break-up")
+                page.click(".main .d-acts :is(button.btn.fill, wa-button[variant=brand]):has-text('Save')")
                 # (the moved values already say "Last changed by buyer.b@example.com": wait for the save itself to land on the server;
                 # on GitHub's run of ff0908c the check read the server before it had)
                 for _ in range(120):
@@ -3854,13 +3859,14 @@ def main():
                 other.wait_for_selector("#f-status")
                 other.wait_for_function("() => document.querySelector('#f-status').value === 'In negotiation'", timeout=30000)
                 check("Package B: a status and remark saved on the Item tab are on the server for everyone (another browser shows them), with each change recorded",
-                      now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
+                      now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value(":is(input#f-remarks, #f-remarks input)") == "asked for the break-up"
                       and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
                 # 5. the Log tab (the second review of package B): each change once, in a browser that never kept status and remarks of
                 # its own too, with who made it ("not signed in" where the sign-in names no one, as off Azure) and the app's date form
-                other.click(".main button:has-text('Edit status and remarks')")
-                other.select_option("#f-status", "Agreed")
-                other.click(".main button.btn.fill:has-text('Save')")
+                other.wait_for_function(WA_SETTLED)
+                other.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
+                other.evaluate(SET_VALUE, ["#f-status", "Agreed"])
+                other.click(".main .d-acts :is(button.btn.fill, wa-button[variant=brand]):has-text('Save')")
                 other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed')", timeout=30000)
                 other.click(".main .tabs .tab:has-text('Log')")
                 other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
@@ -3989,7 +3995,7 @@ def main():
                 # the browser's own offline event comes a moment later and puts back the bar's plain "You're offline": let it come
                 # first, or it can cover the refusal the click shows (a race seen on 12 Dec 2026)
                 page.wait_for_function("() => navigator.onLine === false"); page.wait_for_timeout(500)
-                page.click(".main button:has-text('Edit status and remarks')")
+                page.click(".main :is(button, wa-button):has-text('Edit status and remarks')")
                 page.wait_for_timeout(300)
                 item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
                 item_closed = page.locator("#f-status[disabled]").count() == 1

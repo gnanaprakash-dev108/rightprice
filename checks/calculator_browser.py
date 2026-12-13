@@ -301,7 +301,7 @@ def v2_desktop(page):
     first_in.fill("999")
     first_in.dispatch_event("change")
     page.wait_for_selector(".calc-bu .calc-butot.red")
-    page.click(".calc-bu .btn.fill")
+    page.click(".calc-bu :is(.btn.fill, wa-button.bu-save)")
     page.wait_for_selector(".calc-bu p.muted:has-text('Saved 1 time')", timeout=30000)
     check("A fabric's Negotiation tab: the mill's own cost break-up, a line typed above should-cost shows red, and is saved with the mill's quote",
           not page.errors, str(page.errors[:3]))

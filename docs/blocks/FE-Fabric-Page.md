@@ -4,6 +4,20 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The new look (13 Dec 2026, branch look13-track3-rightcost; not merged)
+
+The page frame: FE-Kit's breadcrumb (links, as every page's), the tabs through FE-Kit's tab row (slides sideways on a
+phone, the picked tab in view). Web Awesome's controls once its components are in (the page is drawn again then): Status
+(wa-select) and Remarks (wa-input), Edit / Save / Discard, the brief's Create cost and Draft buttons, Mark seen, Open this
+quote, the tracker's What happened (wa-select), its note (wa-input) and Record, the break-up's Save, the quick view's
+Open and Open in Create cost. The figure boxes (the tracker's price, the mill's cost lines) stay plain boxes; the draft
+pop-up is unchanged. Each section's own help is behind an ⓘ by its heading (the steps' "Kept on the server...", the cost
+lines', how every mill's quote is set side by side, the quote history's re-quote rule), one short line left; the
+costing notes 12 px (were 11). Every mill's quote and the quote history are sections of the tab, not cards holding cards
+or a table tool; the break-up's table has no box of its own inside its card; the quote cards a little wider so their
+labels do not break a word a line. Figures and requests unchanged. Checks: check_browser's package B steps set Status
+and Remarks whichever kind they are (SET_VALUE, WA_SETTLED); calculator_browser clicks the break-up's Save either way.
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Every date and time on this page now goes through FE-Kit's `RP.kit.day` ("09 Dec 26") or `RP.kit.when` ("09 Dec 26 9:05 PM"), India time whatever the device's zone; a time kept without a zone is UTC. The step's date box starts on India's today; the Log tab writes times as "09 Dec 26 9:05 PM". Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
