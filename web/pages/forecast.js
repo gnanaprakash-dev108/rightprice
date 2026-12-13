@@ -225,19 +225,6 @@
   }
 
   // the spinner whose semi-combed cotton series the cotton yarns' forecasts rest on: kept as chosen, changed only here
-  // the settings' changes made: dataGrid's table (the one table tool, the same id and export), with who changed it by name and
-  // the address in its hover (RP.kit.byWho; GP, 13 Dec 2026: names, not e-mails), which dataGrid's text cells cannot hold
-  function changesGrid(log) {
-    const who = l => l.by_name || l.by || "";
-    const cols = [
-      { id: "c0", head: "When", pin: true, value: l => day(l.at) || null, sortBy: l => RP.kit.sortKey(day(l.at)), cell: l => day(l.at) },
-      { id: "c1", head: "Who", value: l => who(l) || null, cell: l => RP.kit.byWho(l.by, l.by_name) },
-      { id: "c2", head: "Setting", value: l => l.name || null, cell: l => l.name },
-      { id: "c3", head: "Now", value: l => JSON.stringify(l.new), cell: l => JSON.stringify(l.new) }];
-    const card = l => ({ title: day(l.at), sub: [who(l), l.name, JSON.stringify(l.new)].filter(Boolean).join(" · "), figs: [] });
-    return RP.grid({ id: "forecast-changes", label: "Changes", unit: ["change", "changes"], local: { rows: () => log }, export: exp("Changes made"),
-      columns: cols, empty: () => "No row matches the filter.", card }).node();
-  }
   function spinnerCard(s, edit, send) {
     const cs = s.cotton_spinner;
     if (!cs || !cs.choices.length) return null;
@@ -247,6 +234,21 @@
     sel.addEventListener("change", () => send({ cotton_spinner: wv(sel) }));
     return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Spinner for the cotton forecasts")),
       cs.words ? h("div", { class: "notice warn", role: "status" }, cs.words) : null, h("div", { class: "field yf-pick" }, h("label", { for: "yf-spinner" }, "Spinner"), sel));
+  }
+
+  // the settings' changes made: dataGrid's table (the one table tool, the same id, export and columns), with who changed it by
+  // name and the address in its hover (RP.kit.byWho; GP, 13 Dec 2026: names, not e-mails), which dataGrid's text cells cannot hold
+  function changesGrid(log) {
+    const who = l => l.by_name || l.by || "", now = l => JSON.stringify(l.new);
+    const text = { c0: l => day(l.at), c1: who, c2: l => l.name, c3: now };
+    const col = (i, head, more) => Object.assign({ id: "c" + i, at: i, head, num: false, pin: i === 0,
+      value: l => text["c" + i](l) || null, sortBy: l => RP.kit.sortKey(text["c" + i](l)), cell: l => text["c" + i](l) || "" }, more);
+    const cols = [col(0, "When"), col(1, "Who", { cell: l => RP.kit.byWho(l.by, l.by_name) }), col(2, "Setting"), col(3, "Now", { wide: true })];
+    // a phone's card as dataGrid's: the columns shown (Columns… kept off it), each with its heading
+    const card = (l, shown) => ({ title: day(l.at),
+      sub: (shown || cols).filter(c => c.at > 0).map(c => text[c.id](l) ? `${c.head}: ${text[c.id](l)}` : null).filter(Boolean).join(" · "), figs: [] });
+    return RP.grid({ id: "forecast-changes", label: "Changes", unit: ["change", "changes"], local: { rows: () => log }, export: exp("Changes made"),
+      columns: cols, empty: () => "No row matches the filter.", card }).node();
   }
 
   // ------------------------------------------------------------------ Bring in prices: the reviewed rows as a price site's data
