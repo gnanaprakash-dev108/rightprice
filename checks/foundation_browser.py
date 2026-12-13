@@ -46,11 +46,11 @@ def run(data, check, cb):
             page.wait_for_function("() => /rate_limits/.test(document.querySelector('.main').textContent)")
             page.get_by_role("button", name="Switch rate_limits off").click()
             page.wait_for_function("() => /Back to default/.test(document.querySelector('.main').textContent)")
-            row = page.locator(".main tr", has_text="rate_limits").inner_text()
+            row = page.locator(f".main {rp_ui.ROW}", has_text="rate_limits").inner_text()          # the one table (13 Dec 2026): AG Grid's row, or a phone's
             flipped = app.api("/api/flags", who=admin)["rate_limits"]
             check("F0 pages: a switch flipped on the page shows Off with who set it, and the server has it off at once",
                   "Off" in row and admin in row and flipped is False and not page.errors, f"{row!r} {flipped} {page.errors[:3]}")
-            page.locator(".main tr", has_text="rate_limits").get_by_role("button", name="Back to default").click()
+            page.locator(f".main {rp_ui.ROW}", has_text="rate_limits").get_by_role("button", name="Back to default").click()
             page.wait_for_function("() => !/Back to default/.test(document.querySelector('.main').textContent)")
             page.goto(f"{app.base}/?at={time.time()}#audit")
             page.wait_for_function("() => /switched off/.test(document.querySelector('.main').textContent)")
