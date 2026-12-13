@@ -10,7 +10,7 @@
    #ratecard/mill/<mill key>. Versions and Go back as before (E16). Screens only: no rate or rule changes here. */
 (function () {
   "use strict";
-  const { h, fill, getJSON, api, postJSON, toast, can, savedLine } = RP.kit;
+  const { h, fill, getJSON, api, postJSON, toast, can, savedLine, byWho } = RP.kit;
   const enc = encodeURIComponent;
 
   // E2: the cards, column by column, with the screen's own headings (the rate master keeps its own); [column, heading, opts]
@@ -201,7 +201,7 @@
     const vers = h("div", { class: "ratesaved rc-saved", hidden: true });
     const refused = e => { toast(e.message, false); if (e && (e.status === 409 || e.status === 404)) ctx.reload(); };
     const goBack = async (v, u) => {
-      const yes = await RPRates.ui.ask("Go back to this version?", `${name}'s card as saved ${v.saved_words}${v.by ? " by " + v.by : ""} (${v.reason}) becomes the card in use again, as a new version. `
+      const yes = await RPRates.ui.ask("Go back to this version?", `${name}'s card as saved ${v.saved_words}${v.by ? " by " + (v.by_name || v.by) : ""} (${v.reason}) becomes the card in use again, as a new version. `
         + `The card in use now is kept, so you can come back to it the same way. Every costing for ${name} is worked out again on it.`, "Go back to this version", { danger: true });
       if (!yes) return;
       try { const r = await (await postJSON(`/api/mill-cards/${enc(key)}/restore`, { version_id: v.id, in_use_id: u.id })).json(); toast(r.words); ctx.reload(); }
@@ -212,10 +212,10 @@
       let v;
       try { v = await getJSON(`/api/mill-cards/${enc(key)}/versions?limit=10`); } catch (e) { fill(vers, h("p", { class: "sub" }, "Who last saved the card could not be read: " + e.message)); vers.hidden = false; return; }
       const u = v.in_use;
-      savedWords = `Last saved ${u.saved_words}${u.by ? " by " + u.by : ""}`;
-      fill(vers, h("p", { class: "sub savedby" }, `${name}'s card, last saved ${u.saved_words}${u.by ? " by " + u.by : ""}`, u.reason ? h("span", { class: "muted" }, ` · ${u.reason}`) : null),
+      savedWords = `Last saved ${u.saved_words}${u.by ? " by " + (u.by_name || u.by) : ""}`;
+      fill(vers, h("p", { class: "sub savedby" }, `${name}'s card, last saved ${u.saved_words}`, u.by ? [" by ", byWho(u.by, u.by_name)] : null, u.reason ? h("span", { class: "muted" }, ` · ${u.reason}`) : null),
         v.can_go_back && v.earlier.length ? h("details", { class: "howfold versions" }, h("summary", {}, `Earlier versions of ${name}'s card (an admin's)`),
-          h("ul", { class: "verlist" }, v.earlier.map(x => h("li", { "data-version": String(x.id) }, h("span", {}, h("b", {}, x.saved_words), x.by ? ` by ${x.by}` : "", h("span", { class: "muted" }, ` · ${x.reason}`),
+          h("ul", { class: "verlist" }, v.earlier.map(x => h("li", { "data-version": String(x.id) }, h("span", {}, h("b", {}, x.saved_words), x.by ? [" by ", byWho(x.by, x.by_name)] : "", h("span", { class: "muted" }, ` · ${x.reason}`),
             x.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the card in use") : null),
             x.same_as_in_use || x.removed ? null : RPRates.ui.button("Go back to this version", { onclick: () => goBack(x, u) })))),
           v.more ? h("p", { class: "sub" }, "Older versions are kept too.") : null) : null);

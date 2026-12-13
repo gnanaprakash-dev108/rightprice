@@ -440,6 +440,10 @@ window.RP = (function () {
   /* part P2 (gap study row 13): who saved the rates in use and when, under the page's title; for an admin (with user roles on)
      the versions before it, each with "Go back to this version", asked in the one confirm box and kept in the change record
      (rules/rate_versions.py). reopen: draws the table shown again once the rates have changed. */
+  // who did something: their name (Users and roles), the address in the hover; the address itself when there is no name
+  // (GP, 13 Dec 2026). who: the address (or "AI assistant"), name: the name the server gave for it ("" when none)
+  const byWho = (who, name) => name ? h("span", { class: "bywho", title: who }, name) : (who || "");
+  const byWords = v => v.by ? ["by ", byWho(v.by, v.by_name)] : [v.by_words || "with no one signed in"];
   async function savedLine(el, reopen) {
     let d;
     try { d = await getJSON("/api/rates/versions?limit=10"); } catch (e) { fill(el, h("p", { class: "sub" }, "Who last saved the rates could not be read: " + e.message)); return; }
@@ -447,8 +451,9 @@ window.RP = (function () {
     const said = v => String(v.reason || "").replace(/^Table edited: (\w+)$/, (_, s) => "Table edited: " + ((state.meta && state.meta.tables && state.meta.tables[s]) || s.replace(/_/g, " ")));
     const u = d.in_use;
     const goBack = async v => {
-      const yes = await window.confirmBox("Go back to this version?", `The rates saved ${v.saved_words} ${v.by_words} (${said(v)}) become the rates in use again, as a new version. `
-        + `The rates in use now (saved ${u.saved_words} ${u.by_words}) are kept, so you can come back to them the same way. Every should-cost is worked out again on them, for everyone.`, "Go back to this version", { danger: true });
+      const w = x => x.by ? `by ${x.by_name || x.by}` : x.by_words;
+      const yes = await window.confirmBox("Go back to this version?", `The rates saved ${v.saved_words} ${w(v)} (${said(v)}) become the rates in use again, as a new version. `
+        + `The rates in use now (saved ${u.saved_words} ${w(u)}) are kept, so you can come back to them the same way. Every should-cost is worked out again on them, for everyone.`, "Go back to this version", { danger: true });
       if (!yes) return;
       try {
         const r = await (await postJSON("/api/rates/restore", { version_id: v.id, in_use_id: u.id })).json();
@@ -456,10 +461,10 @@ window.RP = (function () {
         await reopen(); savedLine(el, reopen);
       } catch (e) { toast(e.message, false); savedLine(el, reopen); }
     };
-    fill(el, h("p", { class: "sub savedby" }, `Last saved ${u.saved_words} ${u.by_words}`, u.reason ? h("span", { class: "muted" }, ` · ${said(u)}`) : null),
+    fill(el, h("p", { class: "sub savedby" }, `Last saved ${u.saved_words} `, ...byWords(u), u.reason ? h("span", { class: "muted" }, ` · ${said(u)}`) : null),
       d.can_go_back && d.earlier.length ? h("details", { class: "howfold versions" }, h("summary", {}, "Earlier versions of the rates (an admin's)"),
         h("p", { class: "sub" }, d.note),
-        h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), ` ${v.by_words}`, h("span", { class: "muted" }, ` · ${said(v)}`),
+        h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), " ", ...byWords(v), h("span", { class: "muted" }, ` · ${said(v)}`),
           v.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the rates in use") : null),
           v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version")))),
         d.more ? h("p", { class: "sub" }, "Older versions are kept too: the AI assistant can list them all.") : null) : null);
@@ -603,7 +608,7 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
+      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
       crumb, titleRow, tabRow, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, sameFigure, signedFigure, typedNumber } };
 })();
