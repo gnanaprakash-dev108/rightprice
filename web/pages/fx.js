@@ -18,7 +18,8 @@
     const need = d.needed;
     // no paragraph on the page: what it is and the rule are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Rupees per unit of each currency, by month: the import purchase lines are shown in rupees on their order month's rate, apart from every rupee figure (never in a range or a verdict).", d.rule);
-    return [
+    // the new look (13 Dec 2026, the live review): the two tables hug their columns and the page scrolls, no box of their own
+    return [h("div", { class: "fx-page" },
       need.length ? h("div", { class: "card fx-need" }, h("div", { class: "card-head" }, h("h2", {}, "What the purchase history needs"),
         h("span", { class: "sub" }, d.missing ? `${d.missing} of ${need.length} months have no rate yet: their import lines show no rupee price` : "every month has a rate")),
         dataTable({ columns: ["Currency", "Month", "Import lines", "Rate in force (Rs)", "Source"], rows: need.map(x => [x.currency, monthWords(x.month), x.lines, x.rate === null ? "no rate yet" : x.rate, x.source || ""]) },
@@ -27,6 +28,6 @@
         held.length ? dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Note", "Entered by", "On"], rows: held.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.note, r.entered_by, day(r.entered_at)]) }, { label: "Rates in force" })
           : h("p", { class: "empty" }, "No rate entered yet; until then import lines show their own currency only.", can("do:edit_rates") ? [" ", h("a", { href: "#fx-in" }, "Bring in exchange rates")] : null)),
       kept.length ? h("details", { class: "card" }, h("summary", {}, `Kept, not in force (${kept.length})`),
-        dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Why", "Entered by", "On"], rows: kept.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.removed_why || "", r.entered_by, day(r.entered_at)]) }, { label: "Rates kept" })) : null];
+        dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Why", "Entered by", "On"], rows: kept.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.removed_why || "", r.entered_by, day(r.entered_at)]) }, { label: "Rates kept" })) : null)];
   });
 })();

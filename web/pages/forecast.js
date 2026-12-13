@@ -11,7 +11,7 @@
 (function () {
   "use strict";
   const { $, h, fill, fmt, rs, day, getJSON, postJSON, api, download, toast, dataTable, dataGrid, can, showTip, hideTip } = RP.kit;
-  const { exp, sgn, err, note, stat } = RP_FC;          // the helpers Budget uses too (web/pages/forecast-shared.js)
+  const { exp, sgn, err, note, stat, wv, btn, pick: waPick } = RP_FC;          // the helpers Budget uses too (web/pages/forecast-shared.js)
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ml = m => m ? `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "—";
   const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -57,10 +57,11 @@
   RP.page("forecast", { title: "Yarn forecast", section: "Prices", v3: true }, async (arg, ctx) => {
     const [first, ...more] = String(arg || "").split("/");
     const tab = TABS.some(t => t[0] === first) ? first : "forecast";
-    const chips = h("div", { class: "chips", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
-      h("a", { class: "chip", role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label)));
+    // the new look (13 Dec 2026): the second level as Purchases' chips (Order · Order group) under the area's one tab row
+    const chips = h("div", { class: "yf-chiprow", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
+      h("a", { class: "chip yf-chip" + (id === tab ? " on" : ""), role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label)));
     // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under these chips
-    if (tab === "ahead") return [h("div", { class: "yf-chips" }, chips), ...await RP.pages.budget.render(more.join("/"), ctx)];
+    if (tab === "ahead") return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips), ...await RP.pages.budget.render(more.join("/"), ctx))];
     const p = await getJSON("/api/forecast");
     const st = p.status;
     const head = h("div", { class: "card yf-head" },
@@ -68,9 +69,9 @@
         h("div", {}, p.run ? h("b", {}, `Forecast worked out (run ${p.run.id}): ${day(p.run.finished_at)}, data through ${ml(p.run.data_through)}`) : h("b", {}, "Not worked out yet"),
           h("div", { class: "sub", style: "margin:4px 0 0" }, st.training ? "A training is running in the background; this page shows the last one until it ends."
             : st.out_of_date ? "The data has changed since the forecast was worked out; it is worked out again when data is kept." : p.run ? `Why: ${p.run.why}${p.run.asked_by ? ", " + p.run.asked_by : ""}.` : "Read and keep a source on Bring in prices > Data sources: the forecast is then worked out by itself.")),
-        can("do:yarn_data") && (p.trained || st.training) ? h("button", { class: "btn", type: "button", disabled: st.training || null, onclick: async () => {
+        can("do:yarn_data") && (p.trained || st.training) ? btn(st.training ? "Working it out…" : p.trained ? "Work it out again" : "Work out the forecast", { disabled: st.training || null, onclick: async () => {
           try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
-        } }, st.training ? "Working it out…" : p.trained ? "Work it out again" : "Work out the forecast") : null),
+        } }) : null),
       st.runs.some(r => r.status === "failed") && st.runs[0].status === "failed" ? note(`The last working-out failed: ${st.runs[0].error || "it stopped"}`, "err") : null);
     if (st.training) {         // the training runs in the background: ask how it is going, and draw the page again once it ends
       const poll = async () => {
@@ -88,31 +89,35 @@
     // no paragraph on the page: the method and the backtest's limits are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
       "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, ...(Array.isArray(p.caveats) ? p.caveats : [p.caveats]), ...infoMore);
-    return [h("div", { class: "yf-chips" }, chips),
+    return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips),
       p.trained ? null : emptyState(p, st, ctx),
       // the cotton forecasts' spinner is kept as chosen; the data picking another is said here, never switched by itself
-      p.cotton_spinner && p.cotton_spinner.words ? h("div", { class: "notice warn", role: "status", id: "yf-spinner-note" }, p.cotton_spinner.words) : null, head, body];
+      p.cotton_spinner && p.cotton_spinner.words ? h("div", { class: "notice warn", role: "status", id: "yf-spinner-note" }, p.cotton_spinner.words) : null, head, body)];
   });
 
   // no training yet: say so plainly, and show no figure ahead (a flat line shown as a prediction misled: UI review, 30 Nov 2026)
   function emptyState(p, st, ctx) {
     return h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, "No forecast yet — the forecast has not been worked out"),
-      can("do:yarn_data") ? h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", disabled: st.training || null, onclick: async () => {
+      can("do:yarn_data") ? h("div", { class: "row-actions" }, btn(st.training ? "Working it out…" : "Work out the forecast", { disabled: st.training || null, onclick: async () => {
         try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
-      } }, st.training ? "Working it out…" : "Work out the forecast")) : null);
+      } }, "primary")) : null);
   }
   // what the empty state says, behind the ⓘ (look v2: no paragraph on the page)
   const emptyWords = () => "Nothing on this page is a prediction yet: the months ahead are left blank until the forecast has been worked out. Today's rates are shown as they are. " +
     (can("do:yarn_data") ? "Work out the forecast now (it runs in the background), or read and keep a source on Bring in prices > Data sources, which starts it by itself." : "An admin works it out (or keeps a source on Bring in prices > Data sources, which starts it).");
   const ahead = (p, y, f) => !p.trained ? "—" : f && f.rate !== null && f.rate !== undefined ? (y.today === null ? fmt(f.rate, 0) : rs(f.rate)) : "—";
-  const aheadSub = (p, y, f) => !p.trained ? "No forecast yet" : y.flat ? y.flat_label : ml((f || {}).month);
+  // the live review (13 Dec 2026): "No better than today's price: shown flat" said once, as the card's heading; a tile says its
+  // month and "flat: today's rate", so its figure is never read as a prediction
+  const aheadSub = (p, y, f) => !p.trained ? "No forecast yet" : f && (f.rate === null || f.rate === undefined) && f.why ? `${ml(f.month)}: ${f.why}`
+    : y.flat ? `${f && f.month ? ml(f.month) + ", " : ""}flat: today's rate` : ml((f || {}).month);
   function forecastTab(p, body, more) {
     const yarns = p.yarns;
     more.push("The chart: the solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).", p.rule, p.ref_rule);
-    const pick = h("select", { id: "yf-yarn", "aria-label": "Yarn" }, yarns.map(y => h("option", { value: y.yarn }, y.yarn)));
+    const pick = waPick({ id: "yf-yarn", "aria-label": "Yarn", label: "Yarn" }, yarns.map(y => [y.yarn, y.yarn]), (yarns[0] || {}).yarn);
     const detail = h("div");
     const show = async () => {
-      const y = yarns.find(x => x.yarn === pick.value);
+      const y = yarns.find(x => x.yarn === wv(pick)) || yarns[0];
+      if (!y) return;
       let hist = [], res = null;
       if (y.reference) { try { const d = await getJSON("/api/forecast/series?key=" + encodeURIComponent(y.reference)); hist = d.history.slice(-84); res = d.result; } catch (e) { /* drawn without the history */ } }
       const unit = y.today === null ? (y.ref_unit || "") : "Rs/kg";
@@ -120,14 +125,17 @@
         stat("Today's rate", y.today === null ? (y.now_value ? fmt(y.now_value, 0) + " " + (y.ref_unit || "") : "—") : rs(y.today), y.today === null ? "the series' latest" : "the rate master: today's should-cost"),
         stat("In 6 months", ahead(p, y, y.forecast[5]), aheadSub(p, y, y.forecast[5])),
         stat("In 12 months", ahead(p, y, y.forecast[11]), aheadSub(p, y, y.forecast[11])),
-        stat("Data through", ml(y.data_through), y.ref_source || "no series")),
+        // no series: said once, in the tile ("Data through: No series"), and the line under the chart's heading names the scope only
+        y.reference ? stat("Data through", ml(y.data_through), y.ref_source) : stat("Data through", "No series")),
       h("div", { class: "card" }, h("h2", {}, !p.trained ? p.no_forecast : y.flat ? y.flat_label : y.model_label),
-        p.trained && y.flat ? h("p", { class: "yf-flat", style: "margin:6px 0 0;font-weight:600" }, `No model beat "price stays as today" for ${y.yarn}, so its months ahead are today's rate, flat: they are not a prediction that the price will hold.`) : null,
-        h("p", { class: "sub", style: "margin:6px 0 0" }, y.why),
-        h("p", { class: "sub", style: "margin:10px 0 0" }, h("b", {}, "Rests on: "), y.reference ? `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.` : `no series (scope: ${y.scope_name}).`),
+        // flat: one plain line (the method's own words in its hover); else the method's words as before
+        p.trained && y.flat ? h("p", { class: "sub yf-flat", title: y.why }, `No method was clearly better than "price stays as today" for ${y.yarn}, so its months ahead are today's rate. That is not a prediction that the price will hold.`)
+          : h("p", { class: "sub yf-why" }, y.why),
+        y.reference ? h("p", { class: "sub yf-rests-on" }, h("b", {}, "Rests on: "), `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.`)
+          : h("p", { class: "sub yf-rests-on" }, `Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.`),
         y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null),
       y.backtest ? h("div", { class: "card" }, h("h2", { title: "The backtest against the baseline (the naive forecast)" }, "Tested on past prices, against “price stays as today”"), modelTable(y.backtest, p.models)) : null,
-      !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead` + (y.flat ? ` (${y.flat_label.toLowerCase()})` : "")), y.today === null ? h("p", { class: "sub", style: "margin:6px 0 12px" }, "In the series' own unit.") : null,
+      !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead`), y.today === null ? h("p", { class: "sub", style: "margin:6px 0 12px" }, "In the series' own unit.") : null,
         y.forecast.some(f => f.lo !== null && f.lo !== undefined)
           ? dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "95% low", "95% high", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.lo, f.hi, f.ratio === null || f.ratio === undefined ? (f.why || "") : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })
           : dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.ratio === null || f.ratio === undefined ? (f.why || "") : y.flat ? "flat: today's rate" : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })),
@@ -141,7 +149,7 @@
       : dataGrid({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Today Rs/kg", "Months ahead"],
       rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", y.today, "No forecast yet"]) },
       { id: "forecast-yarns-untrained", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
-    fill(body, h("div", { class: "card" }, h("div", { class: "field", style: "max-width:360px" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
+    fill(body, h("div", { class: "card" }, h("div", { class: "field yf-pick" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
       h("div", { class: "card" }, h("h2", {}, "Every yarn of the yarn master"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a row to see it above."), all));
     return show();
   }
@@ -153,7 +161,7 @@
     more.push(r.rule);
     const models = { seasonal_naive: "Seasonal naive", ar: "ARIMA(2,1,0)", gbm: "Gradient boosting" };
     fill(body, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Disagreement and backtest report"),
-      h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } }, "Download as Excel")),
+      btn("Download as Excel", { onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } })),
       h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary)),
       h("div", { class: "card" }, h("h2", {}, "Which methods are good enough to use"), r.passing.length ? dataGrid({ columns: ["Series", "Method used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { id: "forecast-passing", label: "Passing", unit: ["series", "series"], export: exp("Methods good enough to use") })
         : h("p", { class: "empty" }, "None: every series' forecast is \"price stays as today\".")),
@@ -176,18 +184,19 @@
       s.cotton_spinner && s.cotton_spinner.choices.length ? "Spinner for the cotton forecasts: the semi-combed cotton series of the market file the cotton yarns' forecasts rest on. It stays as chosen when new data is kept." : null);
     const edit = can("do:yarn_data"), msg = h("div", { "aria-live": "polite" });
     const send = async payload => { try { const r = await (await postJSON("/api/yarn-data/settings", payload)).json(); toast(r.changed.length ? r.changed.join("; ") : "Nothing changed"); ctx.reload(); } catch (e) { err(msg, e); } };
-    const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("label", { class: "yf-switch" }, h("input", { type: "checkbox", checked: x.on || null, disabled: !edit || null, "aria-label": x.name + " on",
-      onchange: async e => { const box = e.target; if (box.checked && !x.default_on && !(await confirmBox("Turn this source on?", x.why_off + "\n\nTurn it on?", "Turn it on"))) { box.checked = false; return; } send({ sources: { [x.id]: box.checked } }); } }), " ", x.on ? "On" : "Off")),
+    // a source's switch: Web Awesome's (13 Dec 2026), as before: turning on a source that is off by default asks first
+    const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("wa-switch", { class: "yf-switch", checked: x.on || null, disabled: !edit || null,
+      onchange: async e => { const box = e.currentTarget; if (box.checked && !x.default_on && !(await confirmBox("Turn this source on?", x.why_off + "\n\nTurn it on?", "Turn it on"))) { box.checked = false; return; } send({ sources: { [x.id]: box.checked } }); } }, h("span", { class: "visually-hidden" }, x.name + ": "), x.on ? "On" : "Off")),
       h("td", {}, h("b", {}, x.name), h("div", { class: "sub", style: "margin:2px 0 0" }, x.on ? x.terms : x.why_off))));
     const siteOpts = s.sites.map(x => x.name);
     const fibreRows = s.fibres.map(f => {
-      const sel = h("select", { "aria-label": `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => h("option", { value: x.scope, selected: x.scope === f.scope || null }, `${x.scope}. ${x.name}`)));
-      const site = h("select", { "aria-label": `Price site for ${f.fibre}`, disabled: !edit || null, hidden: f.scope !== 2 || null }, h("option", { value: "" }, "Choose a site"), siteOpts.map(n => h("option", { value: n, selected: n === f.site || null }, n)));
+      const sel = waPick({ class: "yf-scope", "aria-label": `Scope for ${f.fibre}`, label: `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => [String(x.scope), `${x.scope}. ${x.name}`]), String(f.scope));
+      const site = waPick({ class: "yf-site", "aria-label": `Price site for ${f.fibre}`, label: `Price site for ${f.fibre}`, placeholder: "Choose a site", disabled: !edit || null, hidden: f.scope !== 2 || null }, siteOpts.map(n => [n, n]), f.site);
       const go = async () => {
-        site.hidden = Number(sel.value) !== 2;
-        if (Number(sel.value) === 2 && !site.value) return;
-        if (!(await confirmBox("Change the scope?", `Change ${f.fibre} to scope ${sel.value}? Today's should-cost of its yarns follows the scope where it holds a price in rupees a kilo, for everyone; Right cost is worked out again.`, "Change it"))) { sel.value = f.scope; site.hidden = f.scope !== 2; return; }
-        send({ fibres: { [f.fibre]: { scope: Number(sel.value), site: site.value } } });
+        site.hidden = Number(wv(sel)) !== 2;
+        if (Number(wv(sel)) === 2 && !wv(site)) return;
+        if (!(await confirmBox("Change the scope?", `Change ${f.fibre} to scope ${wv(sel)}? Today's should-cost of its yarns follows the scope where it holds a price in rupees a kilo, for everyone; Right cost is worked out again.`, "Change it"))) { sel.value = String(f.scope); site.hidden = f.scope !== 2; return; }
+        send({ fibres: { [f.fibre]: { scope: Number(wv(sel)), site: wv(site) || "" } } });
       };
       sel.addEventListener("change", go); site.addEventListener("change", go);
       return h("tr", {}, h("td", {}, f.fibre), h("td", {}, sel, " ", site), h("td", { class: "sub" }, f.scope === f.default ? "the default" : `default: ${f.default}`));
@@ -197,21 +206,21 @@
     const siteLine = x => sites.append(h("tr", {}, ["name", "address", "api_url", "header_name"].map(k => h("td", { "data-label": SITE_HEAD[k] }, h("input", { type: "text", class: "cell", value: x[k] || "", "aria-label": k, disabled: !edit || null }))),
       edit ? h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this site", onclick: e => e.target.closest("tr").remove() }, "×")) : null));
     s.sites.forEach(siteLine);
-    const fibreName = h("input", { type: "text", id: "yf-add-fibre", placeholder: "e.g. nylon", "aria-label": "A fibre to add" });
+    const fibreName = h("wa-input", { id: "yf-add-fibre", placeholder: "e.g. nylon", "aria-label": "A fibre to add", label: "Add a fibre" });
     fill(body, msg,
-      h("div", { class: "card" }, h("h2", {}, "Sources"), h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Sources" }, h("table", { class: "yf-wrap" }, h("tbody", {}, srcRows)))),
+      h("div", { class: "card" }, h("h2", {}, "Sources"), h("div", { class: "table-wrap yf-plain", tabindex: "0", role: "region", "aria-label": "Sources" }, h("table", { class: "yf-wrap" }, h("tbody", {}, srcRows)))),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Where the forecast takes a yarn price, per fibre")),
-        h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Fibres" }, h("table", {}, h("thead", {}, h("tr", {}, ["Fibre", "Scope", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, fibreRows))),
-        edit ? h("div", { class: "row-actions" }, h("div", { class: "field", style: "max-width:240px" }, h("label", { for: "yf-add-fibre" }, "Add a fibre"), fibreName),
-          h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
+        h("div", { class: "table-wrap yf-plain", tabindex: "0", role: "region", "aria-label": "Fibres" }, h("table", {}, h("thead", {}, h("tr", {}, ["Fibre", "Scope", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, fibreRows))),
+        edit ? h("div", { class: "row-actions yf-addfibre" }, h("div", { class: "field" }, h("label", { for: "yf-add-fibre" }, "Add a fibre"), fibreName),
+          btn("Add", { onclick: () => send({ add_fibre: wv(fibreName) }) })) : null),
       spinnerCard(s, edit, send),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Today's yarn rates from the scope")),
         s.today.length ? dataGrid({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { id: "forecast-scope-rates", label: "Today's yarn rates from the scope", unit: ["yarn", "yarns"], export: exp("Today's yarn rates from the scope") })
           : h("p", { class: "empty" }, "None: every yarn is on the rate master's rate.")),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Price sites")),
-        h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
-        edit ? h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => siteLine({}) }, "Add a site"),
-          h("button", { class: "btn primary", type: "button", onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "Save the sites")) : null),
+        h("div", { class: "table-wrap yf-plain", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
+        edit ? h("div", { class: "row-actions" }, btn("Add a site", { onclick: () => siteLine({}) }),
+          btn("Save the sites", { onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "primary")) : null),
       h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? dataGrid({ columns: ["When", "Who", "Setting", "Now"], rows: s.log.map(l => [day(l.at), l.by, l.name, JSON.stringify(l.new)]) }, { id: "forecast-changes", label: "Changes", unit: ["change", "changes"], export: exp("Changes made") }) : h("p", { class: "empty" }, "None yet.")));
   }
 
@@ -220,11 +229,11 @@
     const cs = s.cotton_spinner;
     if (!cs || !cs.choices.length) return null;
     const up = x => x.replace(/_/g, " ").toUpperCase();
-    const sel = h("select", { id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", disabled: !edit || null },
-      cs.choices.map(x => h("option", { value: x, selected: x === cs.chosen || null }, up(x) + (x === cs.data_pick ? " (most counts in the data)" : ""))));
-    sel.addEventListener("change", () => send({ cotton_spinner: sel.value }));
+    const sel = waPick({ id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", label: "Spinner", disabled: !edit || null },
+      cs.choices.map(x => [x, up(x) + (x === cs.data_pick ? " (most counts in the data)" : "")]), cs.chosen);
+    sel.addEventListener("change", () => send({ cotton_spinner: wv(sel) }));
     return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Spinner for the cotton forecasts")),
-      cs.words ? h("div", { class: "notice warn", role: "status" }, cs.words) : null, h("label", { for: "yf-spinner" }, "Spinner "), sel);
+      cs.words ? h("div", { class: "notice warn", role: "status" }, cs.words) : null, h("div", { class: "field yf-pick" }, h("label", { for: "yf-spinner" }, "Spinner"), sel));
   }
 
   // ------------------------------------------------------------------ Bring in prices: the reviewed rows as a price site's data
@@ -234,7 +243,7 @@
     if (!s.sites.length) return fill(box, note("Add the price site first: Market prices > Yarn prices > Yarn forecast > Settings > Price sites.", "err"));
     const items = rows.filter(r => r[2] && r[3] !== null && r[3] !== "");
     if (!items.length) return fill(box, note("No row has a count and a rate to add.", "err"));
-    const site = h("select", { "aria-label": "Price site" }, s.sites.map(x => h("option", { value: x.name }, x.name)));
+    const site = waPick({ "aria-label": "Price site", label: "Price site" }, s.sites.map(x => [x.name, x.name]), s.sites[0].name);
     const month = h("input", { type: "month", "aria-label": "Month of these prices", max: RP.kit.todayIso().slice(0, 7) });
     const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9/]/g, "");
     const lines = items.map((r, i) => {
@@ -246,11 +255,11 @@
     fill(box, h("div", { class: "yf-siteadd" }, h("h3", {}, "Add as a price site's data"),          // no card: it opens inside the review card
       h("div", { class: "fields" }, h("div", { class: "field" }, h("label", {}, "Price site"), site), h("div", { class: "field" }, h("label", {}, "Month (rows without a date)"), month)),
       h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Rows" }, h("table", {}, h("tbody", {}, lines.map(l => h("tr", {}, h("td", {}, `${l.r[1] || ""} ${l.r[2]}`), h("td", { class: "n" }, String(l.r[3])), h("td", {}, l.r[0] || ""), h("td", {}, l.sel)))))), msg,
-      h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", onclick: async () => {
+      h("div", { class: "row-actions" }, btn("Add", { onclick: async () => {
         const out = lines.filter(l => l.sel.value).map(l => ({ yarn_key: l.sel.value, month: (l.r[0] || "").slice(0, 7) || month.value, rate: l.r[4] && l.r[4] !== l.r[3] ? (Number(l.r[3]) + Number(l.r[4])) / 2 : Number(l.r[3]), note: source || "" }));
-        try { const r = await (await postJSON("/api/yarn-data/prices", { scope: "site", site: site.value, rows: out, via: "brought in" })).json(); toast(`${r.added} prices added to ${site.value}'s data`); location.hash = "#intake/mills"; }
+        try { const r = await (await postJSON("/api/yarn-data/prices", { scope: "site", site: wv(site), rows: out, via: "brought in" })).json(); toast(`${r.added} prices added to ${wv(site)}'s data`); location.hash = "#intake/mills"; }
         catch (e) { err(msg, e); }
-      } }, "Add"))));
+      } }, "primary"))));
   }
   window.RPYarn = { siteFromIntake };
 })();

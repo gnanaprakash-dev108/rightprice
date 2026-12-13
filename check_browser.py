@@ -122,6 +122,23 @@ class TestDatabase:
 
 DB = {"url": None}          # the run's database (main() makes it); every App started uses it
 DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
+# a phone's tab row (GP, 13 Dec 2026, on IA v3 Q4): the page's main button (+ New cost, Upload purchase file) in the tab row at
+# its right, the tabs alone sliding sideways in the room left: one line, every tab reachable by sliding and clear of the
+# button, the tab picked in view, the button 44 px high with its name. Takes [the tabs' selector, the button's selector].
+TABROW_BTN = """([rs, bs]) => { const row = document.querySelector(rs), btn = document.querySelector(bs);
+  if (!row || !btn) return { found: false };
+  const R = () => row.getBoundingClientRect(), b = btn.getBoundingClientRect(), r = R(), tabs = [...row.querySelectorAll('.tab')];
+  const on = row.querySelector('.tab.on, [aria-selected="true"]'), o = on && on.getBoundingClientRect(), keep = row.scrollLeft;
+  const tops = tabs.map(t => Math.round(t.getBoundingClientRect().top)), mid = (b.top + b.bottom) / 2;
+  const reach = []; row.scrollLeft = 0;
+  for (const t of tabs) { let q = t.getBoundingClientRect(), w = R(); if (q.right > w.right) { row.scrollLeft += q.right - w.right; q = t.getBoundingClientRect(); w = R(); }
+    reach.push(q.left >= w.left - 1 && q.right <= w.right + 1 && q.right <= b.left + 1); }
+  row.scrollLeft = keep;
+  return { found: true, inRow: mid >= r.top && mid <= r.bottom && r.right <= b.left + 1 && b.right <= innerWidth + 1,
+    oneLine: tops.every(t => Math.abs(t - tops[0]) <= 1), slides: /auto|scroll/.test(getComputedStyle(row).overflowX),
+    reach: reach.every(Boolean) && reach.length > 0, onInView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
+    btnH: Math.round(b.height), name: (btn.getAttribute('aria-label') || btn.textContent || '').trim(), sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slides"] and t["reach"] and t["onInView"] and t["btnH"] >= 44 and t["name"] and t["sideways"] <= 1
 # the pages of the shell: address, the heading it shows
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
 # holds Rate card and Mill cost sheets; an old address opens in its new section)
@@ -177,6 +194,13 @@ def settle(page, quiet=0.1, limit=10.0):
             return True
         page.wait_for_timeout(25)
     return False
+
+
+def wa_pick(page, sel, value):
+    """Pick a value in a Web Awesome select (wa-select, the Market prices pages' new look of 13 Dec 2026), as a person's pick
+    does: once Web Awesome has defined it, its value set and its change sent (Playwright's select_option reads a <select> only)."""
+    page.wait_for_function("s => { const e = document.querySelector(s); return !!e && !!customElements.get('wa-select') && e.matches(':defined') }", arg=sel)
+    page.evaluate("([s, v]) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }", [sel, value])
 
 
 def ready(page, quiet=0.3, limit=20.0):
@@ -1098,13 +1122,15 @@ def frame_pass(tab, open_at, app, rich, check):
                 t = page.evaluate(TABS)
                 reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
                 chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
-                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
+                row = page.evaluate(TABROW_BTN, [".main .purchrow > .tabs", ".main .purchrow > .purchup"]) if look == "phone" and upload else {}
+                t["tabrow"] = row
+                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
                                          and t["chipsUnder"] and t["upload"] == upload and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
         check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row under the title (Order · Fabric · Supplier) and the picked tab's chips under it "
               "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
               "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
-              "nothing sideways",
+              "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
 
         # a table asked for while the browser is offline
@@ -1442,7 +1468,7 @@ def package_d(browser, p, app, check):
           f"{lead!r} {info[:80]!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
     # Budget asked for with nothing chosen: said on the page, nothing refused in the console
     page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
-    page.click(".pg button:has-text('Work out')")
+    page.click(".pg wa-button:has-text('Work out')")
     page.wait_for_timeout(800)
     said = page.evaluate("(document.querySelector('.pg [role=alert]') || {}).textContent || ''")
     check("Package D: Budget asked for with no fabric chosen says so on the page, with no refusal in the console", "Choose the fabrics first" in said and not page.errors, f"{said!r} {page.errors[:3]}")
@@ -2280,7 +2306,7 @@ CHECK_TAGS = {
     "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Market-Shared", "FE-Market-Yarn", "FE-Purchases-Shared",
                    "BE-Suppliers"],
     "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn",
-                 "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
+                 "FE-Market-BringIn", "FE-Market-FXIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
     "2-packageb": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                    "FE-Rates-Settings", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "BE-RightCost",
                    "BE-Settings", "BE-Suppliers", "BE-FabGroups"],
@@ -3190,6 +3216,11 @@ def main():
                           f"phone's short screen), its search 16 px; 44 px targets, the card's links and chart button included; "
                           f"labels 12 px and up", good, f"{c0} {pinned}")
                     page.evaluate("scrollTo(0, 0)")
+                    page.wait_for_timeout(200)
+                    row = page.evaluate(TABROW_BTN, [".main.listpage .tabsrow .tabs", ".main.listpage .tabsrow > .fab"])
+                    check(f"Right cost on {dev}: + New cost in the tab row at its right (IA v3 Q4, GP 13 Dec 2026), the tabs alone sliding sideways in one line "
+                          f"beside it: every tab reachable by sliding and clear of the button, the tab picked in view, the button 44 px with its name",
+                          TABROW_OK(row), f"{row}")
                     page.locator(".cards .card .ck").nth(0).click()
                     page.locator(".cards .card .ck").nth(1).click()
                     bar = page.evaluate("() => [...document.querySelectorAll('#selbar button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; })")
@@ -3599,28 +3630,55 @@ def main():
                     page.set_input_files("#in-file", files["prices"])
                     page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row), #map-count")
                     if page.locator("#map-count").count():          # a table was read: say which column is which, then review
-                        page.select_option("#map-count", "Count")
-                        page.select_option("#map-low", "Rate")
-                        page.select_option("#map-yarn", "Yarn")
-                        page.click(".pg button:has-text('Send to review')")
+                        wa_pick(page, "#map-count", "Count")          # the new look (13 Dec 2026): Web Awesome's selects
+                        named.append(page.get_by_role("combobox", name="Count column").count() == 1 and page.get_by_role("combobox", name="Yarn description column").count() == 1)
+                        wa_pick(page, "#map-low", "Rate")
+                        wa_pick(page, "#map-yarn", "Yarn")
+                        page.click(".pg wa-button:has-text('Send to review')")
                         page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row)")
                 page = tab()
                 market = len(app.api("/api/table/Market_Yarn")["rows"])
+                named = []          # the cold review (13 Dec 2026): each Web Awesome control named for a screen reader
                 bring_in(page)
-                page.click(".pg button:has-text('Add to market reference')")
+                page.click(".pg wa-button:has-text('Add to market reference')")
                 page.wait_for_function("() => location.hash === '#yarn'")
                 check("Bring in prices: the reviewed rows reach the market reference, and Yarn prices opens",
                       len(app.api("/api/table/Market_Yarn")["rows"]) == market + 2 and "2 rows added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
+                check("Bring in prices: the column pickers are named for a screen reader (their label, not only the one drawn above them)", named == [True], str(named))
                 page.context.close()
                 page = tab()
                 open_at(page, "cotton-in")          # IA v3 D5: the form is Cotton prices > Bring in prices; saved, Cotton prices opens
-                page.fill("#cot-price", "55800")
-                page.fill("#cot-source", "browser check")
-                page.press("#cot-price", "Enter")
+                page.fill("#cot-price input", "55800")          # the new look (13 Dec 2026): Web Awesome's boxes (their input inside)
+                page.fill("#cot-source input", "browser check")
+                page.press("#cot-price input", "Enter")
                 page.wait_for_function("() => location.hash === '#cotton'")
                 page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .stat .val') || {}).textContent || '')")
                 check("Cotton prices: a price added with Enter is saved and shown", app.api("/api/cotton")["points"][-1][1] == 55800
                       and "Cotton price added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
+                page.context.close()
+                # the cold review (13 Dec 2026): Exchange rates > Bring in: the source cleared ("No source (a Placeholder)") is saved
+                # as a Placeholder, never under the first source (its value attribute); and every box is named for a screen reader
+                page = tab()
+                open_at(page, "cotton-in")
+                page.wait_for_function("() => !!customElements.get('wa-input') && document.querySelector('#cot-price').matches(':defined')")
+                cot_named = [page.get_by_role(r, name=n).count() for r, n in (("spinbutton", "Rs per candy"), ("textbox", "Source"))]
+                open_at(page, "fx-in")
+                page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('#fx-source').matches(':defined')")
+                fx_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Currency"), ("spinbutton", "Rupees per unit"), ("combobox", "Source"),
+                                                                            ("textbox", "Where the figure is from"))]
+                first_src = page.evaluate("document.querySelector('#fx-source').value")
+                page.fill("#fx-cur input", "EUR")
+                page.fill("#fx-month", "2026-10")
+                page.fill("#fx-rate input", "91.5")
+                page.locator("#fx-source").hover()
+                page.locator("#fx-source").get_by_role("button", name="Clear entry").click()          # as a person clears it
+                page.click(".pg wa-button:has-text('Enter the rate')")
+                page.wait_for_function("() => location.hash === '#fx'")
+                eur = [r for r in app.api("/api/fx-rates")["rates"] if r["currency"] == "EUR" and r["month"][:7] == "2026-10" and not r.get("removed_at")]
+                check("Exchange rates: a rate entered with the source cleared is saved as a Placeholder (no source), never under the first source; "
+                      "the Bring in boxes of Exchange rates and Cotton prices are named for a screen reader",
+                      bool(first_src) and [r["source"] for r in eur] == ["Placeholder"] and fx_named == [1, 1, 1, 1] and cot_named == [1, 1] and not page.errors,
+                      f"{first_src!r} {eur} {fx_named} {cot_named} {page.errors[:3]}")
                 page.context.close()
 
                 # a mill cost sheet's draft applied
@@ -3727,7 +3785,7 @@ def main():
                 month2 = next(o["month"] for o in app.api("/api/dated-rates")["orders"] if o["month"] != month)
                 page = tab()
                 bring_in(page)
-                page.click(".pg button:has-text('Add as dated yarn rates')")
+                page.click(".pg wa-button:has-text('Add as dated yarn rates')")
                 page.wait_for_selector(".pg .dr-card .dr-months")
                 say = lambda: page.inner_text(".pg .dr-card [aria-live]")
                 unasked = page.locator(".pg .dr-card .dr-months").all_inner_texts()
@@ -3804,7 +3862,7 @@ def main():
                 ft = page.inner_text(".pgbox > .pg")
                 in12 = page.inner_text(".pg .stat:has-text('In 12 months')")
                 check("Package B: with no training the Yarn forecast says 'No forecast yet — the forecast has not been worked out', offers \"Work out the forecast\", and shows no figure ahead or interval",
-                      "No forecast yet — the forecast has not been worked out" in ft and page.locator(".pg .yf-empty button:has-text('Work out the forecast')").count() == 1
+                      "No forecast yet — the forecast has not been worked out" in ft and page.locator(".pg .yf-empty wa-button:has-text('Work out the forecast')").count() == 1
                       and "Rs" not in in12 and "No forecast yet" in in12 and "95% low" not in ft and "12 months ahead" not in ft and not page.errors,
                       f"{in12!r} {ft[:300]!r} {page.errors[:3]}")
                 page.context.close()
@@ -3812,8 +3870,8 @@ def main():
                 want_b = app.api("/api/budget", {"codes": [code_b]})
                 page = tab()
                 open_at(page, "budget")
-                page.fill(".pg #bg-codes", code_b)
-                page.click(".pg button:has-text('Work out')")
+                page.fill(".pg #bg-codes textarea", code_b)
+                page.click(".pg wa-button:has-text('Work out')")
                 page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
                 bt_b = page.inner_text(".pgbox > .pg")
                 pred_b = page.inner_text(".pg .stat:has-text('Predicted')")
@@ -4025,11 +4083,11 @@ def main():
                 page = tab()
                 open_at(page, "forecast/sources")
                 card = page.locator(".pg .yf-src", has_text="World Bank")
-                card.locator("button", has_text="Read the saved copy").click()
-                page.wait_for_selector(".pg button:has-text('Keep these figures')", timeout=120000)
+                card.locator("wa-button", has_text="Read the saved copy").click()
+                page.wait_for_selector(".pg wa-button:has-text('Keep these figures')", timeout=120000)
                 review = page.inner_text(".pg .yf-body")
                 held_before = app.api("/api/yarn-data")["sources"][0]["held"]["points"]
-                page.click(".pg button:has-text('Keep these figures')")
+                page.click(".pg wa-button:has-text('Keep these figures')")
                 page.wait_for_function("() => { const b = document.querySelector('.pg .yf-body'); return !!b && /2 series, 404 monthly figures/.test(b.textContent); }", timeout=60000)
                 check("Yarn forecast: a source's saved copy is read on the server into a review table (nothing kept until Keep), then kept",
                       "404 new" in review and held_before == 0 and app.api("/api/yarn-data")["sources"][0]["held"]["points"] == 404 and not page.errors,
@@ -4043,7 +4101,7 @@ def main():
                 page = tab("dark")
                 open_at(page, "forecast")
                 page.wait_for_selector(".pg #yf-yarn")
-                page.select_option(".pg #yf-yarn", "Cotton 40S")
+                wa_pick(page, ".pg #yf-yarn", "Cotton 40S")
                 page.wait_for_selector(".pg .card h2:has-text('Cotton 40S: the 12 months ahead')")
                 text6 = page.inner_text(".pg .yf-body")
                 check("Yarn forecast: after the training a yarn shows its rate today and ahead, the model used or 'price stays as today' with why, "
@@ -4057,34 +4115,54 @@ def main():
                     page = tab()
                     open_at(page, "forecast")
                     page.wait_for_selector(".pg #yf-yarn")
-                    page.select_option(".pg #yf-yarn", flat_b["yarn"])
+                    wa_pick(page, ".pg #yf-yarn", flat_b["yarn"])
                     page.wait_for_selector(f".pg .card h2:has-text('{flat_b['yarn']}: the 12 months ahead')")
                     ftext = page.inner_text(".pg .yf-body")
-                check("Package B: after a training, a yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat' in the main text",
+                # the live review (13 Dec 2026): the label said once above the list of every yarn (the card's heading; the list's
+                # "Used" column says it of each flat yarn); the tiles ahead say "flat" beside their month
+                tiles_b = page.inner_text(".pg .stat:has-text('In 6 months')") + page.inner_text(".pg .stat:has-text('In 12 months')") if flat_b else ""
+                check("Package B: after a training, a yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat' in the main text, once, and its tiles ahead say flat",
                       fc_b["trained"] and (flat_b is None or (fc_b["flat_label"] == "No better than today's price: shown flat" and fc_b["flat_label"] in page.inner_text(".pg .yf-body .card h2")
-                                                                and fc_b["flat_label"] in page.inner_text(".pg .stat:has-text('In 12 months')") and not page.errors)),
+                                                                and page.inner_text(".pg .yf-body > div:nth-child(2)").count(fc_b["flat_label"]) == 1 and "flat: today's rate" in tiles_b and not page.errors)),
                       f"{(flat_b or {}).get('yarn')} {page.errors[:3]}")
                 if flat_b:
                     page.context.close()
                 page = tab()
                 code6 = next(r["code"] for r in app.costs() if r["source"] == "Purchase orders" and r["warp"] == "Cotton 40S")
                 open_at(page, "budget")
-                page.fill(".pg #bg-codes", code6)
-                page.click(".pg button:has-text('Work out')")
+                page.fill(".pg #bg-codes textarea", code6)
+                page.click(".pg wa-button:has-text('Work out')")
                 page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
                 bt = page.inner_text(".pgbox > .pg")
                 check("Budget: a purchase-order fabric costed on a previous month, today and a month ahead, with what each figure rests on",
                       "Predicted" in bt and code6 in bt and "Cotton 40S" in page.inner_text(".pg .yf-rests") and "With the mill cost sheets" in bt and not page.errors,
                       f"{bt[:300]!r} {page.errors[:3]}")
+                bg_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Fabric codes"), ("combobox", "Month ahead"), ("combobox", "Previous month"),
+                                                                            ("combobox", "or a Fab group"))]
+                page.context.close()
+                # the cold review (13 Dec 2026): Yarn forecast's Web Awesome controls named for a screen reader: a source's switch by
+                # the source's name, each fibre's scope by its fibre, the yarn picked, Fabric cost ahead's boxes (above)
+                page = tab()
+                open_at(page, "forecast")
+                page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('.pg #yf-yarn').matches(':defined')")
+                yf_named = [page.get_by_role("combobox", name="Yarn", exact=True).count()]
+                open_at(page, "forecast/settings")
+                page.wait_for_function("() => !!customElements.get('wa-switch') && !!document.querySelector('.pg wa-switch:defined')")
+                yf_named += [page.get_by_role("switch", name="World Bank").count(), page.get_by_role("combobox", name="Scope for cotton").count(),
+                             page.get_by_role("textbox", name="Add a fibre").count()]
+                doc = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")          # the hidden names never a second scroll
+                check("Yarn forecast and Fabric cost ahead: the Web Awesome controls are named for a screen reader (a source's switch by its name), "
+                      "and the hidden names give the page no second scroll",
+                      yf_named == [1, 1, 1, 1] and bg_named == [1, 1, 1, 1] and doc <= 0 and not page.errors, f"{yf_named} {bg_named} {doc} {page.errors[:3]}")
                 page.context.close()
                 page = tab("light", PHONE)
                 open_at(page, "forecast/mills")          # IA v3: Bring in prices > Our mills' prices; the form opens on "+ Add prices"
-                page.click(".pg #ib-mills button:has-text('+ Add prices')")
+                page.click(".pg #ib-mills wa-button:has-text('+ Add prices')")
                 page.select_option(".pg table.edit select[aria-label='Yarn']", "Polyester 75D")
                 page.fill(".pg table.edit input[aria-label='Month']", "2026-10")
                 page.fill(".pg table.edit input[aria-label='Rs/kg']", "151")
                 page.fill(".pg table.edit input[aria-label='Mill']", "Browser Mill")
-                page.click(".pg button[data-add='prices']")
+                page.click(".pg wa-button[data-add='prices']")
                 page.wait_for_selector(".pg td:has-text('Browser Mill'), .pg .rpg-card:has-text('Browser Mill')", timeout=60000)          # part F3-B: a phone's prices as cards
                 wide = page.evaluate("document.documentElement.scrollWidth")
                 check("Our mills' prices: a price typed on a phone is added and listed (it feeds the fibres whose scope is our mills' prices)",

@@ -1,3 +1,6 @@
 /* FE-Market-FX: Market prices > Exchange rates > Exchange rates' own look (web/pages/fx.js). Its own file since the Look v2
    frame pass (10 Dec 2026). The line beside "What the purchase history needs" sits on the heading's line, not 20 px under it. */
 .pg .fx-need .card-head .sub { margin: 0; }
+/* the new look (13 Dec 2026, the live review): each table hugs its columns and the page scrolls, not a box inside the card */
+.pg .fx-page .table-wrap:has(> table) { max-height: none; width: fit-content; max-width: 100%; }
+.pg .fx-page .table-wrap > table { width: auto; }

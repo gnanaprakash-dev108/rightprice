@@ -6,3 +6,13 @@
   .pg .cot-in-fields .datebox .datebox-b, .pg .cot-in-fields .datebox .datebox-p { width: 44px; }
   .pg .cot-in-fields .datebox .datebox-b { height: 44px; }
 }
+/* the new look (13 Dec 2026): Web Awesome's boxes as wide as their field (hidden until drawn); the section title at 16-18/600 */
+.pg .cotin-page > h2 { margin: 0 0 14px; }
+.pg .cot-in-fields wa-input { width: 100%; }
+.pg .cot-in-fields wa-input:not(:defined) { visibility: hidden; display: block; min-height: 36px; }
+@media (max-width: 699.98px) { .pg .cot-in-fields wa-button::part(base) { min-height: 44px; } }
+/* the field's own label is above the box: Web Awesome's (and its "required" star) is not drawn again, but kept for a screen
+   reader (visually hidden in the flow, never display:none: it names the input inside; never absolute: it would reach past
+   the page's own scroll and give the document a second one) */
+.pg .cotin-page wa-input::part(form-control-label) { display: block; width: 1px; height: 1px; padding: 0; margin: 0 0 -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pg .cot-in-fields > wa-button { justify-self: start; }

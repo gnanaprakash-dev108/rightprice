@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fixes on the page (13 Dec 2026, branch look13-track6-fixes; GP's fixes 2 and 3)
+
+- "Last saved ... by" shows the person's name, the address in the hover (FE-Kit's savedLine). settings.css: the columns
+  start from their least width (flex-basis min-content), so a column goes under the others only when the least widths do
+  not fit: never a sideways scroll of the page.
+
 ## Stage 1 review fixes (12 Dec 2026, branch dec11-stage1; the cold review of stage 1; not merged)
 
 Create cost checks' Open asks first when boxes are unsaved (RPRates.leaveTo).

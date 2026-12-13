@@ -74,6 +74,15 @@ def run(data, check, cb):
                       and page.title() == "Order group · Purchases - RightPrice" and m and int(m.group(1)) == PAGE and int(m.group(2)) == len(orders)
                       and first == PAGE and len(asked1) == 1 and (phone or cell in orders) and not page.errors,
                       f"{page.title()!r} {crumb!r} {count!r} of {len(orders)}, {first} rows, {len(asked1)} asked, cell {cell!r} {page.errors[:3]}")
+                if not phone:
+                    # GP, 13 Dec 2026: one scroll (the page's): the table box grows with its rows, no scroll box of its own, and
+                    # its last column inside the box (AG Grid's scroll bars counted)
+                    got = page.evaluate("""t => { const h = document.querySelector(t + ' .rpag'), vp = h && h.querySelector('.ag-grid-viewport');
+                        if (!vp) return null; const last = [...h.querySelectorAll('.ag-header-cell')].pop();
+                        return { grow: h.classList.contains('rpag-grow'), inner: vp.scrollHeight - vp.clientHeight,
+                                 boxH: h.offsetHeight, lastIn: last.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1 }; }""", T)
+                    check(f"Order group ({look}): the table box grows with its rows (no scroll box of its own inside the page) and its last column is inside it",
+                          bool(got) and got["grow"] and got["inner"] <= 1 and got["boxH"] >= 40 * PAGE and got["lastIn"], str(got))
                 # the reader's own scroll: the next page
                 if phone:
                     page.mouse.move(195, 500)

@@ -893,7 +893,9 @@ def versions(key, limit=50, headers=None):
     m = common.get_masters()
     p = access.person(headers or {}) if headers is not None else None
     can = bool(p and p["on"] and p["let_in"] and "do:restore_rates" in p["allowed"])
+    names = access.names_of(v["saved_by"] for v in got)          # who saved it: by name on screen, the address in its hover (GP, 13 Dec 2026)
     rows = [{"id": v["id"], "saved_at": v["saved_at"], "saved_words": rate_versions.when_words(v["saved_at"]), "by": v["saved_by"],
+             "by_name": names.get((v["saved_by"] or "").lower(), ""),
              "action": v["action"], "chip": v["chip"], "reason": v["reason"], "removed": v["removed"], "differ": differ(v["figures"], m)["total"],
              "same_as_in_use": v["figures"] == got[0]["figures"] and v["removed"] == got[0]["removed"]} for v in got]
     return {"key": mk, "name": got[0]["mill_name"], "in_use": rows[0], "earlier": rows[1:], "count": n, "more": n > len(rows),

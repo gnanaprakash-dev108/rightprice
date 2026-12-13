@@ -4,6 +4,31 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- Negotiate first on a computer: the rows' Mill: and Right cost: labels are visually hidden (held in their line), no longer display:none, so a screen reader hears them; the column names stay hidden from it. The look unchanged.
+
+Checked: check_browser home_money (the labels kept, no second scroll).
+
+## New look, track 1: Home after the live review (13 Dec 2026, branch look13-track1-home; GP approved the build; not merged)
+
+What the live review of 13 Dec 2026 found on Home, look and layout only (no figure changed):
+- No sideways scroll at 1366 px: panel 1's table (its headers stay in view, so it has no scroll box of its own) was 1,395 px
+  wide and pushed the page's own box sideways. Its column names, and panel 5's, now wrap at their words
+  (`web/pages/dashboard.css`), so each column is as wide as its figures.
+- Money at stake: its second line ("Bulk orders in rupees a metre, ...") and its "How this is worked out" are behind an ⓘ
+  beside its heading; Negotiate first's fold likewise. The page keeps its one line under the title.
+- The money tiles: each is its key figure (28/600) and one short line; what else the tile said (the unsure rupees, the Push
+  only on should-cost, the metres, the period) is in its hover and behind an ⓘ in its top-right corner (a phone has no
+  hover), with the tile's line and how it is worked out. Same figures, same words.
+- Negotiate first: one line a purchase in columns on a computer (Fabric, Mill, Paid and against, Right cost, Above the
+  range, the two buttons) under their names; the fabric's words and the mill's name capped with "…", the whole text in the
+  hover. A narrow computer and a phone: each row a card as before (the code beside its figure, "label: value" lines). Same
+  rows, same order, same buttons; the buttons are Web Awesome's (wa-button, small, outlined).
+- Phone: the tiles' ⓘ sits in their corner without widening the page; shorter tiles.
+Checked: checks/home_money_browser.py (a new check: nothing sideways at 1366, a tile's ⓘ, Negotiate first in columns; the
+fold check now reads Money at stake's ⓘ), check_browser sections 1, 2-calc, 2-supplier, package_d, phones, package_e, p2, speed.
+
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: a yarn with no price yet reads "no price yet" in the Home yarn list (`web/pages/dashboard.js`).

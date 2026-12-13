@@ -148,9 +148,9 @@ def cost_ahead(browser, app, check, cb):
     page = tab(browser, cb)
     open_at(page, app, "forecast/ahead")
     page.wait_for_selector(".pg #bg-codes")
-    page.fill(".pg #bg-codes", code or "")
+    page.fill(".pg #bg-codes textarea", code or "")          # the new look (13 Dec 2026): Web Awesome's box (its textarea inside)
     with page.expect_response(lambda r: r.url.endswith("/api/budget") and r.request.method == "POST", timeout=120000) as got:
-        page.click(".pg button:has-text('Work out')")
+        page.click(".pg wa-button:has-text('Work out')")
     page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
     body = [b for u, b in page.posted if u == "budget"][-1]
     shown = got.value.json()

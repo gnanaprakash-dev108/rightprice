@@ -46,6 +46,7 @@
 
   // GP's yarn list format (12 Dec 2026, K1-K6): Composition (pinned) · Count · Resultant count in Ne · Rs/kg; the rest in Columns
   const yarnTable = () => T.yarn || (T.yarn = RP.table({ id: "yarn-prices", label: "Yarn prices", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
+    grow: true,          // the table as tall as its rows, the page the one scroll (GP, 13 Dec 2026)
     local: { rows: () => shown() }, cardMin: 260, exportShown: { url: "/api/lists/yarn-prices/download", method: "POST", name: "Yarn prices" },          // the method named for check_server's reading of the calls
     search: { placeholder: "Search a yarn or count", label: "Search the yarns", like: "Search: contains the words", exact: "Exact search: the yarn is one of those typed", exactWord: "Exact yarn" },
     filters: [{ id: "fibre", label: "Composition" }, { id: "confirmed", label: "Confirmed", value: r => r.confirmed ? "Yes" : "No: not confirmed yet" }],

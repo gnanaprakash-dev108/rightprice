@@ -4,6 +4,32 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A phone's main button back in the tab row (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1, PR 95; GitHub's browser 5/6)
+
+- **web/rightcost.css (phone only):** on a phone held upright, Right cost's + New cost and Purchases' Upload purchase file are
+  in the tab row at its right again (IA v3 Q4: New cost has its place on the tab row), replacing track 6's "under the tab row"
+  (it cost Package E's fourth card in view). Only the tabs slide sideways in the room left beside the button (min-width 0,
+  overflow-x auto, overflow-y hidden, the picked tab in view), so no tab hides behind it and the row never wraps; the button
+  stays 44 px high with its name. Yarn prices' tabs in one sliding row are kept. A computer is as before.
+
+Checked: check_browser 1, 1c, phones, package_e ALL OK, with new checks "Right cost on <phone>: + New cost in the tab row at
+its right" (four phones) and, in section 1's Purchases check, Upload purchase file in the tab row on a phone; Package E's check unchanged.
+
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- A phone's tab row: overflow-y hidden beside overflow-x auto (web/rightcost.css), so the sliding row never scrolls up and down.
+
+Checked: check_browser phones.
+
+## A phone's tab row (13 Dec 2026, branch look13-track6-fixes; GP's fix 4)
+
+- **web/rightcost.css (phone only, a block at its end):** a tab row slides sideways in one row (Yarn prices' third tab no
+  longer drops to a second line); on a phone held upright Right cost's + New cost and Purchases' Upload purchase file sit under the tab row, at the
+  page's left edge, never in it (they hid Items and Supplier). A landscape phone keeps the button at the row's right (IA v3 C10). A computer, the side panel and the bottom bar are as
+  before. check_browser's phone check of Right cost names the new place.
+- **web/rightcost.css (the Supplier list's cells):** a mill's name is one line capped with "…", the whole name in its hover
+  (GP's fix 1); the note under it and the band's words still wrap. Page: Purchases > Supplier > Suppliers.
+
 ## Ask before leaving: Stay steps back (12 Dec 2026, branch dec11-integration, after merging stage 1; not merged)
 
 - web/rightcost.js: on Stay the router goes back to the page's own step (a new step taken back, Back or Forward undone, by
