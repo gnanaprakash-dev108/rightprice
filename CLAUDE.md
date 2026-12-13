@@ -180,4 +180,24 @@ GP asked for this: say it at once, kindly and in one line, when:
   cost", sees everyone's. A bulk upload adds a line only when it has every input; any other line is never added and says
   why in plain words ("PPI missing").
 
+## 14. Claude's side of the work, followed every time (GP, 13 Dec 2026)
+
+GP agreed this split; Claude follows all of it without being reminded.
+
+1. **Main red comes first:** when main's checks go red, the next job is to make them green, in its own small pull request.
+   Never switch a check off or skip it to get green.
+2. **Small pull requests:** one page or one rule each; shared parts (FE-Kit, the shell, a BE- rule) merge first, alone.
+3. **Pictures after every build:** desktop and phone, before and after, plus Qlty-1.
+4. **Reviews before every merge:** the cold code review and the elephant-goldfish screen review on the changed pages.
+5. **Focused checks while building;** GitHub runs the full set.
+6. **Notes short and current:** HANDOVER and PROGRESS updated at the end of each job; once a month a tidy-up of
+   CLAUDE.md, HANDOVER and PROGRESS, asking GP before any rule is dropped.
+7. **Agents only where pages don't overlap,** and each status says why each agent is running.
+8. **After every deploy:** a read-only check of live, and one thing for GP to click.
+9. **The test restore:** remind GP and guide each click; record the date and the time it took in PROGRESS.
+
+GP's side: OK or not OK per page on the pictures; the pages and a picture before a build, all answers in one message;
+"go" for each staged merge; a time for the test restore; staging stays off (B1, GP 7 Dec 2026) until GP decides;
+a new thread for each new goal.
+
 More detail on how sessions have worked: docs/HANDOVER.md, PROGRESS.md and docs/BLOCKS.md.
