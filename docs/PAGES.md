@@ -74,11 +74,11 @@ crumb reads "Purchases › <chip>".
 ## The account menu (the initials)
 
 - `FE-Users` · Users and roles · `#users` · Uses: BE-Access
-- `FE-Admin-ChangeRecord` · Change record · `#audit` · Uses: BE-Platform
-- `FE-Admin-ErrorLog` · Error log · `#errors` · Uses: BE-Platform
-- `FE-Admin-Switches` · Feature switches · `#switches` · Uses: BE-Platform
+- `FE-Admin-ChangeRecord` · Change record · `#audit` · Uses: BE-Platform, BE-Access (the names)
+- `FE-Admin-ErrorLog` · Error log · `#errors` · Uses: BE-Platform, BE-Access (the names)
+- `FE-Admin-Switches` · Feature switches · `#switches` · Uses: BE-Platform, BE-Access (the names)
 - `FE-Admin-Health` · Database health · `#health` · Uses: BE-Platform
-- `FE-Connections` · Claude connections · `#connections` · Uses: BE-Connect
+- `FE-Connections` · Claude connections · `#connections` · Uses: BE-Connect, BE-Access (an admin's names)
 - `FE-Connect-Allow` · "Allow Claude?" (Claude's sign-in, outside the app's screens) · `/oauth/authorize` · Uses: BE-Connect
 
 ## Panels (over a page)

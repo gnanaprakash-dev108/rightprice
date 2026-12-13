@@ -140,9 +140,9 @@ def run(data, check, cb):
                     page.screenshot(path=os.path.join(shots, f"connections-{label}.png"), full_page=True)
                 check(f"Claude connections on {'a computer' if label == 'desktop' else 'an iPhone 13'}: the person's connections with "
                       "when each was allowed and last used, and Withdraw; nothing sideways, no error",
-                      "Claude connections" in txt and page.locator(".cn-item").count() == 2 and "Allowed" in txt and "last used" in txt
+                      "Claude connections" in txt and page.locator(".cn-item").count() == 2 and "Allowed" in txt and "last used" in txt.lower()          # a heading on a computer (13 Dec 2026), words on a phone
                       and page.locator(".cn-out").first.is_visible() and wide <= 1 and not page.errors and "Everyone else" not in txt,
-                      f"{wide} px {page.errors[:3]} {txt[:200]!r}")
+                      f"{wide} px {page.locator('.cn-item').count()} rows {page.locator('.cn-out').first.is_visible()} {page.errors[:3]} {txt[:200]!r}")
                 page.context.close()
 
             page = person(bea, sizes[0][1])
@@ -167,8 +167,10 @@ def run(data, check, cb):
             txt = page.inner_text(".main")
             if shots:
                 page.screenshot(path=os.path.join(shots, "connections-admin-desktop.png"), full_page=True)
-            check("Claude connections: an admin sees everyone's, with whom each works as", "Everyone else" in txt and bea in txt and not page.errors,
-                  txt[:300])
+            # the new look (13 Dec 2026): whom it works as by name where Users and roles knows it, the e-mail in its hover
+            named = page.locator(f".main [title='{bea}']", has_text="Bea Buyer").count() > 0
+            check("Claude connections: an admin sees everyone's, with whom each works as (the name, the e-mail in its hover)",
+                  "Everyone else" in txt and "Bea Buyer" in txt and named and not page.errors, txt[:300])
             page.context.close()
             browser.close()
     finally:

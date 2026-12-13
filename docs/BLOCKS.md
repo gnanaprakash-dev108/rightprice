@@ -924,20 +924,20 @@ a row opens Order > Order on that order's lines only.
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (`RPA`, `can`, render), FE-Kit, BE-Access.
+**Depends on:** FE-Shell (`RPA`, `can`, render), FE-Kit, FE-Admin-Shared (`RP_ADM`: who did a change, by name), BE-Access.
 
-**Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
+**Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes") and admin ("Users and roles: every Web Awesome control has its own name"); check_server access part (access_checks).
 
-**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, 3
+**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, 3, admin
 
 ### FE-Admin-Shared
 
-**Purpose:** what the four admin pages (part F0) share, not a page: the time in words, the page that failed, the page shut while permissions are off (`window.RP_ADM`).
+**Purpose:** what the four admin pages (part F0) share, not a page: the time in words, the page that failed, the page shut while permissions are off, Web Awesome's button, and a person's name in place of an e-mail where Users and roles knows it (`window.RP_ADM`; 13 Dec 2026).
 
 **Files:**
 - `web/pages/admin-shared.js`
 
-**Requests:** none.
+**Requests:** calls `GET /api/users` (the names, for the admin pages: whoever sees them may see Users and roles).
 
 **Tables:** none.
 
@@ -1019,14 +1019,14 @@ a row opens Order > Order on that order's lines only.
 
 **Purpose:** Claude connections (`#connections`, in the account menu under the user icon, for anyone let in with Users
 and roles on): the Claude apps a person allowed into RightPrice (web, phone, desktop, Claude Code), when each was allowed
-and last used, and Withdraw for each; an admin sees everyone's and may withdraw any. A short list, not a table page (a
-person has a few connections at most).
+and last used, and Withdraw for each; an admin sees everyone's and may withdraw any. Each list on the one table (13 Dec
+2026), whom each works as by name where Users and roles knows it.
 
 **Files:**
 - `web/pages/connections.js`
 - `web/pages/connections.css`
 
-**Requests:** calls `GET /api/connections`, `POST /api/connections/withdraw`.
+**Requests:** calls `GET /api/connections`, `POST /api/connections/withdraw`, `GET /api/users` (an admin's list: the names).
 
 **Tables:** none.
 

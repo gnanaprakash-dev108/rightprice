@@ -1,41 +1,54 @@
-/* Users and roles (stage 3): the admin page (web/pages/users.js), in the shell's own look. Uses the shell's colour roles
-   (rightcost.css). Moved as it was from web/access.css (one block per page, GP, 7 Dec 2026). */
-.ua-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-top: 14px; max-width: 1100px; }
-.ua-card h2 { font-size: 15px; margin: 0 0 6px; }
+/* Users and roles (stage 3): the admin page (web/pages/users.js). Moved from web/access.css (one block per page, GP, 7 Dec
+   2026). The new look (13 Dec 2026): the one page frame, the people and the record on the one table (its look is the
+   table's), Web Awesome's controls, Look v2's type scale. Colours: FE-Kit's variables only. */
+.main > .ua-page { padding-left: 0; padding-right: 0; }
+.ua-page > .sub { margin: 4px 0 0; }
+.ua-card { margin-top: 18px; }
+.ua-card.card { max-width: 1100px; }
+.ua-card h2 { margin: 0 0 8px; }
 .ua-card h2.ua-h2i { display: flex; align-items: center; gap: 4px; }          /* a heading with its ⓘ (look v2) */
 .ua-card p { margin: 4px 0; }
-.ua-card.warn { border-color: var(--cta); background: var(--selected); }
-.ua-card .muted, .ua-table .muted { color: var(--text2); font-size: 12px; }
+.ua-card .muted, .ua-table .muted, .ua-pcard .muted, .rpt .ua-role .muted, .rpt .muted { color: var(--text2); font-size: var(--rp-fs-label); }
 .ua-bad { color: var(--above); font-weight: 600; }
-.ua-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-.ua-form input { height: 36px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; background: var(--panel2); color: var(--text); flex: 1 1 200px; min-width: 0; }
-.ua-form select { height: 36px; }
-.ua-scroll { overflow-x: auto; max-width: 100%; margin-top: 6px; }
-.ua-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.ua-table th { text-align: left; font-size: 12px; color: var(--text2); font-weight: 500; padding: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.ua-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.ua-table td input[type=text] { width: 100%; min-width: 120px; height: 32px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--panel2); color: var(--text); }
-.ua-table td select { height: 32px; min-width: 130px; }
-.ua-table tr.off td { color: var(--text2); }
-.ua-table .nowrap { white-space: nowrap; }
+.ua-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a Web Awesome box's label is for a screen reader only: the box says what it is (its placeholder, its column) */
+.ua-ctl::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ua-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ua-form wa-input { flex: 1 1 220px; min-width: 0; }
+.ua-form wa-select { flex: 0 0 180px; }
+.ua-access { display: flex; align-items: center; gap: 8px; white-space: nowrap; }          /* "Switch off" on one line */
+.ua-state { font-size: var(--rp-fs-label); font-weight: 600; }
+.ua-role wa-select { width: 160px; }
+.rpt wa-input.ua-ctl { width: 180px; }          /* a box has no width of its own words: the table fits its column to this */
+.ua-access { width: max-content; }
+.ua-mail { white-space: nowrap; }
+/* what each role may do: a sheet of tick boxes; wider than the card, it scrolls sideways in its box, the permission kept in view */
+.ua-gridhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.ua-gridhead h2 { margin: 0; }
+.ua-acts { display: flex; gap: 8px; }
+.ua-scroll { overflow-x: auto; max-width: 100%; }
+.ua-table { border-collapse: collapse; width: 100%; font-size: var(--rp-fs-body); }
+.ua-table th { text-align: left; font-size: var(--rp-fs-label); color: var(--rp-label); font-weight: var(--rp-fw-label); padding: 8px; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--panel2); }
+.ua-table td { white-space: normal; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; background: var(--panel); }
 .ua-table .c { text-align: center; width: 92px; }
-.ua-grid td.lbl { min-width: 260px; }
-.ua-grid .ua-note { font-size: 12px; margin-top: 2px; line-height: 1.35; }
-.ua-grid tr.grp td { font-size: 12px; font-weight: 600; color: var(--fly-group); padding-top: 14px; }
+.ua-grid th.lbl, .ua-grid td.lbl { position: sticky; left: 0; z-index: 1; min-width: 260px; max-width: 520px; white-space: normal; }
+.ua-grid th.lbl { z-index: 2; }
+.ua-grid .ua-note { margin-top: 2px; line-height: 1.35; }
+.ua-grid tr.grp td { font-size: var(--rp-fs-label); font-weight: 600; color: var(--fly-group); padding-top: 14px; }
 .ua-grid td.differs { background: var(--selected); }
 .ua-grid td.pending { box-shadow: inset 0 0 0 2px var(--cta); }
 .ua-tick { color: var(--text2); font-weight: 600; }
-.ua-state { font-size: 12px; font-weight: 600; }
-.btn.ua-sm { height: 28px; padding: 0 10px; font-size: 12px; }
-.ua-acts { display: flex; gap: 8px; margin-top: 10px; }
-.ua-swipe { display: none; color: var(--text2); font-size: 12px; margin: 4px 0 0; }
+/* a phone's card of a person */
+.ua-pcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }          /* its boxes no wider than the card */
+.ua-pcard.off { color: var(--text2); }
 @media (max-width: 900px) {
-  .ua-card { padding: 12px; }
-  .ua-form input, .ua-form select, .ua-form .btn { flex: 1 1 100%; }
-  .ua-table td input[type=text] { font-size: 14px; min-width: 100px; }
+  .ua-form wa-input, .ua-form wa-select, .ua-form wa-button { flex: 1 1 100%; }
   .ua-table th, .ua-table td { padding: 6px 5px; }
   .ua-table .c { width: 56px; } .ua-table th.c { white-space: normal; }
-  .ua-grid td.lbl { min-width: 140px; }
-  .ua-table .nowrap { white-space: normal; }
-  .ua-swipe { display: block; }
+  .ua-grid th.lbl, .ua-grid td.lbl { min-width: 150px; max-width: 170px; }
+  .ua-ctl::part(input), .ua-ctl::part(display-input) { font-size: 16px; }          /* no zoom on an iPhone */
+  .ua-ctl { --wa-form-control-height: 44px; }
+}
+@media (max-width: 900px) {
+  .ua-pcard wa-input.ua-ctl, .ua-pcard .ua-role wa-select { width: 100%; }
 }

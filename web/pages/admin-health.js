@@ -4,8 +4,23 @@
    admin pages are in web/pages/admin-shared.js. */
 (function () {
   "use strict";
-  const { h, fmt, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
+  const { h, fmt, getJSON, pageHead } = RP.kit;
   const { when, failed, shut } = RP_ADM;
+  // the new look (13 Dec 2026): the parts on the one table (RP.table with the rows held in the browser, as Right cost's
+  // list); each part's state a Web Awesome tag (green: well; red: look at this)
+  let ROWS = [];
+  const T = {};
+  const tag = st => h("wa-tag", { size: "small", variant: st === "Well" || st === "On" ? "success" : st === "Off" ? "neutral" : "danger", appearance: "filled-outlined" }, st);
+  const table = () => T.parts || (T.parts = RP.table({ id: "database-health", label: "Database health", code: "part", key: r => r.part, title: r => r.part,
+    local: { rows: () => ROWS },
+    search: { placeholder: "Search a part", label: "Search the parts", like: "Search: contains the words", exact: "Exact search: the part is one of those typed", exactWord: "Exact part" },
+    filters: [{ id: "state", label: "State" }],
+    columns: [
+      { id: "part", header: "Part", pin: true, width: 200, cell: r => h("b", {}, r.part) },
+      { id: "state", header: "State", width: 120, cell: r => tag(r.state) },
+      { id: "detail", header: "Detail", width: 480 }],
+    card: r => h("div", { style: "display:grid;gap:4px" }, h("div", {}, h("b", {}, r.part), " ", tag(r.state)), h("div", { class: "muted" }, r.detail || "")),
+    empty: () => "No part here." }));
 
   RP.page("health", { title: "Database health" }, async (arg, ctx) => {
     // look v2 (GP, 10 Dec 2026): one line under the title; the full lead and the method behind the ⓘ (FE-Kit's ctx.info)
@@ -13,7 +28,7 @@
     ctx.info(full);
     const off = await shut("Database health", lead); if (off) return off;
     let d;
-    try { d = await getJSON("/api/health/deep"); } catch (e) { return failed("Database health", lead, e); }
+    try { [d] = await Promise.all([getJSON("/api/health/deep"), RP_ADM.waReady()]); } catch (e) { return failed("Database health", lead, e); }          // its tags in before the table fits its columns
     const line = (what, ok, words) => [what, ok ? "Well" : "Look at this", words];
     const rows = [
       line("Database", d.database && d.database.ok, d.database && d.database.ok ? `answered in ${fmt(d.database.ms, 0)} ms (PostgreSQL ${String(d.database.server_version || "").split(" ")[0]})` : (d.database || {}).error || ""),
@@ -23,7 +38,9 @@
       d.errors ? line("Errors", !d.errors.last_24_hours, d.errors.last_24_hours ? `${d.errors.last_24_hours} in the last 24 hours (Error log)` : "none in the last 24 hours") : null,
       d.application_insights ? ["Application Insights", d.application_insights.active ? "On" : "Off", d.application_insights.why] : null,
     ].filter(Boolean);
+    ROWS = rows.map(([part, state, detail]) => ({ part, state, detail: detail || "" }));
+    for (const L of Object.values(T)) if (L.loaded) L.refresh();          // drawn again: the rows read again in place
     return [...pageHead("Database health", lead), h("div", { class: d.ok ? "notice info" : "notice err" }, d.ok ? "All well." : "Something needs a look: see below."),
-      h("div", { class: "card" }, dataTable({ columns: ["Part", "State", "Detail"], rows }, { label: "Database health" }))];
+      table().node()];
   });
 })();

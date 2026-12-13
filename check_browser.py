@@ -1278,12 +1278,13 @@ def package_d(browser, p, app, check):
     pairs = page.locator(".cc-pair").count()
     rip = page.locator(".cc-pair[data-pair='Ribstop|Ripstop']")
     words = rip.inner_text()
-    rip.locator("select").select_option("Ripstop"); rip.locator("button:has-text('Merge')").click()
-    page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select') && !!document.querySelector('.cc-limits'); }")
+    # the new look (13 Dec 2026): the name kept is Web Awesome's drop-down, picked as a person picks it; Merge its button
+    rip.get_by_role("combobox", name="Name that stays: Ribstop or Ripstop").click(); rip.get_by_role("option", name="Ripstop", exact=True).click(); rip.get_by_role("button", name="Merge").click()
+    page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select, wa-select') && !!document.querySelector('.cc-limits'); }")
     limits = page.locator(".cc-limits :is(tbody tr, .ag-row)").count()
-    decided = page.evaluate("(() => { const d = [...document.querySelectorAll('.pg details')].find(x => /^Decided/.test(x.querySelector('summary').textContent)); return !!d && d.open && /\\(not signed in\\), /.test(d.textContent) && !!d.querySelector('button'); })()")
+    decided = page.evaluate("(() => { const d = [...document.querySelectorAll('.pg details')].find(x => /^Decided/.test(x.querySelector('summary').textContent)); return !!d && d.open && /\\(not signed in\\), /.test(d.textContent) && !!d.querySelector('button, wa-button'); })()")
     row = page.locator(".cc-limits tr[data-field='EPI']")
-    row.locator("input").nth(0).fill("30"); row.locator("input").nth(1).fill("350"); row.locator("button:has-text('Save')").click()
+    row.locator("input").nth(0).fill("30"); row.locator("input").nth(1).fill("350"); row.get_by_role("button", name="Save").click()
     page.wait_for_function("() => /Undo/.test((document.querySelector(\".cc-limits tr[data-field='EPI']\") || {}).textContent || '')")
     lit_cc = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
     crumb_cc = re.sub(r"\s+", " ", page.evaluate("document.querySelector('.main .crumb').textContent")).strip()
@@ -2334,7 +2335,7 @@ CHECK_TAGS = {
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                   "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard"],
     "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
-    "admin": ["FE-Shell", "FE-Kit", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
+    "admin": ["FE-Shell", "FE-Kit", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
               "BE-Platform"],
     "home_money": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Fabric-Page", "FE-RightCost-Shared", "BE-Dashboard"],
     "f25": ["FE-Shell", "FE-Kit", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",
@@ -3759,7 +3760,7 @@ def main():
                 page.wait_for_selector(".pg tbody input[type=checkbox]")
                 draft = app.api("/api/costsheet")["drafts"][0]
                 page.locator(".pg tbody input[type=checkbox]").first.check()
-                apply = page.locator(".pg .card-head .btn.primary")
+                apply = page.locator(".pg .card-head .cs-apply")          # the new look (13 Dec 2026): Web Awesome's button
                 apply.click()           # part P2's review: asked in the one confirm box (it was a press-twice button)
                 page.wait_for_selector(".scrim.confirm")
                 asked = page.inner_text(".scrim.confirm .dialog")
@@ -4514,7 +4515,7 @@ def main():
                     seen["add cotton"] = page.locator(".pg #cot-price").count() > 0
                     box = at("costsheets")
                     seen["cost sheet upload"] = box.locator("#cs-file").count() > 0
-                    seen["apply drafts"] = box.locator(".card-head .btn.primary").count() > 0
+                    seen["apply drafts"] = box.locator(".card-head .cs-apply").count() > 0
                     box = at("dashboard")
                     seen["mark seen"] = box.locator(".alert-head .btn").count() > 0
                     at("rightcost?new=bulk", ".main .tabs .tab")          # IA v3 (part G3): Upload quotes is New cost > Bulk upload's
