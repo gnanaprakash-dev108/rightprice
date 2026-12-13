@@ -4111,7 +4111,7 @@ def main():
                 page.click(".dicons button[aria-label='Price over time (purchase history)']")
                 page.wait_for_selector(".pdialog .pchart svg circle.dotm")
                 head = page.inner_text(".pdialog .phead h2")
-                page.click(f".pdialog .acts button:has-text('Open Fab group {rich['group']}')")
+                page.click(f".pdialog .acts :is(button, wa-button):has-text('Open Fab group {rich['group']}')")          # a wa-button since the look of 13 Dec 2026
                 # the fabric's page has a heading of the same kind: wait for the group's own
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: a purchase order's page opens its price popup, and the popup opens its Fab group's page",

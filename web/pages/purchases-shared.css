@@ -132,3 +132,4 @@ wa-button.wab:not(:defined) { display: inline-block; font-weight: 600; padding: 
   wa-button.waib::part(base) { min-width: 44px; }
   .ktile .sb { font-size: 22px; overflow-wrap: normal; }
 }
+.pdialog .ktile .sb { font-size: 20px; line-height: 1.3; }          /* the price popup's tiles are narrow: their figure at the section's size */
