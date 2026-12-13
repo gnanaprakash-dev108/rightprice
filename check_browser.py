@@ -2217,7 +2217,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "g-rc": 7,              # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
-            "speed": 60}            # track 5: the pages' own looks, the worker's cap and fonts (checks/speed_browser.py)
+            "speed": 75}            # track 5: the pages' own looks, the worker's cap and fonts, the start's Reload line (checks/speed_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
