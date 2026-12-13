@@ -8,7 +8,7 @@
   RP.page("cotton-in", { title: "Bring in prices", section: "Prices", v3: true }, async (arg, ctx) => {
     ctx.info("A Shankar-6 price in rupees per candy (355.6 kg of lint), the date it is for and where it is from. It is added to the cotton price history; no yarn rate changes with it.");
     // the new look (13 Dec 2026): Web Awesome's boxes and button; Enter in a box adds the price, as before
-    const f = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("wa-input", Object.assign({ id }, attrs)));
+    const f = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("wa-input", Object.assign({ id, label }, attrs)));
     const msg = h("div", { "aria-live": "polite" });
     return [h("form", { class: "card cotin-page", onsubmit: async e => {
       e.preventDefault();

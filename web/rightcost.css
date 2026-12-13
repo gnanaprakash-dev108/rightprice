@@ -778,7 +778,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
    and on a phone held upright the page's main button (+ New cost, Upload purchase file) sits under the tab row, never in it.
    A computer is as before. */
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 }
 @media (max-width: 699.98px) {          /* a phone held upright (a landscape phone's wide row keeps the button at its right, IA v3 C10) */
   .main.listpage .tabsrow .tabs { grid-column: 1 / -1; grid-row: 2; }

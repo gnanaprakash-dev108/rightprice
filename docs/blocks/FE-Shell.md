@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- A phone's tab row: overflow-y hidden beside overflow-x auto (web/rightcost.css), so the sliding row never scrolls up and down.
+
+Checked: check_browser phones.
+
 ## A phone's tab row (13 Dec 2026, branch look13-track6-fixes; GP's fix 4)
 
 - **web/rightcost.css (phone only, a block at its end):** a tab row slides sideways in one row (Yarn prices' third tab no

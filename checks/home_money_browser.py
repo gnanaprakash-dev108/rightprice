@@ -81,6 +81,13 @@ def run(data, check, cb):
                   side <= 1 and t["above"]["how"] in tip0 and all(cols) and len({round(c["y"]) for c in cols}) == 1
                   and [round(c["x"]) for c in cols] == sorted(round(c["x"]) for c in cols) and "Above the range" in heads_,
                   f"{side} {tip0[:60]!r} {cols} {heads_!r}")
+            # the cold review (13 Dec 2026): the column names are drawn once over the rows (hidden from a screen reader), so each
+            # row keeps its own labels for one (Mill:, Right cost:), visually hidden, not display:none; and Home gains no second scroll
+            sr = page.evaluate("""() => { const li = document.querySelector('.hm-body ol.hm-list > li');
+                return [...li.querySelectorAll('.hm-cmill .hm-k, .hm-crc .hm-k')].map(e => [e.textContent, getComputedStyle(e).display, Math.round(e.getBoundingClientRect().width)]); }""")
+            doc = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")
+            check("Home money: on a computer each Negotiate first row keeps its labels for a screen reader (visually hidden), and the page gains no second scroll",
+                  [x[0] for x in sr] == ["Mill: ", "Right cost: "] and all(x[1] != "none" and x[2] <= 1 for x in sr) and doc <= 0, f"{sr} {doc}")
             shown = page.locator(".hm-body ol.hm-list > li").count()
             check("Home money: Negotiate first shows the ten with the most rupees above the range, each with Open the brief, and See all for the rest",
                   shown == min(10, d["negotiate_total"]) and page.locator(".hm-body ol.hm-list > li").first.inner_text().find(d["negotiate"][0]["code"]) >= 0

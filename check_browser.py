@@ -2287,7 +2287,7 @@ CHECK_TAGS = {
     "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Market-Shared", "FE-Market-Yarn", "FE-Purchases-Shared",
                    "BE-Suppliers"],
     "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn",
-                 "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
+                 "FE-Market-BringIn", "FE-Market-FXIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
     "2-packageb": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                    "FE-Rates-Settings", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "BE-RightCost",
                    "BE-Settings", "BE-Suppliers", "BE-FabGroups"],
@@ -3607,17 +3607,20 @@ def main():
                     page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row), #map-count")
                     if page.locator("#map-count").count():          # a table was read: say which column is which, then review
                         wa_pick(page, "#map-count", "Count")          # the new look (13 Dec 2026): Web Awesome's selects
+                        named.append(page.get_by_role("combobox", name="Count column").count() == 1 and page.get_by_role("combobox", name="Yarn description column").count() == 1)
                         wa_pick(page, "#map-low", "Rate")
                         wa_pick(page, "#map-yarn", "Yarn")
                         page.click(".pg wa-button:has-text('Send to review')")
                         page.wait_for_selector(".pg table.edit :is(tbody tr, .ag-row)")
                 page = tab()
                 market = len(app.api("/api/table/Market_Yarn")["rows"])
+                named = []          # the cold review (13 Dec 2026): each Web Awesome control named for a screen reader
                 bring_in(page)
                 page.click(".pg wa-button:has-text('Add to market reference')")
                 page.wait_for_function("() => location.hash === '#yarn'")
                 check("Bring in prices: the reviewed rows reach the market reference, and Yarn prices opens",
                       len(app.api("/api/table/Market_Yarn")["rows"]) == market + 2 and "2 rows added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
+                check("Bring in prices: the column pickers are named for a screen reader (their label, not only the one drawn above them)", named == [True], str(named))
                 page.context.close()
                 page = tab()
                 open_at(page, "cotton-in")          # IA v3 D5: the form is Cotton prices > Bring in prices; saved, Cotton prices opens
@@ -3628,6 +3631,30 @@ def main():
                 page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .stat .val') || {}).textContent || '')")
                 check("Cotton prices: a price added with Enter is saved and shown", app.api("/api/cotton")["points"][-1][1] == 55800
                       and "Cotton price added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
+                page.context.close()
+                # the cold review (13 Dec 2026): Exchange rates > Bring in: the source cleared ("No source (a Placeholder)") is saved
+                # as a Placeholder, never under the first source (its value attribute); and every box is named for a screen reader
+                page = tab()
+                open_at(page, "cotton-in")
+                page.wait_for_function("() => !!customElements.get('wa-input') && document.querySelector('#cot-price').matches(':defined')")
+                cot_named = [page.get_by_role(r, name=n).count() for r, n in (("spinbutton", "Rs per candy"), ("textbox", "Source"))]
+                open_at(page, "fx-in")
+                page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('#fx-source').matches(':defined')")
+                fx_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Currency"), ("spinbutton", "Rupees per unit"), ("combobox", "Source"),
+                                                                            ("textbox", "Where the figure is from"))]
+                first_src = page.evaluate("document.querySelector('#fx-source').value")
+                page.fill("#fx-cur input", "EUR")
+                page.fill("#fx-month", "2026-10")
+                page.fill("#fx-rate input", "91.5")
+                page.locator("#fx-source").hover()
+                page.locator("#fx-source").get_by_role("button", name="Clear entry").click()          # as a person clears it
+                page.click(".pg wa-button:has-text('Enter the rate')")
+                page.wait_for_function("() => location.hash === '#fx'")
+                eur = [r for r in app.api("/api/fx-rates")["rates"] if r["currency"] == "EUR" and r["month"][:7] == "2026-10" and not r.get("removed_at")]
+                check("Exchange rates: a rate entered with the source cleared is saved as a Placeholder (no source), never under the first source; "
+                      "the Bring in boxes of Exchange rates and Cotton prices are named for a screen reader",
+                      bool(first_src) and [r["source"] for r in eur] == ["Placeholder"] and fx_named == [1, 1, 1, 1] and cot_named == [1, 1] and not page.errors,
+                      f"{first_src!r} {eur} {fx_named} {cot_named} {page.errors[:3]}")
                 page.context.close()
 
                 # a mill cost sheet's draft applied
@@ -4086,6 +4113,23 @@ def main():
                 check("Budget: a purchase-order fabric costed on a previous month, today and a month ahead, with what each figure rests on",
                       "Predicted" in bt and code6 in bt and "Cotton 40S" in page.inner_text(".pg .yf-rests") and "With the mill cost sheets" in bt and not page.errors,
                       f"{bt[:300]!r} {page.errors[:3]}")
+                bg_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Fabric codes"), ("combobox", "Month ahead"), ("combobox", "Previous month"),
+                                                                            ("combobox", "or a Fab group"))]
+                page.context.close()
+                # the cold review (13 Dec 2026): Yarn forecast's Web Awesome controls named for a screen reader: a source's switch by
+                # the source's name, each fibre's scope by its fibre, the yarn picked, Fabric cost ahead's boxes (above)
+                page = tab()
+                open_at(page, "forecast")
+                page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('.pg #yf-yarn').matches(':defined')")
+                yf_named = [page.get_by_role("combobox", name="Yarn", exact=True).count()]
+                open_at(page, "forecast/settings")
+                page.wait_for_function("() => !!customElements.get('wa-switch') && !!document.querySelector('.pg wa-switch:defined')")
+                yf_named += [page.get_by_role("switch", name="World Bank").count(), page.get_by_role("combobox", name="Scope for cotton").count(),
+                             page.get_by_role("textbox", name="Add a fibre").count()]
+                doc = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")          # the hidden names never a second scroll
+                check("Yarn forecast and Fabric cost ahead: the Web Awesome controls are named for a screen reader (a source's switch by its name), "
+                      "and the hidden names give the page no second scroll",
+                      yf_named == [1, 1, 1, 1] and bg_named == [1, 1, 1, 1] and doc <= 0 and not page.errors, f"{yf_named} {bg_named} {doc} {page.errors[:3]}")
                 page.context.close()
                 page = tab("light", PHONE)
                 open_at(page, "forecast/mills")          # IA v3: Bring in prices > Our mills' prices; the form opens on "+ Add prices"

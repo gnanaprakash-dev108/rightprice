@@ -113,7 +113,7 @@
   function forecastTab(p, body, more) {
     const yarns = p.yarns;
     more.push("The chart: the solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).", p.rule, p.ref_rule);
-    const pick = waPick({ id: "yf-yarn", "aria-label": "Yarn" }, yarns.map(y => [y.yarn, y.yarn]), (yarns[0] || {}).yarn);
+    const pick = waPick({ id: "yf-yarn", "aria-label": "Yarn", label: "Yarn" }, yarns.map(y => [y.yarn, y.yarn]), (yarns[0] || {}).yarn);
     const detail = h("div");
     const show = async () => {
       const y = yarns.find(x => x.yarn === wv(pick)) || yarns[0];
@@ -185,13 +185,13 @@
     const edit = can("do:yarn_data"), msg = h("div", { "aria-live": "polite" });
     const send = async payload => { try { const r = await (await postJSON("/api/yarn-data/settings", payload)).json(); toast(r.changed.length ? r.changed.join("; ") : "Nothing changed"); ctx.reload(); } catch (e) { err(msg, e); } };
     // a source's switch: Web Awesome's (13 Dec 2026), as before: turning on a source that is off by default asks first
-    const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("wa-switch", { class: "yf-switch", checked: x.on || null, disabled: !edit || null, "aria-label": x.name + " on",
-      onchange: async e => { const box = e.currentTarget; if (box.checked && !x.default_on && !(await confirmBox("Turn this source on?", x.why_off + "\n\nTurn it on?", "Turn it on"))) { box.checked = false; return; } send({ sources: { [x.id]: box.checked } }); } }, x.on ? "On" : "Off")),
+    const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("wa-switch", { class: "yf-switch", checked: x.on || null, disabled: !edit || null,
+      onchange: async e => { const box = e.currentTarget; if (box.checked && !x.default_on && !(await confirmBox("Turn this source on?", x.why_off + "\n\nTurn it on?", "Turn it on"))) { box.checked = false; return; } send({ sources: { [x.id]: box.checked } }); } }, h("span", { class: "visually-hidden" }, x.name + ": "), x.on ? "On" : "Off")),
       h("td", {}, h("b", {}, x.name), h("div", { class: "sub", style: "margin:2px 0 0" }, x.on ? x.terms : x.why_off))));
     const siteOpts = s.sites.map(x => x.name);
     const fibreRows = s.fibres.map(f => {
-      const sel = waPick({ class: "yf-scope", "aria-label": `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => [String(x.scope), `${x.scope}. ${x.name}`]), String(f.scope));
-      const site = waPick({ class: "yf-site", "aria-label": `Price site for ${f.fibre}`, placeholder: "Choose a site", disabled: !edit || null, hidden: f.scope !== 2 || null }, siteOpts.map(n => [n, n]), f.site);
+      const sel = waPick({ class: "yf-scope", "aria-label": `Scope for ${f.fibre}`, label: `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => [String(x.scope), `${x.scope}. ${x.name}`]), String(f.scope));
+      const site = waPick({ class: "yf-site", "aria-label": `Price site for ${f.fibre}`, label: `Price site for ${f.fibre}`, placeholder: "Choose a site", disabled: !edit || null, hidden: f.scope !== 2 || null }, siteOpts.map(n => [n, n]), f.site);
       const go = async () => {
         site.hidden = Number(wv(sel)) !== 2;
         if (Number(wv(sel)) === 2 && !wv(site)) return;
@@ -206,7 +206,7 @@
     const siteLine = x => sites.append(h("tr", {}, ["name", "address", "api_url", "header_name"].map(k => h("td", { "data-label": SITE_HEAD[k] }, h("input", { type: "text", class: "cell", value: x[k] || "", "aria-label": k, disabled: !edit || null }))),
       edit ? h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this site", onclick: e => e.target.closest("tr").remove() }, "×")) : null));
     s.sites.forEach(siteLine);
-    const fibreName = h("wa-input", { id: "yf-add-fibre", placeholder: "e.g. nylon", "aria-label": "A fibre to add" });
+    const fibreName = h("wa-input", { id: "yf-add-fibre", placeholder: "e.g. nylon", "aria-label": "A fibre to add", label: "Add a fibre" });
     fill(body, msg,
       h("div", { class: "card" }, h("h2", {}, "Sources"), h("div", { class: "table-wrap yf-plain", tabindex: "0", role: "region", "aria-label": "Sources" }, h("table", { class: "yf-wrap" }, h("tbody", {}, srcRows)))),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Where the forecast takes a yarn price, per fibre")),
@@ -229,7 +229,7 @@
     const cs = s.cotton_spinner;
     if (!cs || !cs.choices.length) return null;
     const up = x => x.replace(/_/g, " ").toUpperCase();
-    const sel = waPick({ id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", disabled: !edit || null },
+    const sel = waPick({ id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", label: "Spinner", disabled: !edit || null },
       cs.choices.map(x => [x, up(x) + (x === cs.data_pick ? " (most counts in the data)" : "")]), cs.chosen);
     sel.addEventListener("change", () => send({ cotton_spinner: wv(sel) }));
     return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Spinner for the cotton forecasts")),
@@ -243,7 +243,7 @@
     if (!s.sites.length) return fill(box, note("Add the price site first: Market prices > Yarn prices > Yarn forecast > Settings > Price sites.", "err"));
     const items = rows.filter(r => r[2] && r[3] !== null && r[3] !== "");
     if (!items.length) return fill(box, note("No row has a count and a rate to add.", "err"));
-    const site = waPick({ "aria-label": "Price site" }, s.sites.map(x => [x.name, x.name]), s.sites[0].name);
+    const site = waPick({ "aria-label": "Price site", label: "Price site" }, s.sites.map(x => [x.name, x.name]), s.sites[0].name);
     const month = h("input", { type: "month", "aria-label": "Month of these prices", max: RP.kit.todayIso().slice(0, 7) });
     const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9/]/g, "");
     const lines = items.map((r, i) => {

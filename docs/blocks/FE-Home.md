@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- Negotiate first on a computer: the rows' Mill: and Right cost: labels are visually hidden (held in their line), no longer display:none, so a screen reader hears them; the column names stay hidden from it. The look unchanged.
+
+Checked: check_browser home_money (the labels kept, no second scroll).
+
 ## New look, track 1: Home after the live review (13 Dec 2026, branch look13-track1-home; GP approved the build; not merged)
 
 What the live review of 13 Dec 2026 found on Home, look and layout only (no figure changed):

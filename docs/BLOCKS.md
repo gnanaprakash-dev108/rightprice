@@ -585,7 +585,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser package_d ("exchange rate entry"), market ("a Viewer ... no Bring in tab").
 
-**Check tags:** check_browser: 1, package_d, market
+**Check tags:** check_browser: 1, 2-prices, package_d, market
 
 ### FE-Rates-Freight
 

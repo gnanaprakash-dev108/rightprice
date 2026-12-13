@@ -36,12 +36,14 @@
   }
 
   function rateForm(d) {
-    const f = (id, label, el) => h("div", { class: "field" }, h("label", { for: id }, label), el);
+    // a Web Awesome control named by its label attribute too (a label for= outside does not reach the input inside it)
+    const f = (id, label, el) => { if (el.localName.startsWith("wa-")) el.setAttribute("label", label); return h("div", { class: "field" }, h("label", { for: id }, label), el); };
     const msg = h("div", { "aria-live": "polite" });
     // the new look (13 Dec 2026): Web Awesome's boxes, select and button. No source: the select cleared (it shows "No source (a
     // Placeholder)"; Web Awesome has no empty option); the first source picked at first, as before
     const src = h("wa-select", { id: "fx-source", value: d.sources[0] || null, placeholder: "No source (a Placeholder)", "with-clear": true }, d.sources.map(s => h("wa-option", { value: s }, s)));
-    const srcOf = () => { const v = src.value; return v !== undefined && v !== null ? v : (src.getAttribute("value") || ""); };
+    // the value attribute only until Web Awesome has defined the select: once defined, a cleared select (null) is no source
+    const srcOf = () => customElements.get(src.localName) && src.isConnected ? (src.value ?? "") : (src.getAttribute("value") || "");
     return h("form", { class: "card", onsubmit: async e => {
       e.preventDefault();
       try {

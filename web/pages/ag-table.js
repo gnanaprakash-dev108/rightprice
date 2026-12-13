@@ -384,18 +384,20 @@
   const barX = host => { const e = bar(host, ".ag-body-horizontal-scroll"); return e ? e.offsetHeight : 0; };
   // once the page's fonts are in (Poppins is swapped in when it comes: a column measured before in the stand-in font would cut
   // its figure), every grid drawn measures its columns again (they only widen) and its box is sized again
-  const live = new Set();
-  let fontWatch = false;
+  // one entry per grid's slot (the latest drawing), so a redraw never adds another; a grid gone from the page is dropped
+  const live = new Map();
+  let fontWatch = false, fontWait = false;
+  const again_ = () => { for (const [slot, x] of [...live]) {
+    if (slot.api !== x.api || x.api.isDestroyed() || !x.host.isConnected) { live.delete(slot); continue; }
+    const d = drawnBy.get(slot); if (!d) continue;
+    fitColumns(d.o, slot, x.api, d.cols, x.host); x.size();
+  } };
   function fontsIn(slot, api, host, size) {
     if (!document.fonts) return;
-    live.add({ slot, api, host, size });
-    const again_ = () => { for (const x of [...live]) {
-      if (x.slot.api !== x.api || x.api.isDestroyed() || !x.host.isConnected) { live.delete(x); continue; }
-      const d = drawnBy.get(x.slot); if (!d) continue;
-      fitColumns(d.o, x.slot, x.api, d.cols, x.host); x.size();
-    } };
+    for (const [s, x] of [...live]) if (s !== slot && (s.api !== x.api || x.api.isDestroyed() || !x.host.isConnected)) live.delete(s);
+    live.set(slot, { api, host, size });
     if (!fontWatch) { fontWatch = true; document.fonts.addEventListener("loadingdone", () => requestAnimationFrame(again_)); }
-    if (document.fonts.status !== "loaded") document.fonts.ready.then(() => requestAnimationFrame(again_));
+    if (document.fonts.status !== "loaded" && !fontWait) { fontWait = true; document.fonts.ready.then(() => { fontWait = false; requestAnimationFrame(again_); }); }
   }
   // the box hugs its columns and its rows: as wide as the columns (up to the card), as tall as the rows (all of them on a page
   // that scrolls; up to the screen's foot on Right cost's list)

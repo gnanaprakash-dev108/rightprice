@@ -65,7 +65,7 @@
     const [mill, site] = await Promise.all([getJSON("/api/yarn-data/prices?scope=mills"), getJSON("/api/yarn-data/prices?scope=site")]);
     const msg = h("div", { "aria-live": "polite" });
     // whose prices: "mills", or "site:<its name>" (a Web Awesome select has no empty value)
-    const whose = pick({ id: "ym-whose", "aria-label": "Whose prices" }, [["mills", "Our mills' prices"], ...mill.sites.map(s => ["site:" + s, "Price site: " + s])], "mills");
+    const whose = pick({ id: "ym-whose", "aria-label": "Whose prices", label: "Whose prices" }, [["mills", "Our mills' prices"], ...mill.sites.map(s => ["site:" + s, "Price site: " + s])], "mills");
     const siteOf = () => { const v = wv(whose); return v.startsWith("site:") ? v.slice(5) : ""; };
     const lines = h("tbody");
     const addLine = () => {

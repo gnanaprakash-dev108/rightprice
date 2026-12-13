@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- Screen readers: the yarn, each fibre's scope and price site, the spinner, the price site of Bring in's rows and Add a fibre carry their label attribute; a source's switch is named by its source ("World Bank Pink Sheet, monthly prices: On"). Web Awesome's labels visually hidden in the flow (never absolute: no second scroll), the look unchanged.
+
+Checked: check_browser 2-forecast (names read by role, no second scroll).
+
 ## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
 
 - The chips Forecast · Fabric cost ahead · How well it predicted the past · Settings drawn as Purchases' second-level chips (Order · Order group), under the area's one tab row; they still change the address.

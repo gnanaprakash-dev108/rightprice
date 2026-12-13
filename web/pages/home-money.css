@@ -37,7 +37,9 @@
 .pg .hm-trow > .hm-acts { grid-column: 6; grid-row: 1; margin-top: 0; flex-direction: column; align-items: stretch; gap: 6px; }
 .pg .hm-trow .hm-desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg .hm-trow .hm-cmill a, .pg .hm-trow .hm-cmill span:not(.hm-k) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { display: none; }
+/* the column names say Mill and Right cost on a computer: their labels kept for a screen reader (visually hidden, never display:none) */
+.pg .hm-trow .hm-cmill .hm-kv, .pg .hm-trow .hm-crc .hm-kv { position: relative; }          /* the hidden label held here, never past the page's scroll */
+.pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pg .hm-trow .hm-kv { margin-top: 0; color: var(--text); }
 .pg .hm-trow .hm-kv + .hm-kv { margin-top: 2px; }
 .pg .hm-sm { color: var(--muted); }
@@ -72,7 +74,7 @@
   .pg .hm-trow > .hm-fig { grid-column: 2; grid-row: 1; white-space: normal; max-width: 45vw; }
   .pg .hm-trow > :is(.hm-cmill, .hm-cpaid, .hm-crc, .hm-acts) { grid-column: 1 / -1; grid-row: auto; }
   .pg .hm-trow > .hm-acts { margin-top: 6px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { display: inline; }
+  .pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
   .pg .hm-trow .hm-cmill a, .pg .hm-trow .hm-cmill span:not(.hm-k) { display: inline; white-space: normal; }
   .pg .hm-trow .hm-kv { color: var(--muted); }
   .pg .hm-trow .hm-kv .hm-k { color: var(--text2); }

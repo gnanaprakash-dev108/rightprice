@@ -43,14 +43,14 @@
     };
     const mapper = (data) => {            // a table was read: say which column is which
       const names = Object.keys(data.sheets);
-      const pickSheet = pick({ id: "map-sheet" }, names.map(n => [n, n]), names[0]);
+      const pickSheet = pick({ id: "map-sheet", label: "Sheet or table" }, names.map(n => [n, n]), names[0]);
       const preview = h("div"), picks = h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:14px" });
       const sel = {};
       const draw = () => {
         const t = data.sheets[wv(pickSheet)] || data.sheets[names[0]];
         preview.replaceChildren(dataTable(t, { label: "First rows of the file" }));
         picks.replaceChildren(...[["count", "Count column"], ["low", "Rate (or low) column"], ["high", "High rate column"], ["yarn", "Yarn description column"], ["date", "Date column"]].map(([k, label]) => {
-          sel[k] = pick({ id: "map-" + k, placeholder: k === "count" || k === "low" ? "Choose..." : "None", "with-clear": true }, t.columns.map(c => [String(c), String(c)]));
+          sel[k] = pick({ id: "map-" + k, label, placeholder: k === "count" || k === "low" ? "Choose..." : "None", "with-clear": true }, t.columns.map(c => [String(c), String(c)]));
           return h("div", { class: "field" }, h("label", { for: "map-" + k }, label), sel[k]);
         }));
       };
@@ -66,7 +66,7 @@
     const got = d => d.kind === "tables" ? mapper(d) : review(d);
     const file = h("input", { type: "file", id: "in-file", accept: ".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp" });
     file.addEventListener("change", async () => { if (!file.files[0]) return; const fd = new FormData(); fd.append("file", file.files[0]); busy(); try { got(await (await api("/api/intake/file", { method: "POST", body: fd })).json()); } catch (e) { fail(e); } });
-    const inp = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("wa-input", Object.assign({ id, type: "text" }, attrs)));
+    const inp = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("wa-input", Object.assign({ id, type: "text", label }, attrs)));
     const send = (path, body) => async e => { e.preventDefault(); busy(); try { got(await (await postJSON(path, body())).json()); } catch (err) { fail(err); } };
     // a card's fields open under its button (picture 02: each card a title, one line and its button)
     const more = (label, fields) => {

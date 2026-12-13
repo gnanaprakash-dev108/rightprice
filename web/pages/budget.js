@@ -12,11 +12,11 @@
   RP.page("budget", { title: "Budget", section: "Prices" }, async (arg, ctx) => {
     const c = await getJSON("/api/budget/choices");
     // the new look (13 Dec 2026): Web Awesome's controls, the same choices and the same defaults (the 6th month ahead, the 12th back)
-    const month = pick({ id: "bg-month" }, c.months.map(m => [m.month, m.label]), (c.months[5] || c.months[c.months.length - 1] || {}).month);
-    const prev = pick({ id: "bg-prev" }, c.previous.map(m => [m.month, m.label]), (c.previous[11] || c.previous[c.previous.length - 1] || {}).month);
-    const codes = h("wa-textarea", { id: "bg-codes", rows: "3", resize: "auto", placeholder: "Fabric codes of Right cost, separated by commas or lines" });
-    const group = pick({ id: "bg-group", placeholder: "None", "with-clear": true }, c.groups.map(g => [g.code, `${g.code} ${g.name ? "· " + g.name.slice(0, 60) : ""} (${g.fabrics})`]));
-    const list = pick({ id: "bg-list", multiple: true, placeholder: "None", "with-clear": true, "max-options-visible": "3" }, c.list_rows.map(r => [String(r.id), `${r.code} · ${r.supplier || ""}`]));
+    const month = pick({ id: "bg-month", label: "Month ahead" }, c.months.map(m => [m.month, m.label]), (c.months[5] || c.months[c.months.length - 1] || {}).month);
+    const prev = pick({ id: "bg-prev", label: "Previous month" }, c.previous.map(m => [m.month, m.label]), (c.previous[11] || c.previous[c.previous.length - 1] || {}).month);
+    const codes = h("wa-textarea", { id: "bg-codes", label: "Fabric codes (Right cost rows)", rows: "3", resize: "auto", placeholder: "Fabric codes of Right cost, separated by commas or lines" });
+    const group = pick({ id: "bg-group", label: "or a Fab group", placeholder: "None", "with-clear": true }, c.groups.map(g => [g.code, `${g.code} ${g.name ? "· " + g.name.slice(0, 60) : ""} (${g.fabrics})`]));
+    const list = pick({ id: "bg-list", label: "or rows of the fabric list", multiple: true, placeholder: "None", "with-clear": true, "max-options-visible": "3" }, c.list_rows.map(r => [String(r.id), `${r.code} · ${r.supplier || ""}`]));
     const listIds = () => { const v = wv(list); return (Array.isArray(v) ? v : v ? [v] : []).filter(Boolean); };
     const out = h("div", { "aria-live": "polite" });
     if (arg) codes.value = decodeURIComponent(arg);

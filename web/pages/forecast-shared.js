@@ -15,7 +15,9 @@
   // the new look (13 Dec 2026): Web Awesome's controls on the Market prices pages. wv: a control's value, read from its value
   // attribute until Web Awesome has defined it (its components come once the page is idle: web/pages/wa-kit.js); btn: a
   // wa-button, "primary" aqua with navy words, else outlined ("small" a small one)
-  const wv = el => { const v = el.value; return v !== undefined && v !== null ? v : (el.getAttribute("value") || ""); };
+  // (once defined and on the page, a cleared control reads empty: never its first value from the attribute; a select left off
+  // the page, as the one sheet of a file, keeps its attribute's value)
+  const wv = el => customElements.get(el.localName) && el.isConnected ? (el.value ?? "") : (el.getAttribute("value") || "");
   const btn = (label, attrs, kind) => h("wa-button", Object.assign({ variant: kind === "primary" ? "brand" : "neutral", appearance: kind === "primary" ? "accent" : "outlined",
     size: kind === "small" ? "small" : null, type: "button" }, attrs || {}), label);
   // a wa-select of [value, words] pairs, the value given picked (the empty value is the placeholder: Web Awesome has no empty option)
