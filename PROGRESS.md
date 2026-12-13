@@ -85,9 +85,9 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 **Dec 11-13 job, status (13 Dec 2026; spec docs/specs/dec11.md, details in docs/HANDOVER.md):**
 - Live: part A (PR 87), stage 1 rate sheets (PR 88), stage 3 yarn prices and no warp shrinkage (PR 90), stage 2 look
   step 1, Order group, Right cost per person and Bulk upload (PR 91); notes PRs 84 and 89.
-- Open: stage 4, the tables fitted to content (PR 92), waiting for GP's OK on its choices (listed in HANDOVER).
+- Live: stage 4, the tables fitted to their content (PR 92), merged 13 Dec on GP's OK with its choices.
 - Next: the other pages in the new look and the elephant-goldfish look review.
-- Waiting on GP: the live check of stages 2 and 3; the iPhone notification test; the meeting sheet; the 68 IA v3
+- Waiting on GP: the live check of stages 2, 3 and 4; the iPhone notification test; the meeting sheet; the 68 IA v3
   questions; a second Admin; one test restore.
 
 ## Open decisions for GP

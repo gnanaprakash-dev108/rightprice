@@ -1,8 +1,26 @@
 # Handover for the next build session
 
-Written 4 December 2026, updated 10 December 2026 (`main` at f927ddb). Read [CLAUDE.md](../CLAUDE.md) first (GP's
-standing instructions), then this file, then
-[PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
+Written 4 December 2026, updated 13 December 2026 (end of the Dec 11-13 chat; `main` holds stages 1-4). Read
+[CLAUDE.md](../CLAUDE.md) first (GP's standing instructions), then this file, then [PROGRESS.md](../PROGRESS.md) (what
+is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
+
+## Start here (a new chat, 13 Dec 2026)
+
+GP moves the work to a new project. A new chat remembers nothing of the old ones; this file, CLAUDE.md and PROGRESS.md
+are the memory. Where an attached old chat disagrees with these files, these files win.
+
+1. **First reply:** read CLAUDE.md, this file and PROGRESS.md, then tell GP in five short lines what is live, what is
+   open and what waits on GP. Then ask GP the questions in "Waiting on GP" below as select-an-option questions, the
+   recommended option first.
+2. **Nothing lives only on the old chat's machine:** every branch was pushed to GitHub on 13 Dec. `main` holds all
+   merged work. The other branches (`dec11-*`, `claude/peaceful-gates-22pf80-*`, `worktree-agent-*`, `look-*`,
+   `docs84`) are records only: never build on them, start from `main`.
+3. **No open pull requests** were left at the end of the old chat.
+4. **Before any build:** CLAUDE.md sections 1, 3 and 8 (say the plan back, split the work across agents from the start,
+   re-check the split every time an agent finishes, staged merges on GP's word).
+5. **Local test database:** the old chat used a local PostgreSQL 16 (port 54329) with made-up data only
+   (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
+   `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
 ## Who and what
 
@@ -127,12 +145,12 @@ standing instructions), then this file, then
   - Stage 2, look step 1 (Web Awesome + AG Grid loaded after idle), Purchases' Order group (J4, J9-J13), Right cost per
     person and Bulk upload (parts H, I): PR 91 (200dd7c). Live 12 Dec: build 200dd7c, migration 180_line_owner.sql
     applied (31 applied, newest 180), deep_health ok, recent errors 0.
-- **Open, waiting:** stage 4, the table step (AG Grid inside the one table, columns fitted to content): PR 92, branch
-  `claude/dec12-stage4`. Cold review: 2 serious (stale row/cell highlight after a redraw; List view cut the verdict),
-  fixed; confirm review: nothing serious; its minors fixed. The 6,000-row list draws in 3.7-4.2 s (limit 4.5 s: thin).
-  CI's server suite failed once on Uploads H12 (a job stopped halfway, then resumed) at 19:53 UTC; it passes locally.
-  The check now says which part differs; read that run's message before merging.
-- **Stage 4's choices, for GP before merge:** words columns capped at 240 px with "…" (figures never); Verdict 132 px on
+  - Stage 4, the table step (AG Grid inside the one table, columns fitted to content): PR 92 (625c51c), merged 13 Dec
+    on GP's OK with the choices below. Cold review: 2 serious (stale row/cell highlight after a redraw; List view cut
+    the verdict), fixed; confirm review: nothing serious; its minors fixed. The 6,000-row list draws in 3.7-4.2 s
+    (limit 4.5 s: thin margin). CI's server suite failed once on Uploads H12 (a job stopped halfway, then resumed) at
+    19:53 UTC and passed on the next run; the check now says which part differs if it fails again.
+- **Stage 4's choices (GP said OK, 13 Dec 2026):** words columns capped at 240 px with "…" (figures never); Verdict 132 px on
   two lines; only Right cost's Fabric/Description column gives way to 160 px, other wide tables scroll sideways;
   Suppliers' band column never capped; dragged widths kept per list, Reset to default on every list; a long list shows
   24 rows first, then the rest; phones keep cards; printing shows every row; while "Unsaved changes" asks, the address
@@ -151,9 +169,15 @@ standing instructions), then this file, then
 - **Branches:** every local branch was pushed to GitHub on 13 Dec (the dec11-* tracks, dec11-integration, the old
   claude/peaceful-gates-22pf80-* and worktree-agent-* branches). They are records only; main holds the merged work.
 - **Migrations:** 180 is used; the next free number is 190.
-- **Waiting on GP:** OK to merge stage 4 with its choices; the live check of stages 2 and 3; the iPhone notification
-  test; the meeting sheet; the 68 IA v3 questions; a second Admin; one test restore of the backup.
-- **Next session:** start with "Read CLAUDE.md, docs/HANDOVER.md and PROGRESS.md first, then tell me what's pending."
+- **Waiting on GP (ask these first in a new chat):**
+  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36 (was 177.66); Right cost shows
+     only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
+     Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
+  2. The next build: the other pages in the new look plus the elephant-goldfish look review (recommended), or the
+     "Loading RightPrice…" investigation first.
+  3. The iPhone notification test; the meeting sheet; the 68 IA v3 questions (docs, PR 84).
+  4. Make a second Admin; one test restore of the backup (CLAUDE.md sections 9 and 11).
+  5. PROGRESS.md "Open decisions for GP".
 
 ## Next work
 
