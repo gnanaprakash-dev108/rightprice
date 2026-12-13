@@ -16,7 +16,9 @@ lines', how every mill's quote is set side by side, the quote history's re-quote
 costing notes 12 px (were 11). Every mill's quote and the quote history are sections of the tab, not cards holding cards
 or a table tool; the break-up's table has no box of its own inside its card; the quote cards a little wider so their
 labels do not break a word a line. Figures and requests unchanged. Checks: check_browser's package B steps set Status
-and Remarks whichever kind they are (SET_VALUE, WA_SETTLED); calculator_browser clicks the break-up's Save either way.
+and Remarks whichever kind they are (SET_VALUE, WA_SETTLED); calculator_browser clicks the break-up's Save either way. checks/f3b_browser.py `drawn` waits for Web Awesome before
+counting a table: the page drawn again once it is in asks the quote history again, and on a busy machine the count
+landed mid-draw (0 of 2 on an iPhone 13).
 
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 

@@ -83,6 +83,9 @@ def lists(app, key):
 
 
 def drawn(page, gid, phone):
+    # the new look (13 Dec 2026): a page with Web Awesome's controls (a fabric's page) is drawn again once they are in,
+    # its quote history asked again; the table is counted after that (its first draw could be replaced mid-count)
+    page.evaluate("() => window.RP_WA ? RP_WA.ready.then(() => 1, () => 0) : 0")
     page.wait_for_function("""([g, ph]) => { const e = document.querySelector(`.rpg[data-grid="${g}"]`);
         return e && !e.querySelector('.skel, .rp-skel') && e.querySelector(ph ? '.rpg-card, .rpg-empty, :is(table.rpg-t, .rpag.rpg-ag)' : ':is(table.rpg-t, .rpag.rpg-ag) :is(tbody tr, .ag-row), .rpg-empty'); }""",
                            arg=[gid, phone], timeout=60000)
