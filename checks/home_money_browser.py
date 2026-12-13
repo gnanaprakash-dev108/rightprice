@@ -54,9 +54,10 @@ def run(data, check, cb):
             # look v2 (10 Dec 2026): the tiles sit on the page (the list behind a tile is its own card); each tile's formula is its tooltip
             first = page.evaluate("() => { const m = document.querySelector('.main'); const c = m.querySelector('.card, .hm'); return c && c.classList.contains('hm') && !c.classList.contains('card'); }")
             titles = [tiles.nth(i).get_attribute("title") or "" for i in range(tiles.count())]
-            folded = page.evaluate("() => (document.querySelector('.hm .howfold') || {}).textContent || ''")
+            # 13 Dec 2026 (the live review): Money at stake's line and how it is worked out are behind the ⓘ beside its heading
+            folded = page.evaluate("() => (document.querySelector('.hm .hm-h2 .pginfo-pop') || {}).textContent || ''")
             check("Home money: on a computer the money row is first on Home, four tiles side by side, each with its figure as the server "
-                  "works it out; how it is worked out (the formula and the full words) is the tile's tooltip and folded under the heading, never on the tile",
+                  "works it out; how it is worked out (the formula and the full words) is the tile's tooltip and behind the ⓘ beside the heading, never on the tile",
                   first and len(texts) == 4 and _money(t["above"]["rs"]) in texts[0] and f"{t['codes']['n']} of {t['codes']['m']}" in texts[1]
                   and _money(t["lever"]["one_pct"]) in texts[3] and page.locator(".hm-tile .hm-line").count() == 0
                   and all(t[k]["line"] in titles[i] and t[k]["how"] in titles[i] and t[k]["line"] not in texts[i] for i, k in enumerate(("above", "codes", "paid", "lever")))
@@ -67,6 +68,26 @@ def run(data, check, cb):
             check("Home money: the desktop side panel stays as it is (the rail on the left, the card beside it, nothing sideways)",
                   rail and rail["width"] > 40 and main["x"] >= rail["x"] + rail["width"] and page.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1,
                   f"{rail} {main}")
+            # 13 Dec 2026 (the live review): nothing scrolls Home sideways at 1366 px (panel 1's table pushed the page's own box);
+            # each tile is its figure and one short line, the rest behind its ⓘ; Negotiate first a list in columns
+            page.wait_for_selector(".pg table.cmp")
+            side = page.evaluate("() => { const b = document.querySelector('.pgbox'); return b.scrollWidth - b.clientWidth; }")
+            tip0 = page.evaluate("() => (document.querySelector('.hm-tbox .pginfo-pop') || {}).textContent || ''")
+            first_li = page.locator(".hm-body ol.hm-list > li").first
+            cols = [first_li.locator(x).bounding_box() for x in (".hm-head", ".hm-cmill", ".hm-cpaid", ".hm-crc", ".hm-fig")]
+            heads_ = page.locator(".hm-body .hm-thead").first.inner_text()
+            check("Home money: at 1366 px nothing scrolls Home sideways; a tile's ⓘ holds its detail and how it is worked out; Negotiate first's "
+                  "row is one line in columns (fabric, mill, paid and against, Right cost, above the range) under their names",
+                  side <= 1 and t["above"]["how"] in tip0 and all(cols) and len({round(c["y"]) for c in cols}) == 1
+                  and [round(c["x"]) for c in cols] == sorted(round(c["x"]) for c in cols) and "Above the range" in heads_,
+                  f"{side} {tip0[:60]!r} {cols} {heads_!r}")
+            # the cold review (13 Dec 2026): the column names are drawn once over the rows (hidden from a screen reader), so each
+            # row keeps its own labels for one (Mill:, Right cost:), visually hidden, not display:none; and Home gains no second scroll
+            sr = page.evaluate("""() => { const li = document.querySelector('.hm-body ol.hm-list > li');
+                return [...li.querySelectorAll('.hm-cmill .hm-k, .hm-crc .hm-k')].map(e => [e.textContent, getComputedStyle(e).display, Math.round(e.getBoundingClientRect().width)]); }""")
+            doc = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")
+            check("Home money: on a computer each Negotiate first row keeps its labels for a screen reader (visually hidden), and the page gains no second scroll",
+                  [x[0] for x in sr] == ["Mill: ", "Right cost: "] and all(x[1] != "none" and x[2] <= 1 for x in sr) and doc <= 0, f"{sr} {doc}")
             shown = page.locator(".hm-body ol.hm-list > li").count()
             check("Home money: Negotiate first shows the ten with the most rupees above the range, each with Open the brief, and See all for the rest",
                   shown == min(10, d["negotiate_total"]) and page.locator(".hm-body ol.hm-list > li").first.inner_text().find(d["negotiate"][0]["code"]) >= 0
@@ -113,7 +134,7 @@ def run(data, check, cb):
             tiles = page.locator(".hm-tile")
             boxes = [tiles.nth(i).bounding_box() for i in range(4)]
             wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-            btn = page.locator(".hm-body .hm-acts .btn").first.bounding_box()
+            btn = page.locator(".hm-body .hm-acts :is(.btn, wa-button)").first.bounding_box()
             check("Home money: on an iPhone 13 the four tiles sit two by two, the rows one under another, buttons a finger high, nothing "
                   "sideways, no error",
                   round(boxes[0]["y"]) == round(boxes[1]["y"]) and boxes[2]["y"] > boxes[0]["y"] + 20 and wide <= 1 and btn["height"] >= 43

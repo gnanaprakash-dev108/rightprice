@@ -121,12 +121,12 @@
     // History: every rate entered, the lanes' and the Default's, newest first (F3)
     const laneName = r => { const x = d.lanes.find(l => (r.supplier_code ? l.supplier_code === r.supplier_code : l.mill_group === r.mill_group) && l.plant === r.plant);
       return `${x ? x.mill : r.mill_group}${r.location ? ` (${r.location})` : ""} to ${r.plant || "(not known)"}`; };          // the factory location in the lane's words (review, 12 Dec 2026)
-    const hist = [...d.rates.map(r => ({ lane: laneName(r), rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, at: r.updated_at })),
-      ...df.history.map(r => ({ lane: "Default", rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, at: r.updated_at }))]
+    const hist = [...d.rates.map(r => ({ lane: laneName(r), rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, byName: r.updated_by_name, at: r.updated_at })),
+      ...df.history.map(r => ({ lane: "Default", rate: r.rs_per_kg, from: r.valid_from, by: r.updated_by, byName: r.updated_by_name, at: r.updated_at }))]
       .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
     const history = h("section", { class: "card rs-table fr-history" }, h("div", { class: "rs-cardhead" }, h("h3", { class: "rs-th" }, "History")),
       hist.length ? h("div", { class: "rs-wrap" }, h("table", { class: "rs-grid" }, h("thead", {}, h("tr", {}, ["Lane", "Rs/kg", "From", "By"].map((t, i) => h("th", { scope: "col", class: i === 1 ? "n" : null }, t)))),
-        h("tbody", {}, hist.map(x => h("tr", {}, h("td", {}, h("span", { class: "rs-cut", title: x.lane }, x.lane)), h("td", { class: "n" }, fmt(x.rate, 2)), h("td", {}, day(x.from)), h("td", {}, h("span", { class: "rs-cut", title: x.by || "" }, x.by || "")))))))
+        h("tbody", {}, hist.map(x => h("tr", {}, h("td", {}, h("span", { class: "rs-cut", title: x.lane }, x.lane)), h("td", { class: "n" }, fmt(x.rate, 2)), h("td", {}, day(x.from)), h("td", {}, h("span", { class: "rs-cut", title: x.by || "" }, x.byName || x.by || "")))))))
         : h("p", { class: "sub" }, "No rate entered yet."));
 
     const acts = RPRates.actions({ sheet: s, label: "Freight charges",

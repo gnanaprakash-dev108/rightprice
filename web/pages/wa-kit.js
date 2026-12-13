@@ -16,7 +16,7 @@ window.RP_WA = (function () {
   // exactly the components the app uses (C4): the shared pieces (menus, pop-ups, side sheets, toasts, tooltips, an icon
   // button) and the controls of the pages rebuilt in the new look (E-J: buttons, selects, tick boxes, switches, tags, text boxes)
   const COMPONENTS = ["icon", "button", "dropdown", "dropdown-item", "divider", "dialog", "drawer", "toast", "toast-item", "tooltip",
-    "input", "select", "option", "checkbox", "switch", "tag"];
+    "input", "select", "option", "checkbox", "switch", "tag", "textarea"];
   // a first visit fills the browser's default 250 entries before the hand-over below reads them
   try { performance.setResourceTimingBufferSize(1000); } catch (e) { /* an older browser: the worker keeps them on the next load */ }
   let on = false;

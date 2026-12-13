@@ -1,3 +1,9 @@
 /* FE-Market-Cotton: Market prices > Cotton prices > Cotton prices' own look (web/pages/cotton.js). Its own file since the Look
    v2 frame pass (10 Dec 2026): the styles it set inline moved here. The chart's line is FE-Kit's --rp-chart-1. */
 .pg .cot-range button { min-width: 44px; }          /* 1Y, 3Y, All: a 44 px target each */
+/* the new look (13 Dec 2026): a reading alone between gaps is a dot in the line's colour; the table of the last 60 prices
+   hugs its columns and the page scrolls (no box of its own) */
+.pg .cot-page svg .cot-one { fill: var(--rp-chart-1, var(--rp-aqua)); }
+.pg .cot-page .table-wrap:has(> table) { max-height: none; width: fit-content; max-width: 100%; }
+.pg .cot-page .table-wrap > table { width: auto; }
+@media (max-width: 699.98px) { .pg .cot-range button { min-height: 44px; } }

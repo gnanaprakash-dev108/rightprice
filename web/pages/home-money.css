@@ -3,22 +3,48 @@
    shared type scale (labels 12/500, the key figure 28/600); each tile's formula is its tooltip. */
 .pg .hm { margin: 0 0 16px; }
 .pg .hm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+/* a tile (13 Dec 2026, the live review): the button, with its ⓘ in the top-right corner (beside it, not inside it) */
+.pg .hm-tbox { position: relative; min-width: 0; }
+.pg .hm-tbox > .pginfo { position: absolute; top: 4px; right: 4px; }
 .pg .hm-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; max-width: 100%; }
-.pg .hm-tile:hover { background: var(--hover); }
-.pg .hm-tile.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-.pg .hm-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.pg .hm-label { font-size: var(--rp-fs-label, 12px); font-weight: 500; color: var(--text2); }
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; width: 100%; height: 100%; max-width: 100%; }
+.pg .hm-label { padding-right: 28px; font-size: var(--rp-fs-label, 12px); font-weight: 500; color: var(--text2); }
 .pg .hm-v { font-size: var(--rp-fs-key); font-weight: var(--rp-fw-key); font-variant-numeric: tabular-nums; line-height: var(--rp-lh-key); max-width: 100%; overflow-wrap: anywhere; }
 .pg .hm-red { color: var(--above); }
 .pg .hm-tsub { color: var(--muted); }
 .pg .hm-body { margin-top: 16px; }
+.pg .hm-h2 { display: flex; align-items: center; gap: 4px; }
 .pg .hm-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; }
-/* a row: the code and its description, the key figure top-right; under them the "label: value" lines and the buttons */
+/* a row of the codes list (and a row kept apart with no purchase): the code and its words, the key figure top-right */
 .pg .hm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; padding: 10px 0; border-top: 1px solid var(--border); }
 .pg .hm-row > .hm-main { grid-column: 1; min-width: 0; }
 .pg .hm-row > .hm-fig { grid-column: 2; grid-row: 1 / span 2; }
-.pg .hm-head { grid-column: 1; min-width: 0; }
+/* Negotiate first (13 Dec 2026, the live review): one line a purchase in columns, under their names (a computer); the
+   columns fit their words, the fabric's words capped with "…" (the whole text in its hover) */
+.pg .hm-tbl { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(120px, 1fr) minmax(180px, 1.5fr) minmax(170px, 1.5fr) max-content max-content;
+  column-gap: 16px; margin-top: 8px; }
+.pg .hm-thead, .pg .hm-grid, .pg .hm-grid > li.hm-trow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.pg .hm-thead { padding: 0 0 6px; font-size: var(--rp-fs-label); line-height: var(--rp-lh-label); font-weight: var(--rp-fw-label); color: var(--rp-label); }
+.pg .hm-thead .n { text-align: right; }
+.pg .hm-grid { margin: 0; }
+.pg .hm-grid > li:not(.hm-trow) { grid-column: 1 / -1; }
+.pg .hm-trow { padding: 10px 0; border-top: 1px solid var(--border); align-items: start; }
+.pg .hm-trow > .hm-head { grid-column: 1; grid-row: 1; min-width: 0; }
+.pg .hm-trow > .hm-cmill { grid-column: 2; grid-row: 1; min-width: 0; }
+.pg .hm-trow > .hm-cpaid { grid-column: 3; grid-row: 1; min-width: 0; }
+.pg .hm-trow > .hm-crc { grid-column: 4; grid-row: 1; min-width: 0; }
+.pg .hm-trow > .hm-fig { grid-column: 5; grid-row: 1; }
+.pg .hm-trow > .hm-acts { grid-column: 6; grid-row: 1; margin-top: 0; flex-direction: column; align-items: stretch; gap: 6px; }
+.pg .hm-trow .hm-desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg .hm-trow .hm-cmill a, .pg .hm-trow .hm-cmill span:not(.hm-k) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the column names say Mill and Right cost on a computer: their labels kept for a screen reader (visually hidden, never display:none) */
+.pg .hm-trow .hm-cmill .hm-kv, .pg .hm-trow .hm-crc .hm-kv { position: relative; }          /* the hidden label held here, never past the page's scroll */
+.pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pg .hm-trow .hm-kv { margin-top: 0; color: var(--text); }
+.pg .hm-trow .hm-kv + .hm-kv { margin-top: 2px; }
+.pg .hm-sm { color: var(--muted); }
+.pg .hm-trow .hm-note { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg .hm-acts wa-button:not(:defined) { display: inline-flex; align-items: center; min-height: var(--rp-btn-h2); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--rp-radius-ctl); font-weight: 600; cursor: pointer; }
 .pg .hm-desc { color: var(--text2); }
 .pg .hm-sub { color: var(--muted); margin-top: 2px; }
 .pg .hm-kv { color: var(--muted); margin-top: 2px; }
@@ -35,19 +61,36 @@
 .pg .hm-table td, .pg .hm-table th { padding: 8px; white-space: normal; }
 /* a computer narrower than four tiles, and a phone: two tiles a row; a phone: each row and table line a card */
 @container (max-width: 820px) { .pg .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* a narrow computer and a phone: Negotiate first's rows are cards (the code beside its figure, the words under both, then
+   "label: value" lines and the buttons) */
+@container (max-width: 979.98px) {
+  .pg .hm-tbl { display: block; }
+  .pg .hm-thead { display: none; }
+  .pg .hm-grid { display: block; }
+  .pg .hm-grid > li.hm-trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; }
+  .pg .hm-trow > .hm-head { display: contents; }
+  .pg .hm-head > b { grid-column: 1; grid-row: 1; align-self: baseline; }
+  .pg .hm-trow .hm-desc { grid-column: 1 / -1; grid-row: 2; white-space: normal; color: var(--text2); }
+  .pg .hm-trow > .hm-fig { grid-column: 2; grid-row: 1; white-space: normal; max-width: 45vw; }
+  .pg .hm-trow > :is(.hm-cmill, .hm-cpaid, .hm-crc, .hm-acts) { grid-column: 1 / -1; grid-row: auto; }
+  .pg .hm-trow > .hm-acts { margin-top: 6px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pg .hm-trow .hm-cmill .hm-k, .pg .hm-trow .hm-crc .hm-k { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .pg .hm-trow .hm-cmill a, .pg .hm-trow .hm-cmill span:not(.hm-k) { display: inline; white-space: normal; }
+  .pg .hm-trow .hm-kv { color: var(--muted); }
+  .pg .hm-trow .hm-kv .hm-k { color: var(--text2); }
+  .pg .hm-trow .hm-note { max-width: none; white-space: normal; }
+}
 @media (max-width: 699.98px) {
   .pg .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .pg .hm-tile { padding: 10px; }
+  .pg .hm-tbox > .pginfo { top: -4px; right: 0; }
+  .pg .hm-label { padding-right: 22px; }
   .pg .hm-v { font-size: 22px; }
-  /* the key figure stays top-right of the row; the lines and buttons take the row's whole width under it */
+  /* a row of the codes list: the key figure stays top-right, the lines and buttons take the row's whole width under it */
   .pg .hm-row > .hm-fig { grid-row: 1; white-space: normal; max-width: 45vw; }
   .pg .hm-row > .hm-main { grid-column: 1 / -1; }
-  /* Negotiate first: the code beside the figure, the description under both at full width (no narrow column of words) */
-  .pg .hm-row > .hm-head { display: contents; }
-  .pg .hm-head > b { grid-column: 1; grid-row: 1; align-self: baseline; }
-  .pg .hm-head > .hm-desc { grid-column: 1 / -1; grid-row: 2; }
-  .pg .hm-head ~ .hm-main { grid-row: 3; }
-  .pg .hm-acts .btn { min-height: 44px; }
+  .pg .hm-acts .btn, .pg .hm-acts wa-button:not(:defined) { min-height: 44px; }
+  .pg .hm-acts wa-button::part(base) { min-height: 44px; }
   .pg .hm-kv a { display: inline-block; padding: 12px 0; margin: -12px 0; }
   .pg .hm-table thead { display: none; }
   .pg .hm-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--border); }

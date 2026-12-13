@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A mill's name on one line (13 Dec 2026, branch look13-track6-fixes; GP's fix 1)
+
+- The Supplier column shows a mill's name on one line, capped with "…" at the column's 240 px, the whole name in its hover
+  (ag-table.js's cut-cell hover); the letters-of-intent note still wraps under it. The CSS is in web/rightcost.css (FE-Shell),
+  where the list's cells were already styled.
+
 ## AG Grid's table (12 Dec 2026, branch dec11-integration; Dec 11 C15/C24, track 1's second step; not merged)
 
 - "Gap against its own band" is not capped (`cap: 0`): the band's words are a verdict, never cut (C24); the name and the

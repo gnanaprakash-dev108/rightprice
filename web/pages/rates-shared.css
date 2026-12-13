@@ -44,7 +44,7 @@
 
 /* the sheet tabs (Rate card: Standard, each mill, + Create new) */
 .pg .rs-tabrow { display: flex; align-items: flex-end; gap: 4px 12px; border-bottom: 1px solid var(--rp-line); margin: 0 0 12px; }
-.pg .rs-sheettabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.pg .rs-sheettabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }   /* slides sideways only: no up-and-down scroll box */
 .pg .rs-stab { border: 1px solid transparent; border-bottom: 0; background: none; color: var(--rp-text2); font: inherit; font-weight: 500; padding: 8px 14px;
   border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
 .pg .rs-stab:hover { color: var(--rp-text); background: var(--rp-hover); }
@@ -54,7 +54,7 @@
 .pg .rs-create { margin-bottom: 4px; }
 
 /* the cards, in columns (each page sets how many) */
-.pg .rs-cols { display: flex; gap: 12px; align-items: flex-start; }
+.pg .rs-cols { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }   /* a column that has no room goes under the others: never a sideways scroll of the page (GP, 13 Dec 2026) */
 .pg .rs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1 1 auto; }
 .pg .rs-sheet .card.rs-table { margin: 0; padding: 12px 12px; scroll-margin-top: 12px; min-width: 0; }
 .pg .rs-table.rs-asked { box-shadow: 0 0 0 2px var(--rp-aqua); }

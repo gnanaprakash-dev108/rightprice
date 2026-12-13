@@ -193,6 +193,11 @@ def page(mill=None):
     with store.get().tx() as c:
         dflt = df_.defaults(c)
     now = default_for(None, h)
+    # who entered each rate: by name on screen (Users and roles), the address in its hover (GP, 13 Dec 2026)
+    from rules import access
+    names = access.names_of([r.get("updated_by") for r in rates] + [r.get("updated_by") for r in dflt])
+    rates = [dict(r, updated_by_name=names.get((r.get("updated_by") or "").lower(), "")) for r in rates]
+    dflt = [dict(r, updated_by_name=names.get((r.get("updated_by") or "").lower(), "")) for r in dflt]
     return {"lanes": lanes, "rates": list(reversed(rates)), "period": {"from": win[0], "to": win[1]}, "locations": sorted(locs.values(), key=lambda x: x["supplier_code"]),
             "rule": __doc__.split("\n\n")[1], "who_may": "do:edit_rates", "mill": picked,
             "mills": [{"key": k, "name": n} for k, n in sorted(with_lane.items(), key=lambda kv: kv[1].lower())],

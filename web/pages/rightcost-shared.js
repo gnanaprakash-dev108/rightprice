@@ -151,7 +151,11 @@ window.RP_RC = (function () {
 function renderRightCost(main) {
   const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch; it settles state.tab
   const rows = filtered(), items = state.tab === "items";
+  // the Columns panel open on a computer stays open when the list is drawn again (its figures coming in, a look every 30 s,
+  // the quote alerts): moved into the new table's box, as the one table does (web/pages/rightcost-table.js paint)
+  const open = main.querySelector(".gridwrap > .colpanel");
   fill(main, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title rc-title" }, CONFIG.appName)), tabs), newCostButton()),
     items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
+  if (open && !phone()) { const w = main.querySelector(".gridwrap"); if (w) w.append(open); }
   renderSelbar();
 }

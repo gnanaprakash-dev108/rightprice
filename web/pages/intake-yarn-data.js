@@ -6,12 +6,10 @@
    each filling its box. */
 (function () {
   "use strict";
-  const { h, fill, fmt, day, getJSON, postJSON, toast, dataGrid, can } = RP.kit;
-  const { exp, err, note } = RP_FC;          // the forecast pages' helpers (web/pages/forecast-shared.js): the lists' Export is theirs
+  const { h, fill, fmt, day, getJSON, postJSON, toast, dataGrid, can, infoBtn } = RP.kit;
+  const { exp, err, note, wv, btn, pick } = RP_FC;          // the forecast pages' helpers (web/pages/forecast-shared.js): the lists' Export is theirs
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ml = m => m ? `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "—";
-  const SOURCE_LINK = { worldbank: "World Bank Pink Sheet, monthly prices", wpi: "Office of the Economic Adviser: wholesale price index", txc_note: "Textile Commissioner: Statistical Note on Textile and Apparel",
-    txc_lint: "Textile Commissioner: lint cotton prices", cai: "Cotton Association of India: daily spot rates" };
 
   // ------------------------------------------------------------------ Data sources: one row a source (picture 02)
   async function sources(body, ctx) {
@@ -29,8 +27,8 @@
     const showReview = f => {
       if (f.status === "failed" || f.stale) return fill(review, note(`Reading ${f.id} of ${f.source_name} ${f.stale ? "stopped" : "failed"}: ${f.error || ""}`, "err"));
       const acts = f.status === "review" && can("do:yarn_data") ? h("div", { class: "row-actions" },
-        h("button", { class: "btn primary", type: "button", onclick: async () => { try { const r = await (await postJSON("/api/yarn-data/keep", { fetch_id: f.id })).json(); toast(`${r.kept} figures kept; ${r.replaced} replaced`); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "Keep these figures"),
-        h("button", { class: "btn", type: "button", onclick: async () => { try { await postJSON("/api/yarn-data/discard", { fetch_id: f.id }); toast("Discarded"); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "Discard")) : null;
+        btn("Keep these figures", { onclick: async () => { try { const r = await (await postJSON("/api/yarn-data/keep", { fetch_id: f.id })).json(); toast(`${r.kept} figures kept; ${r.replaced} replaced`); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "primary"),
+        btn("Discard", { onclick: async () => { try { await postJSON("/api/yarn-data/discard", { fetch_id: f.id }); toast("Discarded"); ctx.reload(); } catch (e) { toast(e.message, false); } } })) : null;
       fill(review, h("div", { class: "ib-review" }, h("h3", {}, `Review: ${f.source_name} (reading ${f.id}, ${f.how})`),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, `${f.status === "review" ? "Waiting for review" : "This reading was " + f.status}. ${f.points} monthly figures in ${f.series.length} series: ${f.counts.new} new, ${f.counts.changed} changed, ${f.counts.same} the same as held. ` +
           ((f.about && f.about.files) || []).map(x => `the copy saved${x.taken ? " on " + day(x.taken) : ""}`).join("; ")),
@@ -44,20 +42,21 @@
     const last = {};
     for (const f of d.fetches) if (!last[f.source]) last[f.source] = f;
     const lastOf = s => { const f = last[s.id]; return f ? `${f.stale ? "stopped" : f.status === "kept" ? "Read" : f.status}, ${day(f.asked_at)}` : "—"; };
+    // the live review (13 Dec 2026): one table, a row a source: its name (a link to its web page), the switch, what is held, the
+    // last reading and its buttons; what it is, its terms and why it is off behind the ⓘ beside its name
     const rows = d.sources.map(s => h("tr", { class: "yf-src", "data-source": s.id },
-      h("td", {}, h("b", {}, s.name), h("div", { class: "sub" }, s.what),
-        s.url ? h("div", { class: "sub yf-url" }, h("a", { href: s.url, target: "_blank", rel: "noopener" }, SOURCE_LINK[s.id] || `${s.name.split(":")[0]}: its web page`)) : null,
-        h("details", { class: "ib-terms" }, h("summary", {}, "Terms"), h("p", { class: "sub" }, s.terms), s.on ? null : h("p", { class: "sub" }, s.why_off))),
-      h("td", { "data-label": "Switch" }, h("span", { class: "tag " + (s.on ? "ok" : "warn") }, s.on ? "On" : "Off")),
+      h("td", { "data-label": "Source" }, h("div", { class: "ib-src" }, h("span", { class: "ib-name" }, s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener", title: s.name }, s.name) : h("b", { title: s.name }, s.name)),
+        infoBtn([s.what, "Terms: " + s.terms, s.on ? null : s.why_off].filter(Boolean), "About " + s.name))),
+      h("td", { "data-label": "Switch" }, h("wa-tag", { size: "small", variant: s.on ? "success" : "neutral", class: "ib-onoff" }, s.on ? "On" : "Off")),
       h("td", { "data-label": "Held" }, s.held.series ? `${s.held.series} series, ${fmt(s.held.points, 0)} monthly figures, ${ml(s.held.first)} to ${ml(s.held.last)}` : "nothing yet"),
-      h("td", { "data-label": "Last read" }, lastOf(s)),
-      h("td", { class: "ib-acts" }, s.on && can("do:yarn_data") ? (s.local ? h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "web") }, "Read") :
-        [h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "web") }, "Read from the web"),
-          s.saved_copy.length ? h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null)));
+      h("td", { class: "nw", "data-label": "Last read" }, lastOf(s)),
+      h("td", {}, h("div", { class: "ib-acts" }, s.on && can("do:yarn_data") ? (s.local ? btn("Read", { onclick: () => read(s.id, "web") }, "small") :
+        [btn("Read from the web", { onclick: () => read(s.id, "web") }, "small"),
+          s.saved_copy.length ? btn(`Read the saved copy (${day(s.saved_copy[0].taken)})`, { onclick: () => read(s.id, "saved copy") }, "small") : null]) : null))));
     const fl = d.fetches.length ? dataGrid({ columns: ["Reading", "Source", "From", "State", "Asked", "By", "Note"], rows: d.fetches.map(f => [f.id, f.source_name, f.how, f.stale ? "stopped" : f.status, day(f.asked_at), f.asked_by, f.error || f.progress || ""]) },
       { id: "forecast-readings", label: "Readings", unit: ["reading", "readings"], export: exp("Readings lately"), onRow: r => watch(r[0]) }) : h("p", { class: "empty" }, "Nothing read yet.");
-    fill(body, h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Data sources" },
-      h("table", { class: "ib-sources" }, h("thead", {}, h("tr", {}, ["Source", "Switch", "Held", "Last read", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, rows))),
+    fill(body, h("div", { class: "table-wrap ib-plain", tabindex: "0", role: "region", "aria-label": "Data sources" },
+      h("table", { class: "ib-sources" }, h("thead", {}, h("tr", {}, ["Source", "Switch", "Held", "Last read", ""].map(c => h("th", { scope: "col" }, c ? c : h("span", { class: "visually-hidden" }, "Actions"))))), h("tbody", {}, rows))),
       h("details", { class: "ib-readings" }, h("summary", {}, `Readings lately (${d.fetches.length})`), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a reading to see it."), fl), review);
   }
 
@@ -65,7 +64,9 @@
   async function mills(body, ctx) {
     const [mill, site] = await Promise.all([getJSON("/api/yarn-data/prices?scope=mills"), getJSON("/api/yarn-data/prices?scope=site")]);
     const msg = h("div", { "aria-live": "polite" });
-    const whose = h("select", { id: "ym-whose", "aria-label": "Whose prices" }, h("option", { value: "" }, "Our mills' prices"), mill.sites.map(s => h("option", { value: s }, "Price site: " + s)));
+    // whose prices: "mills", or "site:<its name>" (a Web Awesome select has no empty value)
+    const whose = pick({ id: "ym-whose", "aria-label": "Whose prices", label: "Whose prices" }, [["mills", "Our mills' prices"], ...mill.sites.map(s => ["site:" + s, "Price site: " + s])], "mills");
+    const siteOf = () => { const v = wv(whose); return v.startsWith("site:") ? v.slice(5) : ""; };
     const lines = h("tbody");
     const addLine = () => {
       const yarn = h("select", { "aria-label": "Yarn" }, mill.yarns.map(y => h("option", { value: y.key }, y.key)));
@@ -80,13 +81,13 @@
       h("div", { class: "field", style: "max-width:320px" }, h("label", { for: "ym-whose" }, "Whose prices"), whose),
       h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Prices to add", style: "margin-top:12px" },
         h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Yarn", "Month", "Rs/kg", "Mill", "GST", "Note", ""].map(c => h("th", { scope: "col" }, c)))), lines)), msg,
-      h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: addLine }, "Add a line"),
-        h("button", { class: "btn primary", type: "button", "data-add": "prices", onclick: async () => {
+      h("div", { class: "row-actions" }, btn("Add a line", { onclick: addLine }),
+        btn("Add", { "data-add": "prices", onclick: async () => {
           const rows = [...lines.rows].map(tr => { const i = tr.querySelectorAll("input,select"); return { yarn_key: i[0].value, month: i[1].value, rate: i[2].value, mill: i[3].value, gst: i[4].checked, note: i[5].value }; });
-          try { const r = await (await postJSON("/api/yarn-data/prices", { scope: whose.value ? "site" : "mills", site: whose.value, rows })).json(); toast(`${r.added} prices added`); ctx.reload(); }
+          try { const r = await (await postJSON("/api/yarn-data/prices", { scope: siteOf() ? "site" : "mills", site: siteOf(), rows })).json(); toast(`${r.added} prices added`); ctx.reload(); }
           catch (e) { err(msg, e); }
-        } }, "Add"))) : null;
-    const open = form ? h("button", { class: "btn", type: "button", "aria-expanded": "false", onclick: e => { form.hidden = !form.hidden; e.currentTarget.setAttribute("aria-expanded", String(!form.hidden)); } }, "+ Add prices") : null;
+        } }, "primary"))) : null;
+    const open = form ? btn("+ Add prices", { "aria-expanded": "false", onclick: e => { form.hidden = !form.hidden; e.currentTarget.setAttribute("aria-expanded", String(!form.hidden)); } }) : null;
     const list = (d, title) => d.rows.length ? dataGrid({ columns: ["Yarn", "Month", "Rs/kg", d.scope === "site" ? "Site" : "Mill", "GST", "Note", "Entered", "Number"],
       rows: d.rows.map(r => [r.yarn_key, ml(r.month), r.rate, d.scope === "site" ? r.site : r.mill, r.gst ? "with GST" : "", r.note + (r.via !== "typed" ? ` (${r.via})` : ""), `${day(r.entered_at)} ${r.entered_by}`, r.id]) },
       { id: d.scope === "site" ? "forecast-site-prices" : "forecast-mill-prices", label: title, unit: ["price", "prices"], export: exp(title), hide: [7], filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!(await confirmBox("Remove this price?", `Remove ${r[0]}, ${r[1]}, Rs ${r[2]}? It is kept, marked removed, and the forecast is worked out again.`, "Remove", { danger: true }))) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })

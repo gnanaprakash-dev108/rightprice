@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
+
+- Screen readers: each box carries its label attribute; Web Awesome's label visually hidden in the flow (no longer display:none), the look unchanged.
+
+Checked: check_browser 2-prices.
+
+## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
+
+- Web Awesome's boxes (wa-input) and Add price (wa-button); Enter in a box still adds the price. The section title at 16-18/600.
+
+Checked: check_browser (the Market blocks; the check fills `#cot-price input`).
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Its own style file, `web/pages/cotton-in.css`: the form's columns moved out of the script; on a phone the date's calendar button is 44 px (was 34). The 16 px side inset gone (FE-Kit's one left edge).

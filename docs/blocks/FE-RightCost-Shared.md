@@ -4,6 +4,23 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The Columns panel stays open when Right cost's list is drawn again (13 Dec 2026, branch claude/project-thread-uk0rgw, PR 95; GitHub's browser 5/6)
+
+- **Why:** GitHub's browser 5/6 failed on main (since 524765b) and on PR 95: checks/all_uploads_browser.py waited 60 s for
+  `.colpanel` after the Buyer's click on Right cost's Columns rail. The cause was the app: the list is drawn again whenever
+  late figures arrive (the cost groups, the quote alerts, the statuses, the 30 s looks), and each drawing replaced the table's
+  box with the open Columns panel inside it. A drawing that landed within a few ms of the click took the panel away before
+  the check saw it, and nothing opened it again. A person could see the same: the panel vanishing as the figures came in.
+  It did not happen locally because the timing differs there.
+- **web/pages/rightcost-shared.js renderRightCost:** an open Columns panel (on a computer) is moved into the new table's box,
+  as the one table already does for the other list pages (web/pages/rightcost-table.js paint). Nothing else changes.
+- **Check:** checks/rcviews_browser.py (section g-rc) opens Columns, draws the list again and checks for one panel in the new
+  box with the same columns. Without the fix it reads `[0, False, []]`.
+
+Checked: a render forced 0 ms after the Columns click in the uploads section, without the fix: ".colpanel never appeared",
+the same as on GitHub. With the fix: ALL OK. Section g-rc with the fix ALL OK, without it MISMATCH. Shard 5/6 (setup,
+package_e, f25, p2, suppliers, ordergroups, g-rc, uploads, blocks) ALL OK. ruff ALL OK.
+
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 - Group items' Coming soon look moved to FE-Kit's one rule for every tab not built yet.

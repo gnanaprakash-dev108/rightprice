@@ -452,12 +452,15 @@ table.grid.rc th .hl { display: -webkit-box; -webkit-box-orient: vertical; -webk
 .card .fig.range { font-size: var(--rp-fs-caption); color: var(--text2); margin-top: 5px; }
 .card .fig.range .pill { max-width: none; overflow: visible; vertical-align: middle; } .card .fig.range .pill .pt { white-space: normal; overflow: visible; }
 /* the Supplier list, on Right cost's table (part F3-C, 7 Dec 2026): each column its width (the page's), every header its two
-   lines; a mill's name and its letters-of-intent note wrap in their cell, and its band's words go under the bar (below) */
+   lines; a mill's letters-of-intent note wraps in its cell, and its band's words go under the bar (below). A mill's name is
+   one line, capped with "…", the whole name in its hover (GP, 13 Dec 2026) */
 table.grid.suptab td[data-col=name], table.grid.suptab td[data-col=band] { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
-table.grid.suptab td[data-col=name] .code { white-space: normal; overflow: visible; text-align: left; }
-/* the same on AG Grid's table (Dec 11 C15): the name and the band's words wrap in their cell, never cut */
+table.grid.suptab td[data-col=name] .code { display: block; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+/* the same on AG Grid's table (Dec 11 C15): the band's words wrap in their cell, never cut; the name one line with "…" */
 .rpag.suptab .ag-cell[col-id=name] .rpag-in, .rpag.suptab .ag-cell[col-id=band] .rpag-in { white-space: normal; overflow: visible; text-overflow: clip; }
-.rpag.suptab .ag-cell[col-id=name] .code { white-space: normal; overflow: visible; text-align: left; }
+.rpag.suptab .ag-cell[col-id=name] .rpag-in { overflow: hidden; }
+.rpag.suptab .ag-cell[col-id=name] .code { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.rpag.rpag-measure.suptab .ag-cell[col-id=name] .code { max-width: none; }          /* measured at its full width, then capped at 240 px */
 .znote { font-size: 12px; white-space: normal; }
 .btn.inlist { height: 28px; font-size: 12px; flex: none; }
 /* a phone's Sort and filter sheet */
@@ -770,3 +773,13 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .flyout .lnk .lico { display: grid; place-items: center; width: 20px; flex: none; }
 .flyout .lnk .lico svg { width: 20px; height: 20px; }
 .flyout .fsep { height: 1px; background: var(--border); margin: 6px 0; }
+
+/* ---------- a phone's tab row (GP, 13 Dec 2026): the tabs slide sideways in one row, the tab picked in view (FE-Kit's tabRow).
+   The page's main button (+ New cost, Upload purchase file) keeps its place at the row's right on a phone too (IA v3 Q4, C10):
+   only the tabs slide, in the room left beside it, so no tab hides behind the button and the row never wraps. */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; }
+  .purchrow { flex-wrap: nowrap; }
+  .purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+  .purchrow > .fab, .main.listpage .tabsrow > .fab { flex: none; min-height: 44px; }
+}
