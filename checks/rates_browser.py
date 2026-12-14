@@ -1,6 +1,6 @@
 """Dec 11 parts E and G (Rates and settings as editable sheets, track 3; GP, 11 Dec 2026) in a browser, called from
-check_browser.py's section "rates" with one line. Mill rate card's Standard sheet: the 14 tables in 3 columns in the order of
-E2 (Class_Defaults as its three cards), every figure a box for whoever may edit rates, no chips, no Edit button, no Mill
+check_browser.py's section "rates" with one line. Mill rate card's Standard sheet: the 14 tables in the order of E2 (Class_Defaults
+as its three cards), packed in 3 CSS columns at 1366 x 900 (part L, GP 14 Dec 2026), every figure a box for whoever may edit rates, no chips, no Edit button, no Mill
 picker, the sheet tabs (Standard first); Calculation settings in its 3 columns and Supplier cost ratios below; the rate
 master's 22 sheets each shown once (4 on Market prices); the ⓘ; the old addresses (E8); check and safeguard items 2
 (two tables, one Save, one version, the source as Basis; Undo; 409 keeping the boxes; a blank new row refused), 5 (one
@@ -17,7 +17,7 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 
 ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
-# E2: the cards column by column ([table, view]); Class_Defaults is three views of one table
+# E2: the cards in this order ([table, view]; the Rate card packs them in CSS columns, part L); Class_Defaults is three views of one table
 COLUMNS = [[("Yarn_Dyeing", "Yarn_Dyeing"), ("Sizing_Rates", "Sizing_Rates"), ("Weaving_Rates", "Weaving_Rates"), ("Weaving_Uplifts", "Weaving_Uplifts")],
            [("Dobby_Charges", "Dobby_Charges"), ("Weft_Options", "Weft_Options"), ("Piece_Dyeing", "Piece_Dyeing"), ("Print_Methods", "Print_Methods"),
             ("Finishing_Rates", "Finishing_Rates")],
@@ -26,8 +26,9 @@ COLUMNS = [[("Yarn_Dyeing", "Yarn_Dyeing"), ("Sizing_Rates", "Sizing_Rates"), ("
 CALC = [[("Settings", "general"), ("Tool_unsure", "unsure")], [("Weaves", "Weaves")], [("Content_Groups", "Content_Groups")]]
 MARKET = ["Yarn_Rates", "Market_Yarn", "Cotton_Prices", "Fibre_Factors"]          # Market prices' tables
 
-# check 17 at 1366 x 900: what on the page is cut, scrolls sideways or is wider than it needs
-FIT = """() => {
+# check 17 at 1366 x 900: what on the page is cut, scrolls sideways or is wider than it needs. fill (the Rate card, part L, GP 14 Dec
+# 2026): each table fills its card instead (C8: at most 24 px between the table's right edge and the card's inner right edge)
+FIT = """(fill) => {
   const out = [], px = v => parseFloat(v) || 0;
   if (document.documentElement.scrollWidth - innerWidth > 1) out.push('the page scrolls sideways');
   for (const w of document.querySelectorAll('.pg .rs-wrap')) {
@@ -37,6 +38,8 @@ FIT = """() => {
     if (card && card.scrollWidth > card.clientWidth + 1) out.push(name + ': wider than its card');
     if (t && w.getBoundingClientRect().width > t.getBoundingClientRect().width + 2) out.push(name + ': the box wider than its table');
     if (!t) continue;
+    if (fill && card) { const cs = getComputedStyle(card), gap = card.getBoundingClientRect().right - px(cs.paddingRight) - px(cs.borderRightWidth) - t.getBoundingClientRect().right;
+      if (gap > 24) out.push(name + ': ' + Math.round(gap) + ' px between the table and the inner right edge of its card'); }
     const cols = [];
     for (const tr of t.rows) [...tr.cells].forEach((c, i) => {
       const hid = c.querySelector('.visually-hidden');
@@ -51,7 +54,7 @@ FIT = """() => {
       for (const b of c.querySelectorAll('input.rs-in')) if (b.scrollWidth > b.clientWidth + 1) out.push(name + ': a box cuts its figure: ' + b.value);
       if (c.tagName === 'TH') { const tops = new Set([...r.getClientRects()].map(x => Math.round(x.top))); if (tops.size > 2) out.push(name + ': a heading on ' + tops.size + ' lines: ' + c.textContent.trim()); }
     });
-    cols.forEach((c, i) => { if (c && c.w > c.need + 8 + 2) out.push(name + ': column ' + (i + 1) + ' ' + Math.round(c.w) + ' px for ' + Math.round(c.need) + ' px'); });
+    if (!fill) cols.forEach((c, i) => { if (c && c.w > c.need + 8 + 2) out.push(name + ': column ' + (i + 1) + ' ' + Math.round(c.w) + ' px for ' + Math.round(c.need) + ' px'); });
   }
   return out;
 }"""
@@ -92,6 +95,11 @@ def run(data, check, cb):
                 page.wait_for_function("() => !document.querySelector('.pg .skel, .pg .skelpage')")
                 page.wait_for_timeout(300)
 
+            def rc_cards(page):
+                """The Rate card's cards in order ([table, view]) and how many columns they stand in."""
+                return page.evaluate("() => { const cs = [...document.querySelectorAll('.pg .rs-sheet .rc-cols > section.rs-table')]; "
+                                     "return [cs.map(s => [s.dataset.table, s.dataset.view]), new Set(cs.map(s => Math.round(s.getBoundingClientRect().left))).size]; }")
+
             def cards(page):
                 return page.evaluate("() => [...document.querySelectorAll('.pg .rs-sheet .rs-cols > .rs-col')].map(c => "
                                      "[...c.querySelectorAll(':scope > section.rs-table')].map(s => [s.dataset.table, s.dataset.view]))")
@@ -116,19 +124,19 @@ def run(data, check, cb):
             # ------------------------------------------------------------ an admin, on a computer: the three sheets' layout
             page = person()
             at(page, "ratecard")
-            std = cards(page)
+            std, n_cols = rc_cards(page)
             tabs = [x.strip() for x in page.locator(".pg .rs-sheettabs .rs-stab").all_inner_texts()]
             on = page.inner_text(".pg .rs-stab.on").strip()
             n_boxes = page.locator(".pg .rs-sheet input.rs-in, .pg .rs-sheet select.rs-in").count()
             old = (page.locator(".pg .rs-chips, .pg .rs-pick").count(), page.locator(".pg .rs-sheet button:has-text('Edit')").count())
             create = page.locator(".pg .rs-create").count()
             new_cost = page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            fit = {"ratecard": page.evaluate(FIT)}
-            check(f"{k} Mill rate card's Standard sheet: the 14 tables in 3 columns in E2's order, Class_Defaults as its three cards "
+            fit = {"ratecard": page.evaluate(FIT, True)}
+            check(f"{k} Mill rate card's Standard sheet: the 14 tables in E2's order packed in 3 columns (part L), Class_Defaults as its three cards "
                   "(Crimp & wastage, Overhead and margin, Process wastage); every figure a box, no chips, no Edit button, no Mill picker; "
                   "the sheet tabs with Standard first and on, + Create new; no New cost button",
-                  std == [[list(x) for x in c] for c in COLUMNS] and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
-                  and old == (0, 0) and create == 1 and new_cost == 0 and not page.errors, f"{std} {tabs} {on} {n_boxes} {old} {create} {new_cost} {page.errors[:3]}")
+                  std == [list(x) for c in COLUMNS for x in c] and n_cols == 3 and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
+                  and old == (0, 0) and create == 1 and new_cost == 0 and not page.errors, f"{std} {n_cols} {tabs} {on} {n_boxes} {old} {create} {new_cost} {page.errors[:3]}")
             at(page, "settings")
             calc = cards(page)
             full = page.evaluate("() => [...document.querySelectorAll('.pg .st-full section.rs-table')].map(s => s.dataset.table)")
@@ -138,13 +146,13 @@ def run(data, check, cb):
             k_held = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
             picks = page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
             new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            fit["settings"] = page.evaluate(FIT)
+            fit["settings"] = page.evaluate(FIT, False)
             at(page, "freight")
             fr = page.evaluate("() => [...document.querySelectorAll('.pg .rs-cols > .rs-col')].map(c => [...c.querySelectorAll(':scope > section')].map(s => s.dataset.table || s.className))")
             fr_boxes = page.locator(".pg table.freight-lanes input.rs-in").count()
             picks += page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
             new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            fit["freight"] = page.evaluate(FIT)
+            fit["freight"] = page.evaluate(FIT, False)
             check(f"{k} Calculation settings in 3 columns (General and Tool unsure with its 7 boxes, then the Create cost checks line; Weave list; "
                   "Content groups) and Supplier cost ratios below; K shows every digit as held; Freight charges' lanes (boxes) on the left, "
                   "the Default, Excel template and History on the right; neither has a Mill picker or sheet tabs; no New cost button",
@@ -155,7 +163,7 @@ def run(data, check, cb):
                   f"{calc} {full} {unsure} {cc_line!r} {k_shown} {k_held} {fr} {fr_boxes} {picks} {new_cost} {page.errors[:3]}")
             check(f"{k} check 17 at 1366 x 900: on the three sheets no cell or box is cut (a capped words column ends in … with the whole "
                   "text in the hover), no card scrolls sideways, no column wider than its widest cell or heading line plus padding and 8 px, "
-                  "headings on two lines at most, each table's box no wider than the table", not any(fit.values()), str(fit)[:900])
+                  "headings on two lines at most, each table's box no wider than the table; on the Rate card each table fills its card (C8: 24 px at most)", not any(fit.values()), str(fit)[:900])
             # E9: the rate master's 22 sheets each shown once: 18 here, 4 on Market prices
             here = sorted({t for c in COLUMNS for t, _ in c} | {"Settings", "Weaves", "Content_Groups", "Supplier_Benchmarks"})
             check(f"{k} E9: the rate master's 22 sheets each shown once: 14 on the Rate card, 4 on Calculation settings, the 4 others Market prices'",
@@ -490,7 +498,7 @@ def run(data, check, cb):
                 wide[addr] = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
                 if addr == "ratecard":
                     tab_h = page.locator(".pg .rs-stab").first.bounding_box()["height"]
-                    one_col = page.evaluate("() => new Set([...document.querySelectorAll('.pg .rs-sheet .rs-col')].map(c => Math.round(c.getBoundingClientRect().left))).size")
+                    one_col = rc_cards(page)[1]
                     under = page.evaluate("() => document.querySelector('.pg .rs-acts').getBoundingClientRect().top >= document.querySelector('.pg .rs-bar').getBoundingClientRect().bottom - 1")
             check(f"{k} on an iPhone 13 (picture 07): Mill rate card, Freight charges, Calculation settings and Mill cost sheets fit the "
                   "width; the sheet in one column, the sheet tabs a finger high, the buttons under the \"Last saved\" line",

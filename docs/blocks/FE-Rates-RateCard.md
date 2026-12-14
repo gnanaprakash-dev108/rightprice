@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Rate card: no empty space (14 Dec 2026, branch rc14-layout; GP's brief part L, layout only)
+
+- The three flex columns replaced by one packed container (`columns: 3 330px`): 3 columns at 1366 px, 2 at about 1100 px, 1 on a
+  phone; the browser balances them; the cards keep E2's order. Each card fills its column (padding 10px 12px) and its table fills
+  the card: words columns take the room and wrap (never "…" here), figure columns `width: 1%` with the box at the right; rows
+  2 px top and bottom. A grey line under the title gives the unit where today's headings name it (Finishing's repeated
+  "Rs/kg" moved there). A mill's sheet the same (aqua "differs" and "Std" kept). Freight charges and Calculation settings
+  unchanged (rules scoped to `.rc-cols` in ratecard.css; rates-shared untouched).
+- checks/rates_browser.py: the cards read in order from `.rc-cols`, 3 columns at 1366 x 900; check 17 on the Rate card checks
+  each table fills its card (C8: 24 px at most) instead of its column widths.
+
 ## Who saved it, by name (13 Dec 2026, branch look13-track6-fixes; GP's fix 2)
 
 - A mill card's "last saved ... by" and its versions show the person's name, the address in the hover (else the address).
