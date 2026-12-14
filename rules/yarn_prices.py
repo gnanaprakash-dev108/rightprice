@@ -470,6 +470,7 @@ def upload(month, filename, data, who=""):
         raise common.Refused(400, f"{filename or 'The file'} has the headings but no yarn under them.")
 
     def build(yr, cur, stamp, today):
+        yr0 = yr
         mm = {"Yarn_Rates": yr}
         entries, notes, rejected, taken, added, seen = [], [], [], 0, 0, {}
         for r in rows:
@@ -531,7 +532,10 @@ def upload(month, filename, data, who=""):
             x["text"] = f"Row {x['row']}: {x['why']}"
         words = f"{taken} taken" + (f" ({added} new)" if added else "") + (f" · {len(rejected)} not taken" if rejected else "")
         out = {"taken": taken, "added": added, "rejected": rejected, "words": words, "month": month, "label": label(month)}
-        return (yr if taken else None), entries, notes, out
+        # a new rate version only when the yarn list changes: a yarn added, a Similar name, Composition, Count, Ne or Dye charge
+        # changed, or the month is today's (R2); a past month's prices alone are its dated rates only (R2)
+        list_changed = bool(added) or (today and taken > 0) or _stamp(yr0, {}) != _stamp(yr, {})
+        return (yr if list_changed else None), entries, notes, out
 
     return _commit(month, build, who, f"Yarn prices {label(month)}: uploaded from {filename or 'a file'}")
 

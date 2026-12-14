@@ -238,6 +238,13 @@ def run(c, check, server):
           and "two yarns" in why[7] and "row 2" in why[8], f"{up.status_code} {str(ub)[:600]}")
     check(f"{k} the upload into a past month left today's rates alone (Cotton 40S in Yarn_Rates unchanged); the new yarn is on the list at Rs 1",
           master()["Cotton 40S"]["Rate Rs/kg"] == y0["Cotton 40S"]["Rate Rs/kg"] and master().get("MU Bamboo 30S", {}).get("Rate Rs/kg") == 1)
+    # a past month's prices alone (the yarn list as it is) are its dated rates only: no rate version (R2)
+    same = c.post(f"/api/yarn-prices/{past}/upload", files={"file": ("yarn prices again (made up).xlsx", _file(
+        [("Cotton 40S", "", "Cotton", "40S", 40, 470, rp["Cotton 40S"]["dye"])]))}, headers=gp_h)
+    sb = same.json() if same.status_code == 200 else {}
+    check(f"{k} an upload into {yarn_prices.label(past)} of a price alone (the yarn's other columns as on the list) writes its dated rate and "
+          "no rate version (R2)", same.status_code == 200 and sb.get("taken") == 1 and sb.get("rate_version") is None
+          and rows(past)["Cotton 40S"]["rate"] == 470, f"{same.status_code} {str(sb)[:300]}")
     ul = next((u for u in c.get("/api/uploads", params={"limit": 500}).json().get("rows", []) if u.get("filename") == "yarn prices (made up).xlsx"), None)
     check(f"{k} the upload has its row on the Uploads page (Yarn prices)", ul is not None and ul.get("object") == "Yarn prices", str(ul)[:300])
     notpl = c.post(f"/api/yarn-prices/{past}/upload", files={"file": ("not ours.xlsx", _file([("a", "b")], heads=["Yarn", "Composition"]))}, headers=gp_h)
