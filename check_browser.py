@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 173.30 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 187.83 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -1348,7 +1348,7 @@ def package_d(browser, p, app, check):
     texts = {}
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
         # IA v3: #rates opens the Rate card; Dec 11 E5: its Weaving card shows the weaving rates, their Basis off the screen
-        page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
+        page.goto(f"{app.base}/#{'rates/Weaving_Types' if addr == 'rates' else addr}"); ready(page)
         # Purchase files' tiles keep their detail behind the ⓘ beside the label (the look of 13 Dec 2026): its words read whole
         texts[addr] = page.evaluate("document.querySelector('.main').innerText" if addr != "purchase-files" else "document.querySelector('.main').textContent")
     page.goto(f"{app.base}/#ratecard"); ready(page)
@@ -1386,7 +1386,7 @@ def package_d(browser, p, app, check):
           "Pilot results' old address opening the Dashboard (part F1) and the Yarn forecast's tabs (no initials, file names or ISO dates; MAPE in a tooltip only); Purchase lines "
           "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
           "a date typed dd/mm/yyyy",
-          not any(bad_words.values()) and not bad_fc and "Rs/pick" in texts["rates"] and "Set from past purchases" not in texts["rates"] and "letters of intent" in texts["purchase-files"]
+          not any(bad_words.values()) and not bad_fc and "paise a pick" in texts["rates"] and "Set from past purchases" not in texts["rates"] and "letters of intent" in texts["purchase-files"]
           and crumb_pilot == "› Home" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
@@ -3615,7 +3615,7 @@ def main():
                       f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
                 check("Print / PDF: the constants as 7 tiles, value and name only (GP, 9 Dec 2026; no Finishing shrinkage tile with PPI Finished, GP, 12 Dec 2026: no finishing shrinkage on the warp); the share strip above the cost lines, a segment and a legend entry a group",
                       [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin"]
-                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
+                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "3%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
                       and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
                       f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")
                 check("Print / PDF: the rates in 5 columns (no basis or date, GP, 9 Dec 2026), warp and weft on one row when they share a rate",

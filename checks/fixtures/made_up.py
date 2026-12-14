@@ -18,11 +18,12 @@ import random
 # The example fabric (Qlty-1, masters.EXAMPLE_ROW) on a FRESH made-up rate master (tools/make_up_masters.py), Rs a metre: the one
 # copy every check shares (10 Dec 2026). For golden checks on a new database only (check_engine.py, the smoke test, a check app of
 # its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
-# GP, 12 Dec 2026: no finishing shrinkage on the warp (was 177.16; groups 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00)
-QLTY1 = 173.30
+# GP's cost table, 14 Dec 2026: the cost table's rates and rules (Dobby is "Satin, sateen, dobby up to 8 shafts", so its
+# overhead, margin and process wastage come from Class_Defaults' Default row)
+QLTY1 = 187.83
 # its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master; they add
-# to 173.32, within GP's answer 14's +-0.05 (each group rounded on its own)
-QLTY1_GROUPS = (72.09, 30.11, 33.72, 8.06, 9.36, 8.64, 11.34, 0.00)
+# to 187.84, within GP's answer 14's +-0.05 (each group rounded on its own)
+QLTY1_GROUPS = (70.60, 29.48, 53.07, 12.46, 4.97, 4.97, 12.29, 0.00)
 
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",

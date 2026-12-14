@@ -2,13 +2,13 @@
 Freight charges' one Save (part F; check and safeguard items 3 and 4), in a browser, called from check_browser.py's section
 "millcards" with one line: + Create new (the supplier list searched, a mill with a card not pickable, Copy from), a made-up
 mill's sheet from Standard at "0 differ", one figure changed there (aqua, "Std <figure>" under it, "1 differ", one card
-version holding that figure only with the source as Basis, Qlty-1 for that mill 176.34, 180.19 before part L), the leaving question on another
+version holding that figure only with the source as Basis, Qlty-1 for that mill 190.69), the leaving question on another
 sheet tab, the mill's Finishing shrinkage on its Finishing card (GP's answer 35), a second made-up mill copied from the first
 ("Copied from Mill A"), a Buyer seeing the sheets as text, Remove card; then Freight charges: two lanes, a factory location
 and the Default changed in one Save. That Save is sent to the server as a check (everything checked, nothing written: a
 freight rate, even a later-dated one, changes the comparisons of the purchases the sections after this one read, and none
 can be taken back); the server's answer must add the two lanes' rates and the Default, none written over (the server checks
-save them for real). The example fabric (Qlty-1 on the made-up master) 173.30 (177.16 before part L) with no card before and after. An app of its
+save them for real). The example fabric (Qlty-1 on the made-up master) 187.83 with no card before and after. An app of its
 own with user roles on, on the made-up data the run's setup loaded; the made-up mills "Mill A" and "Mill B" quoted here.
 Nothing changes a rate of Standard's, nor the freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import json
@@ -18,7 +18,7 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
 QLTY1 = __import__("made_up").QLTY1          # Qlty-1 on the fresh made-up master (checks/fixtures, on check_browser's path): every
-# section before this one leaves it so (check_browser's isolation), and GP's F8 figure 176.34 rests on it
+# section before this one leaves it so (check_browser's isolation), and GP's F8 figure 190.69 rests on it
 
 
 def run(data, check, cb):
@@ -79,8 +79,9 @@ def run(data, check, cb):
                 return offered, found
 
             def mill_box(page):
-                return (page.locator(".pg .rs-table[data-table='Weaving_Rates'] :is(tbody tr, .ag-row)").filter(has_text="Dobby/Matt").filter(has_text="Yarn Dyed")
-                        .first.locator("input.rs-in[data-col='Rs per pick']"))
+                # Qlty-1's weaving: "Satin, sateen, dobby up to 8 shafts", YD checks, shown in paise (GP's cost table, 14 Dec 2026)
+                return (page.locator(".pg .rs-table[data-table='Weaving_Types'] :is(tbody tr, .ag-row)").filter(has_text="dobby up to 8 shafts")
+                        .first.locator("input.rs-in[data-col='YD checks']"))
 
             # ------------------------------------------------------------ an admin: + Create new, Mill A from Standard
             page = person()
@@ -100,7 +101,7 @@ def run(data, check, cb):
             v1 = api(f"/api/mill-cards/{key}/versions")["count"]
             b = mill_box(page)
             std_ = float(b.input_value())
-            new = 0.40 if abs(std_ - 0.37) < 1e-9 else round(std_ + 0.03, 4)
+            new = 48 if abs(std_ - 45) < 1e-9 else round(std_ + 3, 4)          # paise
             b.fill(f"{new:g}")
             page.keyboard.press("Tab")
             shaded = page.evaluate("() => [...document.querySelectorAll('.pg td.rs-differ')].map(td => td.querySelector('.rs-std').textContent.trim())")
@@ -127,21 +128,21 @@ def run(data, check, cb):
             after = page.evaluate("() => [...document.querySelectorAll('.pg td.rs-differ')].map(td => [td.querySelector('input').value, td.querySelector('.rs-std').textContent.trim()])")
             line = page.inner_text(".pg .rc-line").strip()
             t_a, t_b, t_n = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
-            f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 176.34) <= 0.01          # 180.19 until GP, 12 Dec 2026: no finishing shrinkage on the warp
+            f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 190.69) <= 0.01          # GP's cost table, 14 Dec 2026
             sent_rows = [{t: len(rows) for t, rows in (b_.get("tables") or {}).items()} for b_ in posted]
-            check(f"{k} the mill's sheet sends only the row with a changed figure (Weaving_Rates: 1 row) and the rate version it read",
-                  bool(posted) and all(x == {"Weaving_Rates": 1} for x in sent_rows) and all(b_.get("base_version") is not None for b_ in posted),
+            check(f"{k} the mill's sheet sends only the row with a changed figure (Weaving_Types: 1 row) and the rate version it read",
+                  bool(posted) and all(x == {"Weaving_Types": 1} for x in sent_rows) and all(b_.get("base_version") is not None for b_ in posted),
                   f"{sent_rows} {[b_.get('base_version') for b_ in posted]}")
-            check(f"{k} item 3: on Mill A's sheet one figure typed (Dobby/Matt, Yarn Dyed {std_:g} to {new:g}) is shaded aqua with \"Std {std_:g}\" "
+            check(f"{k} item 3: on Mill A's sheet one figure typed (the dobby-up-to-8 weaving, YD checks {std_:g} to {new:g} paise) is shaded aqua with \"Std {std_:g}\" "
                   "under it; another sheet tab asks first (Stay keeps it); Save keeps one card version holding that figure only, its source as "
-                  "Basis; the tab reads \"1 differ\", the line \"Mill A · 1 rate differs from Standard\"; Qlty-1 for Mill A 176.34 (180.19 until GP, 12 Dec 2026: no finishing shrinkage on the warp), no mill and "
+                  "Basis; the tab reads \"1 differ\", the line \"Mill A · 1 rate differs from Standard\"; Qlty-1 for Mill A 190.69, no mill and "
                   "Mill B on Standard",
                   shaded == [f"Std {std_:g}"] and "Save" in asked and "Discard" in asked and kept and vs["count"] == v1 + 1
-                  and changed == [("Weaving_Rates", ["Dobby/Matt", "Yarn Dyed"], "Mill A's letter (made up)")] and after == [[f"{new:g}", f"Std {std_:g}"]]
+                  and changed == [("Weaving_Types", ["Satin, sateen, dobby up to 8 shafts"], "Mill A's letter (made up)")] and after == [[f"{new:g}", f"Std {std_:g}"]]
                   and line.startswith("Mill A · 1 rate differs from Standard") and f8 and abs(t_b - t0) < 0.005 and abs(t_n - t0) < 0.005 and not page.errors,
                   f"{shaded} {asked!r} {kept} {v1} {vs['count']} {changed} {after} {line!r} {t0} {t_a} {t_b} {t_n} {page.errors[:3]}")
             # the Finishing card holds the mill's Finishing shrinkage (GP's answer 35); no + Row or × on a mill's sheet
-            fin = page.inner_text(".pg .rs-table[data-table='Finishing_Rates']")
+            fin = page.inner_text(".pg .rs-table[data-table='Finishing_Base']")
             no_rows = page.locator(".pg .rc-mill .rs-add, .pg .rc-mill .rs-del").count()
             check(f"{k} Mill A's Finishing card holds the mill's Finishing shrinkage as a box; a mill's sheet has no + Row and no ×",
                   "Finishing shrinkage" in fin and page.locator(".pg .rc-shrink input.rs-in").count() == 1 and no_rows == 0 and not page.errors,
@@ -157,7 +158,7 @@ def run(data, check, cb):
             check(f"{k} item 3: Mill B copied from Mill A holds the same differing figure, its source \"Copied from Mill A\"; the tabs Standard, "
                   "Mill A, Mill B (A to Z) each with its count; Qlty-1 for Mill B as for Mill A",
                   [t[1] for t in tabs_b] == ["Standard", "Mill A 1 differ", "Mill B 1 differ"] and tabs_b[2][2]
-                  and len(changed_b) == 1 and changed_b[0][:3] == ("Weaving_Rates", ["Dobby/Matt", "Yarn Dyed"], "Copied from Mill A")
+                  and len(changed_b) == 1 and changed_b[0][:3] == ("Weaving_Types", ["Satin, sateen, dobby up to 8 shafts"], "Copied from Mill A")
                   and shaded_b == [[f"{new:g}", f"Std {std_:g}"]] and abs(t_b - t_a) < 0.005 and not page.errors,
                   f"{tabs_b} {changed_b} {shaded_b} {t_a} {t_b} {page.errors[:3]}")
             # typing Standard's figure back removes the difference

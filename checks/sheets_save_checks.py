@@ -31,41 +31,41 @@ def run(c, check):
         return t["columns"], [list(r) for r in t["rows"]], t["rate_version"]
 
     # ------------------------------------------------------------ D1: two Standard tables in one rate version, the source as Basis
-    wc, wr, v0 = table("Weaving_Rates")
+    wc, wr, v0 = table("Weaving_Types")         # GP's cost table (14 Dec 2026): Double cloth is its Placeholder row
     cc, cr, _ = table("Class_Defaults")
     wi = {n: i for i, n in enumerate(wc)}
     ci = {n: i for i, n in enumerate(cc)}
-    w_pick = next(i for i, r in enumerate(wr) if r[wi["Route"]] != "Yarn Dyed" and str(r[wi["Basis"]]).startswith("Placeholder"))
-    w_keep = next(i for i, r in enumerate(wr) if i != w_pick and str(r[wi["Basis"]]).startswith("Placeholder"))
-    c_pick = next(i for i, r in enumerate(cr) if r[ci["Route"]] != "Yarn Dyed")
+    w_pick = next(i for i, r in enumerate(wr) if str(r[wi["Basis"]]).startswith("Placeholder"))
+    w_keep = next(i for i, r in enumerate(wr) if i != w_pick)
+    c_pick = next(i for i, r in enumerate(cr) if r[ci["Route"]] != "Yarn Dyed" and r[ci["Weave group"]] != "Default")      # not Qlty-1's row
     w2, c2 = copy.deepcopy(wr), copy.deepcopy(cr)
-    w2[w_pick][wi["Rs per pick"]] = f"{float(wr[w_pick][wi['Rs per pick']]) + 0.01:.2f}"
+    w2[w_pick][wi["Greige"]] = f"{float(wr[w_pick][wi['Greige']]) + 0.01:.2f}"
     c2[c_pick][ci["Overhead"]] = round(float(cr[c_pick][ci["Overhead"]]) + 0.01, 6)
-    body = {"tables": {"Weaving_Rates": {"columns": wc, "rows": w2}, "Class_Defaults": {"columns": cc, "rows": c2}},
+    body = {"tables": {"Weaving_Types": {"columns": wc, "rows": w2}, "Class_Defaults": {"columns": cc, "rows": c2}},
             "base_version": v0, "source": "Made-up mill letter 12 Dec 2026"}
     dry = c.put("/api/tables", json=dict(body, check=True))
-    wkey = f"{wr[w_pick][0]} / {wr[w_pick][1]}"
+    wkey = f"{wr[w_pick][0]}"
     check(f"{k} check: true lists the Placeholder row that stops being one, saves nothing",
           dry.status_code == 200 and dry.json()["ok"] and [x["row"] for x in dry.json()["placeholders_cleared"]] == [wkey]
-          and table("Weaving_Rates")[2] == v0, dry.text[:300])
+          and table("Weaving_Types")[2] == v0, dry.text[:300])
     nosrc = c.put("/api/tables", json=dict(body, source=""))
     check(f"{k} a changed table with a Basis column needs the source, naming the table; nothing saved",
-          nosrc.status_code == 400 and "Weaving" in nosrc.json()["detail"] and table("Weaving_Rates")[2] == v0, nosrc.text[:300])
+          nosrc.status_code == 400 and "Weaving" in nosrc.json()["detail"] and table("Weaving_Types")[2] == v0, nosrc.text[:300])
     ok = c.put("/api/tables", json=body)
-    _, wr_now, v1 = table("Weaving_Rates")
+    _, wr_now, v1 = table("Weaving_Types")
     _, cr_now, v1c = table("Class_Defaults")
     st = c.get("/api/store").json()["rate_master_in_use"]
     check(f"{k} two tables saved in ONE new rate version, reason 'Tables edited: ...', the source the Basis of the changed rows only",
           ok.status_code == 200 and ok.json()["saved"] and v1 == v1c == ok.json()["rate_version"] == v0 + 1
-          and st["reason"] == "Tables edited: Weaving_Rates, Class_Defaults"
+          and st["reason"] == "Tables edited: Weaving_Types, Class_Defaults"
           and wr_now[w_pick][wi["Basis"]] == body["source"] and cr_now[c_pick][ci["Basis"]] == body["source"]
           and wr_now[w_keep][wi["Basis"]] == wr[w_keep][wi["Basis"]]
           and [x["row"] for x in ok.json()["placeholders_cleared"]] == [wkey], ok.text[:300] + str(st))
     check(f"{k} Qlty-1 unchanged on Standard after the save", q() == QLTY1, str(q()))
     stale = c.put("/api/tables", json=body)
-    check(f"{k} a save from an older version: 409, nothing saved", stale.status_code == 409 and table("Weaving_Rates")[2] == v1, stale.text[:200])
-    same = c.put("/api/tables", json=dict(body, tables={"Weaving_Rates": {"columns": wc, "rows": wr_now}}, base_version=v1))
-    check(f"{k} a table sent unchanged saves nothing", same.status_code == 200 and not same.json()["saved"] and table("Weaving_Rates")[2] == v1,
+    check(f"{k} a save from an older version: 409, nothing saved", stale.status_code == 409 and table("Weaving_Types")[2] == v1, stale.text[:200])
+    same = c.put("/api/tables", json=dict(body, tables={"Weaving_Types": {"columns": wc, "rows": wr_now}}, base_version=v1))
+    check(f"{k} a table sent unchanged saves nothing", same.status_code == 200 and not same.json()["saved"] and table("Weaving_Types")[2] == v1,
           same.text[:200])
 
     # a new Class_Defaults row with a blank figure: refused, naming the table and the row
@@ -73,16 +73,16 @@ def run(c, check):
     bad = c.put("/api/tables", json={"tables": {"Class_Defaults": {"columns": cc, "rows": blank}}, "base_version": v1, "source": "x"})
     d = bad.json().get("detail", "")
     check(f"{k} a new row with a blank figure is refused, naming the table and the row; nothing saved",
-          bad.status_code == 400 and "Crimp, wastage, overhead, margin" in d and "'Overhead' is blank in row 7" in d and "Check route" in d
+          bad.status_code == 400 and "Overhead, margin, process wastage" in d and "'Overhead' is blank in row 7" in d and "Check route" in d
           and table("Class_Defaults")[2] == v1, d)
     words = copy.deepcopy(cr_now)
     words[0][ci["Margin"]] = "abc"
     two = c.put("/api/tables", json={"tables": {"Class_Defaults": {"columns": cc, "rows": words},
-                                                "Weaving_Rates": {"columns": wc, "rows": [r[:2] + [-1] + r[3:] if i == 0 else r for i, r in enumerate(wr_now)]}},
+                                                "Weaving_Types": {"columns": wc, "rows": [r[:1] + [-1] + r[2:] if i == 0 else r for i, r in enumerate(wr_now)]}},
                                      "base_version": v1, "source": "x", "check": True})
     tj = two.json()
     check(f"{k} check: true lists every refusal, each naming its table",
-          two.status_code == 200 and not tj["ok"] and sorted(r["table"] for r in tj["refusals"]) == ["Class_Defaults", "Weaving_Rates"], two.text[:400])
+          two.status_code == 200 and not tj["ok"] and sorted(r["table"] for r in tj["refusals"]) == ["Class_Defaults", "Weaving_Types"], two.text[:400])
     # the one number rule (Dec 11 review): plain decimals, commas only as real grouping; the same rule as the pages' RP.kit.typedNumber
     tn = rates.typed_number
     good = {"1,23,456.50": 123456.5, "123,456.5": 123456.5, "1,000": 1000, "12,34,567": 1234567, ".5": 0.5, " 42 ": 42, "-3.25": -3.25, 7: 7}
@@ -123,14 +123,14 @@ def run(c, check):
     sent_bad = []
     for typed in ("1,45", "0x10", "1e2", "Infinity"):
         wb = [list(r) for r in wr_now]
-        wb[w_pick][wi["Rs per pick"]] = typed
-        sent_bad.append(c.put("/api/tables", json={"tables": {"Weaving_Rates": {"columns": wc, "rows": wb}}, "base_version": v1, "source": "x"}))
+        wb[w_pick][wi["Greige"]] = typed
+        sent_bad.append(c.put("/api/tables", json={"tables": {"Weaving_Types": {"columns": wc, "rows": wb}}, "base_version": v1, "source": "x"}))
     wg = [list(r) for r in wr_now]
-    wg[w_pick][wi["Rs per pick"]] = "1,000"
-    grouped = c.put("/api/tables", json={"tables": {"Weaving_Rates": {"columns": wc, "rows": wg}}, "base_version": v1, "source": "x", "check": True})
+    wg[w_pick][wi["Greige"]] = "1,000"
+    grouped = c.put("/api/tables", json={"tables": {"Weaving_Types": {"columns": wc, "rows": wg}}, "base_version": v1, "source": "x", "check": True})
     check(f"{k} PUT /api/tables refuses \"1,45\", \"0x10\", \"1e2\" and Infinity as a figure, naming the table; \"1,000\" is a figure; nothing saved",
           [x.status_code for x in sent_bad] == [400] * 4 and all("Weaving" in x.json().get("detail", "") for x in sent_bad)
-          and grouped.status_code == 200 and grouped.json()["ok"] and table("Weaving_Rates")[2] == v1,
+          and grouped.status_code == 200 and grouped.json()["ok"] and table("Weaving_Types")[2] == v1,
           str([x.text[:120] for x in sent_bad]) + grouped.text[:200])
 
     # ------------------------------------------------------------ Settings and Weaves in one version, no source asked
@@ -172,6 +172,11 @@ def run(c, check):
     dup = c.put("/api/tables", json={"tables": {"Supplier_Benchmarks": {"columns": bc, "rows": br_now + [br_now[-1]]}}, "base_version": v3, "source": "x"})
     check(f"{k} the same supplier and year twice is refused", dup.status_code == 400 and "appears twice" in dup.json()["detail"], dup.text[:200])
 
+    # Weaving_Types has one Placeholder row (Double cloth, GP's cost table): D1 cleared it; put back as it was, a Placeholder again
+    _, wr_back, vback = table("Weaving_Types")
+    wr_back[w_pick] = list(wr[w_pick])
+    c.put("/api/tables", json={"tables": {"Weaving_Types": {"columns": wc, "rows": wr_back}}, "base_version": vback,
+                               "source": str(wr[w_pick][wi["Basis"]])})
     # ------------------------------------------------------------ D3: a mill's card from Standard, one change, a copy
     sup = [x for x in c.get("/api/mill-cards").json()["suppliers"] if not x["has_card"]]
     check(f"{k} two made-up mills without a card on the supplier list", len(sup) >= 2, str(sup[:3]))
@@ -182,37 +187,37 @@ def run(c, check):
     cv = c.get(f"/api/mill-cards/{key1}").json()
     _, cd_rows, _ = table("Class_Defaults")
     crow = {n: cd_rows[c_pick][i] for n, i in ci.items()}
-    ph = next(r for r in table("Weaving_Rates")[1] if str(r[wi["Basis"]]).startswith("Placeholder") and r[wi["Route"]] != "Yarn Dyed")
+    ph = next(r for r in table("Weaving_Types")[1] if str(r[wi["Basis"]]).startswith("Placeholder"))
     wrow = {n: ph[i] for n, i in wi.items()}
-    wrow2 = dict(wrow, **{"Rs per pick": "0.9"})
+    wrow2 = dict(wrow, **{"Greige": "0.9"})
     blank_card = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Class_Defaults": [dict(crow, Overhead="")]}, "source": "x",
                                                               "in_use_id": cv["version"]})
     check(f"{k} card: a blank figure is refused, naming the table and the row",
           blank_card.status_code == 400 and "'Overhead' is blank in row 1" in blank_card.json()["detail"]
           and f"{crow['Weave group']} / {crow['Route']}" in blank_card.json()["detail"], blank_card.text[:300])
-    dry = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [wrow2]}, "source": "Made-up mill letter",
+    dry = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [wrow2]}, "source": "Made-up mill letter",
                                                       "in_use_id": cv["version"], "check": True})
     check(f"{k} card: check: true lists the Placeholder row, saves nothing",
           dry.status_code == 200 and dry.json()["ok"] and len(dry.json()["placeholders_cleared"]) == 1
           and c.get(f"/api/mill-cards/{key1}").json()["version"] == cv["version"], dry.text[:300])
-    one = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [wrow2], "Class_Defaults": [crow]},
+    one = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [wrow2], "Class_Defaults": [crow]},
                                                       "source": "Made-up mill letter", "in_use_id": cv["version"]})
     oj = one.json()
-    check(f"{k} card: one change saved in one card version: 1 differ, reason 'Card saved for <mill>: Weaving_Rates'",
-          one.status_code == 200 and oj.get("saved") and oj["differ"] == 1 and oj["tables"] == ["Weaving_Rates"]
-          and c.get(f"/api/mill-cards/{key1}/versions").json()["in_use"]["reason"] == f"Card saved for {m1['name']}: Weaving_Rates",
+    check(f"{k} card: one change saved in one card version: 1 differ, reason 'Card saved for <mill>: Weaving_Types'",
+          one.status_code == 200 and oj.get("saved") and oj["differ"] == 1 and oj["tables"] == ["Weaving_Types"]
+          and c.get(f"/api/mill-cards/{key1}/versions").json()["in_use"]["reason"] == f"Card saved for {m1['name']}: Weaving_Types",
           one.text[:300])
-    old = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [dict(wrow, **{"Rs per pick": "0.95"})]}, "source": "x",
+    old = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [dict(wrow, **{"Greige": "0.95"})]}, "source": "x",
                                                       "in_use_id": cv["version"]})
     check(f"{k} card: a save from an older card version is refused (409)", old.status_code == 409, old.text[:200])
     check(f"{k} Qlty-1 unchanged on the made-up mill's card", q(Supplier=m1["name"]) == QLTY1, str(q(Supplier=m1["name"])))
     b = c.post("/api/mill-cards", json={"mill": m2["key"], "copy_from": key1})
     bj = b.json()
-    tv = next(t for ch in bj.get("chips", []) for t in ch["tables"] if t["table"] == "Weaving_Rates")
+    tv = next(t for ch in bj.get("chips", []) for t in ch["tables"] if t["table"] == "Weaving_Types")
     hit = [r for r in tv["rows"] if r["changed"]]
     check(f"{k} a second mill copied from the first: the same differing figure, its source 'Copied from <mill>'",
           b.status_code == 200 and bj["differ"] == 1 and len(hit) == 1 and hit[0]["basis"] == f"Copied from {m1['name']}"
-          and hit[0]["cells"]["Rs per pick"]["card"] == 0.9, b.text[:300])
+          and hit[0]["cells"]["Greige"]["card"] == 0.9, b.text[:300])
     again = c.post("/api/mill-cards", json={"mill": m2["key"], "copy_from": key1})
     check(f"{k} a mill that has a card already is refused", again.status_code == 409, again.text[:200])
 
@@ -229,44 +234,44 @@ def run(c, check):
     # review, 12 Dec 2026: a row not sent keeps what the card holds (the page sends only rows with a changed figure); a
     # Standard saved since the sheet was read is refused (409, base_version = GET's rates_version); a figure by the one rule
     cv2 = c.get(f"/api/mill-cards/{key1}").json()
-    other = next({n: r[i] for n, i in wi.items()} for r in table("Weaving_Rates")[1]
-                 if (r[wi["Weave group"]], r[wi["Route"]]) != (wrow["Weave group"], wrow["Route"]))
-    other2 = dict(other, **{"Rs per pick": round(float(other["Rs per pick"]) + 0.07, 6)})
+    other = next({n: r[i] for n, i in wi.items()} for r in table("Weaving_Types")[1]
+                 if r[wi["Weave type"]] != wrow["Weave type"])
+    other2 = dict(other, **{"Greige": round(float(other["Greige"]) + 0.07, 6)})
     rv0 = cv2.get("rates_version")
     rates.save_masters(common.get_masters_at()[1], reason="Check: Standard saved again, the same figures", who="check", base=rv0)
-    moved = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [other2]}, "source": "Made-up letter",
+    moved = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [other2]}, "source": "Made-up letter",
                                                         "in_use_id": cv2["version"], "base_version": rv0})
-    moved_chk = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [other2]}, "source": "Made-up letter",
+    moved_chk = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [other2]}, "source": "Made-up letter",
                                                             "in_use_id": cv2["version"], "base_version": rv0, "check": True})
     check(f"{k} card: GET gives rates_version; a Standard saved since the sheet was read is refused (409, 'Standard rates were saved meanwhile'), check too; nothing saved",
           rv0 is not None and moved.status_code == 409 and "Standard rates were saved meanwhile" in moved.json()["detail"]
           and moved_chk.status_code == 409 and c.get(f"/api/mill-cards/{key1}").json()["version"] == cv2["version"], moved.text[:200])
     cv3 = c.get(f"/api/mill-cards/{key1}").json()
-    commas_card = [c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [dict(other, **{"Rs per pick": v})]}, "source": "x",
+    commas_card = [c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [dict(other, **{"Greige": v})]}, "source": "x",
                                                                "in_use_id": cv3["version"], "base_version": cv3["rates_version"], "check": True})
                    for v in ("1,45", "0x10", "1e2")]
     check(f"{k} card: \"1,45\", \"0x10\", \"1e2\" are not figures (the one number rule)",
           all(x.status_code == 200 and not x.json()["ok"] and "needs a number" in str(x.json()["refusals"]) for x in commas_card),
           str([x.text[:100] for x in commas_card]))
-    kept = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [other2]}, "source": "Made-up letter",
+    kept = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [other2]}, "source": "Made-up letter",
                                                        "in_use_id": cv3["version"], "base_version": cv3["rates_version"]})
-    wv = next(t for ch in c.get(f"/api/mill-cards/{key1}").json()["chips"] for t in ch["tables"] if t["table"] == "Weaving_Rates")
-    held_rows = {(r["key"][0], r["key"][1]) for r in wv["rows"] if r["changed"]}
+    wv = next(t for ch in c.get(f"/api/mill-cards/{key1}").json()["chips"] for t in ch["tables"] if t["table"] == "Weaving_Types")
+    held_rows = {r["key"][0] for r in wv["rows"] if r["changed"]}
     check(f"{k} card: only the changed row sent: saved, and the card's other row (not sent) is kept",
-          kept.status_code == 200 and kept.json().get("saved") and (wrow["Weave group"], wrow["Route"]) in held_rows
-          and (other["Weave group"], other["Route"]) in held_rows, kept.text[:300] + str(held_rows))
-    undo_other = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [other]}, "source": "x",
+          kept.status_code == 200 and kept.json().get("saved") and wrow["Weave type"] in held_rows
+          and other["Weave type"] in held_rows, kept.text[:300] + str(held_rows))
+    undo_other = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [other]}, "source": "x",
                                                              "in_use_id": kept.json().get("version")})
     check(f"{k} card: the other row typed back to Standard's follows Standard again", undo_other.status_code == 200, undo_other.text[:200])
     s2_ = undo_other          # the version the next save follows
     weave_group = next(r[1] for r in table("Weaves")[1] if r[0] == masters.EXAMPLE_ROW["Weave"])
-    qrow = next({n: r[i] for n, i in wi.items()} for r in table("Weaving_Rates")[1]
-                if r[0] == weave_group and r[1] == masters.EXAMPLE_ROW["Route"])
+    qrow = next({n: r[i] for n, i in wi.items()} for r in table("Weaving_Types")[1]
+                if r[0] == weave_group)          # Qlty-1 is yarn dyed checks: its YD checks figure
     vq = s2_.json()["version"]
-    up = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [dict(qrow, **{"Rs per pick": float(qrow["Rs per pick"]) + 0.05})]},
+    up = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [dict(qrow, **{"YD checks": float(qrow["YD checks"]) + 0.05})]},
                                                      "source": "Made-up letter", "in_use_id": vq})
     on1, on2, std_ = q(Supplier=m1["name"]), q(Supplier=m2["name"]), q()
-    back = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [qrow]}, "source": "Made-up letter",
+    back = c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [qrow]}, "source": "Made-up letter",
                                                        "in_use_id": up.json().get("version")})
     check(f"{k} card: a figure Qlty-1 uses changed on the card moves Qlty-1 on that card only; typed back, it is the made-up figure again",
           up.status_code == 200 and on1 > QLTY1 and on2 == QLTY1 and std_ == QLTY1 and back.status_code == 200
@@ -286,13 +291,13 @@ def run(c, check):
           ny.text[:200] + nd.text[:200])
 
     # ------------------------------------------------------------ answer 4a: × on a Standard row a card holds figures for
-    wc_, wr_, vnow = table("Weaving_Rates")
-    gone = [r for r in wr_ if not (r[0] == wrow["Weave group"] and r[1] == wrow["Route"])]
-    rm = c.put("/api/tables", json={"tables": {"Weaving_Rates": {"columns": wc_, "rows": gone}}, "base_version": vnow, "source": "x"})
-    rm1 = c.put("/api/table/Weaving_Rates", json={"columns": wc_, "rows": gone, "base_version": vnow})
+    wc_, wr_, vnow = table("Weaving_Types")
+    gone = [r for r in wr_ if r[0] != wrow["Weave type"]]
+    rm = c.put("/api/tables", json={"tables": {"Weaving_Types": {"columns": wc_, "rows": gone}}, "base_version": vnow, "source": "x"})
+    rm1 = c.put("/api/table/Weaving_Types", json={"columns": wc_, "rows": gone, "base_version": vnow})
     check(f"{k} removing a Standard row a mill's card holds figures for is refused, naming the mills (both addresses)",
           rm.status_code == 400 and m1["name"] in rm.json()["detail"] and m2["name"] in rm.json()["detail"]
-          and rm1.status_code == 400 and m1["name"] in rm1.json()["detail"] and table("Weaving_Rates")[2] == vnow, rm.text[:300] + rm1.text[:200])
+          and rm1.status_code == 400 and m1["name"] in rm1.json()["detail"] and table("Weaving_Types")[2] == vnow, rm.text[:300] + rm1.text[:200])
 
     # ------------------------------------------------------------ D4: freight, two lanes and the Default in one Save
     fr = c.get("/api/freight-rates").json()
@@ -395,7 +400,7 @@ def run(c, check):
         gp_h, buyer = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}, {"X-MS-CLIENT-PRINCIPAL-NAME": "sheets.buyer@example.com"}
         c.post("/api/users/add", json={"email": "sheets.buyer@example.com", "role": "Buyer", "name": "Made-up Buyer"}, headers=gp_h)
         r403 = [c.put("/api/tables", json=tb, headers=buyer),
-                c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Rates": [wrow]}, "check": True}, headers=buyer),
+                c.post(f"/api/mill-cards/{key1}/save", json={"tables": {"Weaving_Types": [wrow]}, "check": True}, headers=buyer),
                 c.post("/api/freight-rates/batch", json={"check": True}, headers=buyer)]
         r200 = c.put("/api/tables", json=tb, headers=gp_h)
         check(f"{k} a made-up Buyer gets 403 on the three Saves; an admin may", [x.status_code for x in r403] == [403] * 3

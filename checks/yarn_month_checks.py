@@ -8,7 +8,7 @@ saved as Rs 1, a placeholder, and Create cost on it says Ask break-up); R4 (a ya
 is added once, at Rs 1, and the lines are costed; a name whose count does not read is not added); R5 (a Similar name finds its
 yarn; a name given to two yarns is refused, naming it); the stamp (409); Migrate (R6); the template and the upload (good and bad
 rows, by row number). Everything written is put back at the end (the rate version before, the month prices taken out), so the
-parts after it see the master as it was; Qlty-1 stays Rs 173.30."""
+parts after it see the master as it was; Qlty-1 stays Rs 187.83."""
 import io
 
 

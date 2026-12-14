@@ -6,7 +6,7 @@ H12: a made-up 120-line quote file goes In Progress and counts to 120 | 120 whil
 is "Not added: PPI missing", a line without a fabric code "Not added: Fabric code missing"; Summary "2 failed · 118 passed";
 part I (GP, 12 Dec 2026): the 118 lines that passed are added at once when the check ends, read "Partly added" (a batch left
 Ready to import before part I keeps its Import: only the rows that passed; the failed rows are never written to the fabric
-list, and download as an Excel in the file's layout with a Reason column in plain words); Completed; the Qlty-1 line costs 173.30 as Create cost does; a wrong file is Validation Failed and keeps nothing;
+list, and download as an Excel in the file's layout with a Reason column in plain words); Completed; the Qlty-1 line costs 187.83 as Create cost does; a wrong file is Validation Failed and keeps nothing;
 a job stopped halfway goes on after a restart to the same counts; a Buyer sees only their own rows; a purchase file and a
 Fab library upload each made a row. Paging is proved with a page of 2."""
 import io

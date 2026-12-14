@@ -84,6 +84,7 @@ def _made_up(m):
 
 def _variations(m, n):
     import blends
+    import cost_table
     import masters
     L = masters.lists(m)
     rnd = random.Random(20261210)
@@ -104,7 +105,11 @@ def _variations(m, n):
             sel["Warp yarn dyeing"], sel["Weft yarn dyeing"] = rnd.choice(L["Yarn shade"]), rnd.choice(L["Yarn shade"])
         if rnd.random() < 0.3:
             sel["Print method"] = rnd.choice(L["Print method"])
-        if dobby[sel["Weave"]] == "Dobby/Matt" and rnd.random() < 0.6 or rnd.random() < 0.03:     # (now and then on a weave it does not fit)
+        if rnd.random() < 0.3:          # GP's cost table (14 Dec 2026): a dyed share, a print's ground
+            sel["Warp dyed %"], sel["Weft dyed %"] = rnd.choice([None, 0, 50, 100]), rnd.choice([None, 0, 30, 100])
+        if rnd.random() < 0.3:
+            sel["Print ground"] = rnd.choice(L["Print ground"])
+        if dobby[sel["Weave"]] in cost_table.DOBBY_TYPES and rnd.random() < 0.6 or rnd.random() < 0.03:     # (now and then on a weave it does not fit)
             sel["Dobby shafts"], sel["Top beam"] = rnd.choice(L["Dobby shafts"]), rnd.choice(L["Top beam"])
         if rnd.random() < 0.4:
             sel["Weft (yarn dyed)"] = rnd.choice(L["Weft (yarn dyed)"])
@@ -160,7 +165,7 @@ def whatif_kept(m, verbose=True):
     def card(cid, factor):
         from rules import mill_cards as mc
         rows = {}
-        for sheet in ("Weaving_Rates", "Class_Defaults", "Finishing_Rates", "Settings"):
+        for sheet in ("Weaving_Types", "Class_Defaults", "Finishing_Rates", "Settings"):
             df = mc._rows_of(sheet, m[sheet])
             cols = [c for c in mc.figure_columns(sheet, df) if mc._num_col(m[sheet], c)] or (["Value"] if sheet == "Settings" else [])
             got = {}
@@ -270,9 +275,10 @@ def run(verbose=True):
         # a table put in place of another on the same masters dict is followed at once (the copy-and-put-in way every change takes)
         m2 = dict(m)
         before = masters.cost(dict(masters.EXAMPLE_ROW), m2)["total_per_m"]
-        wr = m2["Weaving_Rates"].copy()
-        wr["Rs per pick"] = [float(v) * 2 for v in wr["Rs per pick"]]
-        m2["Weaving_Rates"] = wr
+        wr = m2["Weaving_Types"].copy()
+        for c in ("Greige", "YD stripe", "YD checks"):
+            wr[c] = [float(v) * 2 for v in wr[c]]
+        m2["Weaving_Types"] = wr
         st = m2["Settings"].copy()
         st["Value"] = st["Value"].astype(object)
         st.loc[st["Setting"] == "Finishing shrinkage", "Value"] = 0.08

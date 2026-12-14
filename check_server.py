@@ -261,7 +261,7 @@ def _lap(label, since):
 # Isolation (improvement round, 10 Dec 2026): the suite's parts share one database, so a part that changes the made-up rates on
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
-# cost sheet's Overhead 7% for Dobby/Matt, applied by "costsheets", read two parts later as Rs 178.74.)
+# cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
 RATES_PUT_BACK = ("costsheets",)
 
 
@@ -359,8 +359,8 @@ def main():
             check("Eight cost groups, lines add up to the total",
                   len(r["buckets"]) == 8 and abs(sum(l["amount"] for b in r["buckets"] for l in b["lines"])
                                                  - r["total_per_m"]) < 1e-6)
-            up = dict(masters.EXAMPLE_ROW, **{"Dobby shafts": "9 to 12", "Top beam": "Yes"})
-            check("Rate card upcharge through the server", abs(c.post("/api/cost", json=up).json()["total_per_m"] - (QLTY1 + 18)) < 0.01)     # dobby 9 to 12 Rs 6, top beam Rs 12
+            up = dict(masters.EXAMPLE_ROW, **{"Top beam": "Yes"})
+            check("Rate card upcharge through the server", abs(c.post("/api/cost", json=up).json()["total_per_m"] - (QLTY1 + 12)) < 0.01)     # top beam Rs 12
             bad = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Weave="Not a weave"))
             check("Value not on a list refused", bad.status_code == 400 and "not on the list" in bad.json()["detail"])
             check("Blank choices fall back to defaults",
@@ -450,8 +450,8 @@ def main():
                   and old["already"] == 3, str({x: old.get(x) for x in ("added", "not_costed", "already")}))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            # 164.67 and a gap of 20.33 (168.46 and 16.54 until GP, 12 Dec 2026: no finishing shrinkage on the warp)
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 164.67) < 0.01 and abs(by["T-1"]["gap"] - 20.33) < 0.01,
+            # 165.26 and a gap of 19.74 (GP's cost table, 14 Dec 2026)
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 165.26) < 0.01 and abs(by["T-1"]["gap"] - 19.74) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])
@@ -619,7 +619,8 @@ def main():
             tpl = c.get("/api/costsheet/template")
             check("Cost sheet template downloads", tpl.status_code == 200 and tpl.content[:2] == b"PK")
             cs = pd.read_excel(io.BytesIO(tpl.content), sheet_name="Cost sheet")
-            cs.loc[0, "Overhead %"] = 6; cs.loc[0, "Mill"] = "Mill A"
+            # a Plain yarn dyed row: Class_Defaults holds its own row (GP's cost table, 14 Dec 2026: Qlty-1's Dobby is on the Default row)
+            cs.loc[0, "Overhead %"] = 6; cs.loc[0, "Mill"] = "Mill A"; cs.loc[0, "Weave"] = "Plain"
             cs2 = cs.copy(); cs2["Mill"] = "Mill B"; cs2.loc[0, "Overhead %"] = 8
             cs3 = cs.copy(); cs3["Mill"] = "Mill C"; cs3.loc[0, "Route"] = "Piece Dyed"; cs3.loc[0, "Weave"] = "Satin"; cs3.loc[0, "Yarn dyeing Rs/kg"] = None
             cs3.loc[0, "Piece dyeing Rs/kg greige"] = 175
@@ -636,17 +637,17 @@ def main():
                   and qlty1_now(c) == q0)
             ap = c.post("/api/costsheet/apply", json={"ids": [d["id"]], "expect": {d["id"]: {"now": d["now"], "proposed": d["proposed"]}}}).json()
             cd = c.get("/api/table/Class_Defaults").json()
-            row = next(r for r in cd["rows"] if r[0] == "Dobby/Matt" and r[1] == "Yarn Dyed")
+            row = next(r for r in cd["rows"] if r[0] == "Plain" and r[1] == "Yarn Dyed")
             check("Cost sheet: an applied draft changes that rate only, with its basis and a dated backup",
                   ap.get("backup", "").startswith("rate version ") and ap["backup"].endswith("kept in the database")
                   and abs(row[cd["columns"].index("Overhead")] - 0.07) < 1e-9
                   and row[cd["columns"].index("Basis")].startswith("V1 workbook; Overhead from mill cost sheet"))
             mm = masters.load()
-            half = {"id": "Sizing_Rates|Yarn Dyed|40", "table": "Sizing_Rates", "match": {"Route type": "Yarn Dyed", "Warp count up to (Ne)": 40},
-                    "col": "Rs per kg warp", "label": "Sizing", "now": 30.0, "proposed": 16.5, "pct": False, "mills": ["X"]}
+            half = {"id": "Warp_Sizing|Yarn dyed|Above 30s|Single ply", "table": "Warp_Sizing", "match": {"Fabric": "Yarn dyed", "Warp count": "Above 30s"},
+                    "col": "Single ply", "label": "Warping and sizing", "now": 125.0, "proposed": 116.5, "pct": False, "mills": ["X"]}
             costsheet.apply(mm, [half], {half["id"]})
             check("Cost sheet: a draft of half a rupee applies to a whole-rupee column",
-                  float(mm["Sizing_Rates"].set_index(["Route type", "Warp count up to (Ne)"]).loc[("Yarn Dyed", 40), "Rs per kg warp"]) == 16.5)
+                  float(mm["Warp_Sizing"].set_index(["Fabric", "Warp count"]).loc[("Yarn dyed", "Above 30s"), "Single ply"]) == 116.5)
             frac = cs.copy().astype(object); frac.loc[0, "Mill"] = "Mill D"; frac.loc[0, "Fabric code"] = "D-1"; frac.loc[0, "Margin %"] = 0.08; frac.loc[0, "Weaving Rs/pick"] = 45
             rd = costsheet.analyse(costsheet.read(frac))["rows"][0]
             check("Cost sheet: 0.08 read as 8%, a weaving rate in paise is not used", any("read as 8%" in x for x in rd["notes"]) and any("paise" in x for x in rd["notes"]))
@@ -1368,13 +1369,14 @@ def package_b_checks(c, check, when):
         items_y = {u["Item"]: u for u in res_y["rates_used"]}
         rotary = float(m_["Print_Methods"].set_index("Print method")["Rs per metre"]["Rotary"])
         items_p = {u["Item"]: u for u in res_p["rates_used"]}
-        pdt = m_["Piece_Dyeing"].set_index("Route")["Rs per kg greige"]
-        check(f"{k} a Piece Dyed purchase order whose PLM pattern is Print ({made_up.PRINT_PD}) is costed on the Printed route with the rate master's printing rate "
-              "per kg (no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Yarn Dyed "
+        scour = float(m_["Piece_Dye_Shades"].set_index("Shade").loc["Scouring / bleaching", "Single"])
+        check(f"{k} a Piece Dyed purchase order whose PLM pattern is Print ({made_up.PRINT_PD}) is costed on the Printed route: a white ground (scouring / "
+              "bleaching) and the Normal print a metre (GP's cost table, 14 Dec 2026; no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Yarn Dyed "
               "with its yarn dyeing kept and the rate card's Rotary print added (exactly its charge per metre), saying so; the rule reads the PLM route and pattern only",
               s0.get("dyemethod_name") == "Piece Dyed" and s0.get("pattern_name") == "Print"
               and sel_p["Route"] == "Printed" and "Piece shade" not in sel_p and sel_p.get("Print method") in (None, "Not selected")
-              and "Printing" in items_p and abs(items_p["Printing"]["Value"] - float(pdt["Printed"])) < 1e-9 and "Piece dyeing" not in items_p
+              and "Printing ground" in items_p and abs(items_p["Printing ground"]["Value"] - scour) < 1e-9 and "Piece dyeing" not in items_p
+              and items_p["Print method"]["Choice"] == "Normal"
               and sel_s["Route"] == "Piece Dyed" and "Piece dyeing" in {u["Item"] for u in res_s["rates_used"]} and res_p["total_per_m"] > res_s["total_per_m"]
               and pilot.route_note(s0) == "Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)"
               and sel_y["Route"] == "Yarn Dyed" and sel_y.get("Print method") == "Rotary" and sel_y.get("Warp yarn dyeing") == "Medium"
@@ -1387,7 +1389,7 @@ def package_b_checks(c, check, when):
         cc = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Pattern="Print", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})).json()
         cc0 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Pattern="Solid", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})).json()
         check(f"{k} Create cost is unchanged by it: Piece Dyed with a Print pattern is costed Piece Dyed (piece dyeing, no printing), as with a Solid pattern",
-              "Piece dyeing" in {u["Item"] for u in cc["rates_used"]} and "Printing" not in {u["Item"] for u in cc["rates_used"]}
+              "Piece dyeing" in {u["Item"] for u in cc["rates_used"]} and "Printing ground" not in {u["Item"] for u in cc["rates_used"]}
               and abs(cc["total_per_m"] - cc0["total_per_m"]) < 1e-9, str([cc.get("total_per_m"), cc0.get("total_per_m")]))
         t_ydp = rightcost.trust(dict(pr_row, route="Yarn Dyed", choices={"Print method": "Rotary"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
         t_pdp = rightcost.trust(dict(pr_row, route="Printed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
@@ -3922,7 +3924,9 @@ def dated_checks(c, check):
         "the brief says its usual range is measured on today's rates",
         abs(sep["total_per_m"] - typed["total_per_m"]) < 1e-9 and sep["rates_of"]["dated"] and "dated rate for Sep 2026" in sep["rates_of"]["notes"][0]
         and nov["total_per_m"] == today["total_per_m"] and c.post("/api/cost", json=ex).json()["total_per_m"] == today["total_per_m"]
-        and "dated rates of Sep 2026" in quoted["brief"]["band"]["why"] and "measured on every purchase costed" in quoted["brief"]["band"]["why"])
+        and "dated rates of Sep 2026" in quoted["brief"]["band"]["why"] and "measured on every purchase costed" in quoted["brief"]["band"]["why"],
+        str([sep.get("total_per_m"), typed.get("total_per_m"), nov.get("total_per_m"), today.get("total_per_m"), (sep.get("rates_of") or {}).get("notes"),
+             ((quoted.get("brief") or {}).get("band") or {}).get("why")])[:600])
     # Right cost follows: the Sep 2026 purchase orders on Cotton 40S are costed on it, and say so; the others do not move
     hit = {r["code"] for r in po + unrel_po if r["rates"]["month"] == "2026-09" and "Cotton 40S" in (r["choices"]["Warp yarn"], r["choices"]["Weft yarn"])}
     d2 = _ready_costs(c, until=lambda x: any((r.get("rates") or {}).get("dated") for r in x["rows"]))
@@ -4809,7 +4813,7 @@ def access_checks():
         kept = me_("b@example.com")
         perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Buyer", "permission": "page:prices", "allowed": False}])
         no_prices = (me_("b@example.com"), c.get("/api/freight-rates", headers=H("b@example.com")).status_code, c.get("/api/app-settings", headers=H("b@example.com")).status_code,
-                     c.get("/api/table/Weaving_Rates", headers=H("b@example.com")).status_code, c.get("/api/rates/versions", headers=H("b@example.com")).status_code,
+                     c.get("/api/table/Weaving_Types", headers=H("b@example.com")).status_code, c.get("/api/rates/versions", headers=H("b@example.com")).status_code,
                      c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code)
         perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}, {"role": "Buyer", "permission": "page:rates", "allowed": False}])
         no_rates = (me_("b@example.com"), c.get("/api/table/Yarn_Rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code,
