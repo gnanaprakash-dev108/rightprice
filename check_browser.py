@@ -1917,7 +1917,8 @@ def package_e(browser, p, app, check):
     page.context.set_offline(True)
     page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pgbox .estate.err", timeout=20000)
     page.context.set_offline(False); page.evaluate("dispatchEvent(new Event('online'))")
-    page.wait_for_function("() => !document.querySelector('.pgbox .estate.err') && !document.querySelector('.pgbox .skelpage') && !!document.querySelector('.pgbox .pg table, .pgbox .pg .card')", timeout=30000)
+    # (Yarn prices by month, 14 Dec 2026: the page is one AG Grid table, its rows drawn as .ag-row, no <table> and no card)
+    page.wait_for_function("() => !document.querySelector('.pgbox .estate.err') && !document.querySelector('.pgbox .skelpage') && !!document.querySelector('.pgbox .pg table, .pgbox .pg .card, .pgbox .pg .rpt .ag-row')", timeout=30000)
     cleared = True
     check("Package E follow-up: with every request of the app failing it shows the shared error design with Try again and recovers by itself; the first load of Home and of a fabric's link "
           "shows grey outlines, not \"Loading...\"; a page that failed offline draws itself once back online",

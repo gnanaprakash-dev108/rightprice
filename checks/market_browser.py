@@ -455,8 +455,8 @@ def yarn_real(browser, app, check, cb):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.append(["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"])
-    ws.append([a["key"], None, a["composition"], a["count"], a["ne"], 444, "To be added"])
-    ws.append([b["key"], None, b["composition"], b["count"], b["ne"], None, "Dyed yarn"])
+    ws.append([a["key"], None, a["composition"], a["count"], a["ne"], 444, a["dye"]])          # each yarn's other columns as on the list:
+    ws.append([b["key"], None, b["composition"], b["count"], b["ne"], None, b["dye"]])          # the yarn list unchanged, only June's prices
     ws.append([y["key"], None, None, y["count"], y["ne"], 300, "To be added"])
     path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn prices, no mock (made up).xlsx")
     wb.save(path)
