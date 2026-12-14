@@ -335,7 +335,7 @@ class ApiInTheAddressBar:
 
     @staticmethod
     def page_load(scope):
-        if scope["type"] != "http" or scope.get("method") != "GET" or not scope.get("path", "").startswith("/api/"):
+        if scope["type"] != "http" or scope.get("method") != "GET" or not scope.get("path", "").startswith(("/api/", "/mcp")):
             return False
         if b"raw=1" in scope.get("query_string", b"").split(b"&"):
             return False
@@ -496,7 +496,9 @@ class YarnsAddedByCostings:
         self.inner = inner
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        # only an API answer waits for the flush: a page's own files (scripts, styles) never wait on a database write, so a
+        # page never stops loading half-way because a costing elsewhere named a new yarn (browser 4/6 on PR 105)
+        if scope["type"] != "http" or not scope.get("path", "").startswith(("/api/", "/mcp")):
             return await self.inner(scope, receive, send)
 
         async def first(message):
