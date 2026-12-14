@@ -1046,8 +1046,9 @@ def main():
                   q["stance"] == "ask" and q["qty_fix"] == {"field": "Order size", "value": "Below 1,000 m"})
             soft = br(**{"Quoted price (Rs/m)": 200, "Finish": "F- Normal Soft"})
             check("Brief: a small placeholder is a caveat, not a block", soft["stance"] != "ask" and soft["caveats"])
-            sat = br(**{"Quoted price (Rs/m)": 230, "Weave": "Satin"})
-            check("Brief: a placeholder weaving rate blocks the target and is flagged", sat["stance"] == "ask" and sat["would_need"]["weaving"]["placeholder"])
+            # GP's cost table (14 Dec 2026): satin weaves at a real rate now; Double cloth's 1 paisa is the placeholder (D6)
+            sat = br(**{"Quoted price (Rs/m)": 230, "Weave": "Double Weave"})
+            check("Brief: a placeholder weaving rate blocks the target and is flagged (Double cloth)", sat["stance"] == "ask" and sat["would_need"]["weaving"]["placeholder"])
             same = br(**{"Quoted price (Rs/m)": 194, "Order quantity (m)": 8000, "Rate card quantity": "4,000 to 6,000 m"})
             check("Brief: a band that would not change the cost does not stop the brief", same["stance"] != "ask")
             check("Brief: the quantity alone says 'set the quantity first'", q["qty_only"])
@@ -1370,14 +1371,17 @@ def package_b_checks(c, check, when):
         rotary = float(m_["Print_Methods"].set_index("Print method")["Rs per metre"]["Rotary"])
         items_p = {u["Item"]: u for u in res_p["rates_used"]}
         scour = float(m_["Piece_Dye_Shades"].set_index("Shade").loc["Scouring / bleaching", "Single"])
+        normal = float(m_["Print_Methods"].set_index("Print method")["Rs per metre"]["Normal"])
+        # GP's cost table (14 Dec 2026): a white ground and the Normal print may cost less than a medium shade's piece dyeing, so the
+        # print's own Rs a metre is checked, not "dearer than the Solid costing"
         check(f"{k} a Piece Dyed purchase order whose PLM pattern is Print ({made_up.PRINT_PD}) is costed on the Printed route: a white ground (scouring / "
-              "bleaching) and the Normal print a metre (GP's cost table, 14 Dec 2026; no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Yarn Dyed "
+              "bleaching) and the Normal print a metre, exactly its charge (GP's cost table, 14 Dec 2026; no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Yarn Dyed "
               "with its yarn dyeing kept and the rate card's Rotary print added (exactly its charge per metre), saying so; the rule reads the PLM route and pattern only",
               s0.get("dyemethod_name") == "Piece Dyed" and s0.get("pattern_name") == "Print"
               and sel_p["Route"] == "Printed" and "Piece shade" not in sel_p and sel_p.get("Print method") in (None, "Not selected")
               and "Printing ground" in items_p and abs(items_p["Printing ground"]["Value"] - scour) < 1e-9 and "Piece dyeing" not in items_p
-              and items_p["Print method"]["Choice"] == "Normal"
-              and sel_s["Route"] == "Piece Dyed" and "Piece dyeing" in {u["Item"] for u in res_s["rates_used"]} and res_p["total_per_m"] > res_s["total_per_m"]
+              and items_p["Print method"]["Choice"] == "Normal" and abs(items_p["Print method"]["Value"] - normal) < 1e-9
+              and sel_s["Route"] == "Piece Dyed" and "Piece dyeing" in {u["Item"] for u in res_s["rates_used"]} and "Print method" not in {u["Item"] for u in res_s["rates_used"]}
               and pilot.route_note(s0) == "Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)"
               and sel_y["Route"] == "Yarn Dyed" and sel_y.get("Print method") == "Rotary" and sel_y.get("Warp yarn dyeing") == "Medium"
               and "Warp yarn dyeing" in items_y and "Print method" in items_y and abs(res_y["total_per_m"] - res_y0["total_per_m"] - rotary) < 1e-6
