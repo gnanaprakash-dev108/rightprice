@@ -745,25 +745,33 @@ def resolve(sel, masters, on=None, dated=None):
          rate, "Rs/pick", basis)
 
     # Warping and sizing (T7, M4): greige or yarn dyed, the warp's single count up to or above 30s, single or 2 ply
+    # A warp yarn mix of two or more yarns (GP, 14 Dec 2026): the yarn with the largest share (the first on a tie) sets the band
+    # and the ply by its own single count; the warp's yarn, price and count stay the warp yarn's
+    lead = cost_table.warp_mix_lead(cost_table.read_warp_mix(sel.get(cost_table.WARP_MIX)))
     ply = 1
     wkey, wrow_y = yarn_of.get("warp", (None, None))
-    if wrow_y is not None:
-        got = blends.read_count(wrow_y.get("Count")) or blends.read_count(wkey)
-        ply = int(got.get("plies") or 1) if got else 1
-    elif blend is not None:
-        ply = 2 if str(sel.get("Warp yarn ply") or "").strip().lower() in ("yes", "true", "1") else 1
-    single = inp["warp_ne"] * ply
+    if lead is not None:
+        ply, single = lead["plies"], lead["single"]
+    else:
+        if wrow_y is not None:
+            got = blends.read_count(wrow_y.get("Count")) or blends.read_count(wkey)
+            ply = int(got.get("plies") or 1) if got else 1
+        elif blend is not None:
+            ply = 2 if str(sel.get("Warp yarn ply") or "").strip().lower() in ("yes", "true", "1") else 1
+        single = inp["warp_ne"] * ply
     band = cost_table.UP_TO_30 if single <= 30.05 else cost_table.ABOVE_30
     fabric = cost_table.YD_FABRIC if yd else cost_table.GREIGE_FABRIC
     pcol = cost_table.SINGLE_PLY if ply < 2 else cost_table.TWO_PLY
     szrow = _loc(masters["Warp_Sizing"], ("Fabric", "Warp count"), (fabric, band))
     inp["sizing_rate"] = float(szrow[pcol])
     lookups["sizing_rate"] = ("Warp_Sizing", {"Fabric": fabric, "Warp count": band}, pcol)
-    note("Sizing", f"{fabric}, {band.lower()} (single Ne {single:g}), {pcol.lower()}", inp["sizing_rate"], "Rs/kg warp", szrow["Basis"])
+    by = f"; set by the warp mix's largest share, {lead['yarn']} {lead['share']:g}%" if lead is not None else ""
+    note("Sizing", f"{fabric}, {band.lower()} (single Ne {single:g}), {pcol.lower()}{by}", inp["sizing_rate"], "Rs/kg warp", szrow["Basis"])
 
     # Piece dyeing (T9, T10, M5): the shade's row, the column the content's dyeing process names. Piece Dyed: its shade; RFD /
     # bleached: scouring / bleaching; Printed: the ground's (white: scouring / bleaching; dyed: its shade). Yarn Dyed: none.
     inp["piece_dye_rate"] = 0.0
+    process = None
     if not yd:
         prow_key = cost_table.process_row(blend)
         dp = masters["Dye_Process"]
@@ -837,7 +845,7 @@ def resolve(sel, masters, on=None, dated=None):
 
     if blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend
         was = (inp["warp_wastage"], inp["weft_wastage"])
-        blends.add_process(masters, blend, fibres, inp, note, route == "Piece Dyed" or printed)
+        blends.add_process(masters, blend, fibres, inp, note, route == "Piece Dyed" or printed, None if yd else process)
         for key, w in zip(("warp_wastage", "weft_wastage"), was):
             if abs(inp[key] - w) > 1e-12:
                 sources[key] = f"Dye_Wastage: {dt} + Fibre_Factors: {fibres['blend']} (wastage add)"
@@ -957,7 +965,7 @@ TEMPLATE_COLUMNS = [  # (column, list name or None, required)
     ("Fabric code", None, True), ("Description", None, False), ("Supplier", None, False),
     ("Route", "Route", True), ("Weave", "Weave", True), ("Pattern", "Pattern", False),
     ("Finish", "Finish", False), ("Warp yarn", "Yarn", True), ("Weft yarn", "Yarn", True),
-    ("Count system", "Count system", False), ("Warp count", None, False), ("Weft count", None, False),
+    ("Count system", "Count system", False), ("Warp count", None, False), ("Weft count", None, False), ("Warp yarn mix", None, False),
     ("Warp yarn dyeing", "Yarn shade", False), ("Weft yarn dyeing", "Yarn shade", False),
     ("Warp dyed %", None, False), ("Weft dyed %", None, False),
     ("Piece shade", "Piece shade", False), ("EPI", None, True), ("PPI", None, True),
@@ -1023,6 +1031,9 @@ def make_template(masters):
         "(bottom when the description says bottom, chino or trouser; else shirting).",
         "Warp count and Weft count are optional. Blank: the count of the yarn chosen. Filled: that count, in the "
         "Count system chosen (English Ne when blank), is used for the weight; the yarn's rate per kg is unchanged.",
+        "Warp yarn mix is optional: a warp of two or more yarns with their shares, e.g. 30s 50% + 2/70 50% (or 40+2/80 (98/2)). "
+        "The yarn with the largest share (the first on a tie) sets the warping and sizing band and ply; the warp yarn's price "
+        "and count stay. Blank: the warp yarn sets them.",
         "Mill rate card columns are optional. Left blank: up to 8 shafts, no top beam, weft dyed, the Normal print "
         "on a white ground for a printed fabric, and the order size slab for quantity.",
         "Print method is Rs a metre on top of the ground's dyeing (Print ground White: scouring / bleaching; Dyed: the piece "

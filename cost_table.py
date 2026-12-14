@@ -124,6 +124,63 @@ def shades_on_table(sel):
             if isinstance(sel.get(f), str) and str(sel[f]).strip() in SHADE_RENAMES}
     return dict(sel, **hits) if hits else sel
 PIECE_SHADES = ["Light", "Medium", "Dark", "Extra dark"]
+
+
+# Warp yarn mix (GP, 14 Dec 2026, "Build a warp mix input now"): a warp of two or more yarns, each with its share. The yarn with
+# the largest share (the first listed on a tie) sets the warping and sizing band and ply by its own single count and ply; the
+# warp's yarn, price and count stay the typed warp yarn's. Blank or one yarn: the warp yarn sets them, as before.
+WARP_MIX = "Warp yarn mix"
+_MIX_EXAMPLE = "write it as 30s 50% + 2/70 50%, or 40+2/80 (98/2)"
+
+
+def read_warp_mix(text):
+    """'30C 50% + 2/70C 50%', '2/60 40% + 30s 40% + 30s 20%', '40+2/80 (98/2)' (mill_sheet's form: the bracket gives the shares
+    in order) -> [{'yarn', 'share', 'single' (the single count, Ne), 'plies'}], in the order written; [] when blank. Each
+    yarn reads by blends.read_count. Refused (ValueError, naming the field) when a yarn does not read, a share is missing,
+    or the shares do not add to 100."""
+    import blends
+    t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
+    if not t:
+        return []
+    bad = lambda why: ValueError(f"'{WARP_MIX}': {why}; {_MIX_EXAMPLE}")          # noqa: E731
+    shares = None
+    br = re.search(r"\(([^)]*)\)\s*$", t)
+    if br:
+        try:
+            shares = [float(x) for x in re.split(r"\s*[/:,]\s*", br.group(1).strip().rstrip("%")) if x.strip()]
+        except ValueError:
+            raise bad(f"'({br.group(1)})' is not the yarns' shares") from None
+        t = t[:br.start()].strip()
+    parts = [p.strip() for p in t.split("+")]
+    if any(not p for p in parts):
+        raise bad("has a '+' with no yarn beside it")
+    out = []
+    for p in parts:
+        m = re.search(r"(\d+(?:\.\d+)?)\s*%", p)
+        yarn = (p[:m.start()] + p[m.end():]).strip() if m else p
+        c = blends.read_count(yarn) if yarn else None
+        if c is None:
+            raise bad(f"'{p}' does not read as a yarn count")
+        out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "single": c["ne"] * c["plies"], "plies": int(c["plies"])})
+    if shares is not None:
+        if any(x["share"] is not None for x in out) or len(shares) != len(out):
+            raise bad(f"gives {len(shares)} shares in brackets for {len(out)} yarns")
+        for x, sh in zip(out, shares):
+            x["share"] = sh
+    elif len(out) == 1 and out[0]["share"] is None:
+        out[0]["share"] = 100.0
+    elif any(x["share"] is None for x in out):
+        raise bad("needs each yarn's share")
+    total = sum(x["share"] for x in out)
+    if abs(total - 100) > 0.5:
+        raise bad(f"shares add to {total:g}%, not 100%")
+    return out
+
+
+def warp_mix_lead(mix):
+    """The yarn of a warp mix (read_warp_mix) that sets the sizing band and ply: the largest share, the first listed on a tie.
+    None when the mix holds fewer than two yarns (the warp yarn sets them)."""
+    return max(mix, key=lambda x: x["share"]) if len(mix) >= 2 else None
 PROCESSES = ["Single", "Heat set + dye", "Double"]
 GREIGE, YD_STRIPE, YD_CHECKS = "Greige", "YD stripe", "YD checks"
 NON_STRETCH, STRETCH = "Non-stretch", "Stretch 2-3% spandex"

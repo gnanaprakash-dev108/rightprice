@@ -104,6 +104,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   Default / Any as they were; a mill card's rows the same way); a dobby on 9 shafts or more is Dobby above 8 shafts; Double cloth weaving 1
   paisa, a Placeholder; Warp dyed % and Weft dyed % on New cost and the upload (blank: 100/100, a YD stripe 100/0; the rest
   scouring / bleaching); mill cost sheets' drafts on the new tables; dyeing process by fibre as the cost table lists it.
+- **Warp mix and fibre dyeing add (GP, 14 Dec 2026):** an optional "Warp yarn mix" (New cost and the upload) of two or more
+  yarns: the largest share (the first on a tie) sets the sizing band and ply; price and count stay the warp yarn's. A blend's
+  Fibre dyeing add is not added on Heat set + dye or Double, only on Single.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
 - **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
 - **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.

@@ -213,6 +213,8 @@
         sel.Content && sel.Content !== M.contents[0] ? h("div", { class: "notice wide", style: "margin:0" }, "Yarn rates for this content are placeholders, and the weaving, dyeing and finishing rates were measured on 100% cotton. Treat the cost as provisional.") : null],
       route: () => [chipset("Route", L.Route, "Route")],
       yarn: () => { const opts = yarnOptions(); return opts.length ? [pick("Warp yarn", null, { options: opts, blank: "Choose...", wide: true }), pick("Weft yarn", null, { options: opts, blank: "Choose...", wide: true }),
+        // GP, 14 Dec 2026: a warp of two or more yarns; the largest share sets the warping and sizing band (the server reads it)
+        typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and shares. The largest share sets the sizing" }),
         h("details", { class: "wide more", open: state.countOpen || !blank(sel["Warp count"]) || !blank(sel["Weft count"]) || null, ontoggle: e => { state.countOpen = e.target.open; } }, h("summary", {}, "Type a different count (optional)"),
           h("div", { class: "fields", style: "margin-top:10px" }, pick("Count system", "Count system", { wide: true, hint: "Ne for cotton, lea for linen, denier for filament" }),
             typed("Warp count", { hint: "Blank = the yarn's own" }), typed("Weft count", { hint: "Blank = the yarn's own" }),

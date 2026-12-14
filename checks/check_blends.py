@@ -91,8 +91,8 @@ def blend_checks(c, check, ready_costs):
     d2 = ready_costs(c, until=lambda dd: next((r for r in dd["rows"] if r["code"] == made_up.BLEND), {}).get("fibres_confirmed") == ["Polyester", "Viscose"])
     pv2 = next(r for r in d2["rows"] if r["code"] == made_up.BLEND)
     check(f"{k} the PV fabric is costed again on the confirmed yarns (the brain follows the rate master): both fibres confirmed; still unsure while "
-          "the fibre factors (disperse dyeing) are placeholders", pv2["should"] != pv["should"] and pv2["fibres_not_confirmed"] == []
-          and "Fibre dyeing add" in (pv2["placeholders"] or "") and pv2["trust"]["level"] == "unsure", str({x: pv2.get(x) for x in ("should", "fibres", "placeholders")}))
+          "the fibre factors (viscose's wastage add) are placeholders", pv2["should"] != pv["should"] and pv2["fibres_not_confirmed"] == []
+          and "Fibre wastage add" in (pv2["placeholders"] or "") and pv2["trust"]["level"] == "unsure", str({x: pv2.get(x) for x in ("should", "fibres", "placeholders")}))
     from rules import rates as rules_rates
     ft = c.get("/api/table/Fibre_Factors")
     check(f"{k} Rate tables shows the fibre factors, editable like every rate table (no factor below zero)",

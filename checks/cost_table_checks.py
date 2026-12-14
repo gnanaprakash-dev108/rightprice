@@ -115,6 +115,8 @@ def run(verbose=True):
         # the weave types: grouping.weave_group gives the seven types, the Weaves table first
         ("Weave types: a spelling by the rules, and by the Weaves table", _types(), True),
     ]
+    checks += _warp_mix(ct, m, cost, size)
+    checks += _fibre_dye_add(ct, m, stretch, pds, yd)
     checks += _card_move(ct)
     checks += _class_moves(ct, m, cost)
     ok = True
@@ -162,6 +164,63 @@ def _types():
     return (grouping.weave_group("Plain") == ct.PLAIN and grouping.weave_group("2/1 twill") == ct.OXFORD
             and grouping.weave_group("Made-up weave", {"made-up weave": ct.JACQUARD}) == ct.JACQUARD
             and grouping.weave_group("Corduroy") == ct.CORDUROY)
+
+
+def _warp_mix(ct, m, cost, size):
+    """GP, 14 Dec 2026 ("Build a warp mix input now"): a warp of two or more yarns, the largest share (the first on a tie) sets
+    the sizing band and ply by its own single count; the warp yarn's price and count stay; blank or one yarn is today's."""
+    mix = lambda text: cost(**{ct.WARP_MIX: text})          # noqa: E731
+    sz = lambda text: mix(text)["inputs"]["sizing_rate"]          # noqa: E731
+    base, two = cost(), mix("30C 50% + 70/2 50%")
+    words = next(str(u["Choice"]) for u in two["rates_used"] if u["Item"] == "Sizing")
+    return [("Warp mix: 30C 50% + 70/2 50% (a tie, the first listed) is up to 30s, single ply, on a 40s warp",
+             sz("30C 50% + 70/2 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
+            ("Warp mix: 2/60 40% + 30s 40% + 30s 20% (a tie, the first listed) is above 30s, 2 ply",
+             sz("2/60 40% + 30s 40% + 30s 20%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
+            ("Warp mix: 40s 40% + 2/80 60% is above 30s, 2 ply (the larger share)", sz("40s 40% + 2/80 60%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
+            ("Warp mix: 30C 50% + 2/70C 50% reads as the first, up to 30s", sz("30C 50% + 2/70C 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
+            ("Warp mix: the mill sheet's 40+2/80 (98/2) is 40s, above 30s, single ply", sz("40+2/80 (98/2)"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.SINGLE_PLY)),
+            ("Warp mix: blank and one yarn cost exactly as today", (mix(None)["total_per_m"], mix("")["total_per_m"], mix("2/80")["total_per_m"]),
+             (base["total_per_m"],) * 3),
+            ("Warp mix: the warp yarn's price and count stay the typed warp yarn's",
+             (two["inputs"]["warp_rate"], two["inputs"]["warp_ne"]), (base["inputs"]["warp_rate"], base["inputs"]["warp_ne"])),
+            ("Warp mix: the working's sizing line names the yarn that set the band", "largest share, 30C 50%" in words, True),
+            ("Warp mix: a bad mix is refused with the field named (no share, shares not 100, a yarn that does not read)",
+             all(_refused_naming(lambda t=t: mix(t), ct.WARP_MIX) for t in ("30s + 2/70", "30s 60% + 40s 60%", "abc 50% + 30s 50%", "40+2/80 (98/2/1)")), True)]
+
+
+def _fibre_dye_add(ct, m, stretch, pds, yd):
+    """GP, 14 Dec 2026 ("Drop the fibre dyeing add where Double or Heat set applies"): a blend's Fibre dyeing add only where the
+    dyeing process is Single (and on yarn dyeing, which uses no process column); the working says why it is not added."""
+    import blends
+    fac = blends.factors(m)
+    blend = lambda b: dict(stretch, Blend=b, **{"Stretch side": None})          # noqa: E731
+    pv = masters_cost(m, blend("65% Polyester 35% Viscose"))
+    poly = masters_cost(m, blend("100% Polyester"))
+    cl = masters_cost(m, blend("55% Cotton 45% Linen"))
+    ydpv = masters_cost(m, dict(blend("65% Polyester 35% Viscose"), Route="Yarn Dyed", **{"Warp yarn dyeing": "Medium", "Weft yarn dyeing": "Medium", "Piece shade": None}))
+    add = lambda r: next((u for u in r["rates_used"] if u["Item"] == "Fibre dyeing add"), None)          # noqa: E731
+    linen = 0.45 * float(fac["Linen"]["Dyeing add Rs/kg"])
+    return [("Fibre dyeing add: polyester viscose on Double takes none (the Double column only)", pv["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Double"])),
+            ("Fibre dyeing add: 100% polyester on Heat set + dye takes none", poly["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Heat set + dye"])),
+            ("Fibre dyeing add: the working says it is not added, and why", "not added, the Double dyeing column" in str(add(pv)["Choice"])
+             and add(pv)["Value"] == 0 and not str(add(pv)["Basis"]).startswith("Placeholder"), True),
+            ("Fibre dyeing add: cotton linen on Single keeps it", cl["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Single"]) + linen),
+            ("Fibre dyeing add: yarn dyed polyester viscose keeps it on the yarn dyeing (no process column)",
+             ydpv["inputs"]["warp_dye"], float(yd["Medium"]) + 0.65 * float(fac["Polyester"]["Dyeing add Rs/kg"]))]
+
+
+def masters_cost(m, sel):
+    import masters
+    return masters.cost(sel, m)
+
+
+def _refused_naming(fn, field):
+    try:
+        fn()
+    except ValueError as e:
+        return field in str(e)
+    return False
 
 
 def _card_move(ct):

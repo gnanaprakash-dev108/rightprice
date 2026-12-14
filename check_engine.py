@@ -302,10 +302,10 @@ def blend_checks(m):
          and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
         ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
         ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
-        ("PV 65/35 2/40 piece dyed: Rs 258.1545", round(pv["total_per_m"], 4) == 258.1545),
+        ("PV 65/35 2/40 piece dyed: Rs 249.2065", round(pv["total_per_m"], 4) == 249.2065),
         ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 281)", round(pv["inputs"]["warp_rate"], 4) == 205.501),
         ("...1 point of viscose wastage x 35% on warp and weft (piece dyed: 0% by the cost table)", abs(pv["inputs"]["warp_wastage"] - 0.0035) < 1e-12),
-        ("...disperse dyeing Rs 30 x 65% on piece dyeing (Medium, Double process: Rs 200)", pv["inputs"]["piece_dye_rate"] == 219.5),
+        ("...no disperse dyeing add on piece dyeing: the Double process column prices it (Medium, Double: Rs 200; GP, 14 Dec 2026)", pv["inputs"]["piece_dye_rate"] == 200),
         ("...a placeholder costing that names its fibres", "Warp yarn" in pv["placeholders"] and pv["fibres"]["summary"]["not_confirmed"] == ["Polyester"]
          and pv["fibres"]["summary"]["confirmed"] == ["Viscose"]),
         ("100% linen 60 lea: Rs 653.7486, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
@@ -315,13 +315,13 @@ def blend_checks(m):
          and round(cl["inputs"]["warp_rate"], 4) == 595.75 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
         ("Cotton elastane 97/3 40s: Rs 176.7455; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 176.7455
          and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 349.6),
-        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 182.522", round(pc["total_per_m"], 4) == 182.522
+        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 176.5774", round(pc["total_per_m"], 4) == 176.5774
          and pc["inputs"]["warp_rate"] == 209),
-        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 110.5545", round(poly["total_per_m"], 4) == 110.5545
+        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 105.0886", round(poly["total_per_m"], 4) == 105.0886
          and poly["inputs"]["warp_rate"] == 126 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
         ("Polyester confirmed: the fibres say so, the yarn lines are no placeholders; the fibre factors still are",
          pv2["fibres"]["summary"]["confirmed"] == ["Polyester", "Viscose"] and "Warp yarn" not in pv2["placeholders"]
-         and "Fibre dyeing add" in pv2["placeholders"]),
+         and "Fibre wastage add" in pv2["placeholders"]),
         ("A blend without its counts is refused", _refused(lambda: masters.cost(dict(ex, Blend="100% Linen", **{"Warp yarn": None}), m))),
         ("A composition that does not add to 100 is refused", _refused(lambda: masters.cost(dict(ex, Blend="60% Cotton 20% Linen"), m))),
     ]
