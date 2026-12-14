@@ -87,3 +87,30 @@ def remove(rate_id, who=""):
     with store.get().tx(write="dated") as c:
         return c.run("UPDATE yarn_rate_dated SET removed_at = %s, removed_by = %s, removed_why = 'removed' "
                      "WHERE id = %s AND removed_at IS NULL", (_now(), who or "", int(rate_id))).rowcount
+
+
+def add_within(c, entries, who=""):
+    """Dated rates added in the caller's transaction (c: a cursor of store.tx(write="rates")), so a month's prices and the yarn
+    master's rates are written together or not at all (Yarn prices by month, R2 and R6, GP 14 Dec 2026). Takes the dated rates'
+    own lock (always after the rates' lock: no writer takes them the other way round) and moves their version on, as
+    tx(write="dated") does. An active rate for the same yarn and month is marked replaced and kept. Returns how many were added."""
+    st = store.get()
+    c.run("SELECT pg_advisory_xact_lock(%s)", (st.LOCK_KEY + 1 + store.KINDS.index("dated"),))
+    for e in entries:
+        vf = e["month"] + "-01"
+        c.run("UPDATE yarn_rate_dated SET removed_at = %s, removed_by = %s, removed_why = 'replaced' "
+              "WHERE yarn_key = %s AND valid_from = %s AND removed_at IS NULL", (_now(), who or "", e["yarn_key"], vf))
+        c.run("INSERT INTO yarn_rate_dated (yarn_key, valid_from, rate, low, high, entries, basis, source, detail, entered_by, entered_at) "
+              "VALUES (%s, %s, %s, NULL, NULL, 1, %s, %s, %s, %s, %s)",
+              (e["yarn_key"], vf, float(e["rate"]), e["basis"], e["source"], json.dumps(e.get("detail") or {}, default=str), who or "", _now()))
+    c.run("UPDATE store_state SET version = version + 1 WHERE kind = 'dated'")
+    return len(entries)
+
+
+def months_with_rates(c=None):
+    """Every month ('YYYY-MM') any yarn has a dated rate in, oldest first."""
+    q = "SELECT DISTINCT substr(valid_from, 1, 7) FROM yarn_rate_dated WHERE removed_at IS NULL ORDER BY 1"
+    if c is not None:
+        return [r[0] for r in c.all(q)]
+    with store.get().tx() as c2:
+        return [r[0] for r in c2.all(q)]

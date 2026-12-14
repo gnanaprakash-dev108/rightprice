@@ -40,6 +40,7 @@ from rules import access
 from rules import connector                 # Claude's own sign-in to RightPrice (BE-Connect)
 from rules import items as item_rules       # each fabric's status and remarks, kept on the server
 from rules import app_settings              # the trust flag's thresholds (GP, 30 Nov 2026)
+from rules import yarn_prices               # Yarn prices by month (GP, 14 Dec 2026): sets masters.AUTO_YARN (R4)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -67,6 +68,8 @@ async def lifespan(_app):
         _notify.start_timer()
         from rules import quote_job as _quote_job      # IA v3 part H: quote batches left half-costed by a restart go on; held ones expire
         threading.Thread(target=_quote_job.resume_at_start, daemon=True).start()
+        # Yarn prices by month (GP, 14 Dec 2026): the current month filled once from today's yarn master, while no month has prices
+        threading.Thread(target=yarn_prices.first_fill_at_start, daemon=True).start()
     try:
         if _mcp_app is not None:
             async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
@@ -485,6 +488,25 @@ class ViewerContext:
             rightcost.reset_request(mark)
 
 
+class YarnsAddedByCostings:
+    """R4 (GP, 14 Dec 2026): the yarns a request's costings named that were not on the list (rules/yarn_prices.py) are added in
+    one rate version before its answer goes out."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+
+        async def first(message):
+            if message["type"] == "http.response.start" and yarn_prices.pending():
+                await asyncio.to_thread(yarn_prices.flush_quietly)
+            await send(message)
+        return await self.inner(scope, receive, first)
+
+
+app.add_middleware(YarnsAddedByCostings)     # inside ViewerContext (added after it): the person is known while the costing runs
 app.add_middleware(ViewerContext)       # inside NoSignInHeadersWhereSkipped (added after it): the headers it leaves
 
 

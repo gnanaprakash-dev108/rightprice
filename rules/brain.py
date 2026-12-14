@@ -375,6 +375,8 @@ def _run(reason):
         raise
     finally:
         _job["run"] = None
+        from rules import yarn_prices        # R4 (14 Dec 2026): yarns a background costing named that were not on the list
+        yarn_prices.flush_quietly()
 
 
 def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot):

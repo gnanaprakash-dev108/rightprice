@@ -233,6 +233,9 @@ def run(i):
     finally:
         beat.stop.set()
         _running.discard(i)
+        from rules import yarn_prices        # R4: the yarns this batch's lines named that were not on the list, in one rate version
+        yarn_prices.flush_quietly()
+        yarn_prices.costing_by.set("")
 
 
 def _fail(i, why):
@@ -315,6 +318,8 @@ def _cost(i):
         have = du.lines(c, i)
     if r is None or data is None:
         raise common.Refused(400, "The file is no longer held: check it again.")
+    from rules import yarn_prices        # R4 (14 Dec 2026): a yarn this batch names that is not on the list, added in its uploader's name
+    yarn_prices.costing_by.set(str(r.get("uploaded_by") or r.get("owner_email") or ""))
     m = common.get_masters()
     kind, rows, sheet, mapping, t, card = _read(r, data, m)
     p = dict(r["payload"] or {})

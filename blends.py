@@ -239,7 +239,7 @@ def apply(m):
                         "Rate date": SEED_DATE,
                         "Basis": f"{PH}: {ratio:g} x {ref['key']} (Fibre_Factors)"})     # short: the yarn master's table on paper
         if new:
-            m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new)[yr.columns]], ignore_index=True)
+            m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new).reindex(columns=yr.columns)], ignore_index=True)
         m["Settings"] = pd.concat([m["Settings"], pd.DataFrame([{
             "Setting": FLAG, "Value": "Yes",
             "Note": "Fibre yarns for blends were added once as placeholders. If this row is deleted, the app adds the missing ones again."}])],
@@ -287,7 +287,7 @@ def cotton_ref(m, ne):
     # a cotton yarn with no price yet (D14) is never a reference
     rows = masters._once((yr,), "cotton singles", None, lambda: yr[(yr["Blend"].astype(str) == "Cotton")
                                                                    & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")
-                                                                   & pd.to_numeric(yr["Rate Rs/kg"], errors="coerce").notna()].to_dict("records"))
+                                                                   & yr.apply(masters.priced, axis=1).astype(bool)].to_dict("records"))      # nor a Rs 1 placeholder (R3)
     if not rows:
         raise ValueError("The yarn master has no cotton singles yarn to price a blend against")
     best = min(rows, key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
@@ -306,7 +306,7 @@ def _blended_yarns_now(yr):
     import masters
     out = []
     for r in yr.to_dict("records"):
-        if not masters.has_price(r["Rate Rs/kg"]):          # a yarn with no price yet never prices a blend (D14)
+        if not masters.priced(r):          # a yarn with no price yet (D14), or at Rs 1 (R3), never prices a blend
             continue
         words = [grouping.FIBRE.get(re.sub(r"[^a-z]", "", w.lower())) for w in str(r["Blend"]).split()]
         shares = re.search(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)", str(r["Yarn key"]))
@@ -361,7 +361,7 @@ def fibre_rate(m, fibre, ne, kind, ply, rate_of, fac=None):
     yr = m["Yarn_Rates"]
     import masters
     rows = list(masters._once((yr,), "family yarns", family, lambda: yr[(yr["Blend"].astype(str) == family)
-                                                                       & pd.to_numeric(yr["Rate Rs/kg"], errors="coerce").notna()].to_dict("records")))
+                                                                       & yr.apply(masters.priced, axis=1).astype(bool)].to_dict("records")))      # nor Rs 1 (R3)
     if fibre != "Elastane":
         rows = [r for r in rows if _is_filament(r["Count"]) == filament] or ([] if filament else rows)
     if rows:

@@ -226,7 +226,7 @@ def upload(filename, data, who="", source=""):
             new = pd.DataFrame([{k: v for k, v in a.items() if k != "row"} for a in p["added"]])
             for col in yr.columns:
                 if col not in new.columns:
-                    new[col] = None
+                    new[col] = "To be added" if col == "Dye charge" else None
             m["Yarn_Rates"] = pd.concat([yr, new[yr.columns]], ignore_index=True)
             reason = f"Yarn list {filename or ''} brought in: {len(p['added'])} yarns added".strip()
             st._insert_rates(c, masters.workbook(m), reason[:400], who)

@@ -422,7 +422,7 @@ def _today_compute():
     want, rows = {}, {}
     for _, r in yr.iterrows():
         key = str(r["Yarn key"])
-        if not masters.has_price(r["Rate Rs/kg"]):      # a yarn with no price yet (D14): nothing picks it
+        if not masters.priced(r):      # a yarn with no price yet (D14), or at Rs 1 (R3): nothing picks it
             continue
         rows[key] = r
         scope, site = scope_of(fibre_of(r["Blend"]), st)

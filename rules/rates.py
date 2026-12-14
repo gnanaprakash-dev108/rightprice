@@ -75,6 +75,8 @@ NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_
 # a cell that may be left blank (GP, 12 Dec 2026, D14): a yarn with no price yet is a row of the yarn master with Rs/kg blank
 BLANK_ALLOWED = {("Yarn_Rates", "Rate Rs/kg")}
 NO_PRICE = "No price yet"
+# the yarn list's text columns (Yarn prices by month, GP 14 Dec 2026, R1): words, though a column left blank reads as numbers
+TEXT_COLUMNS = {("Yarn_Rates", "Similar names"), ("Yarn_Rates", "Dye charge")}
 ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn": ["Low Rs/kg", "High Rs/kg"],
               "Weaving_Rates": ["Rs per pick"], "Sizing_Rates": ["Rs per kg warp", "Warp count up to (Ne)"],
               "Piece_Dyeing": ["Rs per kg greige"], "Finishing_Rates": ["Rs per kg greige (yarn dyed)"],
@@ -223,7 +225,7 @@ def _checked(sheet, t, m, label=""):
                 stored = was.get(str(df.at[i, keys[0]]).strip())
                 if typed_number(stored) is not None and not _blank(text[i]) and typed_number(df.at[i, col]) is None:
                     raise common.Refused(400, f"{pre}'{col}' needs a number in {row(i)}: \"{str(text[i]).strip()[:40]}\" is not one")
-        elif pd.api.types.is_numeric_dtype(old[col]):
+        elif pd.api.types.is_numeric_dtype(old[col]) and (sheet, col) not in TEXT_COLUMNS:
             num = pd.Series([_figure(v) for v in text], index=df.index, dtype=object)
             # a yarn with no price yet (D14, GP 12 Dec 2026): Yarn_Rates' Rate Rs/kg may be blank; a word typed is still refused
             blank = [] if (sheet, col) in BLANK_ALLOWED else [i for i in df.index if pd.isna(text[i])]
@@ -260,6 +262,10 @@ def _checked(sheet, t, m, label=""):
         dup = df[df.duplicated(keys)]
         if len(dup):
             raise common.Refused(400, f"{pre}'{' / '.join(_word(v) for v in dup.iloc[0][keys])}' appears twice")
+    if sheet == "Yarn_Rates":           # R5: a name finds one yarn only
+        clash = masters.name_clashes(df)
+        if clash:
+            raise common.Refused(400, f"{pre}A Similar name must find one yarn only: " + "; ".join(clash[:5]) + ". Nothing was saved.")
     return df
 
 

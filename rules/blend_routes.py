@@ -52,3 +52,49 @@ async def blend_yarns_upload(request: Request, file: UploadFile = File(...), lar
     if len(data) > LIMIT:
         return JSONResponse({"detail": "The blend yarn prices template is a small file: this one is over 5 MB."}, status_code=413)
     return await asyncio.to_thread(blend_rates.upload, file.filename, data, _who(request), large_change_confirmed)
+
+
+# ------------------------------------------------------------------ Yarn prices by month (GP, 14 Dec 2026; rules/yarn_prices.py)
+def _can_edit(request):
+    if request is None:
+        return False
+    p = access.person(request.headers)
+    return bool(p.get("let_in")) and access.opens("do:edit_rates", p.get("allowed") or [])
+
+
+@router.get("/api/yarn-prices", "page:prices")
+def yarn_prices_page(month: str = "", request: Request = None):
+    """The month's table (default: this month, the server's clock): every yarn of the list with that month's Rs/kg."""
+    from rules import yarn_prices
+    return yarn_prices.page(month or None, _can_edit(request))
+
+
+@router.post("/api/yarn-prices/{month}", "do:edit_rates")
+def yarn_prices_save(month: str, payload: dict = Body(...), request: Request = None):
+    """One Save of the month's changes (409 when the stamp is out of date)."""
+    from rules import yarn_prices
+    return yarn_prices.save(month, payload, who=_who(request))
+
+
+@router.post("/api/yarn-prices/{month}/migrate", "do:edit_rates")
+def yarn_prices_migrate(month: str, payload: dict = Body(...), request: Request = None):
+    """Migrate yarn price data: a month with prices copied into this month, which has none."""
+    from rules import yarn_prices
+    return yarn_prices.migrate(month, payload, who=_who(request))
+
+
+@router.get("/api/yarn-prices/{month}/template", "page:prices")
+def yarn_prices_template(month: str):
+    from rules import yarn_prices
+    d = yarn_prices.template(month)
+    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+
+
+@router.post("/api/yarn-prices/{month}/upload", "do:edit_rates")
+async def yarn_prices_upload(month: str, request: Request, file: UploadFile = File(...)):
+    """The month's template filled in: good rows taken in one save, the others listed by row number."""
+    from rules import yarn_prices
+    data = await file.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        return JSONResponse({"detail": "A yarn prices file is a small file: this one is over 5 MB."}, status_code=413)
+    return await asyncio.to_thread(yarn_prices.upload, month, file.filename, data, _who(request))
