@@ -57,6 +57,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
+00. **Yarn prices by month (14 Dec 2026):** part 1, the shared rules, is live (PR 105). Part 2, the page, is the next pull request. After it is live, GP uploads "Yarn price - revised Dec 2026.xlsx" into December 2026 and checks the Rs 1 rows.
 0a. **IA v3 follow-up:** GP looks at the live site, answers the 68 questions, confirms Azure "Always on" and runs the
    iPhone notification test; then the changes GP picks, as one track.
 0c. **Look v2 (10 Dec 2026, live):** GP looks at the live site and says what to change next. The leftovers are small phone buttons, the rate card's "Last saved" line, Create cost checks' 13 px text, and a style file for Fab group.
