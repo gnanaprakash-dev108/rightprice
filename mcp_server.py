@@ -1258,6 +1258,8 @@ def upload_to_fabric_list(file_base64: str, file_name: str) -> dict:
 def _check_choices(choices, values=True):
     """cost_fabric's checks of the choices: a field it does not know (which the costing would silently leave out), and
     with `values`, a value not among the choices or a typed number that is not one. The words of the refusal, or None."""
+    import cost_table
+    choices = cost_table.shades_on_table(choices)       # an old shade word (Heavy dark, Bleaching) is its new name
     known = _fields()
     unknown = [k for k in choices if k not in known]
     if unknown:

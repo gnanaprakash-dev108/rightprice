@@ -95,13 +95,7 @@ def _held():
         if _state["key"] == key:
             _state["at"] = now
             return _state["latest"]
-    got = _read_all()
-    if any(not v["removed"] and cost_table.needs_card_move(v["figures"]) for v in got.values()):
-        try:
-            if move_to_cost_table():
-                got = _read_all()
-        except Exception as e:          # never stops a costing: the cards are read as they are (apply skips what is gone)
-            print("Mill cards: moving onto the cost table did not finish:", e)
+    got = _read_all()       # read only: the cards' move onto the cost table is run_once's, at start (cold review, 14 Dec 2026)
     with _lock:
         _state.update(key=key, latest=got, cards={k: v for k, v in got.items() if not v["removed"]}, at=now)
     return got
@@ -963,26 +957,56 @@ def _move_reason(name, carried, dropped):
     return ", ".join(words)
 
 
+MOVE_STEP = "091_mill_cards_cost_table.py"        # recorded in schema_migration once done (as rules/mill_rekey.py's step)
+
+
+def _move(c, who):
+    """Within the rates' write transaction: each card holding a figure the cost table drops or re-keys gets one new version."""
+    moved = []
+    rv = _rates_version(c)
+    for key, cur in dmc.latest(c).items():
+        if cur["removed"] or not cost_table.needs_card_move(cur["figures"]):
+            continue
+        new, carried, dropped = cost_table.card_figures(cur["figures"])
+        dmc.add(c, key, cur["mill_name"], new, False, MOVE_ACTION, "", _move_reason(cur["mill_name"], carried, dropped), rv, who, _now())
+        moved.append(cur["mill_name"])
+    return moved
+
+
 def move_to_cost_table(who=MOVE_WHO):
-    """Each mill card holding a figure the cost table drops or re-keys (cost_table.card_figures) gets one new version: the
-    figures whose rows keep their key carried over (Yarn_Dyeing's renamed shades under their new names), the rest dropped and
-    named in the version's reason. Done once: a card already moved holds nothing to move. Returns the cards moved."""
+    """The one-time move of the mill cards onto GP's cost table (brief M9), at start beside the rate master's own move
+    (server.py's lifespan; masters.up_to_date moves the rate master on its first read): each card holding a figure the cost
+    table drops or re-keys (cost_table.card_figures) gets one new version, the figures whose rows keep their key carried over
+    (Yarn_Dyeing's renamed shades under their new names), the rest dropped and named in the version's reason. Never on a read
+    of the cards. Done once: recorded as MOVE_STEP in schema_migration under the rates' lock, so a second run (another start,
+    another process at the same time) writes nothing. Returns the cards moved ([] when done already)."""
     if store.missing():
         return []
-    moved = []
     with store.get().tx(write=dmc.KIND) as c:
-        rv = _rates_version(c)
-        for key, cur in dmc.latest(c).items():
-            if cur["removed"] or not cost_table.needs_card_move(cur["figures"]):
-                continue
-            new, carried, dropped = cost_table.card_figures(cur["figures"])
-            dmc.add(c, key, cur["mill_name"], new, False, MOVE_ACTION, "", _move_reason(cur["mill_name"], carried, dropped), rv, who, _now())
-            moved.append(cur["mill_name"])
+        if c.one("SELECT name FROM schema_migration WHERE name = %s", (MOVE_STEP,)):
+            return []
+        moved = _move(c, who)
+        c.run("INSERT INTO schema_migration (name, applied_at) VALUES (%s, %s)", (MOVE_STEP, store._now()))
     if moved:
         with _lock:
             _state["key"] = None
         _memo.clear()
     return moved
+
+
+def run_once(who=MOVE_WHO):
+    """At start: move_to_cost_table, never raising (an error is logged; the cards are read as they are, apply skipping what
+    is gone, and the move is tried again at the next start)."""
+    try:
+        return move_to_cost_table(who)
+    except Exception as e:
+        try:
+            from foundation import errors
+            errors.note(e, source="startup: mill cards onto the cost table (rules/mill_cards.py)",
+                        message="The mill cards were not moved onto the cost table: tried again at the next start. " + str(e)[:300])
+        except Exception:
+            pass
+        return {"error": f"{type(e).__name__}: {e}"}
 
 
 def cost_table_moves():

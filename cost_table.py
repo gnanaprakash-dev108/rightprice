@@ -93,6 +93,18 @@ SINGLE_PLY, TWO_PLY = "Single ply", "2 ply"
 DYE_TYPES = {"Yarn Dyed": "Yarn dyed", "Piece Dyed": "Piece dyed", "RFD / Bleached": "Piece dyed", "Printed": "Printed"}
 SCOUR = "Scouring / bleaching"
 SHADE_RENAMES = {"Bleaching": SCOUR, "Heavy dark": "Extra dark"}
+SHADE_FIELDS = ("Warp yarn dyeing", "Weft yarn dyeing", "Piece shade")
+
+
+def shades_on_table(sel):
+    """A costing's choices with an old shade word (a costing saved before the cost table: Heavy dark, Bleaching) read as its
+    new name, so it costs exactly as the new word. The one place every reader of a saved or typed shade goes through
+    (masters.resolve, the fabric list's saved rows, the assistant's checks of the choices). sel itself is never changed."""
+    if not sel:
+        return sel
+    hits = {f: SHADE_RENAMES[str(sel[f]).strip()] for f in SHADE_FIELDS
+            if isinstance(sel.get(f), str) and str(sel[f]).strip() in SHADE_RENAMES}
+    return dict(sel, **hits) if hits else sel
 PIECE_SHADES = ["Light", "Medium", "Dark", "Extra dark"]
 PROCESSES = ["Single", "Heat set + dye", "Double"]
 GREIGE, YD_STRIPE, YD_CHECKS = "Greige", "YD stripe", "YD checks"
@@ -228,9 +240,11 @@ def _yarn_dyeing(yd):
 
 
 def _print_methods(pm):
-    kept = pm[~pm["Print method"].astype(str).isin(["Not selected", "Normal", "Pigment", "Reactive", "Discharge"])]
+    kept = pm[~pm["Print method"].astype(str).isin(["Not selected", "Normal", "Pigment", "Reactive", "Discharge", "Digital"])]
+    # Digital 55 (T11: not in GP's table, his brief gives today's figure as 55); Rotary and any other row kept with its figure
     new = pd.DataFrame([(PRINT_DEFAULT, 12.0, BASIS, "The default when no method is said; on top of the ground's dyeing"),
-                        ("Pigment", 12.0, BASIS, ""), ("Reactive", 18.0, BASIS, ""), ("Discharge", 22.0, BASIS, "")],
+                        ("Pigment", 12.0, BASIS, ""), ("Reactive", 18.0, BASIS, ""), ("Discharge", 22.0, BASIS, ""),
+                        ("Digital", 55.0, BASIS, "Not in the cost table: GP's brief (T11) gives today's figure, 55")],
                        columns=["Print method", "Rs per metre", "Basis", "Note"])
     kept = kept.assign(Note="Not in the cost table: today's figure kept") if "Note" in kept.columns else kept
     return pd.concat([new, kept.reindex(columns=new.columns)], ignore_index=True)
@@ -339,6 +353,13 @@ def card_figures(figures):
 
 
 def needs_card_move(figures):
-    """A card holding a figure the cost table drops or re-keys."""
-    new, _, dropped = card_figures(figures)
-    return bool(dropped) or new != {s: r for s, r in (figures or {}).items() if r}
+    """A card holding something the move changes: a figure dropped, or a figure on a renamed Yarn_Dyeing shade. Only those
+    are compared, so a row with no figures, or a key written another way (54 against 54.0), is never a reason to move."""
+    for sheet, rows in (figures or {}).items():
+        for k, ov in (rows or {}).items():
+            if not (ov or {}).get("values"):
+                continue
+            key = json.loads(k)
+            if sheet == "Yarn_Dyeing" and key and key[0] in SHADE_RENAMES:
+                return True
+    return bool(card_figures(figures)[2])

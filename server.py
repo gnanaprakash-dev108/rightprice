@@ -57,6 +57,8 @@ async def lifespan(_app):
     if not store.missing():
         from rules import mill_rekey as _rekey          # part P1: mill keys stored with SAP's vendor number re-keyed, once (never raises)
         await asyncio.to_thread(_rekey.run_once)
+        from rules import mill_cards as _cards          # the mill cards onto GP's cost table (14 Dec 2026), once (never raises)
+        await asyncio.to_thread(_cards.run_once)
         from rules import purchases as _purchases       # stage 2: purchase files left half-read by a restart are read again
         threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
         from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again

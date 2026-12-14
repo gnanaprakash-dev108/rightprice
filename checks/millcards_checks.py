@@ -373,6 +373,15 @@ def run(c, check, server, ready_costs):
         mill_cards._state["key"] = None
     mill_cards._memo.clear()
     c.get("/api/mill-cards")
+    # a read of the cards never moves one (the cold review of 14 Dec 2026): the move is the one-time step at start
+    before_move = next((x for x in mill_cards.cost_table_moves()["cards"] if x["key"] == old_key), None)
+    check(f"{k} M9: reading the cards moves nothing; the read-only listing says, before the move, what it will drop and carry",
+          c.get(f"/api/mill-cards/{old_key}/versions").json()["count"] == 1 and before_move is not None and before_move["status"] == "to move"
+          and [d["table"] for d in before_move["dropped"]] == ["Weaving_Rates"] and len(before_move["carried"]) == 2,
+          str(before_move)[:400])
+    with store.get().tx(write=dmc.KIND) as tc:          # the step as on a database that has not had it yet
+        tc.run("DELETE FROM schema_migration WHERE name = %s", (mill_cards.MOVE_STEP,))
+    first, second = mill_cards.run_once(), mill_cards.run_once()
     vs_old = c.get(f"/api/mill-cards/{old_key}/versions").json()
     listing = next((x for x in mill_cards.cost_table_moves()["cards"] if x["key"] == old_key), None)
     now_figs = c.get(f"/api/mill-cards/{old_key}").json()
@@ -385,7 +394,9 @@ def run(c, check, server, ready_costs):
     with mill_cards._lock:
         mill_cards._state["key"] = None
     c.get("/api/mill-cards")
-    check(f"{k} M9: done once (read again, the card is not moved a second time)", c.get(f"/api/mill-cards/{old_key}/versions").json()["count"] == 2)
+    check(f"{k} M9: the migration run twice writes one card version only (the second run, and a read, move nothing)",
+          "Mill Old Tables (made up)" in (first or []) and second == [] and c.get(f"/api/mill-cards/{old_key}/versions").json()["count"] == 2,
+          str([first, second]))
     c.post(f"/api/mill-cards/{old_key}/remove", json={})
 
     # ---------------------------------------------------------------- F4: Standard rates' default freight

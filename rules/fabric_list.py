@@ -5,6 +5,7 @@ import json
 import pandas as pd
 from rules import common, costing
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
+import cost_table
 import masters
 import mill_sheet
 import store
@@ -164,6 +165,7 @@ def _list_view(options: dict = None):
     have_cards = mill_cards.cards()             # read once for the list (IA v3 F)
     for _, r in log.iterrows():
         inputs, problems = common._loads(r.get("Inputs"), None), common._loads(r.get("Problems"), [])
+        inputs = cost_table.shades_on_table(inputs)       # a line saved with an old shade word opens on its new name
         mill = common._loads(r.get("Mill"), None)
         mm = mill_cards.masters_for(common.clean(r.get("Supplier")), m, have_cards)     # the mill sheet's terms on its mill's card (IA v3 F)
         item = {"id": None if pd.isna(r.get("Id")) else str(r.get("Id")).split(".")[0], "added": common.clean(r.get("Saved on")),

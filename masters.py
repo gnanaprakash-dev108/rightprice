@@ -503,6 +503,7 @@ def resolve(sel, masters, on=None, dated=None):
     given), and where there is none, today's rate, said per yarn in inputs['rates_of'] (cost() moves it to the result).
     Only yarn rates are dated; every other rate is today's.
     """
+    sel = cost_table.shades_on_table(sel)            # an old shade word (Heavy dark, Bleaching) costs as its new name
     sel, masters = _named_yarns(sel, masters)        # R4, R5 (14 Dec 2026): a Similar name finds its yarn; a yarn no name finds, added
     L = _lists(masters)
     used = []
@@ -562,8 +563,12 @@ def resolve(sel, masters, on=None, dated=None):
         raise ValueError(f"'Dobby shafts' applies to dobby weaves only; leave it blank for {weave}")
     if beam != L["Top beam"][0] and wtype not in cost_table.DOBBY_TYPES:
         raise ValueError(f"'Top beam' applies to dobby weaves only; leave it blank for {weave}")
-    if shafts != L["Dobby shafts"][0] and wtype == cost_table.SATIN:
-        wtype = cost_table.DOBBY9
+    shaft_words = f" (Dobby shafts {shafts})" if shafts != L["Dobby shafts"][0] else ""
+    if shaft_words and wtype == cost_table.SATIN:
+        if str(weave).strip() in cost_table.SATIN_NAMES:        # a satin / sateen keeps its line: only a dobby moves up
+            shaft_words = f" (Dobby shafts {shafts}: a satin or sateen keeps this line; only a dobby moves to {cost_table.DOBBY9})"
+        else:
+            wtype = cost_table.DOBBY9
     stripe = yd and cost_table.is_stripe(sel)
     inp = {"k": float(setting(masters, "Yarn weight constant K", engine.K_DEFAULT)),
            "shrinkage": float(setting(masters, "Finishing shrinkage", 0.04)),
@@ -736,7 +741,7 @@ def resolve(sel, masters, on=None, dated=None):
     inp["weaving_rate"] = rate
     lookups["weaving_rate"] = ("Weaving_Types", {"Weave type": line_of}, col)
     extra = f"; {type_words}" if type_words else ""
-    note("Weaving", f"{weave}: {line_of}, {col}, {rate * 100:g} paise" + (f" (Dobby shafts {shafts})" if shafts != L["Dobby shafts"][0] else "") + extra,
+    note("Weaving", f"{weave}: {line_of}, {col}, {rate * 100:g} paise" + shaft_words + extra,
          rate, "Rs/pick", basis)
 
     # Warping and sizing (T7, M4): greige or yarn dyed, the warp's single count up to or above 30s, single or 2 ply

@@ -99,7 +99,17 @@ def run(verbose=True):
         # Q2 dobby above 8 shafts by the shafts chosen; shafts refused on another type
         ("Dobby 9 to 12 shafts weaves at Dobby above 8 shafts", inp(**{"Dobby shafts": "9 to 12"})["weaving_rate"], float(wt.loc[ct.DOBBY9, ct.YD_CHECKS])),
         ("Dobby up to 8 shafts stays on its line", inp(**{"Dobby shafts": "Up to 8"})["weaving_rate"], float(wt.loc[ct.SATIN, ct.YD_CHECKS])),
+        ("A satin with 9 to 12 shafts keeps the satin / dobby up to 8 line (only a dobby moves up), and the working says so",
+         (inp(Weave="Satin", **{"Dobby shafts": "9 to 12"})["weaving_rate"],
+          float("keeps this line" in _weaving_words(cost(Weave="Satin", **{"Dobby shafts": "9 to 12"})))),
+         (float(wt.loc[ct.SATIN, ct.YD_CHECKS]), 1.0)),
         ("Dobby shafts on a twill is refused", _refused(lambda: cost(Weave="Twill-2/1", **{"Dobby shafts": "9 to 12"})), True),
+        # an old shade word (a costing saved before the cost table) costs exactly as its new name (cold review, 14 Dec 2026)
+        ("Old shade words: Heavy dark costs as Extra dark, Bleaching as Scouring / bleaching",
+         (cost(**{"Warp yarn dyeing": "Heavy dark", "Weft yarn dyeing": "Bleaching"})["total_per_m"],),
+         (cost(**{"Warp yarn dyeing": "Extra dark", "Weft yarn dyeing": ct.SCOUR})["total_per_m"],)),
+        # T11 print methods: Normal 12, Pigment 12, Reactive 18, Discharge 22, Digital 55 (the brief's figures), Rotary kept
+        ("Print methods: the brief's figures, Digital 55, Rotary kept", _prints(ct, m), True),
         # Q3 Double cloth weaving is a placeholder (amber)
         ("Double cloth weaving is a placeholder", "Weaving" in masters.cost(dict(pd_, Weave="Double Weave"), m)["placeholders"], True),
         # the weave types: grouping.weave_group gives the seven types, the Weaves table first
@@ -129,6 +139,20 @@ def _refused(fn):
     except (ValueError, KeyError):
         return True
     return False
+
+
+def _weaving_words(res):
+    return next(str(u["Choice"]) for u in res["rates_used"] if u["Item"] == "Weaving")
+
+
+def _prints(ct, m):
+    import rate_card
+    want = {"Normal": 12.0, "Pigment": 12.0, "Reactive": 18.0, "Discharge": 22.0, "Digital": 55.0}
+    ok = True
+    for pm in (m["Print_Methods"], ct._print_methods(rate_card.print_methods())):        # the shipped table, and the move itself
+        got = dict(zip(pm["Print method"].astype(str), pm["Rs per metre"].astype(float)))
+        ok &= all(got.get(k) == v for k, v in want.items()) and "Rotary" in got and "Not selected" not in got
+    return bool(ok)
 
 
 def _types():
@@ -164,7 +188,12 @@ def _card_move(ct):
     return [("Mill card move: the figures whose rows keep their key carried, the renamed shade under its new name", _plain(new) == _plain(want_new), True),
             ("Mill card move: each figure on a replaced table or column dropped and listed with its reason",
              gone == want_gone and all(d["why"] for d in dropped) and len(carried) == 6, True),
-            ("Mill card move: done once (a moved card has nothing to move)", not ct.needs_card_move(new) and not again[2] and ct.needs_card_move(card), True)]
+            ("Mill card move: done once (a moved card has nothing to move)", not ct.needs_card_move(new) and not again[2] and ct.needs_card_move(card), True),
+            ("Mill card move: only what is moved counts (a row with no figures, a key 54.0 for 54, nothing to move)",
+             not ct.needs_card_move({"Yarn_Dyeing": {k("Heavy dark"): {"values": {}, "basis": "x"}},
+                                     "Reed_Width": {k("Non-stretch", 54.0): fig(**{"Shirting (in)": 64})},
+                                     "Weaving_Rates": {k("Plain", "Any"): {"values": {}}}})
+             and ct.needs_card_move({"Yarn_Dyeing": {k("Heavy dark"): fig(**{"Rs per kg yarn": 240})}}), True)]
 
 
 def _plain(d):

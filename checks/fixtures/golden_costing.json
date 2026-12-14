@@ -25,6 +25,10 @@
   {
    "date": "2026-12-14",
    "why": "GP's cost table, 14 Dec 2026"
+  },
+  {
+   "date": "2026-12-14",
+   "why": "Cold review fix (14 Dec 2026): Digital print Rs 55 a metre, as GP's brief T11 gives it (was 36)"
   }
  ],
  "cases": [
@@ -1234,8 +1238,8 @@
     "Print method": "Digital"
    },
    "expected": {
-    "total_per_m": 195.2227,
-    "per_kg": 1142.9642,
+    "total_per_m": 214.2227,
+    "per_kg": 1254.203,
     "gsm": 115.9407,
     "group: Yarn": 75.1537,
     "line: Yarn / Warp yarn": 46.9772,
@@ -1257,8 +1261,8 @@
     "line: Overhead / Order size overhead": 0.0,
     "group: Margin": 10.4164,
     "line: Margin / Mill margin": 10.4164,
-    "group: Upcharges and quantity terms": 36.0,
-    "line: Upcharges and quantity terms / Print method": 36.0,
+    "group: Upcharges and quantity terms": 55.0,
+    "line: Upcharges and quantity terms / Print method": 55.0,
     "line: Upcharges and quantity terms / Corduroy pile cutting": 0.0,
     "line: Upcharges and quantity terms / Top beam": 0.0,
     "line: Upcharges and quantity terms / Weft dyeing, flat charge": 0.0,
@@ -1282,8 +1286,8 @@
     "Print method": "Digital"
    },
    "expected": {
-    "total_per_m": 164.3565,
-    "per_kg": 1551.3509,
+    "total_per_m": 183.3565,
+    "per_kg": 1730.6907,
     "gsm": 94.7961,
     "group: Yarn": 77.8689,
     "line: Yarn / Warp yarn": 39.306,
@@ -1305,8 +1309,8 @@
     "line: Overhead / Order size overhead": 0.0,
     "group: Margin": 8.3972,
     "line: Margin / Mill margin": 8.3972,
-    "group: Upcharges and quantity terms": 36.0,
-    "line: Upcharges and quantity terms / Print method": 36.0,
+    "group: Upcharges and quantity terms": 55.0,
+    "line: Upcharges and quantity terms / Print method": 55.0,
     "line: Upcharges and quantity terms / Corduroy pile cutting": 0.0,
     "line: Upcharges and quantity terms / Top beam": 0.0,
     "line: Upcharges and quantity terms / Weft dyeing, flat charge": 0.0,
@@ -1382,8 +1386,8 @@
     "Print method": "Digital"
    },
    "expected": {
-    "total_per_m": 219.6939,
-    "per_kg": 1240.8364,
+    "total_per_m": 238.6939,
+    "per_kg": 1348.1488,
     "gsm": 120.1826,
     "group: Yarn": 70.028,
     "line: Yarn / Warp yarn": 42.0658,
@@ -1405,8 +1409,8 @@
     "line: Overhead / Order size overhead": 0.0,
     "group: Margin": 12.0174,
     "line: Margin / Mill margin": 12.0174,
-    "group: Upcharges and quantity terms": 36.0,
-    "line: Upcharges and quantity terms / Print method": 36.0,
+    "group: Upcharges and quantity terms": 55.0,
+    "line: Upcharges and quantity terms / Print method": 55.0,
     "line: Upcharges and quantity terms / Corduroy pile cutting": 0.0,
     "line: Upcharges and quantity terms / Top beam": 0.0,
     "line: Upcharges and quantity terms / Weft dyeing, flat charge": 0.0,

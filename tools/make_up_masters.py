@@ -27,6 +27,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 sys.path.insert(0, HERE)
 import blends  # noqa: E402
+import cost_table  # noqa: E402
 import mill_sheet  # noqa: E402
 import paths  # noqa: E402
 import rate_card  # noqa: E402
@@ -364,7 +365,9 @@ def rate_master():
     m["Mill_Sheet_Terms"] = mill_sheet_terms(rng)
     blends.apply(m)
     yarn_seed.yarn_columns(m)           # Yarn prices by month (R1, 14 Dec 2026): Similar names and Dye charge, as the app adds them
-    return {k: m[k] for k in ORDER}
+    out = {k: m[k] for k in ORDER}
+    cost_table.apply(out)               # GP's cost table (14 Dec 2026): its tables, as the app brings a rate master onto it
+    return out
 
 
 # ------------------------------------------------------------------ the market history in hand
