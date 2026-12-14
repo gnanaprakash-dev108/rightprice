@@ -109,6 +109,9 @@
     const side = wrap.querySelector(".colside"), vp = host.querySelector(".ag-grid-viewport");
     const sb = Math.max(vp ? vp.offsetWidth - vp.clientWidth : 0, 0);
     const room = wrap.clientWidth - (side ? side.offsetWidth : 0) - sb - 4;
+    // FE-Kit measures the columns again after a drawing (a search, a filter) and puts them back to their fitted widths:
+    // stretched again after each of its resizes (ours are told apart by their source, so this ends)
+    if (!api.__ypStretch) { api.__ypStretch = true; api.addEventListener("columnResized", e => { if (e.finished && e.source !== "ypStretch") requestAnimationFrame(stretch); }); }
     const cols = api.getAllDisplayedColumns(), fit = slot.fit || {};
     const grow = cols.filter(c => STRETCH[c.getColId()] && !L.cols.widths[c.getColId()]);
     if (!grow.length) return;
@@ -122,7 +125,7 @@
     let left = Math.floor(extra);
     const want = grow.map((c, i) => { const add = i === grow.length - 1 ? left : Math.floor(extra * STRETCH[c.getColId()] / weight); left -= add; return { key: c.getColId(), newWidth: base[i] + add }; });
     if (want.every((w, i) => Math.round(grow[i].getActualWidth()) === w.newWidth)) return;
-    api.setColumnWidths(want, true, "api");
+    api.setColumnWidths(want, true, "ypStretch");
   }
   // worked out again whenever the grid's box or the page's width changes: FE-Kit sizes the box to its fitted columns after
   // each drawing (a search, a filter, the rows coming in), and the page may be resized

@@ -7,7 +7,9 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
   ones by row number; a Similar name finds its yarn in search; a Viewer sees figures and no boxes; a phone shows one card
   per yarn; \u22ee Export as shown writes the 7 headings; the old addresses (#blendyarns, #yarn/blends) open this month.
   The month's API (GET/POST /api/yarn-prices...) is the server track's (R1-R6): here it is answered in the browser by
-  YarnMock (page.route) on the made-up yarn master, so the page is checked on its own;
+  YarnMock (page.route) on the made-up yarn master, so the page is checked on its own; and once end to end with no mock
+  (yarn_real): this month's first-filled rows in the 7 columns, one Rs/kg edited and saved (put back after), an empty past
+  month migrated from this month, a small made-up file uploaded into it with one bad row listed as "Row N: ...";
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
 - D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
@@ -34,6 +36,7 @@ def run(data, check, cb):
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
             yarn_months(browser, app, check, cb)
+            yarn_real(browser, app, check, cb)
             cost_ahead(browser, app, check, cb)
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
@@ -369,6 +372,113 @@ def yarn_open(page, app, address="yarn"):
     page.wait_for_selector(".pg .yp-bar .yp-month")
     page.wait_for_function("() => !document.querySelector('.pg .rpag') || document.querySelector('.pg .rpag').dataset.drawn === '1'")
     page.wait_for_timeout(600)
+
+
+def yarn_real(browser, app, check, cb):
+    """Yarn prices by month end to end, no mock (14 Dec 2026): the page on the real server (rules/yarn_prices.py) and the run's
+    made-up yarn master. This month (the server's clock) holds the first fill (today's yarn master); one Rs/kg typed and saved
+    there reaches the month and the yarn master (R2) and is put back after; an empty month long past (no purchase order in it) is
+    migrated from this month; a small made-up file uploaded into it takes its good rows and lists the bad one by number. Nothing
+    is added to the yarn list (every row of the file is a yarn of the list), so the sections after this one read the same rates."""
+    import openpyxl
+    import masters
+    d = app.api("/api/yarn-prices", who=ADMIN)
+    this, label = d["this_month"], d["label"]
+    page = tab(browser, cb)
+    yarn_open(page, app)
+    heads = page.evaluate(YHEADS)
+    picked = page.evaluate("() => [document.querySelector('.pg .yp-bar select[data-pick=year]').value, document.querySelector('.pg .yp-bar select[data-pick=month]').value]")
+    rows = page.evaluate(YROWS)
+    want = {r["key"]: r for r in d["rows"]}
+    t = app.api("/api/table/Yarn_Rates", who=ADMIN)
+    col = {n: i for i, n in enumerate(t["columns"])}
+    master = {str(r[col["Yarn key"]]): r[col["Rate Rs/kg"]] for r in t["rows"] if r[col["Yarn key"]] not in (None, "")}
+    off = [r for r in rows if r.get("key") not in want or float((r.get("rate") or "0").replace(",", "").replace("\u26a0", "")) != float(want[r["key"]]["rate"] or 0)]
+    check(f"Yarn prices by month, no mock: the page opens on this month ({label}) with the 7 columns in order and every yarn of the list, "
+          "each Rs/kg the month's on the server (the first fill's, from the yarn master)",
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          and picked == [this[:4], str(int(this[5:]))] and d["has_prices"] and len(rows) == len(want) == len(master) and not off and not page.errors,
+          f"heads {[h for _, h, _ in heads]} picked {picked} rows {len(rows)} want {len(want)} master {len(master)} off {off[:3]} {page.errors[:3]}")
+    # a search narrows the rows; the table still spans the page's width (Y4: no unused room)
+    first = rows[0]["key"]
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", first)
+    page.wait_for_function(f"() => /^1 record/.test(({COUNT})().trim())")
+    page.wait_for_timeout(1500)
+    wide = page.evaluate("""() => { const w = document.querySelector('.pg .rpt[data-table=yarn-prices] .gridwrap'), g = w && w.querySelector('.rpag');
+      return w && g ? [Math.round(g.getBoundingClientRect().width + (w.querySelector('.colside') || { offsetWidth: 0 }).offsetWidth), Math.round(w.clientWidth)] : null; }""")
+    check("Yarn prices by month, no mock (Y4): a search that narrows the rows leaves the table spanning the page's width (within 12 px)",
+          bool(wide) and wide[1] - wide[0] <= 12, f"{wide}")
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", "")
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(len(want)))
+    # one Rs/kg edited and saved (a priced yarn Qlty-1 does not use)
+    used = {masters.EXAMPLE_ROW["Warp yarn"], masters.EXAMPLE_ROW["Weft yarn"]}
+    y = next(r for r in d["rows"] if r["key"] not in used and not r["placeholder"] and r["rate"])
+    old, new = y["rate"], round(float(y["rate"]) + 7)
+    box = page.locator(f".pg .rpt[data-table='yarn-prices'] input.yp-box[data-f='rate'][data-key='{y['key']}']")
+    box.fill(str(new))
+    page.wait_for_timeout(200)
+    said = page.inner_text(".pg .yp-bar .yp-acts")
+    page.click(".pg .yp-bar button.yp-save")
+    page.wait_for_function("() => !document.querySelector('.pg .yp-bar .yp-save')", timeout=30000)
+    page.wait_for_timeout(500)
+    shown = {r["key"]: r for r in page.evaluate(YROWS)}
+    d2 = app.api("/api/yarn-prices", who=ADMIN)
+    t2 = app.api("/api/table/Yarn_Rates", who=ADMIN)
+    m2 = {str(r[t2["columns"].index("Yarn key")]): r[t2["columns"].index("Rate Rs/kg")] for r in t2["rows"]}
+    check(f"Yarn prices by month, no mock (Y5, R2): {y['key']}'s Rs/kg typed ({old} -> {new}) says \"1 changed\"; Save writes it to {label} "
+          "and, this being the current month, to the yarn master", said.startswith("1 changed") and shown[y["key"]]["rate"].replace(",", "") == str(new)
+          and next(r["rate"] for r in d2["rows"] if r["key"] == y["key"]) == new and m2.get(y["key"]) == new and not page.errors,
+          f"said {said!r} shown {shown.get(y['key'])} month {next(r['rate'] for r in d2['rows'] if r['key'] == y['key'])} master {m2.get(y['key'])} {page.errors[:3]}")
+    # an empty month long past (no purchase order in it): picked, the Migrate popup opens by itself; Migrate from this month
+    past = next(m for m in ("2012-06", "2012-07", "2013-02", "2014-09") if not app.api("/api/yarn-prices?month=" + m, who=ADMIN)["has_prices"])
+    page.select_option(".pg .yp-bar select[data-pick=year]", past[:4])
+    page.wait_for_function("y => location.hash.startsWith('#yarn/' + y + '-')", arg=past[:4])
+    page.select_option(".pg .yp-bar select[data-pick=month]", str(int(past[5:])))
+    page.wait_for_function("m => location.hash === '#yarn/' + m", arg=past)
+    page.wait_for_selector(".scrim[data-yp=migrate]", timeout=20000)
+    empty = page.inner_text(".pg .yarnp")
+    page.select_option(".scrim[data-yp=migrate] select[aria-label='Copy from: year']", this[:4])
+    page.select_option(".scrim[data-yp=migrate] select[aria-label='Copy from: month']", str(int(this[5:])))
+    page.click(".scrim[data-yp=migrate] button.yp-go")
+    page.wait_for_function("() => !document.querySelector('.scrim[data-yp=migrate]')", timeout=30000)
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(len(want)))
+    copied = {r["key"]: float(r["rate"].replace(",", "").replace("\u26a0", "").strip() or "nan") for r in page.evaluate(YROWS)}
+    now_this = {r["key"]: r["rate"] for r in app.api("/api/yarn-prices", who=ADMIN)["rows"]}
+    bar = page.inner_text(".pg .yp-bar")
+    plabel = label_of(past)
+    check(f"Yarn prices by month, no mock (Y6, R6): {plabel} has no prices (\"No yarn prices for {plabel} yet.\", the Migrate popup by itself); "
+          f"Migrate from {label} copies every yarn's Rs/kg and the bar says \"copied from {label}\"",
+          f"No yarn prices for {plabel} yet." in empty and copied == {k: float(v) for k, v in now_this.items()}
+          and f"copied from {label}" in bar and not page.errors, f"empty {empty[:100]!r} bar {bar!r} copied {list(copied.items())[:3]} {list(now_this.items())[:3]} {page.errors[:3]}")
+    # Upload into it: a good row (a yarn of the list, a new price), a blank Rs/kg (Rs 1 with a warning sign), a row with no Composition
+    a, b = [r for r in d["rows"] if r["key"] not in used and r["key"] != y["key"]][:2]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"])
+    ws.append([a["key"], None, a["composition"], a["count"], a["ne"], 444, "To be added"])
+    ws.append([b["key"], None, b["composition"], b["count"], b["ne"], None, "Dyed yarn"])
+    ws.append([y["key"], None, None, y["count"], y["ne"], 300, "To be added"])
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn prices, no mock (made up).xlsx")
+    wb.save(path)
+    page.click(".pg .yp-bar button.yp-upload")
+    page.wait_for_selector(".scrim[data-yp=upload]")
+    page.set_input_files(".scrim[data-yp=upload] input[type=file]", path)
+    page.click(".scrim[data-yp=upload] button.yp-go")
+    page.wait_for_selector(".scrim[data-yp=upload] .yp-rejected", timeout=30000)
+    listed = page.inner_text(".scrim[data-yp=upload] .yp-rejected")
+    page.click(".scrim[data-yp=upload] button.yp-cancel")
+    page.wait_for_timeout(800)
+    up = {r["key"]: r for r in page.evaluate(YROWS)}
+    check(f"Yarn prices by month, no mock (Y7): Upload into {plabel} takes the 2 good rows ({a['key']} at 444; {b['key']} blank, so Rs 1 with a "
+          "\u26a0) and lists the bad one by its number (\"Row 4: Composition missing\")",
+          "Row 4: Composition missing" in listed and "2 rows taken" in listed and up[a["key"]]["rate"] == "444"
+          and up[b["key"]]["rate"].replace("\u26a0", "").strip() == "1" and up[b["key"]]["ph"] and not page.errors,
+          f"listed {listed!r} {up.get(a['key'])} {up.get(b['key'])} {page.errors[:3]}")
+    page.context.close()
+    # the price typed in this month put back (the sections after this one read the rates as they were)
+    back = app.api(f"/api/yarn-prices/{this}", {"based_on": app.api("/api/yarn-prices", who=ADMIN)["stamp"], "changes": [{"key": y["key"], "rate": old}]}, who=ADMIN)
+    check(f"Yarn prices by month, no mock: {y['key']}'s Rs/kg put back to {old} in {label}",
+          next(r["rate"] for r in back["rows"] if r["key"] == y["key"]) == old, str(back.get("saved")))
 
 
 def yarn_months(browser, app, check, cb):
