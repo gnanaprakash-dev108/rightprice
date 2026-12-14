@@ -947,8 +947,11 @@ MOVE_ACTION = "cost table"
 MOVE_WHO = "RightPrice (cost table, 14 Dec 2026)"
 
 
-def _move_reason(name, carried, dropped):
+def _move_reason(name, carried, dropped, rekeyed=()):
     words = [f"{name}'s card moved onto GP's cost table (14 Dec 2026): {len(carried)} figure(s) carried over"]
+    if rekeyed:
+        words.append("rows moved to the weave types: " + "; ".join(f"{mv['table']} {mv['row']} -> {' and '.join(mv['to'])}"
+                                                                  + (" (clash: another row kept)" if mv["clash"] else "") for mv in rekeyed))
     if dropped:
         words.append(f"{len(dropped)} dropped (their tables or columns are no longer read): "
                      + "; ".join(f"{d['table']} {d['row']} {d['column']} {d['figure']}" for d in dropped))
@@ -967,8 +970,10 @@ def _move(c, who):
     for key, cur in dmc.latest(c).items():
         if cur["removed"] or not cost_table.needs_card_move(cur["figures"]):
             continue
-        new, carried, dropped = cost_table.card_figures(cur["figures"])
-        dmc.add(c, key, cur["mill_name"], new, False, MOVE_ACTION, "", _move_reason(cur["mill_name"], carried, dropped), rv, who, _now())
+        rekeyed = []
+        new, carried, dropped = cost_table.card_figures(cur["figures"], rekeyed)
+        dmc.add(c, key, cur["mill_name"], new, False, MOVE_ACTION, "", _move_reason(cur["mill_name"], carried, dropped, rekeyed), rv,
+                who, _now())
         moved.append(cur["mill_name"])
     return moved
 
@@ -1012,31 +1017,44 @@ def run_once(who=MOVE_WHO):
 def cost_table_moves():
     """Read-only, for GP (brief M9): what the cost table does to each mill's card, figure by figure. For a card moved already,
     the version before the move against the move; for one not moved yet, what the move will do. {"cards": [{mill, key,
-    status: "moved" | "to move", version, carried: [{table, row, column, figure}], dropped: [... + why]}]}; an empty list
-    when no card held a figure the cost table drops or re-keys."""
+    status: "moved" | "to move", version, carried: [{table, row, column, figure (, to)}], dropped: [... + why], moved:
+    [{table, row, to, clash}] (Class_Defaults rows re-keyed to the weave types)}], "rate_master": {version, words} | None
+    (the rate master's Class_Defaults rows moved to the weave types, from the reason of the rate version that moved them)};
+    an empty list when no card held a figure the cost table drops or re-keys."""
     out = []
     if store.missing():
-        return {"cards": out}
+        return {"cards": out, "rate_master": None}
+
+    def entry(cur, key, status, version, figures):
+        moved = []
+        _, carried, dropped = cost_table.card_figures(figures, moved)
+        return {"mill": cur["mill_name"], "key": key, "status": status, "version": version, "carried": carried,
+                "dropped": dropped, "moved": moved}
     with store.get().tx() as c:
         for key, cur in sorted(dmc.latest(c).items(), key=lambda kv: kv[1]["mill_name"].lower()):
             vers = dmc.versions(c, key, limit=1000)
             done = next((i for i, v in enumerate(vers) if v["action"] == MOVE_ACTION), None)
             if done is not None and done + 1 < len(vers):
-                _, carried, dropped = cost_table.card_figures(vers[done + 1]["figures"])
-                out.append({"mill": cur["mill_name"], "key": key, "status": "moved", "version": vers[done]["id"],
-                            "carried": carried, "dropped": dropped})
+                out.append(entry(cur, key, "moved", vers[done]["id"], vers[done + 1]["figures"]))
             elif not cur["removed"] and cost_table.needs_card_move(cur["figures"]):
-                _, carried, dropped = cost_table.card_figures(cur["figures"])
-                out.append({"mill": cur["mill_name"], "key": key, "status": "to move", "version": cur["id"],
-                            "carried": carried, "dropped": dropped})
-    return {"cards": out}
+                out.append(entry(cur, key, "to move", cur["id"], cur["figures"]))
+        rv = c.one("SELECT id, reason FROM rate_version WHERE reason LIKE %s ORDER BY id LIMIT 1", ("%" + cost_table.CLASS_MOVED + "%",))
+    master = None
+    if rv:
+        r = str(rv[1] or "")
+        master = {"version": int(rv[0]), "words": r[r.index(cost_table.CLASS_MOVED):].split("]")[0] + "]"}
+    return {"cards": out, "rate_master": master}
 
 
 def cost_table_moves_text():
-    """cost_table_moves() as lines to print or paste for GP: one line per figure dropped, then the count carried."""
-    lines = []
-    for card in cost_table_moves()["cards"]:
+    """cost_table_moves() as lines to print or paste for GP: the rate master's Class_Defaults moves, then per card one line
+    per figure dropped and per row moved, then the count carried."""
+    got = cost_table_moves()
+    lines = [f"Rate master (version {got['rate_master']['version']}): {got['rate_master']['words']}"] if got.get("rate_master") else []
+    for card in got["cards"]:
         lines.append(f"{card['mill']} ({card['status']}, version {card['version']}): {len(card['carried'])} carried, "
                      f"{len(card['dropped'])} dropped")
+        lines += [f"  moved: {mv['table']} · {mv['row']} -> {', '.join(mv['to']) or 'nothing'}"
+                  + (f" (clash, the first row kept: {', '.join(mv['clash'])})" if mv["clash"] else "") for mv in card.get("moved") or []]
         lines += [f"  dropped: {d['table']} · {d['row']} · {d['column']} = {d['figure']} ({d['why']})" for d in card["dropped"]]
     return "\n".join(lines) or "No mill card held a figure the cost table drops or re-keys."

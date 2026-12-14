@@ -450,8 +450,8 @@ def main():
                   and old["already"] == 3, str({x: old.get(x) for x in ("added", "not_costed", "already")}))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            # 165.26 and a gap of 19.74 (GP's cost table, 14 Dec 2026)
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 165.26) < 0.01 and abs(by["T-1"]["gap"] - 19.74) < 0.01,
+            # 169.94 and a gap of 15.06 (GP's cost table, 14 Dec 2026: Class_Defaults' rows moved to the weave types)
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 169.94) < 0.01 and abs(by["T-1"]["gap"] - 15.06) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])

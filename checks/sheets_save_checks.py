@@ -73,7 +73,7 @@ def run(c, check):
     bad = c.put("/api/tables", json={"tables": {"Class_Defaults": {"columns": cc, "rows": blank}}, "base_version": v1, "source": "x"})
     d = bad.json().get("detail", "")
     check(f"{k} a new row with a blank figure is refused, naming the table and the row; nothing saved",
-          bad.status_code == 400 and "Overhead, margin, process wastage" in d and "'Overhead' is blank in row 7" in d and "Check route" in d
+          bad.status_code == 400 and "Overhead, margin, process wastage" in d and f"'Overhead' is blank in row {len(blank)}" in d and "Check route" in d
           and table("Class_Defaults")[2] == v1, d)
     words = copy.deepcopy(cr_now)
     words[0][ci["Margin"]] = "abc"

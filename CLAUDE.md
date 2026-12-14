@@ -98,8 +98,10 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   2026); where the app and that table differ, the table wins. Process wastage, overhead, margin, K, mill tiers, order quantity,
   order size, weft options and top beam are not in it and stay as they are.
 - **Cost table answers (GP, 14 Dec 2026, Q1-Q6):** the Weave group is one of seven weave types (Plain; Oxford, twill up to 4,
-  matt, rib; Satin, sateen, dobby up to 8 shafts; Dobby above 8 shafts; Jacquard; Double cloth; Corduroy), Class_Defaults
-  unchanged (most weaves on its Default row); a dobby on 9 shafts or more is Dobby above 8 shafts; Double cloth weaving 1
+  matt, rib; Satin, sateen, dobby up to 8 shafts; Dobby above 8 shafts; Jacquard; Double cloth; Corduroy), Class_Defaults'
+  rows moved to the weave types with the same figures (GP, 14 Dec 2026, "Move today's rows to new types": Twill to Oxford,
+  twill up to 4; Dobby/Matt to both Satin, sateen, dobby up to 8 shafts and Dobby above 8 shafts; Plain, Corduroy and
+  Default / Any as they were; a mill card's rows the same way); a dobby on 9 shafts or more is Dobby above 8 shafts; Double cloth weaving 1
   paisa, a Placeholder; Warp dyed % and Weft dyed % on New cost and the upload (blank: 100/100, a YD stripe 100/0; the rest
   scouring / bleaching); mill cost sheets' drafts on the new tables; dyeing process by fibre as the cost table lists it.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
@@ -129,7 +131,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 ## 6. Reporting
 
 - **One figure, the latest (GP, 13 Dec 2026):** notes and reports give a calculation's latest figure only (Qlty-1 =
-  Rs 208.09 on GP's rates), never its older values beside it.
+  Rs 200.31 on GP's rates), never its older values beside it.
 
 - Report to GP in **short, plain words**. No jargon, file paths or commit hashes unless asked.
 - Say what is done, what is live, what waits on GP, and the time left.
@@ -186,8 +188,8 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **EPI and PPI are finished counts. No finishing shrinkage on the warp (GP, 12 Dec 2026):** the warp kg is EPI x
   finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
   shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
-  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 208.09/m on GP's
-  rates; Rs 187.83 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 200.31/m on GP's
+  rates; Rs 199.34 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
   wastage).
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
   tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the

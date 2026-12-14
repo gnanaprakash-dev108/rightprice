@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 187.83 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 199.34 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan

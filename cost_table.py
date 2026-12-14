@@ -13,8 +13,10 @@ change); a second call changes nothing. What it does:
     shafts rows go: the weaving line prices shafts now; Corduroy pile cutting added blank, a placeholder until GP gives it);
   * Weaves: each Weave group becomes one of the seven weave types (GP's answers Q1 and Q2, 14 Dec 2026) and a Crimp line column
     is added; a weave not on GP's list keeps its place by its old group.
-Class_Defaults (process wastage, overhead, margin), Mill_Tier, Order_Slab, Quantity_Terms, Weft_Options, Mill_Sheet_Terms and
-Settings are not in the cost table and stay as they are. Weaving_Uplifts stays for the Pattern and Loom type lists only.
+  * Class_Defaults (process wastage, overhead, margin; GP, 14 Dec 2026, "Move today's rows to new types"): each row keyed by an
+    old weave group moves to its weave type with the same figures and Basis (Dobby/Matt to both the satin / dobby up to 8 line
+    and Dobby above 8 shafts; Default / Any stays); two rows landing on one key keep the first, the other listed as a clash.
+Mill_Tier, Order_Slab, Quantity_Terms, Weft_Options, Mill_Sheet_Terms and Settings are not in the cost table and stay as they are. Weaving_Uplifts stays for the Pattern and Loom type lists only.
 
 The cost table's figures are GP's (his brief of 14 Dec 2026 lists them for this build); every row of the new tables carries
 BASIS as its source, and a figure GP has not given yet is a Placeholder.
@@ -74,6 +76,22 @@ def crimp_line(weave, wtype):
     if wtype == SATIN and str(weave).strip() in SATIN_NAMES:
         return CRIMP_TWILL
     return TYPE_CRIMP.get(wtype, CRIMP_DOBBY)
+
+
+# Class_Defaults' rows (GP, 14 Dec 2026): an old weave group's row moves to these types, same figures; Dobby/Matt to both lines
+CLASS_TYPES = {"Plain": [PLAIN], "Twill": [OXFORD], "Oxford": [OXFORD], "Satin": [SATIN], "Dobby/Matt": [SATIN, DOBBY9],
+               "Jacquard": [JACQUARD], "Corduroy": [CORDUROY]}
+CLASS_DEFAULT = "Default"
+
+
+def class_types(group):
+    """The weave types an old Class_Defaults group moves to ([] keeps it as it is: Default, a type already, or words no weave
+    mapping knows)."""
+    g = str(group if group is not None else "").strip()
+    if g == CLASS_DEFAULT or g in TYPES:
+        return []
+    t = CLASS_TYPES.get(g) or ([WEAVE_TYPE[g]] if g in WEAVE_TYPE else [])
+    return list(t)
 
 
 def type_of(weave, group):
@@ -283,6 +301,46 @@ def _weaves(wv):
     return wv
 
 
+def class_defaults(cd):
+    """Class_Defaults' rows moved onto the weave types: (table, moves, clashes). Same figures and Basis; rows in their order,
+    so where two rows land on one key (an old group and its type, or two old groups) the first is kept and the other listed.
+    moves: [{"from": [group, route], "to": [type, route]}]; clashes: [{"from", "to", "kept"}]. A table on the types already
+    comes back as it is, with no moves."""
+    rows, moves, clashes, taken = [], [], [], {}
+    for _, r in cd.iterrows():
+        g, route = str(r["Weave group"]).strip(), r["Route"]
+        targets = class_types(g)
+        for t in (targets or [r["Weave group"]]):
+            key = (str(t).strip(), str(route).strip())
+            if targets:
+                rec = {"from": [g, route], "to": [t, route]}
+            if key in taken:
+                if targets:
+                    clashes.append(dict(rec, kept=taken[key]))
+                else:
+                    clashes.append({"from": [g, route], "to": [g, route], "kept": taken[key]})
+                continue
+            taken[key] = [g, route]
+            rows.append(dict(r.to_dict(), **{"Weave group": t}))
+            if targets:
+                moves.append(rec)
+    return pd.DataFrame(rows, columns=cd.columns).reset_index(drop=True), moves, clashes
+
+
+CLASS_MOVED = "Class_Defaults rows moved to the weave types"
+
+
+def class_words(moves, clashes):
+    """Class_Defaults' moves as words for the version's reason (in brackets, so the listing can read them back out)."""
+    if not moves and not clashes:
+        return ""
+    words = "; ".join(f"{a['from'][0]} / {a['from'][1]} -> {a['to'][0]}" for a in moves)
+    if clashes:
+        words += "; clashes, the first row kept: " + "; ".join(
+            f"{c['from'][0]} / {c['from'][1]} -> {c['to'][0]} (kept {c['kept'][0]} / {c['kept'][1]})" for c in clashes)
+    return f"{CLASS_MOVED}, same figures [{words}]"
+
+
 def apply(m):
     """Bring a rate master held in memory onto the cost table, once. Returns the changes made ([] when already on it)."""
     if FLAG_SHEET in m:
@@ -308,6 +366,10 @@ def apply(m):
         m["Weaves"] = _weaves(m["Weaves"])
     log.append("reworked: Yarn_Dyeing (shades renamed), Print_Methods (Rs a metre), Finishing_Rates (finish top-ups), "
                "Dobby_Charges (corduroy and top beam), Weaves (weave types and crimp lines)")
+    if "Class_Defaults" in m:
+        m["Class_Defaults"], moves, clashes = class_defaults(m["Class_Defaults"])
+        if moves or clashes:
+            log.append(class_words(moves, clashes))
     return log
 
 
@@ -326,9 +388,21 @@ WHY = {"Weaving_Rates": "the weaving table is now Weave type x Greige / YD strip
        "Print_Methods": "'Not selected' is gone: a print is always on the Rs a metre table"}
 
 
-def card_figures(figures):
+def _card_class_key(key):
+    """A mill card's Class_Defaults row key on the weave types: [the new keys] (one for most, two for Dobby/Matt), or None
+    when the key stays."""
+    if not key or len(key) < 2:
+        return None
+    t = class_types(key[0])
+    return [[x] + list(key[1:]) for x in t] or None
+
+
+def card_figures(figures, moved=None):
     """A mill card's figures brought onto the cost table: (new figures, carried, dropped). carried / dropped: [{table, row,
-    column, figure}] (row as its key words). Rows keep their key except Yarn_Dyeing's two renamed shades."""
+    column, figure}] (row as its key words). Rows keep their key except Yarn_Dyeing's two renamed shades and Class_Defaults'
+    old weave groups (to their types, as the rate master's rows; Dobby/Matt's to both lines: a carried figure then has "to"
+    with the new rows). moved, a list, gets each re-keyed Class_Defaults row ({table, row, to: [rows], clash: [rows]}):
+    where two rows land on one key, the first is kept and the other is listed under clash."""
     new, carried, dropped = {}, [], []
     for sheet, rows in (figures or {}).items():
         for k, ov in (rows or {}).items():
@@ -341,25 +415,48 @@ def card_figures(figures):
                 keep = {}
             else:
                 keep = {c: v for c, v in vals.items() if c not in DROP_COLUMNS.get(sheet, set())}
+            targets = (_card_class_key(key) if sheet == "Class_Defaults" else None) or [key]
+            landed, clash = [], []
+            for t in targets:
+                tk = json.dumps(t)
+                if keep and sheet == "Class_Defaults" and tk in new.get(sheet, {}):
+                    clash.append(" / ".join(str(x) for x in t))
+                    continue
+                landed.append(" / ".join(str(x) for x in t))
+                if keep:
+                    new.setdefault(sheet, {})[tk] = dict(ov, values=keep)
+            rekeyed = sheet == "Class_Defaults" and targets != [key]
             for c, v in vals.items():
                 rec = {"table": sheet, "row": row_words, "column": c, "figure": v}
-                if c in keep:
-                    carried.append(rec)
+                if c in keep and landed:
+                    carried.append(dict(rec, to=landed) if rekeyed else rec)
+                elif c in keep:
+                    dropped.append(dict(rec, why=f"its row moves to {', '.join(clash)}, where another row of the card is kept"))
                 else:
                     dropped.append(dict(rec, why=WHY.get(sheet, "")))
-            if keep:
-                new.setdefault(sheet, {})[json.dumps(key)] = dict(ov, values=keep)
+            if (rekeyed or clash) and moved is not None and vals:
+                moved.append({"table": sheet, "row": row_words, "to": landed, "clash": clash})
     return new, carried, dropped
 
 
+def card_moves(figures):
+    """The Class_Defaults rows a card's move re-keys: [{table, row, to, clash}]."""
+    moved = []
+    card_figures(figures, moved)
+    return moved
+
+
 def needs_card_move(figures):
-    """A card holding something the move changes: a figure dropped, or a figure on a renamed Yarn_Dyeing shade. Only those
-    are compared, so a row with no figures, or a key written another way (54 against 54.0), is never a reason to move."""
+    """A card holding something the move changes: a figure dropped, a figure on a renamed Yarn_Dyeing shade, or on a
+    Class_Defaults row of an old weave group. Only those are compared, so a row with no figures, or a key written another
+    way (54 against 54.0), is never a reason to move."""
     for sheet, rows in (figures or {}).items():
         for k, ov in (rows or {}).items():
             if not (ov or {}).get("values"):
                 continue
             key = json.loads(k)
             if sheet == "Yarn_Dyeing" and key and key[0] in SHADE_RENAMES:
+                return True
+            if sheet == "Class_Defaults" and _card_class_key(key):
                 return True
     return bool(card_figures(figures)[2])

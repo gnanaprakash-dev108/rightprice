@@ -276,7 +276,7 @@ def legacy_ready(app, cb, data, name, who):
 def side_panel(page, app, check, cb):
     batch = next(r["batch"] for r in app.api("/api/uploads?limit=50", who=ADMIN)["rows"] if r["filename"] == "MU bulk quotes.xlsx")
     # line 1 is the example fabric: its should-cost as the server costs it now (an earlier section in the same run may have
-    # changed the made-up rates, so not a fixed figure; 187.83 on the fresh made-up master)
+    # changed the made-up rates, so not a fixed figure; 199.34 on the fresh made-up master)
     ex = app.api("/api/meta", who=ADMIN)["example"]
     ex_cost = f"{app.api('/api/cost', ex, who=ADMIN)['total_per_m']:.2f}"
     go(page, app, "all-uploads/" + batch)          # its address opens its side panel (the list may still hold the exact search before)
@@ -300,7 +300,7 @@ def side_panel(page, app, check, cb):
           pop and all(panel.get("" if f == "(no code)" else f, panel.get(f)) == ln for f, ln in pop.items()), f"{pop} {panel}")
     check("A batch's side panel (picture 11, GP's answer 48): \"<Batch ID> · line by line\", I6's count \"12 of 12 lines · 10 added · 2 not "
           "added\" over a bar, one row per line (Line, Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: \"Added\" at the "
-          "example's should-cost (Rs 187.83 on the fresh made-up master), \"Not added: PPI missing\", \"Not added: Fabric code missing\"; no "
+          "example's should-cost (Rs 199.34 on the fresh made-up master), \"Not added: PPI missing\", \"Not added: Fabric code missing\"; no "
           "Import or Discard, no other state line; Download the failed rows",
           head == f"{batch} · line by line" and "12 of 12 lines" in count and "10 added" in count and "2 not added" in count and "costed" not in count
           and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status"] and len(lines) == 5 and more == "Show the next 5"

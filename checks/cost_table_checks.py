@@ -116,6 +116,7 @@ def run(verbose=True):
         ("Weave types: a spelling by the rules, and by the Weaves table", _types(), True),
     ]
     checks += _card_move(ct)
+    checks += _class_moves(ct, m, cost)
     ok = True
     for name, got, want in checks:
         good = got is want if isinstance(want, bool) else _same(got, want)
@@ -194,6 +195,52 @@ def _card_move(ct):
                                      "Reed_Width": {k("Non-stretch", 54.0): fig(**{"Shirting (in)": 64})},
                                      "Weaving_Rates": {k("Plain", "Any"): {"values": {}}}})
              and ct.needs_card_move({"Yarn_Dyeing": {k("Heavy dark"): fig(**{"Rs per kg yarn": 240})}}), True)]
+
+
+def _class_moves(ct, m, cost):
+    """GP, 14 Dec 2026 ("Move today's rows to new types"): Class_Defaults' rows on the weave types, same figures; a made-up old
+    table moved (Dobby/Matt to both lines, a clash keeps the first), once; a costing reads its type's row; a card's rows too."""
+    import pandas as pd
+    cols = ["Weave group", "Route", "Process wastage", "Overhead", "Margin", "Basis"]
+    old = pd.DataFrame([("Plain", "Yarn Dyed", .07, .05, .07, "A"), ("Twill", "Yarn Dyed", .03, .06, .07, "B"),
+                        ("Dobby/Matt", "Yarn Dyed", .065, .06, .07, "C"), ("Oxford", "Yarn Dyed", .01, .01, .01, "D"),
+                        ("Corduroy", "Yarn Dyed", .03, .05, .07, "E"), ("Default", "Any", .03, .03, .07, "Placeholder")], columns=cols)
+    new, moves, clashes = ct.class_defaults(old)
+    rows = {(r["Weave group"], r["Route"]): (r["Process wastage"], r["Overhead"], r["Margin"], r["Basis"]) for _, r in new.iterrows()}
+    want = {(ct.PLAIN, "Yarn Dyed"): (.07, .05, .07, "A"), (ct.OXFORD, "Yarn Dyed"): (.03, .06, .07, "B"),
+            (ct.SATIN, "Yarn Dyed"): (.065, .06, .07, "C"), (ct.DOBBY9, "Yarn Dyed"): (.065, .06, .07, "C"),
+            (ct.CORDUROY, "Yarn Dyed"): (.03, .05, .07, "E"), ("Default", "Any"): (.03, .03, .07, "Placeholder")}
+    again = ct.class_defaults(new)
+    cd = m["Class_Defaults"]
+    at = lambda g, r="Yarn Dyed": cd[(cd["Weave group"] == g) & (cd["Route"] == r)].iloc[0]          # noqa: E731
+    q1 = cost()["inputs"]
+    d9 = cost(**{"Dobby shafts": ct.SHAFTS[1]})["inputs"]
+    tw = cost(Weave="Twill-2/1")["inputs"]
+    k = lambda *v: json.dumps(list(v))          # noqa: E731
+    fig = lambda **v: {"values": v, "basis": "Made-up mill card"}          # noqa: E731
+    card = {"Class_Defaults": {k("Dobby/Matt", "Yarn Dyed"): fig(Overhead=0.08), k("Twill", "Yarn Dyed"): fig(Margin=0.09),
+                               k(ct.OXFORD, "Yarn Dyed"): fig(Margin=0.1)}}
+    moved = []
+    cnew, carried, dropped = ct.card_figures(card, moved)
+    want_card = {"Class_Defaults": {k(ct.SATIN, "Yarn Dyed"): fig(Overhead=0.08), k(ct.DOBBY9, "Yarn Dyed"): fig(Overhead=0.08),
+                                    k(ct.OXFORD, "Yarn Dyed"): fig(Margin=0.09)}}
+    return [("Class_Defaults move: each old group's row on its weave type with the same figures and Basis (Dobby/Matt on both dobby "
+             "lines, Default / Any kept); two rows on one key keep the first and list the clash",
+             rows == want and len(new) == 6 and [c["from"][0] for c in clashes] == ["Oxford"] and len(moves) == 3, True),
+            ("Class_Defaults move: done once (a table on the types moves nothing)", not again[1] and not again[2] and len(again[0]) == len(new), True),
+            ("Class_Defaults move: the made-up master's rows are on the weave types (no old group left)",
+             not set(cd["Weave group"]) & (set(ct.CLASS_TYPES) - set(ct.TYPES)) and len(cd[cd["Weave group"] == ct.DOBBY9]) == 1, True),
+            ("Class_Defaults move: Qlty-1 (a dobby) reads its own row, not Default; 9 to 12 shafts reads Dobby above 8; a twill its line",
+             (q1["overhead"], q1["margin"], q1["process_wastage"]) == (float(at(ct.SATIN)["Overhead"]), float(at(ct.SATIN)["Margin"]),
+                                                                    float(at(ct.SATIN)["Process wastage"]))
+             and d9["overhead"] == float(at(ct.DOBBY9)["Overhead"]) and tw["process_wastage"] == float(at(ct.OXFORD)["Process wastage"]), True),
+            ("Class_Defaults move on a mill card: the rows re-keyed (Dobby/Matt's to both lines), a clash keeps the first and drops the "
+             "other with why; listed for cost_table_moves; done once",
+             _plain(cnew) == _plain(want_card) and len(dropped) == 1 and "another row" in dropped[0]["why"]
+             and [mv["row"] for mv in moved] == ["Dobby/Matt / Yarn Dyed", "Twill / Yarn Dyed", f"{ct.OXFORD} / Yarn Dyed"]
+             and moved[0]["to"] == [f"{ct.SATIN} / Yarn Dyed", f"{ct.DOBBY9} / Yarn Dyed"] and moved[2]["to"] == []
+             and moved[2]["clash"] == [f"{ct.OXFORD} / Yarn Dyed"]
+             and ct.needs_card_move(card) and not ct.needs_card_move(cnew), True)]
 
 
 def _plain(d):

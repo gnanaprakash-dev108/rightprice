@@ -100,7 +100,7 @@ RANGE = {"warp_rate": (40, 4000), "weft_rate": (40, 4000), "sizing_rate": (0, 30
 SCOPE = {"Yarn_Rates": "every fabric with this yarn, and the yarn master", "Weaving_Types": "every fabric of this weave type and column",
          "Warp_Sizing": "every fabric of this fabric type, warp count band and ply", "Yarn_Dyeing": "every yarn-dyed fabric of this shade",
          "Piece_Dye_Shades": "every fabric of this shade and dyeing process", "Finishing_Base": "every fabric in this GSM band",
-         "Class_Defaults": "every fabric of this weave group and route"}
+         "Class_Defaults": "every fabric of this weave type and route"}
 
 
 def is_cost_sheet(df):
@@ -189,7 +189,7 @@ def analyse(rows, m=None):
         res = engine.compute(dict(inp))
         basis = {u["Item"]: (str(u["Choice"]), str(u["Basis"])) for u in used}
         cd = m["Class_Defaults"]
-        key_cd = (group.get(sel["Weave"]), sel["Route"])
+        key_cd = tuple((inp.get("lookups") or {}).get("class_key") or (group.get(sel["Weave"]), sel["Route"]))   # the weave type
         hit = cd[(cd["Weave group"] == key_cd[0]) & (cd["Route"] == key_cd[1])]
         cd_row = hit.iloc[0] if len(hit) else cd[cd["Weave group"] == "Default"].iloc[0]
         adds = {"overhead": inp["overhead"] - float(cd_row["Overhead"]), "margin": inp["margin"] - float(cd_row["Margin"])}

@@ -1,9 +1,9 @@
 """IA v3 part G's browser checks (GP, 9 Dec 2026: Right cost, pictures 04, 05 and 08), called from check_browser.py's section
 "g-rc" with one line. An app of its own, on the run's setup data, with Qlty-1 added as Create cost's Add to list adds it
-(the made-up rate master: should-cost Rs 187.83 a metre).
+(the made-up rate master: should-cost Rs 199.34 a metre).
 
-What GP asked to be checked (part G14): Qlty-1's row in the Costing view reads 70.60, 29.48, 53.07, 12.46, 4.97, 4.97, 12.29,
-0.00 and should-cost 187.83; every row's 8 cost groups add up to its should-cost (± 0.05, GP's answer 14); the Excel download
+What GP asked to be checked (part G14): Qlty-1's row in the Costing view reads 70.60, 29.48, 53.07, 12.46, 10.76, 9.94, 13.04,
+0.00 and should-cost 199.34; every row's 8 cost groups add up to its should-cost (± 0.05, GP's answer 14); the Excel download
 holds the same figures; Group items says "Coming soon" on hover and on click and opens nothing; ?new=compare and ?new=pack
 open their new places; the ⋮ menus (Items: Quote uploads and Download Excel; the Negotiation desk: the Negotiation pack and
 Download Excel; What-if: Download Excel); the ticked rows' bar; no tiles over the list; at 390 x 844 one card per fabric
@@ -15,7 +15,7 @@ import urllib.parse
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 # Qlty-1's 8 cost groups and should-cost as /api/cost gives them when the section starts (setup() sets them: the database is the
-# shard's, so never fixed figures; on a fresh made-up master 70.60, 29.48, 53.07, 12.46, 4.97, 4.97, 12.29, 0.00 and 187.83)
+# shard's, so never fixed figures; on a fresh made-up master 70.60, 29.48, 53.07, 12.46, 10.76, 9.94, 13.04, 0.00 and 199.34)
 QLTY1 = []
 SHOULD = None
 FRESH = None        # whether the rates in use are the made-up master the database began with (then the golden figures hold too)

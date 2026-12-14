@@ -812,15 +812,17 @@ def resolve(sel, masters, on=None, dated=None):
         labels["top_beam_per_m"] = beam
         note("Top beam", beam, inp["top_beam_per_m"], "Rs/m", _loc(dch, ("Type", "Value"), ("Top beam", beam), "Basis"))
 
-    # Overhead, margin, process wastage (T14): Class_Defaults by weave group and route, as before (falls to its Default row)
+    # Overhead, margin, process wastage (T14): Class_Defaults by weave type and route (its rows moved onto the weave types, GP,
+    # 14 Dec 2026: the type the costing is on, a dobby of 9 shafts or more on Dobby above 8 shafts); falls to its Default row
     cd = masters["Class_Defaults"]
 
     def class_row():
-        hit = cd[(cd["Weave group"] == group) & (cd["Route"] == route)]
+        hit = cd[(cd["Weave group"] == wtype) & (cd["Route"] == route)]
         if hit.empty:
-            hit = cd[cd["Weave group"] == "Default"]
+            hit = cd[cd["Weave group"] == cost_table.CLASS_DEFAULT]
         return hit.iloc[0]
-    row = _once((cd,), "class", (group, route), class_row)
+    row = _once((cd,), "class", (wtype, route), class_row)
+    lookups["class_key"] = (wtype, route)          # the row a costsheet draft of these figures goes to (costsheet._class_target)
     label = f"{row['Weave group']} / {row['Route']}"
     inp["weft_crimp"] = float(row["Weft crimp (old method only)"])
     for key, colname in (("process_wastage", "Process wastage"), ("overhead", "Overhead"), ("margin", "Margin")):

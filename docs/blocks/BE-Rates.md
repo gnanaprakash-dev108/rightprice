@@ -17,8 +17,11 @@ dyeing with Warp / Weft dyed %, piece dyeing by shade x the fibres' process, a p
 mercerising plus the top-up); Class_Defaults gives process wastage, overhead and margin only. Pattern and loom uplifts are no
 longer read. Mill cards (`rules/mill_cards.py`, M9): KEYS and chips on the new tables; a card holding figures on a replaced table
 is moved once (one version, reason listing each drop); `cost_table_moves()` / `cost_table_moves_text()` list it, read-only.
-`costsheet.py` drafts point at the new tables (Q5). `rules/rates.py`: labels, save checks, Dye_Process and Crimp line words.
-Qlty-1: Rs 187.83 on the made-up rates. Checked: check_engine ALL OK (checks/cost_table_checks.py, the golden set updated with
+`costsheet.py` drafts point at the new tables (Q5). Class_Defaults (GP, 14 Dec 2026, "Move today's rows to new types"): its rows
+move to the weave types in the same one-time move, same figures and Basis (Dobby/Matt to both dobby lines; a clash keeps the
+first, listed in the version's reason); masters.resolve reads the row of the costing's weave type (a dobby on 9+ shafts: Dobby
+above 8 shafts); a card's rows move the same way and `cost_table_moves()` lists them (and the rate master's moves). `rules/rates.py`: labels, save checks, Dye_Process and Crimp line words.
+Qlty-1: Rs 199.34 on the made-up rates. Checked: check_engine ALL OK (checks/cost_table_checks.py, the golden set updated with
 the reason "GP's cost table, 14 Dec 2026"), check_server suite on BE-Rates, ruff.
 
 ## Yarn prices by month, the shared rules R1-R6 (14 Dec 2026, branch yarn-month-rules; GP's prompt of 14 Dec 2026; not merged)

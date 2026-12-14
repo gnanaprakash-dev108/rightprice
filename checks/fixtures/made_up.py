@@ -18,12 +18,13 @@ import random
 # The example fabric (Qlty-1, masters.EXAMPLE_ROW) on a FRESH made-up rate master (tools/make_up_masters.py), Rs a metre: the one
 # copy every check shares (10 Dec 2026). For golden checks on a new database only (check_engine.py, the smoke test, a check app of
 # its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
-# GP's cost table, 14 Dec 2026: the cost table's rates and rules (Dobby is "Satin, sateen, dobby up to 8 shafts", so its
-# overhead, margin and process wastage come from Class_Defaults' Default row)
-QLTY1 = 187.83
+# GP's cost table, 14 Dec 2026: the cost table's rates and rules; Class_Defaults' rows moved to the weave types (Dobby/Matt's to
+# "Satin, sateen, dobby up to 8 shafts" and "Dobby above 8 shafts"), so Qlty-1's overhead, margin and process wastage come from
+# its own row
+QLTY1 = 199.34
 # its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master; they add
-# to 187.84, within GP's answer 14's +-0.05 (each group rounded on its own)
-QLTY1_GROUPS = (70.60, 29.48, 53.07, 12.46, 4.97, 4.97, 12.29, 0.00)
+# to 199.35, within GP's answer 14's +-0.05 (each group rounded on its own)
+QLTY1_GROUPS = (70.60, 29.48, 53.07, 12.46, 10.76, 9.94, 13.04, 0.00)
 
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",
@@ -46,8 +47,9 @@ PLANT = "F011 MADE UP PLANT ONE"            # a receiving plant: what a stock tr
 # (each type's typical price of its 40s cloth, near the tool's should-cost on the rate master that comes with the code; a
 # finer cloth dearer by the factor in CONSTRUCTIONS). Made up, chosen so most fabrics land within 10% of should-cost.
 # About 2.2% lower since GP, 12 Dec 2026 (no finishing shrinkage on the warp), as the should-costs went: until then
-# 177, 168, 177, 181, 173, 152, 156
-TYPES = [("Yarn Dyed", "Plain", 173), ("Yarn Dyed", "Twill", 164), ("Yarn Dyed", "Oxford", 173), ("Yarn Dyed", "Dobby", 177),
+# 177, 168, 177, 181, 173, 152, 156. GP's cost table, 14 Dec 2026 (Class_Defaults' rows moved to the weave types): the yarn
+# dyed twill, oxford and dobby up by their should-costs' move (+2.8%, +2.8%, +6.1%), from 164, 173 and 177
+TYPES = [("Yarn Dyed", "Plain", 173), ("Yarn Dyed", "Twill", 169), ("Yarn Dyed", "Oxford", 178), ("Yarn Dyed", "Dobby", 188),
          ("Piece Dyed", "Plain", 169), ("Piece Dyed", "Twill", 149), ("Piece Dyed", "Satin", 153)]
 CONSTRUCTIONS = [("40", "40", 132, 84, 1.0), ("2/80", "2/80", 144, 100, 1.73), ("30", "30", 110, 76, 1.06)]
 PER_TYPE = 24           # fabric codes of each type (8 colours of each construction)
