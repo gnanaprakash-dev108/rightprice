@@ -3,10 +3,14 @@
 R1. The yarns (Yarn key, Similar names, Blend = Composition, Count, Count Ne (resultant), Dye charge) are the rate master's
     Yarn_Rates, one list for every month; Dye charge is per yarn (D1), used in no costing yet. Each month's Rs/kg is the dated
     rate of that yarn and month (yarn_rate_dated, data_dated.py). A month "has prices" when any yarn has a dated rate in it;
-    a yarn with none that month comes back with its rate null (a costing of that month uses today's rate and says so).
-R2. Saving the current month also writes Yarn_Rates' Rate Rs/kg, in one rate version, so quotes, Create cost and Right cost
-    read the yarn master as before. Saving a past month writes only its dated rates (and the list's own columns when they
-    changed). Both in one transaction, under the rate master's lock.
+    a yarn with none that month comes back with its rate null (a costing of that month uses today's rate and says so). A
+    yarn a costing added (R4, source "costing") does not make a month one "with prices" (has_prices, the Migrate offer, the
+    first fill and today's month all leave those rows out).
+R2. Today's rates (Yarn_Rates' Rate Rs/kg) are the latest month with prices, up to this month. A save, upload or migrate into a
+    month that is, after it, that latest month also writes Yarn_Rates for the yarns it writes, in one rate version, so quotes,
+    Create cost and Right cost read the yarn master as before (follows_today: one rule for the three). A month older than that
+    writes only its dated rates (and the list's own columns when they changed). Both in one transaction, under the rate
+    master's lock. A save that changes nothing writes nothing.
 R3. A blank Rs/kg (typed, uploaded, migrated) is saved as Rs 1 with Basis "Placeholder: no price yet (Rs 1)" (masters.RS1_BASIS):
     every costing on it says Ask break-up. A month's price is above 0 and at most Rs 20,000 a kg (the market file's Rs 50 to
     Rs 5,000 limit, rules/dated.py RATE_LIMITS, is for loading that file only).
@@ -18,11 +22,13 @@ R4. A warp or weft yarn a costing names that no Yarn key or Similar name finds i
 R5. Similar names: ";" between them, matched ignoring case and spaces, wherever a yarn is looked up by name
     (masters.find_yarn). A save or upload that would give one name to two yarns, or make another yarn's key a Similar name,
     is refused naming the names (masters.name_clashes).
-R6. Migrate copies every yarn's Rs/kg of a month with prices into a month with none, in one transaction (and Yarn_Rates when the
-    target is the current month), Basis "Copied from <Month YYYY>: <its basis>" (a placeholder stays one: "Placeholder: copied
-    from ..."), recorded in the change log with who, from which month and how many yarns.
-First fill (GP, 14 Dec 2026): when no month has prices from this page, the current month is filled once from today's Yarn_Rates
-(the same figures; a yarn with Rs/kg blank becomes Rs 1, R3), recorded in the change log (first_fill, at every start)."""
+R6. Migrate fills every yarn with no dated rate in the target month from a month with prices, in one transaction (and Yarn_Rates
+    when the target is then the latest month with prices, R2), Basis "Copied from <Month YYYY>: <its basis>" (a placeholder
+    stays one: "Placeholder: copied from ..."); a yarn with no price in that month is Rs 1 (R3). A yarn that has a dated rate
+    in the target month is never overwritten, so an editor who typed one price in an empty month can still migrate the rest.
+    Recorded in the change log with who, from which month and how many yarns.
+First fill (GP, 14 Dec 2026): when no month has prices from this page (a costing's yarn left out), the current month is filled
+once from today's Yarn_Rates (the same figures; a yarn with Rs/kg blank becomes Rs 1, R3), recorded in the change log (first_fill, at every start)."""
 import calendar
 import contextvars
 import hashlib
@@ -31,6 +37,7 @@ import json
 import os
 import re
 import threading
+import time
 
 import pandas as pd
 
@@ -50,6 +57,11 @@ COLUMNS = ["Yarn", "Similar names", "Composition", "Count", "Resultant count in 
 REQUIRED = ["Yarn", "Composition", "Count", "Resultant count in Ne", "Dye charge"]      # Y7: all but Similar names and Rs/kg
 # the ways this page writes a dated rate (data_dated source): first_fill runs only while none is held
 SOURCES = ("yarn prices", "migrated", "first fill", "costing")
+COSTING = "costing"         # R4: a yarn a costing added at Rs 1; never makes a month one "with prices" (the cold review, 14 Dec 2026)
+PRICED_SOURCES = tuple(x for x in SOURCES if x != COSTING)
+# Typed and uploaded prices are firm (not placeholders) until GP says otherwise (asked 14 Dec 2026): False makes their Basis start
+# "Placeholder:", so every costing on them says Ask break-up as on Rs 1.
+TYPED_FIRM = True
 AUDIT = "yarn_prices_month"
 audit.ENTITIES.setdefault(AUDIT, "Yarn prices by month")
 LIMIT = 5 * 1024 * 1024
@@ -84,7 +96,12 @@ def _blank(v):
 
 
 def _text(v):
-    return "" if _blank(v) else re.sub(r"\s+", " ", str(v)).strip()
+    """A cell as text; a whole number read from Excel as 40.0 is "40" (the cold review, 14 Dec 2026)."""
+    if _blank(v):
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return re.sub(r"\s+", " ", str(v)).strip()
 
 
 def _number(v):
@@ -168,6 +185,11 @@ def _rows(yr, cur):
     return out
 
 
+def _has_prices(cur):
+    """A month "with prices": a yarn has a dated rate in it that no costing added (R4's Rs 1 rows left out)."""
+    return any(v["source"] != COSTING for v in cur.values())
+
+
 def page(month=None, can_edit=False):
     """GET /api/yarn-prices?month=YYYY-MM: the month's table (Y2, Y3): every yarn of the list with that month's Rs/kg."""
     month = month_ok(month or this_month())
@@ -175,15 +197,16 @@ def page(month=None, can_edit=False):
     yr = m["Yarn_Rates"]
     with store.get().tx() as c:
         cur = _active(c, month)
-        months = data_dated.months_with_rates(c)
+        months = data_dated.months_with_rates(c, leave_out=(COSTING,))
     rows = _rows(yr, cur)
     copied = [v["detail"].get("copied_from") for v in cur.values() if v["source"] == "migrated" and v["detail"].get("copied_from")]
     copied_from = max(set(copied), key=copied.count) if copied else None
     return {"month": month, "label": label(month), "this_month": this_month(), "first_month": FIRST_MONTH,
-            "has_prices": bool(cur), "copied_from": label(copied_from) if copied_from else None, "can_edit": bool(can_edit),
+            "has_prices": _has_prices(cur), "copied_from": label(copied_from) if copied_from else None, "can_edit": bool(can_edit),
             "stamp": _stamp(yr, cur),
             "nearest": {"earlier": max((x for x in months if x < month), default=None), "later": min((x for x in months if month < x <= this_month()), default=None)},
-            "counts": {"yarns": len(rows), "rs1": sum(1 for r in rows if r["rate"] is not None and masters.is_rs1(r["rate"], r["basis"]))},
+            "counts": {"yarns": len(rows), "rs1": sum(1 for r in rows if r["rate"] is not None and masters.is_rs1(r["rate"], r["basis"])),
+                       "no_price": sum(1 for r in rows if not r["dated"])},
             "rows": rows}
 
 
@@ -198,8 +221,19 @@ def _object(yr):
     return yr
 
 
+def follows_today(c, month):
+    """R2: whether a month written now is, after the write, the latest month with prices up to this month, so that Yarn_Rates
+    (today's rates) takes the prices written: no later month, up to this one, has a dated rate other than a costing's (R4).
+    Read in c, under the dated rates' lock. The one rule for Save, Upload and Migrate."""
+    if month > this_month():
+        return False
+    return not c.one("SELECT 1 FROM yarn_rate_dated WHERE removed_at IS NULL AND source <> %s AND valid_from > %s AND valid_from <= %s "
+                     "LIMIT 1", (COSTING, month + "-01", this_month() + "-01"))
+
+
 def _commit(month, build, who, reason):
-    """build(yarn list, the month's dated rates in force, stamp) -> (the new yarn list or None, dated entries, audit lines, out),
+    """build(yarn list, the month's dated rates in force, stamp, today) -> (the new yarn list or None, dated entries, audit lines,
+    out), today: follows_today (R2),
     run on the latest rate version inside one transaction that holds the rate master's lock and the dated rates' lock: the yarn
     list (one new rate version) and the month's prices are written together or not at all."""
     st = store.get()
@@ -211,7 +245,7 @@ def _commit(month, build, who, reason):
         yarn_seed.yarn_columns(m)
         cur = _active(c, month)
         yr = _object(m["Yarn_Rates"])
-        new, entries, notes, out = build(yr, cur, _stamp(yr, cur))
+        new, entries, notes, out = build(yr, cur, _stamp(yr, cur), follows_today(c, month))
         if new is not None:
             m["Yarn_Rates"] = new
             st._insert_rates(c, masters.workbook(m), reason[:400], who)
@@ -231,7 +265,7 @@ def _commit(month, build, who, reason):
 
 
 def _set_today(yr, key, rate, basis):
-    """R2: the current month's price is also today's rate in the yarn master."""
+    """R2: a price of the latest month with prices (follows_today) is also today's rate in the yarn master."""
     hit = yr["Yarn key"].astype(str) == key
     yr.loc[hit, "Rate Rs/kg"] = rate
     yr.loc[hit, "Rate date"] = clock.today_iso()
@@ -243,47 +277,61 @@ def _entry(key, month, rate, basis, source, detail=None):
 
 
 def _typed_basis(month, who, how):
-    return f"Yarn prices {label(month)}: {how} by {who or 'unknown'}, {clock.today_iso()}"
+    """A typed or uploaded price's Basis: firm while TYPED_FIRM, else a placeholder (Ask break-up)."""
+    return ("" if TYPED_FIRM else "Placeholder: ") + f"Yarn prices {label(month)}: {how} by {who or 'unknown'}, {clock.today_iso()}"
+
+
+def _new_clashes(before, after):
+    """R5: the clashes a change makes (masters.name_clashes of the list after it, less those the list had before it)."""
+    old = set(masters.name_clashes(before))
+    return [x for x in masters.name_clashes(after) if x not in old]
 
 
 def save(month, payload, who=""):
     """POST /api/yarn-prices/{month} (do:edit_rates, Y5): {based_on: stamp, changes: [{key, rate (a number; null or "" is Rs 1),
-    dye, similar}]}: the month's changes in one save. A field left out is not changed."""
+    dye, similar}]}: the month's changes in one save. A field left out is not changed; a price, Dye charge or Similar names the
+    same as held is not written again (a save that changes nothing writes no dated rate and no rate version)."""
     month = month_ok(month)
-    p = payload or {}
+    p = payload if isinstance(payload, dict) else {}
     based_on = str(p.get("based_on") or "").strip()
     if not based_on:
         raise common.Refused(400, "Give based_on: the stamp of the month as read. Nothing was saved.")
     changes = p.get("changes")
     if not isinstance(changes, list) or not changes:
         raise common.Refused(400, "No change to save.")
-    current = month == this_month()
+    if not all(isinstance(ch, dict) for ch in changes):
+        raise common.Refused(400, "Each change is {key, rate, dye, similar}. Nothing was saved.")
 
-    def build(yr, cur, stamp):
+    def build(yr, cur, stamp, today):
         if based_on != stamp:
             raise common.Refused(409, f"The yarn prices of {label(month)} have changed since they were read. Reload them; nothing was saved.")
+        yr0 = yr.copy()
         keys = {str(k) for k in yr["Yarn key"]}
         entries, notes, list_changed, seen = [], [], False, set()
         for ch in changes:
-            key = str((ch or {}).get("key") or "").strip()
+            key = str(ch.get("key") or "").strip()
             if key not in keys:
                 raise common.Refused(400, f"{key or 'A row with no yarn'} is not a yarn of the list. Nothing was saved.")
             if key in seen:
                 raise common.Refused(400, f"{key} is changed twice in one save. Nothing was saved.")
             seen.add(key)
             hit = yr["Yarn key"].astype(str) == key
-            before = {"rate": (cur.get(key) or {}).get("rate")}
-            after = {"month": month}
+            held = cur.get(key)
+            before, after = {}, {"month": month}
             try:
                 if "rate" in ch:
                     rate = rate_of(ch.get("rate"), key)
                     basis = masters.RS1_BASIS if rate is None else _typed_basis(month, who, "typed")
                     rate = masters.RS1 if rate is None else rate
-                    entries.append(_entry(key, month, rate, basis, "yarn prices", {"typed": True}))
-                    if current:
-                        _set_today(yr, key, rate, basis)
-                        list_changed = True
-                    after.update(rate=rate, basis=basis)
+                    same = (held is not None and abs(held["rate"] - rate) < 1e-9
+                            and held["basis"].startswith("Placeholder") == basis.startswith("Placeholder"))
+                    if not same:
+                        entries.append(_entry(key, month, rate, basis, "yarn prices", {"typed": True}))
+                        if today:
+                            _set_today(yr, key, rate, basis)
+                            list_changed = True
+                        before["rate"] = None if held is None else held["rate"]
+                        after.update(rate=rate, basis=basis)
                 if "dye" in ch:
                     dye = dye_of(ch.get("dye"), key)
                     if _dye_shown(yr.loc[hit, yarn_seed.DYE].iloc[0]) != dye:
@@ -298,46 +346,54 @@ def save(month, payload, who=""):
                         list_changed = True
             except ValueError as e:
                 raise common.Refused(400, f"{e}. Nothing was saved.")
-            notes.append((key, "price saved" if "rate" in after else "yarn changed", before, after, {"month": month}))
-        clash = masters.name_clashes(yr)
+            if len(after) > 1:
+                notes.append((key, "price saved" if "rate" in after else "yarn changed", before, after, {"month": month}))
+        clash = _new_clashes(yr0, yr)
         if clash:
             raise common.Refused(400, "A Similar name must find one yarn only: " + "; ".join(clash[:5]) + ". Nothing was saved.")
-        return (yr if list_changed else None), entries, notes, {"saved": len(seen)}
+        return (yr if list_changed else None), entries, notes, {"saved": len(notes)}
 
     out = _commit(month, build, who, f"Yarn prices {label(month)}: {len(changes)} changed")
     return dict(page(month, True), **out)
 
 
+def _copied_basis(src, b):
+    return (f"Placeholder: copied from {label(src)}: {b[len('Placeholder:'):].strip()}" if b.startswith("Placeholder")
+            else f"Copied from {label(src)}: {b}")
+
+
 def migrate(month, payload, who=""):
-    """POST /api/yarn-prices/{month}/migrate {from: YYYY-MM} (do:edit_rates, Y6, R6): every yarn's Rs/kg of a month with prices
-    copied into this month, which has none."""
+    """POST /api/yarn-prices/{month}/migrate {from: YYYY-MM} (do:edit_rates, Y6, R6): every yarn with no dated rate in this month
+    takes its Rs/kg of a month with prices (Rs 1 where that month has none for it, R3); a yarn priced in this month already is
+    never overwritten."""
     month = month_ok(month)
-    src = month_ok((payload or {}).get("from"), "Copy from")
+    src = month_ok((payload if isinstance(payload, dict) else {}).get("from"), "Copy from")
     if src == month:
         raise common.Refused(400, f"Choose another month to copy {label(month)}'s prices from.")
-    current = month == this_month()
 
-    def build(yr, cur, stamp):
-        if cur:
-            raise common.Refused(409, f"{label(month)} has yarn prices already: edit them in the table. Nothing was copied.")
+    def build(yr, cur, stamp, today):
         with store.get().tx() as c2:
             got = _active(c2, src)
-        keys = [str(k) for k in yr["Yarn key"]]
-        entries = []
-        for key in keys:
-            d = got.get(key)
-            if d is None:
-                continue
-            b = d["basis"]
-            basis = (f"Placeholder: copied from {label(src)}: {b[len('Placeholder:'):].strip()}" if b.startswith("Placeholder")
-                     else f"Copied from {label(src)}: {b}")
-            entries.append(_entry(key, month, d["rate"], basis, "migrated", {"copied_from": src}))
-            if current:
-                _set_today(yr, key, d["rate"], basis)
-        if not entries:
+        if not _has_prices(got):
             raise common.Refused(400, f"{label(src)} has no yarn prices to copy. Nothing was copied.")
-        notes = [(month, "prices copied", None, {"from": src, "from_label": label(src), "yarns": len(entries)}, {"month": month})]
-        return (yr if current else None), entries, notes, {"copied": len(entries), "from": src, "from_label": label(src)}
+        keys = [str(k) for k in yr["Yarn key"]]
+        todo = [k for k in keys if k not in cur]
+        if not todo:
+            raise common.Refused(409, f"Every yarn has a price in {label(month)} already: edit them in the table. Nothing was copied.")
+        entries, blank = [], 0
+        for key in todo:
+            d = got.get(key)
+            if d is None:               # no price for it in that month: Rs 1, no price yet (R3)
+                rate, basis, blank = masters.RS1, masters.RS1_BASIS, blank + 1
+            else:
+                rate, basis = d["rate"], _copied_basis(src, d["basis"])
+            entries.append(_entry(key, month, rate, basis, "migrated", {"copied_from": src, "no_price_there": d is None}))
+            if today:
+                _set_today(yr, key, rate, basis)
+        notes = [(month, "prices copied", None, {"from": src, "from_label": label(src), "yarns": len(entries), "rs1": blank,
+                                                 "kept": len(keys) - len(todo)}, {"month": month})]
+        return (yr if today else None), entries, notes, {"copied": len(entries), "rs1": blank, "kept": len(keys) - len(todo),
+                                                         "from": src, "from_label": label(src)}
 
     out = _commit(month, build, who, f"Yarn prices {label(month)}: copied from {label(src)}")
     return dict(page(month, True), **out)
@@ -412,9 +468,8 @@ def upload(month, filename, data, who=""):
     rows = read_rows(filename, data)
     if not rows:
         raise common.Refused(400, f"{filename or 'The file'} has the headings but no yarn under them.")
-    current = month == this_month()
 
-    def build(yr, cur, stamp):
+    def build(yr, cur, stamp, today):
         mm = {"Yarn_Rates": yr}
         entries, notes, rejected, taken, added, seen = [], [], [], 0, 0, {}
         for r in rows:
@@ -454,13 +509,13 @@ def upload(month, filename, data, who=""):
                 hit = trial["Yarn key"].astype(str) == key
                 for col, v in fields.items():
                     trial.loc[hit, col] = v
-            clash = masters.name_clashes(trial)
+            clash = _new_clashes(yr, trial)
             if clash:
                 rejected.append({"row": n, "why": "a Similar name must find one yarn only: " + "; ".join(clash[:3])})
                 continue
-            basis = masters.RS1_BASIS if rate is None else f"Yarn prices {label(month)}: from {filename or 'an upload'}, by {who or 'unknown'}, {clock.today_iso()}"
+            basis = masters.RS1_BASIS if rate is None else _typed_basis(month, who, f"from {filename or 'an upload'},")
             rate = masters.RS1 if rate is None else rate
-            if current:
+            if today:
                 _set_today(trial, key, rate, basis)
             elif new:           # a past month's new yarn: no price of today's yet (R3)
                 _set_today(trial, key, masters.RS1, masters.RS1_BASIS)
@@ -489,13 +544,13 @@ def first_fill(who="first fill"):
     if store.missing():
         return 0
     with store.get().tx() as c:
-        if c.one("SELECT 1 FROM yarn_rate_dated WHERE source = ANY(%s) LIMIT 1", (list(SOURCES),)):
+        if c.one("SELECT 1 FROM yarn_rate_dated WHERE source = ANY(%s) LIMIT 1", (list(PRICED_SOURCES),)):
             return 0
     month = this_month()
 
-    def build(yr, cur, stamp):
+    def build(yr, cur, stamp, today):
         with store.get().tx() as c2:
-            if c2.one("SELECT 1 FROM yarn_rate_dated WHERE source = ANY(%s) LIMIT 1", (list(SOURCES),)):
+            if c2.one("SELECT 1 FROM yarn_rate_dated WHERE source = ANY(%s) LIMIT 1", (list(PRICED_SOURCES),)):
                 return None, [], [], {"filled": 0}          # another process filled it meanwhile
         entries, blank = [], False
         for r in yr.to_dict("records"):
@@ -575,8 +630,17 @@ def auto_yarn(name):
 masters.AUTO_YARN = auto_yarn
 
 
+# a flush that fails is tried again later, not on every answer: after the n-th failure in a row it waits 5 s x 2^n (at most
+# 5 minutes); after FLUSH_TRIES failures the yarns waiting are let go, with an error logged naming them (the cold review, 14 Dec
+# 2026). Their lines were costed on Rs 1 already; a costing that names them again adds them then.
+FLUSH_TRIES = 5
+FLUSH_WAIT_MAX = 300.0
+_fails = {"n": 0, "until": 0.0}
+
+
 def pending():
-    return bool(_pending)
+    """Yarns waiting to be added, and no wait after a failed flush (flush_quietly)."""
+    return bool(_pending) and time.monotonic() >= _fails["until"]
 
 
 def flush():
@@ -589,13 +653,13 @@ def flush():
         return []
     month = this_month()
 
-    def build(yr, cur, stamp):
+    def build(yr, cur, stamp, today):
         mm, rows, entries, notes = {"Yarn_Rates": yr}, [], [], []
         for nk, (row, who) in items.items():
             if masters.find_yarn(mm, row["Yarn key"]) is not None or any(masters.name_key(r["Yarn key"]) == nk for r in rows):
                 continue
             rows.append(row)
-            entries.append(_entry(row["Yarn key"], month, masters.RS1, row["Basis"], "costing", {"who": who}))
+            entries.append(_entry(row["Yarn key"], month, masters.RS1, row["Basis"], COSTING, {"who": who}))
             notes.append((row["Yarn key"], "yarn added by a costing", None, {"month": month, "rate": masters.RS1, "basis": row["Basis"],
                                                                              "ne": row["Count Ne (resultant)"]}, {"who": who}))
         if not rows:
@@ -612,13 +676,28 @@ def flush():
 
 
 def flush_quietly():
-    if not _pending:
+    """flush(), its error logged; after a failure the next try waits (pending), and after FLUSH_TRIES the yarns are let go."""
+    if not pending():
         return
     try:
         flush()
+        _fails.update(n=0, until=0.0)
+        return
     except Exception as e:
-        try:
-            from foundation import errors
-            errors.note(e, source="background: yarns added by costings", request_id="", who="")
-        except Exception:
-            pass
+        err = e
+    n = _fails["n"] = _fails["n"] + 1
+    dropped = []
+    if n >= FLUSH_TRIES:
+        with _plock:
+            dropped = [r["Yarn key"] for r, _ in _pending.values()]
+            _pending.clear()
+        _fails.update(n=0, until=0.0)
+    else:
+        _fails["until"] = time.monotonic() + min(FLUSH_WAIT_MAX, 5.0 * 2 ** n)
+    try:
+        from foundation import errors
+        errors.note(err, source="background: yarns added by costings" + (
+            f" (tried {FLUSH_TRIES} times: not added, {', '.join(dropped)[:300]})" if dropped else f" (try {n} of {FLUSH_TRIES})"),
+            request_id="", who="")
+    except Exception:
+        pass

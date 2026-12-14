@@ -107,10 +107,13 @@ def add_within(c, entries, who=""):
     return len(entries)
 
 
-def months_with_rates(c=None):
-    """Every month ('YYYY-MM') any yarn has a dated rate in, oldest first."""
-    q = "SELECT DISTINCT substr(valid_from, 1, 7) FROM yarn_rate_dated WHERE removed_at IS NULL ORDER BY 1"
+def months_with_rates(c=None, leave_out=()):
+    """Every month ('YYYY-MM') any yarn has a dated rate in, oldest first; leave_out: sources whose rates do not count (Yarn
+    prices by month leaves out the Rs 1 rows a costing added, rules/yarn_prices.py COSTING)."""
+    q = ("SELECT DISTINCT substr(valid_from, 1, 7) FROM yarn_rate_dated WHERE removed_at IS NULL"
+         + (" AND NOT (COALESCE(source, '') = ANY(%s))" if leave_out else "") + " ORDER BY 1")
+    args = (list(leave_out),) if leave_out else ()
     if c is not None:
-        return [r[0] for r in c.all(q)]
+        return [r[0] for r in c.all(q, args)]
     with store.get().tx() as c2:
-        return [r[0] for r in c2.all(q)]
+        return [r[0] for r in c2.all(q, args)]

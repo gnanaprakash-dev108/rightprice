@@ -17,6 +17,16 @@ yarn no name finds on a copy of the list (AUTO_YARN, R4). A month's price may be
 file). The first fill fills the current month once at start (RIGHTPRICE_YARN_FIRST_FILL=off in the checks). The old addresses, the
 dated rates' history, Market_Yarn and the MCP tools are unchanged. Checked: checks/yarn_month_checks.py (part "yarnlist"),
 check_engine (Qlty-1 Rs 173.30).
+Cold review fixes (14 Dec 2026): a yarn a costing added (source "costing") never makes a month one with prices (has_prices,
+nearest months, the first fill); Migrate fills only the yarns with no dated rate in the month (Rs 1 where the source month has
+none) and never overwrites one; R2 is one rule for Save, Upload and Migrate (`follows_today`: the month written is the latest with
+prices up to this month, so Yarn_Rates follows it); a Save that changes nothing writes nothing; the page's counts add `no_price`.
+A blank Rs/kg is Rs 1 on every old route too (the yarn table's Save, Bring in a yarn list); D14's refusal stays only for an old
+blank row. R4 fires only inside `masters.costing_run()`: /api/bulk, Add to list, a file checked or its lines added (quote_job,
+calculator.check, keep_passed) and the brain's background run; never on /api/cost (Create cost's live figures) or a page read.
+A clash of Similar names is refused only when the change makes it (save, upload, the yarn table, a blend yarn added). A flush
+that keeps failing waits (5 s x 2^n) and after 5 tries lets the yarns go with an error logged. TYPED_FIRM (True) keeps typed and
+uploaded prices firm until GP answers.
 
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 

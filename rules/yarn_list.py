@@ -13,8 +13,8 @@ Each row of the file:
     resultant count given; a new key that is already another yarn's; a Rs/kg that is not a number above 0, or above
     Rs 20,000 a kg (as the blend template);
   - every other row is added: Yarn key = Composition + " " + Count as written (spaces trimmed), Blend = Composition, Count as
-    written, the resultant count (given, else read from the count; two decimals). Rs/kg blank (D14: "No price yet", no
-    Rate date) unless the file gives one (GP's answer Q13a): with the source typed beside the file it is saved with that
+    written, the resultant count (given, else read from the count; two decimals). Rs/kg blank is Rs 1, "Placeholder: no price
+    yet (Rs 1)", no Rate date (GP, 14 Dec 2026, R3; replaced D14's blank) unless the file gives one (GP's answer Q13a): with the source typed beside the file it is saved with that
     source as its Basis and the day of the upload as its Rate date; with no source it is kept as
     "Placeholder: from <file name>" (rule 4).
 
@@ -27,6 +27,7 @@ import re
 import pandas as pd
 
 import blends
+import masters
 import store
 from foundation import audit, clock
 from rules import common
@@ -159,13 +160,14 @@ def plan(rows, yr, filename, source):
         if key.lower() in keys:
             refused.append({"row": r["row"], "yarn": name, "why": f"{key} is already another yarn's key in the yarn master"})
             continue
-        rate, basis, date = r["rate"], NO_PRICE, None
-        if rate == "bad" or (rate is not None and not 0 < rate <= MAX_RATE):
+        rate = r["rate"]
+        if rate is None:            # Rs 1 means no price yet (GP, 14 Dec 2026, R3): never a blank Rs/kg, and no date
+            rate, basis, date = masters.RS1, masters.RS1_BASIS, None
+        elif rate == "bad" or not 0 < rate <= MAX_RATE:
             refused.append({"row": r["row"], "yarn": name, "why": f"the Rs/kg must be a number above 0 and at most Rs {MAX_RATE:,.0f} a kg"})
             continue
-        if rate is not None:
-            basis = source if source else f"Placeholder: from {filename or 'a yarn list'}"
-            date = today
+        else:
+            basis, date = (source if source else f"Placeholder: from {filename or 'a yarn list'}"), today
         seen.add(k)
         keys.add(key.lower())
         added.append({"row": r["row"], "Yarn key": key, "Blend": r["composition"], "Count": r["count"], "Count Ne (resultant)": round(float(ne), 2),
@@ -176,7 +178,7 @@ def plan(rows, yr, filename, source):
 def words(p):
     """The one line the screen says (K17): "7 added with no price yet · 1 already there · 1 repeated in the file · 1 not added"."""
     n = lambda k: len(p[k])
-    blank = sum(1 for a in p["added"] if a["Rate Rs/kg"] is None)
+    blank = sum(1 for a in p["added"] if masters.is_rs1(a["Rate Rs/kg"], a["Basis"]))
     priced = n("added") - blank
     parts = []
     if blank:

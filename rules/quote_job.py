@@ -205,7 +205,9 @@ def run(i):
     beat = _Beat(i)
     beat.start()
     try:
-        _cost(i)
+        import masters
+        with masters.costing_run():         # the file checked: its lines costed, a yarn no name finds added at Rs 1 (R4)
+            _cost(i)
         _busy_tries.pop(i, None)
     except store.Busy as e:
         tries = _busy_tries[i] = _busy_tries.get(i, 0) + 1
@@ -472,7 +474,9 @@ def keep_passed(filename, data, payload=None, who="", owner=None):
     try:
         if owner is None:
             owner = rightcost.owner_of(who)
-        return _keep_passed(filename, data, payload, who, str(owner or "").lower())
+        import masters
+        with masters.costing_run():         # the lines costed and added: a yarn no name finds added at Rs 1 (R4)
+            return _keep_passed(filename, data, payload, who, str(owner or "").lower())
     finally:
         calculator.forget_book()
 

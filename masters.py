@@ -1,5 +1,7 @@
 """Rate master access, drop-down resolution, upload template and bulk costing."""
 import collections
+import contextlib
+import contextvars
 import io
 import os
 import re
@@ -248,6 +250,21 @@ def name_clashes(yr):
 # None when its count cannot be read (the costing then says "not on the list", as before). None here (the engine on its own,
 # check_engine.py): refused as before.
 AUTO_YARN = None
+# R4 fires only inside a real costing run (the cold review, 14 Dec 2026): Create cost's "Add to list", a bulk upload, a file
+# checked or its lines added, and the background costing of purchase and PLM lines (rules/brain.py). Everywhere else (a page
+# read, Create cost's live figures as the choices are typed, a what-if) a yarn no name finds is refused as before, and
+# nothing is added. Off by default; costing_run() switches it on for the code inside it (this thread or task only).
+AUTO_ON = contextvars.ContextVar("rightprice_auto_yarns", default=False)
+
+
+@contextlib.contextmanager
+def costing_run():
+    """The costings inside it are a real costing run: a warp or weft yarn no name finds is added at Rs 1 (R4, AUTO_YARN)."""
+    token = AUTO_ON.set(True)
+    try:
+        yield
+    finally:
+        AUTO_ON.reset(token)
 
 
 def _named_yarns(sel, masters):
@@ -259,7 +276,7 @@ def _named_yarns(sel, masters):
         if _blank(v):
             continue
         key = find_yarn(masters, v)
-        if key is None and AUTO_YARN is not None:
+        if key is None and AUTO_YARN is not None and AUTO_ON.get():
             nk = name_key(v)
             row = extra.get(nk) or AUTO_YARN(str(v).strip())
             if row is not None:
