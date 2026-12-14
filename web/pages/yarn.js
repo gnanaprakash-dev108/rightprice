@@ -22,7 +22,7 @@
   const RATE_MAX = 20000;          // a typed month price: above 0 up to Rs 20,000 a kg (as the yarn list; R3)
   const NO_DATED = "No dated rate for this month: costings use today's rate";
   // the page's latest answer (the month's), its unsaved boxes (key -> { rate, dye, similar } as typed) and its parts
-  const P = { d: null, rows: [], pending: new Map(), bad: new Set(), month: null, addrSearch: null, auto: null, guard: null, bar: null };
+  const P = { d: null, rows: [], pending: new Map(), bad: new Set(), month: null, addrSearch: null, auto: null, guard: null, bar: null, box: null };
   const T = {};
   const plain = v => v === null || v === undefined ? "" : String(v);
   const figure = v => v === null || v === undefined || v === "" ? "" : fmt(Number(v), Number.isInteger(Number(v)) ? 0 : 2);
@@ -39,7 +39,8 @@
   const now = (r, f) => { const p = P.pending.get(r.key); return p && p[f] !== undefined ? p[f] : field[f](r); };
   const nChanged = () => [...P.pending.values()].reduce((n, p) => n + Object.keys(p).length, 0);
   // a typed Rs/kg: blank (Rs 1, a placeholder) or a figure above 0 up to Rs 20,000
-  const rateOk = v => { const t = String(v).trim().replace(/,/g, ""); if (t === "") return true; const n = Number(t); return Number.isFinite(n) && n > 0 && n <= RATE_MAX; };
+  // (a plain figure only: digits, a point and decimals; commas allowed and dropped; no sign, exponent or hex)
+  const rateOk = v => { const t = String(v).trim().replace(/,/g, ""); if (t === "") return true; if (!/^\d+(\.\d+)?$/.test(t)) return false; const n = Number(t); return n > 0 && n <= RATE_MAX; };
   function typed(r, f, inp) {
     const was = field[f](r), p = Object.assign({}, P.pending.get(r.key));
     if (inp.value === was) delete p[f]; else p[f] = inp.value;
@@ -146,7 +147,9 @@
     const ms = h("select", { class: "yp-sel", "aria-label": "Month", "data-pick": "month" }, MON.map((n, i) => h("option", { value: String(i + 1), disabled: y === ty && i + 1 > tm ? true : null }, n)));
     ys.value = String(y); ms.value = String(m);
     // the boxes show the month on screen until its address changes (Stay, when unsaved boxes ask first, keeps this month)
-    const go = () => { let yy = Number(ys.value), mm = Number(ms.value); if (yy === ty && mm > tm) mm = tm; ys.value = String(y); ms.value = String(m); openMonth(monthOf(yy, mm)); };
+    // (the month on screen picked again, from #yarn too: nothing to open, so nothing to ask)
+    const go = () => { let yy = Number(ys.value), mm = Number(ms.value); if (yy === ty && mm > tm) mm = tm; ys.value = String(y); ms.value = String(m);
+      if (monthOf(yy, mm) !== P.d.month) openMonth(monthOf(yy, mm)); };
     ys.addEventListener("change", go); ms.addEventListener("change", go);
     return [h("label", { class: "yp-pick" }, h("span", { class: "yp-lbl" }, "Year"), h("span", { class: "yp-selw" }, ys)),
       h("label", { class: "yp-pick" }, h("span", { class: "yp-lbl" }, "Month"), h("span", { class: "yp-selw" }, ms))];
@@ -180,17 +183,24 @@
     const changes = [...P.pending].map(([key, p]) => Object.assign({ key }, p.rate !== undefined ? { rate: p.rate.trim() === "" ? "" : Number(p.rate.trim().replace(/,/g, "")) } : {},
       p.dye !== undefined ? { dye: p.dye.trim() } : {}, p.similar !== undefined ? { similar: p.similar.trim() } : {}));
     const btn = P.bar && P.bar.querySelector(".yp-save"); if (btn) btn.disabled = true;
+    const label = P.d.label;
+    let b;
     try {
-      await postJSON(`/api/yarn-prices/${P.d.month}`, { based_on: P.d.stamp, changes });
-      P.pending.clear(); P.bad.clear();
-      toast(`${changes.length} ${changes.length === 1 ? "yarn" : "yarns"} saved for ${P.d.label}`);
-      await refresh();
-      return true;
+      // the answer is the month as saved (the page's payload, with saved and rate_version)
+      b = await (await postJSON(`/api/yarn-prices/${P.d.month}`, { based_on: P.d.stamp, changes })).json();
     } catch (e) {
-      toast(e.status === 409 ? `Not saved: ${e.message}` : e.message, false);
-      if (btn) btn.disabled = false;
+      if (e.status !== 409) { toast(e.message, false); if (btn) btn.disabled = false; return false; }
+      // someone saved this month since it was read: the month read again (its new stamp and rows), the boxes typed kept
+      try { await refresh(); toast("Someone saved this month; your changes are kept, press Save again", false); }
+      catch (e2) { toast(`Not saved: ${e.message}`, false); if (btn) btn.disabled = false; }
       return false;
     }
+    P.pending.clear(); P.bad.clear();
+    const n = b && Number.isFinite(b.saved) ? b.saved : changes.length;
+    toast(`${fmt(n, 0)} ${n === 1 ? "yarn" : "yarns"} saved for ${label}`);
+    // saved: drawing it is apart (a fault there is not a failed save)
+    try { shown(b); } catch (e) { toast(`Saved; the table could not be drawn again: ${e.message}`, false); }
+    return true;
   }
 
   // ------------------------------------------------------------------ a month with no prices: Migrate (Y6)
@@ -215,10 +225,12 @@
       if (src === d.month) { fill(msg, h("div", { class: "notice err", role: "alert" }, "Pick another month to copy from.")); return; }
       go.disabled = true;
       try {
+        // the answer is the month as copied (the page's payload, with copied, from, from_label and rate_version); drawn before the
+        // popup goes, so a fault shows in it
         const b = await (await postJSON(`/api/yarn-prices/${d.month}/migrate`, { from: src })).json();
+        shown(b);
         s.remove();
-        toast(`${fmt(b.copied, 0)} yarn prices copied from ${b.from_label || labelOf(src)} into ${d.label}`);
-        await refresh();
+        toast(`${fmt(b.copied, 0)} yarn ${b.copied === 1 ? "price" : "prices"} copied from ${b.from_label} into ${d.label}`);
       } catch (e) { go.disabled = false; fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
     } }, "Migrate");
     s = dialog("Migrate yarn price data", h("div", { class: "yp-pop yp-migratepop" },
@@ -250,7 +262,7 @@
         if (b.taken || b.added) await refresh();
         if (!b.rejected.length) { s.remove(); return; }
         fill(msg, h("div", { class: "notice warn yp-rejected", role: "status" }, h("b", {}, said + ". Not taken:"),
-          h("ul", {}, b.rejected.map(x => h("li", {}, `Row ${x.row}: ${x.why}`)))));
+          h("ul", {}, b.rejected.map(x => h("li", {}, x.text || `Row ${x.row}: ${x.why}`)))));
         input.value = "";
       } catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
       finally { go.disabled = false; }
@@ -295,32 +307,44 @@
   }
 
   // ------------------------------------------------------------------ the month's answer, read and drawn
-  async function read(month) {
-    const d = await getJSON("/api/yarn-prices" + (month ? "?month=" + encodeURIComponent(month) : ""));
+  // (the boxes typed, P.pending, are left as they are: a stale save's re-read keeps them)
+  function take(d) {
     P.d = d; P.month = d.month;
     P.rows = d.has_prices ? d.rows : [];
     return d;
   }
-  // the month read again after a save, a migrate or an upload: the bar and the table drawn in place (the page stays)
-  async function refresh() {
-    await read(P.month);
+  const read = async month => take(await getJSON("/api/yarn-prices" + (month ? "?month=" + encodeURIComponent(month) : "")));
+  // a month's answer drawn in place (the page stays): the bar and the table
+  function shown(d) {
+    take(d);
+    if (!P.bar || !P.bar.isConnected) return;
     drawBar();
+    if (P.box) P.box.classList.toggle("yp-none", !d.has_prices);
     T.yarn.reload();
   }
+  // the month read again after an upload or a stale save, and drawn
+  const refresh = async () => shown(await getJSON("/api/yarn-prices?month=" + encodeURIComponent(P.month)));
 
   // leaving the month or the page with unsaved boxes asks first (the shell's guard: Save, Discard or Stay)
   const guard = () => P.pending.size && P.bar && P.bar.isConnected ? { label: `Yarn prices for ${P.d.label}`, save } : null;
+
+  // the page's popups (Upload, Migrate, Fibre factors, Change history) go when the page is left
+  addEventListener("hashchange", () => { if (!/^#yarn(\/|$)/.test(location.hash)) document.querySelectorAll(".scrim.yp-dialog").forEach(e => e.remove()); });
 
   RP.page("yarn", { title: "Yarn prices", section: "Prices", v3: true }, async (arg, ctx) => {
     if (!P.guard && RP.beforeLeave) P.guard = RP.beforeLeave(guard);
     document.querySelectorAll(".scrim.yp-dialog").forEach(e => e.remove());          // another month's popup goes with it
     let want = decodeURIComponent(arg || "").trim(), month = null;
+    // an address put in place goes through the shell (a hashchange), so the address it holds as shown is the new one, and the
+    // page is drawn for it there (this drawing is then dropped)
+    const instead = to => { history.replaceState(history.state, "", to); dispatchEvent(new HashChangeEvent("hashchange")); return []; };
     // D6: the old chips' addresses (#yarn/blends, #yarn/cotton, and #blendyarns through them) open this month
-    if (want === "blends" || want === "cotton") { history.replaceState(history.state, "", "#yarn"); want = ""; }
+    if (want === "blends" || want === "cotton") return instead("#yarn");
     if (MONTH_RE.test(want)) { month = want; want = ""; }
-    const d = await read(month);
-    // a month before 2010 or after this one: this month's address
-    if (month && month !== d.month) history.replaceState(history.state, "", "#yarn/" + d.month);
+    // a month before 2010 or after this one (the server refuses it, 400): this month's address
+    if (month && month < "2010-01") return instead("#yarn");
+    let d;
+    try { d = await read(month); } catch (e) { if (month && e.status === 400) return instead("#yarn"); throw e; }
     P.pending.clear(); P.bad.clear();
     const L = yarnTable();
     // #yarn/<yarn key>: this month found by that yarn (as before); the yarn an address searched is cleared on leaving it
@@ -329,7 +353,7 @@
     P.addrSearch = want || null;
     P.bar = h("div", { class: "yp-bar" });
     drawBar();
-    const tableBox = h("div", { class: "yp-table" + (d.has_prices ? "" : " yp-none") });
+    const tableBox = P.box = h("div", { class: "yp-table" + (d.has_prices ? "" : " yp-none") });
     fill(tableBox, L.node());
     if (L.loaded) L.reload();
     watchStretch(L.el);

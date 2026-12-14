@@ -162,14 +162,15 @@ def fx_names(browser, app, check, cb):
 
 def old_addresses(browser, app, check, cb):
     """Q16 and D6 (GP, 14 Dec 2026): the old addresses open where their pieces now live; Blend yarns' (#blendyarns) and the old
-    chips' (#yarn/blends, #yarn/cotton) open Yarn prices on this month (#yarn)."""
-    want = {"blendyarns": "#yarn", "yarn/blends": "#yarn", "yarn/cotton": "#yarn", "budget": "#forecast/ahead", "forecast/sources": "#intake/sources",
+    chips' (#yarn/blends, #yarn/cotton), and a month before 2010 or still to come, open Yarn prices on this month (#yarn)."""
+    want = {"blendyarns": "#yarn", "yarn/blends": "#yarn", "yarn/cotton": "#yarn", "yarn/2009-12": "#yarn", "yarn/2027-01": "#yarn", "budget": "#forecast/ahead", "forecast/sources": "#intake/sources",
             "forecast/mills": "#intake/mills", "forecast/report": "#forecast/report", "forecast/settings": "#forecast/settings", "intake": "#intake"}
     got, page = {}, tab(browser, cb)
     YarnMock(app).attach(page)
     for old in want:
         open_at(page, app, old)
         got[old] = page.evaluate("location.hash")
+    page.errors[:] = [e for e in page.errors if "status of 400" not in e]          # the browser's own line for the months refused (expected)
     month = page.inner_text(".pg .yp-month") if page.evaluate("location.hash") == "#yarn" else ""
     check("Market prices (Q16, D6): the old addresses open where their pieces now live (Blend yarns and the old chips on Yarn prices, this month; "
           "Budget on Fabric cost ahead; Data sources and Our mills' prices on Bring in prices)", got == want and not page.errors,
@@ -245,12 +246,21 @@ class YarnMock:
 
         def js(obj, status=200):
             route.fulfill(status=status, content_type="application/json", body=json.dumps(obj))
+        # the server's month_ok: YYYY-MM from January 2010 to this month, else 400 (rules/yarn_prices.py)
+        def month_ok(m, what="Month"):
+            if not re.fullmatch(r"\d{4}-\d{2}", m or "") or not 1 <= int(m[5:]) <= 12:
+                return None, js({"detail": f"{what}: give the month as YYYY-MM (for example 2026-12)"}, 400)
+            if m > self.THIS:
+                return None, js({"detail": f"{what}: {label_of(m)} is still to come; prices are for this month or an earlier one"}, 400)
+            if m < "2010-01":
+                return None, js({"detail": f"{what}: {label_of(m)} is before January 2010"}, 400)
+            return m, None
         if req.method == "GET" and not parts:
-            m = (parse_qs(u.query).get("month") or [self.THIS])[0]
-            if not re.fullmatch(r"\d{4}-\d{2}", m) or m > self.THIS or m < "2010-01":
-                m = self.THIS
-            return js(self.answer(m))
-        m = parts[0]
+            m, _ = month_ok((parse_qs(u.query).get("month") or [self.THIS])[0])
+            return js(self.answer(m)) if m else None
+        m, _ = month_ok(parts[0])
+        if not m:
+            return None
         if req.method == "GET" and parts[1:] == ["template"]:
             import openpyxl
             wb = openpyxl.Workbook()
@@ -261,7 +271,7 @@ class YarnMock:
                                                                            "content-disposition": f'attachment; filename="Yarn prices {m}.xlsx"'})
         if req.method == "POST" and parts[1:] == []:
             if body.get("based_on") != self.stamp(m):
-                return js({"detail": "Someone saved yarn prices since you opened this month. Nothing was saved."}, 409)
+                return js({"detail": f"The yarn prices of {label_of(m)} have changed since they were read. Reload them; nothing was saved."}, 409)
             p = self.prices.setdefault(m, {})
             for c in body["changes"]:
                 y = self.find(c["key"])
@@ -272,15 +282,22 @@ class YarnMock:
                 if "rate" in c:
                     p[y["key"]] = {"rate": 1, "basis": PH} if c["rate"] == "" else {"rate": c["rate"], "basis": "Typed in the table"}
             self.version += 1
-            return js({"saved": len(body["changes"])})
+            return js(dict(self.answer(m), saved=len(body["changes"]), rate_version=self.version))
         if req.method == "POST" and parts[1:] == ["migrate"]:
-            src = self.prices.get(body["from"])
+            frm, _ = month_ok(body.get("from"), "Copy from")
+            if not frm:
+                return None
+            if frm == m:
+                return js({"detail": f"Choose another month to copy {label_of(m)}'s prices from."}, 400)
+            if self.prices.get(m):
+                return js({"detail": f"{label_of(m)} has yarn prices already: edit them in the table. Nothing was copied."}, 409)
+            src = self.prices.get(frm)
             if not src:
-                return js({"detail": f"{label_of(body['from'])} has no yarn prices to copy."}, 400)
+                return js({"detail": f"{label_of(frm)} has no yarn prices to copy. Nothing was copied."}, 400)
             self.prices[m] = {k: {"rate": v["rate"], "basis": v["basis"] if v["basis"].startswith("Placeholder") else f"Copied from {label_of(body['from'])}: {v['basis']}"} for k, v in src.items()}
             self.copied[m] = label_of(body["from"])
             self.version += 1
-            return js({"copied": len(src), "from_label": label_of(body["from"])})
+            return js(dict(self.answer(m), copied=len(src), rate_version=self.version, **{"from": frm, "from_label": label_of(frm)}))
         if req.method == "POST" and parts[1:] == ["upload"]:
             import openpyxl
             raw = req.post_data_buffer or b""
@@ -302,7 +319,7 @@ class YarnMock:
                 key, similar, comp, count, ne, rate, dye = (list(row) + [None] * 7)[:7]
                 missing = [h for h, v in (("Yarn", key), ("Composition", comp), ("Count", count), ("Resultant count in Ne", ne), ("Dye charge", dye)) if v in (None, "")]
                 if missing:
-                    rejected.append({"row": n, "why": f"{missing[0]} missing"})
+                    rejected.append({"row": n, "why": "; ".join(f"{c} missing" for c in missing)})
                     continue
                 y = self.find(str(key))
                 if y is None:
@@ -315,8 +332,13 @@ class YarnMock:
                         y["similar"] = similar
                 p[y["key"]] = {"rate": 1, "basis": PH} if rate in (None, "") else {"rate": rate, "basis": "Uploaded"}
                 taken += 1
-            self.version += 1
-            return js({"taken": taken, "added": added, "rejected": rejected})
+            for x in rejected:
+                x["text"] = f"Row {x['row']}: {x['why']}"
+            self.version += 1 if taken else 0
+            words = f"{taken} taken" + (f" ({added} new)" if added else "") + (f" · {len(rejected)} not taken" if rejected else "")
+            # the server's answer: the rows taken, the new yarns, the rows not taken in words (rules/yarn_prices.py upload)
+            return js({"taken": taken, "added": added, "rejected": rejected, "words": words, "month": m, "label": label_of(m),
+                       "rate_version": self.version if taken else None})
         return js({"detail": "not in the mock"}, 404)
 
     def safe(self, route):
@@ -407,6 +429,20 @@ def yarn_months(browser, app, check, cb):
     page.click(".scrim.leave button:has-text('Stay')")
     page.wait_for_timeout(500)
     stayed = page.evaluate("location.hash") in ("#yarn", "#yarn/2026-12") and box(a["key"], "rate").input_value() == "333"
+    # picking the month on screen again asks nothing (from #yarn too)
+    page.select_option(".pg .yp-bar select[data-pick=month]", "12")
+    page.wait_for_timeout(400)
+    again = page.locator(".scrim.leave").count()
+    # someone saves this month meanwhile: the Save is refused (409), the month read again, the boxes typed kept
+    mock.version += 1
+    page.click(".pg .yp-bar button.yp-save")
+    page.wait_for_function("() => /press Save again/.test(document.body.innerText)", timeout=20000)
+    stale = rp_ui.toast_text(page)
+    kept = box(a["key"], "rate").input_value() == "333" and page.locator(".pg .yp-bar button.yp-save").is_enabled()
+    page.errors[:] = [e for e in page.errors if "status of 409" not in e]          # the browser's own line for the refused Save (expected)
+    check("Yarn prices by month (Y5): a Save refused as stale (someone saved the month since) reads the month again and keeps what was typed; "
+          "picking the month on screen again asks nothing",
+          "your changes are kept" in stale and kept and again == 0, f"{stale!r} kept {kept} asked {again}")
     page.click(".pg .yp-bar button.yp-save")
     try:
         page.wait_for_function("() => !document.querySelector('.pg .yp-bar .yp-save')", timeout=20000)
@@ -419,8 +455,8 @@ def yarn_months(browser, app, check, cb):
           "first (Stay keeps the boxes); one Save sends that month's changes alone (the stamp read with it); the price reads back, a blank Rs/kg "
           "as 1 with a ⚠; another month's prices are untouched",
           said.startswith("3 changed") and "Undo" in said and "Save" in said and aqua == 3 and "not saved" in asked and stayed
-          and len(posts) == 1 and posts[0][1] == "/api/yarn-prices/2026-12" and posts[0][2]["based_on"] == "2026-12:1"
-          and sorted(posts[0][2]["changes"], key=lambda c: c["key"]) == sorted([{"key": a["key"], "rate": 333, "dye": "45"}, {"key": b["key"], "rate": ""}], key=lambda c: c["key"])
+          and len(posts) == 2 and [x[1] for x in posts] == ["/api/yarn-prices/2026-12"] * 2 and [x[2]["based_on"] for x in posts] == ["2026-12:1", "2026-12:2"]
+          and sorted(posts[1][2]["changes"], key=lambda c: c["key"]) == sorted([{"key": a["key"], "rate": 333, "dye": "45"}, {"key": b["key"], "rate": ""}], key=lambda c: c["key"])
           and after[a["key"]]["rate"] == "333" and after[a["key"]]["dye"] == "45" and after[b["key"]]["rate"] == "1" and after[b["key"]]["ph"]
           and {k: v["rate"] for k, v in mock.prices["2026-11"].items()} == nov_before and not page.errors,
           f"said {said!r} aqua {aqua} asked {asked!r} stayed {stayed} posts {posts} a {after.get(a['key'])} b {after.get(b['key'])} {page.errors[:3]}")
