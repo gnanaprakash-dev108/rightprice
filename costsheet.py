@@ -148,7 +148,8 @@ def _check_names(r, m):
             if col in ("Route", "Weave", "Warp yarn"):
                 problems.append(f"{col} is blank")
             continue
-        hit = _match(v, options)
+        # a yarn's Similar name finds it too (R5, GP 14 Dec 2026)
+        hit = masters.find_yarn(m, v) if col in ("Warp yarn", "Weft yarn") else _match(v, options)
         if hit:
             fixed[col] = hit
         else:

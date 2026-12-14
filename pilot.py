@@ -69,10 +69,10 @@ def yarn_lookup(m):
     a yarn list brought in adds them at the end, e.g. "Cotton 60/2 Siro") is never the one a count maps to: the priced
     yarns choose exactly as before. A plain two-ply row ("Cotton 60/2") is chosen over a Siro row of the same count ("Cotton
     60/2 Siro", priced or not); a Siro row only where the count has no plain priced row (today's Cotton 82/2 Siro)."""
-    from masters import has_price
+    from masters import priced
     out, plain = {}, set()
     for _, y in m["Yarn_Rates"].iterrows():
-        if not has_price(y.get("Rate Rs/kg")):
+        if not priced(y):           # nor a Rs 1 placeholder (R3, 14 Dec 2026): picked by its name only
             continue
         blend, c = str(y["Blend"]), str(y["Count"]).lower()
         special = {"Cotton Amsler": "ams", "Cotton Slub": "slub"}.get(blend)

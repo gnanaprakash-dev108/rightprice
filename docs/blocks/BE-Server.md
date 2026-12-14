@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarns added by costings (14 Dec 2026, branch yarn-month-rules; GP's Yarn prices by month, R4; not merged)
+
+`server.py`: imports rules.yarn_prices (sets masters.AUTO_YARN); the middleware YarnsAddedByCostings adds the yarns a request's
+costings named that were not on the list in one rate version before the answer goes out; the first fill of the yarn prices runs at
+start in a thread.
+
 ## PUT /api/tables (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `server.py`: the route `PUT /api/tables` beside `PUT /api/table/{sheet}` (its rule is BE-Rates' `rules/rates.py` save_tables): several Standard tables in one rate version. Checked by check_server's part "sheets".

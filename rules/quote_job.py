@@ -205,7 +205,9 @@ def run(i):
     beat = _Beat(i)
     beat.start()
     try:
-        _cost(i)
+        import masters
+        with masters.costing_run():         # the file checked: its lines costed, a yarn no name finds added at Rs 1 (R4)
+            _cost(i)
         _busy_tries.pop(i, None)
     except store.Busy as e:
         tries = _busy_tries[i] = _busy_tries.get(i, 0) + 1
@@ -233,6 +235,9 @@ def run(i):
     finally:
         beat.stop.set()
         _running.discard(i)
+        from rules import yarn_prices        # R4: the yarns this batch's lines named that were not on the list, in one rate version
+        yarn_prices.flush_quietly()
+        yarn_prices.costing_by.set("")
 
 
 def _fail(i, why):
@@ -315,6 +320,8 @@ def _cost(i):
         have = du.lines(c, i)
     if r is None or data is None:
         raise common.Refused(400, "The file is no longer held: check it again.")
+    from rules import yarn_prices        # R4 (14 Dec 2026): a yarn this batch names that is not on the list, added in its uploader's name
+    yarn_prices.costing_by.set(str(r.get("uploaded_by") or r.get("owner_email") or ""))
     m = common.get_masters()
     kind, rows, sheet, mapping, t, card = _read(r, data, m)
     p = dict(r["payload"] or {})
@@ -467,7 +474,9 @@ def keep_passed(filename, data, payload=None, who="", owner=None):
     try:
         if owner is None:
             owner = rightcost.owner_of(who)
-        return _keep_passed(filename, data, payload, who, str(owner or "").lower())
+        import masters
+        with masters.costing_run():         # the lines costed and added: a yarn no name finds added at Rs 1 (R4)
+            return _keep_passed(filename, data, payload, who, str(owner or "").lower())
     finally:
         calculator.forget_book()
 

@@ -4,6 +4,33 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices by month, the shared rules R1-R6 (14 Dec 2026, branch yarn-month-rules; GP's prompt of 14 Dec 2026; not merged)
+
+GP: one yarn list, a price per month; Rs 1 means no price yet; a yarn a costing names that is not on the list is added at Rs 1;
+Similar names. New `rules/yarn_prices.py` and its addresses on `rules/blend_routes.py`: GET /api/yarn-prices?month=, POST
+/api/yarn-prices/{month} (one Save; the current month also writes Yarn_Rates, one rate version; 409 on an old stamp), POST
+.../migrate, GET .../template, POST .../upload (Uploads page kind "Yarn prices"). Yarn_Rates gains Similar names and Dye charge
+(`yarn_seed.yarn_columns`, through masters.up_to_date; `tools/make_up_masters.py` and the made-up `data/Rate_Master.xlsx` carry them).
+`masters`: RS1 and its basis, `is_rs1`, `priced` (a count's, a fibre's or a scope's pick never lands on a Rs 1 yarn: no costing
+moves), `find_yarn` (key or Similar name, case and spaces ignored) and `name_clashes`; resolve names each yarn by its key and puts a
+yarn no name finds on a copy of the list (AUTO_YARN, R4). A month's price may be Rs 1 to Rs 20,000 (RATE_LIMITS stay for the market
+file). The first fill fills the current month once at start (RIGHTPRICE_YARN_FIRST_FILL=off in the checks). The old addresses, the
+dated rates' history, Market_Yarn and the MCP tools are unchanged. Checked: checks/yarn_month_checks.py (part "yarnlist"),
+check_engine (Qlty-1 Rs 173.30).
+Cold review fixes (14 Dec 2026): a yarn a costing added (source "costing") never makes a month one with prices (has_prices,
+nearest months, the first fill); Migrate fills only the yarns with no dated rate in the month (Rs 1 where the source month has
+none) and never overwrites one; R2 is one rule for Save, Upload and Migrate (`follows_today`: the month written is the latest with
+prices up to this month, so Yarn_Rates follows it); a Save that changes nothing writes nothing; the page's counts add `no_price`.
+A blank Rs/kg is Rs 1 on every old route too (the yarn table's Save, Bring in a yarn list); D14's refusal stays only for an old
+blank row. R4 fires only inside `masters.costing_run()`: /api/bulk, Add to list, a file checked or its lines added (quote_job,
+calculator.check, keep_passed) and the brain's background run; never on /api/cost (Create cost's live figures) or a page read.
+A clash of Similar names is refused only when the change makes it (save, upload, the yarn table, a blend yarn added). A flush
+that keeps failing waits (5 s x 2^n) and after 5 tries lets the yarns go with an error logged. TYPED_FIRM (True) keeps typed and
+uploaded prices firm until GP answers.
+After the page's real-server run (14 Dec 2026): an upload into a past month writes a rate version only when the yarn list
+changes (a yarn added, or its Similar names, Composition, Count, Ne or Dye charge); a past month's prices alone are its dated
+rates only (R2), as a Save of a past month already was. Server check added (yarn_month_checks).
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 GET /api/fx-rates: each rate's `entered_by_name` (rules/access.py add_names). The e-mail stays. Checked: check_server for this block; check_browser market (fx_names).

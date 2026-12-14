@@ -223,6 +223,7 @@ if STORE:
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
     os.environ.setdefault("RIGHTPRICE_NOTIFY_TIMER", "off")     # the 7 AM yarn prices' timer: the checks run it on their own clock
+    os.environ.setdefault("RIGHTPRICE_YARN_FIRST_FILL", "off")  # Yarn prices by month's first fill: checks/yarn_month_checks.py runs it itself
     # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
     os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
@@ -1166,6 +1167,8 @@ def main():
         if TAGS.unit("yarnlist"):       # part K (12 Dec 2026): a yarn with no price yet, a yarn list brought in (checks/yarn_list_checks.py)
             __import__("checks.yarn_list_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("yarn_list_checks", lap)
+            __import__("checks.yarn_month_checks", fromlist=["*"]).run(c, check, server)      # Yarn prices by month (14 Dec 2026): R1-R6
+            lap = _lap("yarn_month_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)

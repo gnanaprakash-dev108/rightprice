@@ -42,9 +42,28 @@ def apply(m):
     new = [dict(zip(["Yarn key", "Blend", "Count", "Count Ne (resultant)", "Rate Rs/kg"], r), **{"Rate date": DATE, "Basis": PH})
            for r in ROWS if r[0] not in have]
     if new:
-        m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new)[yr.columns]], ignore_index=True)
+        m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new).reindex(columns=yr.columns)], ignore_index=True)
     m["Settings"] = pd.concat([st, pd.DataFrame([{
         "Setting": FLAG, "Value": "Yes",
         "Note": "Poly cotton and linen yarn rates were added once as placeholders. Remove this row to add them again"}])],
         ignore_index=True)
     return [f"Yarn_Rates: {len(new)} placeholder yarns added for poly cotton and linen"]
+
+
+# Yarn prices by month (GP, 14 Dec 2026, R1): the yarn list's two text columns, added once to an older rate master through
+# masters.up_to_date (one rate version): a yarn's other names (";" between them; rules/yarn_prices.py) and its dye charge
+# (D1: per yarn, not per month; used in no costing yet). Existing rows: Similar names blank, Dye charge "To be added".
+SIMILAR, DYE = "Similar names", "Dye charge"
+DYE_TBA = "To be added"
+
+
+def yarn_columns(m):
+    yr = m["Yarn_Rates"]
+    log = []
+    for col, fill in ((SIMILAR, None), (DYE, DYE_TBA)):
+        if col not in yr.columns:
+            yr = yr.copy()
+            yr[col] = pd.Series([fill] * len(yr), index=yr.index, dtype=object)
+            log.append(f"Yarn_Rates: column {col} added")
+    m["Yarn_Rates"] = yr
+    return log

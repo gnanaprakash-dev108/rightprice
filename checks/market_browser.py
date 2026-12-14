@@ -11,7 +11,7 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
 - part K (GP, 12 Dec 2026, check 14): Yarn prices in GP's yarn list format: Composition (pinned) · Count · Resultant count in Ne ·
   Rs/kg, each resultant the master's, a ⚠ before a placeholder's rate only, ⋮ Export Excel as shown with those four headings,
   #yarn/<yarn key> opening the table found by it; a yarn list brought in on Edit (a made-up file, checks/yarn_list_checks.py)
-  leaves its yarns with Rs/kg blank, sorted last, "No price yet" on a phone's card.
+  leaves its yarns at Rs 1 with a ⚠ (GP, 14 Dec 2026, R3: Rs 1 means no price yet), together when sorted on Rs/kg, "⚠ Rs 1/kg" on a phone's card.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
@@ -332,7 +332,7 @@ def yarn_format(browser, app, check, cb):
           "Go on?\"); Cancel saves nothing", asked.startswith("2 prices will be removed:") and first_key in asked and second_key in asked
           and asked.endswith("Go on?") and not puts and not page.errors, f"{asked} {puts} {page.errors[:3]}")
     page.context.close()
-    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns have Rs/kg blank, sorted last
+    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns are at Rs 1 with a ⚠ (R3), together when sorted
     page = tab(browser, cb)
     open_at(page, app, "yarn")
     page.click(".pg .yp-bar button:has-text('Edit')")
@@ -349,18 +349,24 @@ def yarn_format(browser, app, check, cb):
     page.click(".pg .rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='rate']")
     page.wait_for_timeout(400)
     after = page.evaluate(ROWS)
-    blank = [r for r in after if r.get("rate") == ""]
-    tail_blank = all(r.get("rate") == "" for r in after[-len(blank):]) if blank else False
-    check("Yarn prices (part K, check 16 on the screen): Edit \u203a Bring in a yarn list adds the list's new yarns (\"7 added with no price yet\"), "
-          "their Rs/kg blank and sorted last",
-          done.startswith("7 added with no price yet") and "Row 12, Nylon 8D" in done and len(blank) == 7 and tail_blank and not page.errors,
-          f"{done[:200]} blank {len(blank)} last {tail_blank} {page.errors[:3]}")
+    rs1 = lambda r: r.get("rate", "").replace("\u26a0", "").strip() == "1"
+    one = [r for r in after if rs1(r)]
+    # sorted on Rs/kg, the Rs 1 rows (the lowest figure) are together at one end: first going up, last going down
+    figs = [float(r.get("rate", "").replace("\u26a0", "").replace(",", "").strip() or "nan") for r in after]
+    in_order = figs == sorted(figs) or figs == sorted(figs, reverse=True)
+    head_one = bool(one) and in_order and (all(rs1(r) for r in after[:len(one)]) or all(rs1(r) for r in after[-len(one):]))
+    check("Yarn prices (part K, check 16 on the screen, R3): Edit \u203a Bring in a yarn list adds the list's new yarns (\"7 added with no price yet\"), "
+          "each at Rs 1 with a \u26a0 before it (no blank Rs/kg), together at one end when sorted on Rs/kg",
+          done.startswith("7 added with no price yet") and "Row 12, Nylon 8D" in done and len(one) == 7 and all(r["ph"] for r in one)
+          and head_one and not any(r.get("rate", "") == "" for r in after) and not page.errors,
+          f"{done[:200]} rs1 {len(one)} at one end {head_one} {[r.get('rate') for r in after[:3]]}..{[r.get('rate') for r in after[-3:]]} {page.errors[:3]}")
     page.context.close()
     page = tab(browser, cb, size=cb.PHONE)
     open_at(page, app, "yarn")
     showing(page)
-    grey = page.locator(".pg .rpt[data-table='yarn-prices'] .yp-noprice").count()
+    cards = page.evaluate("""() => [...document.querySelectorAll(".pg .rpt[data-table='yarn-prices'] .yp-ph")].map(e => e.parentElement.textContent.trim())""")
     wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-    check("Yarn prices (part K) on a phone: a yarn with no price yet says \"No price yet\" in grey on its card; nothing sideways",
-          grey >= 1 and wide <= 1 and not page.errors, f"{grey} {wide} {page.errors[:3]}")
+    check("Yarn prices (part K) on a phone: a yarn with no price yet shows \"\u26a0 Rs 1/kg\" on its card (R3), never a blank; nothing sideways",
+          any(c.replace("\u26a0", "").strip() == "Rs 1/kg" for c in cards) and page.locator(".pg .rpt[data-table='yarn-prices'] .yp-noprice").count() == 0
+          and wide <= 1 and not page.errors, f"{cards[:5]} {wide} {page.errors[:3]}")
     page.context.close()

@@ -58,8 +58,13 @@ def list_add(sel: dict, who: str = ""):
     if replace:
         rightcost.owned_or_404([replace])
     m = common.get_masters()
-    costing.cost_or_400(sel, m)                      # a fabric typed on screen must cost before it is listed
-    from rules import fabric_detail                  # part P2: a spec GSM typed is a real number above zero
+    with masters.costing_run():                      # Create cost's Add to list costs it: a yarn no name finds added at Rs 1 (R4)
+        costing.cost_or_400(sel, m)                  # a fabric typed on screen must cost before it is listed
+        return _list_add(sel, m, replace, who)
+
+
+def _list_add(sel, m, replace, who):
+    from rules import fabric_detail, rightcost                  # part P2: a spec GSM typed is a real number above zero
     fabric_detail.number_or_400(sel.get(fabric_detail.SPEC_GSM), "The GSM on the spec sheet")
     log = common.read_log()
     mill, old_id = None, None
