@@ -274,7 +274,7 @@ function returnedSection(x, whose) {
     const per = d.period, months = d.months || [];
     const said = h("span", { class: "pwords" }, `What we usually pay rests on ${per.label}`);
     const reset = per.default ? null : h("button", { type: "button", class: "btn line", onclick: () => choose(null) }, "Last 12 months");
-    const view = info("A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.", "About the period");
+    const view = info("A view only: Right cost, the negotiation brief, quote alerts, supplier pages and Home stay on the last 12 months. Every purchase stays on the chart.", "About the period");
     if (months.length < 2) return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, view, reset));
     const at = (day, end) => { const i = months.indexOf(String(day).slice(0, 7)); return i >= 0 ? i : end ? months.length - 1 : day < months[0] ? 0 : months.length - 1; };
     const a = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.from, false)), "aria-label": "From the month" });

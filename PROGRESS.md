@@ -63,8 +63,8 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 0b. **Improvement round (10 Dec 2026, live):** rate edits, India date and time, speed, bulk upload and checks are done.
    Still on the 34-item list: the meeting sheet (A1) and the rest, in GP's order. GP's question: refuse a rate save only
    when the same table changed?
-0d. **New look on the other pages (13 Dec 2026):** stages 1 and 2 live (PRs 95, 96); stage 3 (admin pages) waits on
-   GP's go. Next: GP picks a goldfish package A-E (docs/HANDOVER.md, Dec 11-13 job).
+0d. **New look on the other pages (13 Dec 2026):** done and live (PRs 95, 96, 98); look review packages B, D+E and C live
+   (PRs 100-102). Next: package A once GP has reviewed its logic; the loading race (docs/HANDOVER.md).
 0. **Page-by-page rebuild (GP, 7 Dec 2026; in progress):** look, ease of use and some logic, one page at a time, GP
    names the next page from docs/PAGES.md. Done and live: Fab groups, Negotiation desk, Uploads (PR 72).
 

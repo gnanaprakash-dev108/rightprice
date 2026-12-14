@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## AG Grid's sortable headings plain (13 Dec 2026, GP's yes)
+
+web/pages/grid.css: a sortable heading in AG Grid's tables (`.rpag .rpg-sh`) is a plain button, as in the plain table; it was the browser's grey box on every RP.grid table drawn by AG Grid. Look only.
+
 ## Phone text boxes at 16 px and 44 px taps (13 Dec 2026, branch look14-de, look review package D1-D2; GP approved)
 
 - D1: on a phone or a touch screen (max-width 699.98 px, max-height 499.98 px, or pointer coarse) every text box, number box, search box, drop-down and text area shows its words at 16 px, plain and Web Awesome alike, so iOS Safari does not zoom in on a tap. Once, in common.css, over each page's own 12-15 px (`!important` on the font size only).

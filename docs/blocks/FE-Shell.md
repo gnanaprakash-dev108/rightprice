@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Wording after package B (13 Dec 2026, GP's yes)
+
+Mill rate card's browser tab reads "Mill rate card · Rates and settings" (a tab's `{ doc }` option, read by rightcost.js pageTitle; the tab row still says Rate card). "the Dashboard" is "Home" in three hover texts (shell-base.js's price column, purchases-shared.js's period note, settings.js's Tool unsure hint).
+
 ## The avatar's initials (13 Dec 2026, branch look14-de, look review package D3; GP approved)
 
 - The avatar showed "RP" for everyone. It now shows the signed-in person's initials: their name on Users and roles (/api/me), else the sign-in's own name, else their e-mail's part before @ ("bea.buyer" gives BB); "RP" only while nobody is known. Only the letters change: the side panel's look is as it was. The account sheet's name and address are unchanged.

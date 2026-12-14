@@ -62,7 +62,7 @@
       if (noteOf[name]) tr.cells[0].append(" ", RPRates.info(name, words(String(noteOf[name]))));
     }
     const unit = Object.fromEntries(trust.settings.map(x => [x.name, x]));
-    const unsure = s.view("Tool_unsure", { title: "Tool unsure", id: "unsure", anchor: "trust-settings", hints: ["A row the tool is unsure of says why on Right cost, and its rupees are kept apart from the firm figures (supplier pages, the Suppliers tab, the Dashboard). These Fab group rules are settings; the others (placeholder rates, a fabric type the tool fits poorly, a quote far below should-cost) follow the brief. No costing number or rate changes with them.",
+    const unsure = s.view("Tool_unsure", { title: "Tool unsure", id: "unsure", anchor: "trust-settings", hints: ["A row the tool is unsure of says why on Right cost, and its rupees are kept apart from the firm figures (supplier pages, the Suppliers tab, Home). These Fab group rules are settings; the others (placeholder rates, a fabric type the tool fits poorly, a quote far below should-cost) follow the brief. No costing number or rate changes with them.",
       mayEdit ? null : "An admin or a rates editor changes these."], cols: [["Setting", "Setting", { word: true, readonly: true }], ["Value", "Value"]] });
     unsure.removeAttribute("data-sheet");
     for (const tr of unsure.querySelectorAll("tbody tr")) {

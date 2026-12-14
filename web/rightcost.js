@@ -18,7 +18,7 @@ const SECTION_MENU = { Home: "home", "Right cost": "costs", Purchases: "purchase
 function placeOf(id) {
   for (const [key, sec] of Object.entries(CONFIG.sections)) {
     const t = sec.tabs.find(x => x[0] === id);
-    if (t) return { menu: sec.menu, key, title: t[2] && t[2].own ? t[1] : sec.title, tab: id, label: t[1], own: !!(t[2] && t[2].own) };
+    if (t) return { menu: sec.menu, key, title: t[2] && t[2].own ? t[1] : sec.title, tab: id, label: t[1], doc: t[2] && t[2].doc, own: !!(t[2] && t[2].own) };
   }
   const mv = CONFIG.moved.find(m => m[0] === id), to = mv && mv[1]("");
   if (to) { const p = placeOf(to.split("/")[0]); if (p && p.key) return Object.assign({}, p, { label: RP.pages[id] ? RP.pages[id].title : p.label }); }
@@ -393,7 +393,7 @@ function route() {
 function pageTitle(rest) {
   if (state.users) return "Users and roles";
   if (state.frame) {
-    const id = state.frame.split("/")[0], p = placeOf(id), name = p && p.key ? p.label : CONFIG.frames[id][1];
+    const id = state.frame.split("/")[0], p = placeOf(id), name = p && p.key ? p.doc || p.label : CONFIG.frames[id][1];   // doc: the browser tab's own name
     return p && p.key && MENU_NAME[p.menu] && p.menu !== "home" ? `${name} · ${MENU_NAME[p.menu]}` : name;
   }
   if (state.supplier) return state.supplier.data ? state.supplier.data.name : "Supplier";
