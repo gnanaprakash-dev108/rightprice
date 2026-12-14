@@ -16,7 +16,7 @@ weft wastage, as before.
 
 The order size slab's overhead points are on the conversion lines only (base less the yarn lines; GP, 3 Dec 2026).
 Mill rate card items sit on top of that price and are not marked up:
-  price     = (price + print + dobby shafts + top beam + flat weft dyeing + finish upcharge)
+  price     = (price + print + corduroy pile cutting + top beam + flat weft dyeing + finish upcharge)
               + small-lot upcharge x conversion - volume discount
   conversion = that price less the yarn in it (warp and weft yarn lines, with wastage, overhead and margin on them): the
               small-lot upcharge is on conversion only (weaving, processing, finishing), never on yarn (GP, 3 Dec 2026)
@@ -29,7 +29,7 @@ choices into rates is done in masters.resolve().
 K_DEFAULT = 0.00059  # kg per end-metre for Ne 1, as in the V1 workbook
 # changes whenever the arithmetic here changes, so the saved costings (rules/brain.py) are worked out again once; an internal
 # key, not a version shown to anyone (GP, 8 Dec 2026: no method versions)
-ARITHMETIC = "2026-12-12 finished EPI/PPI, no finishing shrinkage on the warp"
+ARITHMETIC = "2026-12-14 cost table (same arithmetic; the rates and their rules moved)"
 UPCHARGE_BUCKET = "Upcharges and quantity terms"
 
 
@@ -279,7 +279,8 @@ def compute(inp):
             line("Mill margin", f"{margin:.1%} on " + margin_words, margin_cost, f"{_pct(margin)} x {_rs(margin_on)} ({margin_words})")]},
         {"name": UPCHARGE_BUCKET, "lines": [
             line("Print method", label("print_per_m", "Not selected") + ", Rs/m, not marked up", print_pm, per_m(print_pm)),
-            line("Dobby shafts", label("dobby_shaft_per_m", "Up to 8") + ", Rs/m, not marked up", shaft_pm, per_m(shaft_pm)),
+            # dobby_shaft_per_m carries the corduroy pile cutting since the cost table (14 Dec 2026): shafts are priced in weaving
+            line("Corduroy pile cutting", label("dobby_shaft_per_m", "Not a corduroy") + ", Rs/m, not marked up", shaft_pm, per_m(shaft_pm)),
             line("Top beam", label("top_beam_per_m", "No") + ", Rs/m, not marked up", beam_pm, per_m(beam_pm)),
             line("Weft dyeing, flat charge", label("weft_dye_per_m", "None") + ", Rs/m, not marked up", weft_pm, per_m(weft_pm)),
             line("Finish upcharge", label("finish_upcharge_per_m", "None") + ", Rs/m, not marked up", finish_pm, per_m(finish_pm)),

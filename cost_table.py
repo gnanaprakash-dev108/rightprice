@@ -1,0 +1,344 @@
+"""GP's cost table (Cost tabel.xlsx, 14 Dec 2026; FE-Rates-Ratecard brief parts T and M): the rate card's tables and the rules
+masters.resolve reads them by. Where the app and the cost table differed, the table wins (CLAUDE.md, "Cost table").
+
+apply(m) brings a rate master held in memory onto the cost table once (masters.up_to_date, so one rate version for the whole
+change); a second call changes nothing. What it does:
+  * new tables: Warp_Crimp, Dye_Wastage, Reed_Width, Weaving_Types (Rs a pick, shown in paise), Warp_Sizing,
+    Piece_Dye_Shades, Dye_Process, Finishing_Base;
+  * replaced and taken out: Weaving_Rates, Sizing_Rates, Piece_Dyeing (their figures stay in the earlier rate versions);
+  * reworked, rows kept by their key: Yarn_Dyeing (Bleaching -> Scouring / bleaching, Heavy dark -> Extra dark, the two added
+    where missing; figures unchanged), Print_Methods (Rs a metre, always on top of the ground: Normal, Pigment, Reactive,
+    Discharge added, the rows a mill rate card priced kept with their figures; "Not selected" goes), Finishing_Rates (the
+    finish top-ups: Rs a metre as before, and Rs a kg over Normal in place of the two per-kg columns), Dobby_Charges (the Dobby
+    shafts rows go: the weaving line prices shafts now; Corduroy pile cutting added blank, a placeholder until GP gives it);
+  * Weaves: each Weave group becomes one of the seven weave types (GP's answers Q1 and Q2, 14 Dec 2026) and a Crimp line column
+    is added; a weave not on GP's list keeps its place by its old group.
+Class_Defaults (process wastage, overhead, margin), Mill_Tier, Order_Slab, Quantity_Terms, Weft_Options, Mill_Sheet_Terms and
+Settings are not in the cost table and stay as they are. Weaving_Uplifts stays for the Pattern and Loom type lists only.
+
+The cost table's figures are GP's (his brief of 14 Dec 2026 lists them for this build); every row of the new tables carries
+BASIS as its source, and a figure GP has not given yet is a Placeholder.
+"""
+import json
+import re
+
+import pandas as pd
+
+BASIS = "Cost table 14 Dec 2026"
+FLAG_SHEET = "Warp_Crimp"           # its presence says the rate master is on the cost table
+
+# ------------------------------------------------------------------ the weave types (Q1, Q2: GP, 14 Dec 2026)
+PLAIN = "Plain"
+OXFORD = "Oxford, twill up to 4, matt, rib"
+SATIN = "Satin, sateen, dobby up to 8 shafts"
+DOBBY9 = "Dobby above 8 shafts"
+JACQUARD = "Jacquard"
+DOUBLE = "Double cloth"
+CORDUROY = "Corduroy"
+TYPES = [PLAIN, OXFORD, SATIN, DOBBY9, JACQUARD, DOUBLE, CORDUROY]
+WEAVING_TYPES = [PLAIN, OXFORD, SATIN, DOBBY9, JACQUARD, DOUBLE]       # Corduroy weaves on SATIN's line (T6)
+DOBBY_TYPES = (SATIN, DOBBY9)        # Dobby shafts and Top beam apply to these
+SHAFTS = ["Up to 8", "9 to 12", "13 and above"]       # the Dobby shafts choice: 9 or more moves a dobby to DOBBY9
+
+_Q2 = {
+    PLAIN: "Plain, Chambray, Gauze, Voile, Rib Seamless Tubular",
+    OXFORD: "Twill, Twill-2/1, Twill-2/2, Twill-3/1, Broken Twill, Twill-Broken, French Twill, Twill-Cavalry, Drill, Gabardine, "
+            "Herringbone, Herringbone 2/1, Herringbone 2/2, Herringbone 3/1, Twill-Herringbone, Twill Herringbone 2/1, "
+            "Twill Herringbone 2/2, Twill Herringbone 3/1, Oxford, Oxford 3/2, Oxford 3/3, Pinpoint-Oxford, Plain and Oxford, Matt, "
+            "Matt 2/2, Matt Weave 3/2, Basket, Weft Rib - 1/2, Weft Rib - 1/3, Ottoman",
+    SATIN: "Satin, Satin 3/1, Satin 4/1, Sateen, Plain - 4ESatin, Plain - 5ESatin, Plain and 3/1 Satin, Plain and 4/1 Satin, Dobby, "
+           "Plain and Dobby, Royal, Royal Weave 8/6, Crepe, Honeycomb, Ripstop, Ribstop, Twill More than 4 threads, "
+           "Twill Herringbone More than 4 threads, Twill-3/3, Twill-4/4, Plain and 2/1 Twill, Plain and 2/2 Twill, "
+           "Plain and 3/1 Twill, Plain and 3/2Matt and 3/1Twill, Matt 2/2 and Twill 3/1, Bedford, Bedford Cord, Mockleno, Waffle",
+    JACQUARD: "Jacquard, Brocade",
+    DOUBLE: "Double, Double Faced, Double Weave",
+    CORDUROY: "Corduroy, Cut Pile, Velvet, Velvet - Cut, Velvet - Uncut, Velveteen, Velveteen - Cut, Velveteen - Uncut, Warp Pile Cut, "
+              "Warp Pile Uncut, Weft Pile Cut, Weft Pile Uncut, Terry Long Pile, Terry Looped Pile",
+}
+WEAVE_TYPE = {w.strip(): t for t, names in _Q2.items() for w in names.split(",")}
+# a weave not on GP's list: its type by its old weave group (one other Oxford is on the live list: it falls here, as an Oxford)
+OLD_GROUP_TYPE = {"Plain": PLAIN, "Twill": OXFORD, "Oxford": OXFORD, "Satin": SATIN, "Dobby/Matt": SATIN, "Jacquard": JACQUARD,
+                  "Corduroy": CORDUROY}
+
+# ------------------------------------------------------------------ warp crimp (T1)
+CRIMP_PLAIN, CRIMP_TWILL, CRIMP_DOBBY, CRIMP_JACQUARD, CRIMP_STRETCH = "Plain", "Twill and satin", "Dobby", "Jacquard", "Bi-stretch"
+CRIMP_LINES = [CRIMP_PLAIN, CRIMP_TWILL, CRIMP_DOBBY, CRIMP_JACQUARD, CRIMP_STRETCH]
+# in the satin / dobby up to 8 line, these take the twill and satin crimp; the rest the dobby crimp (GP, 14 Dec 2026)
+SATIN_NAMES = {"Satin", "Satin 3/1", "Satin 4/1", "Sateen", "Plain - 4ESatin", "Plain - 5ESatin", "Plain and 3/1 Satin", "Plain and 4/1 Satin"}
+TYPE_CRIMP = {PLAIN: CRIMP_PLAIN, OXFORD: CRIMP_TWILL, SATIN: CRIMP_DOBBY, DOBBY9: CRIMP_DOBBY, JACQUARD: CRIMP_JACQUARD,
+              DOUBLE: CRIMP_DOBBY, CORDUROY: CRIMP_DOBBY}
+
+
+def crimp_line(weave, wtype):
+    """A weave's crimp line on Warp_Crimp (GP, 14 Dec 2026)."""
+    if wtype == SATIN and str(weave).strip() in SATIN_NAMES:
+        return CRIMP_TWILL
+    return TYPE_CRIMP.get(wtype, CRIMP_DOBBY)
+
+
+def type_of(weave, group):
+    """A weave's type: its Weave group when that is one of TYPES; else (a weave added later with an older group or other
+    words) by the old group, else the satin / dobby up to 8 line. (type, words for the working or None)."""
+    g = str(group if group is not None else "").strip()
+    if g in TYPES:
+        return g, None
+    t = OLD_GROUP_TYPE.get(g) or WEAVE_TYPE.get(str(weave).strip()) or SATIN
+    return t, f"{weave}'s weave group '{g}' is not a weave type of the cost table: costed on {t}"
+
+
+# ------------------------------------------------------------------ the other tables' names and words
+YD_FABRIC, GREIGE_FABRIC = "Yarn dyed", "Greige"
+UP_TO_30, ABOVE_30 = "Up to 30s", "Above 30s"
+SINGLE_PLY, TWO_PLY = "Single ply", "2 ply"
+DYE_TYPES = {"Yarn Dyed": "Yarn dyed", "Piece Dyed": "Piece dyed", "RFD / Bleached": "Piece dyed", "Printed": "Printed"}
+SCOUR = "Scouring / bleaching"
+SHADE_RENAMES = {"Bleaching": SCOUR, "Heavy dark": "Extra dark"}
+PIECE_SHADES = ["Light", "Medium", "Dark", "Extra dark"]
+PROCESSES = ["Single", "Heat set + dye", "Double"]
+GREIGE, YD_STRIPE, YD_CHECKS = "Greige", "YD stripe", "YD checks"
+NON_STRETCH, STRETCH = "Non-stretch", "Stretch 2-3% spandex"
+PRINT_DEFAULT = "Normal"
+PRINT_GROUNDS = ["White", "Dyed"]
+TOP_UP = "Top-up Rs per kg"
+FIN_UP = "Upcharge Rs per metre"          # rate_card.FIN_UP
+WITHOUT_MERC, WITH_MERC = "Without merc.", "With merc."
+PILE = ("Corduroy", "Pile cutting")
+PILE_BASIS = "Placeholder: no figure from GP yet (D5)"
+STRIPE_PATTERNS = {"Stripe", "Vertical stripes", "Engineered Striper"}
+_STRIPE_WORDS = re.compile(r"stripe", re.I)
+_YDS = re.compile(r"\bYDS\b")             # upper case only: "yds" in a description is more often yards
+
+# Dye_Process rows (T10, GP's answer Q6): the fabric's content picks the row, the row's Process the column of Piece_Dye_Shades
+CELLULOSE = {"Cotton", "Linen", "Viscose", "Modal", "Lyocell"}
+PROCESS_ROWS = [("Cotton, linen, viscose, modal, lyocell only", "Single"),
+                ("Any of those + elastane", "Heat set + dye"),
+                ("100% polyester or nylon", "Heat set + dye"),
+                ("Cellulose + polyester, nylon, wool or acrylic", "Double")]
+
+
+def process_row(blend):
+    """The Dye_Process row a content takes (blend: {fibre: %}, None for 100% cotton), or None when no row fits."""
+    f = {k for k, v in (blend or {"Cotton": 100}).items() if v > 0}
+    if f <= CELLULOSE:
+        return PROCESS_ROWS[0][0]
+    if f <= CELLULOSE | {"Elastane"} and f & CELLULOSE:
+        return PROCESS_ROWS[1][0]
+    if f <= {"Polyester", "Nylon", "Elastane"} and f & {"Polyester", "Nylon"}:
+        return PROCESS_ROWS[2][0]
+    if f & CELLULOSE and f & {"Polyester", "Nylon", "Wool", "Acrylic"}:
+        return PROCESS_ROWS[3][0]
+    return None
+
+
+def is_stripe(sel):
+    """A yarn-dyed fabric woven as a stripe (T4, D3): its Pattern a stripe, or "stripe" / "YDS" in its description."""
+    if str(sel.get("Pattern") or "").strip() in STRIPE_PATTERNS:
+        return True
+    d = str(sel.get("Description") or "")
+    return bool(_STRIPE_WORDS.search(d) or _YDS.search(d))
+
+
+_BOTTOM = re.compile(r"bottom|chino|trouser", re.I)
+
+
+def is_bottom(sel):
+    """A bottom (chinos): the product or the description says bottom, chino or trouser (T3); else a shirting."""
+    return bool(_BOTTOM.search(f"{sel.get('Product') or ''} {sel.get('Description') or ''}"))
+
+
+_UPPER = re.compile(r"(\d+(?:\.\d+)?)")
+
+
+def gsm_upper(words):
+    """A Finishing_Base row's upper GSM from its GSM words ('up to 120', '121 to 170' -> 170; 'above 250' -> None: no top)."""
+    t = str(words or "").strip().lower()
+    if t.startswith("above") or t.startswith("over") or not _UPPER.search(t):
+        return None
+    return float(_UPPER.findall(t)[-1])
+
+
+# ------------------------------------------------------------------ the tables
+def warp_crimp():
+    return pd.DataFrame([(CRIMP_PLAIN, 0.03, BASIS, ""), (CRIMP_TWILL, 0.04, BASIS, "Oxford, twill, matt, rib, satin and sateen"),
+                         (CRIMP_DOBBY, 0.05, BASIS, "Dobby, double cloth and corduroy"), (CRIMP_JACQUARD, 0.07, BASIS, ""),
+                         (CRIMP_STRETCH, 0.20, BASIS, "Only when the warp and the weft both carry elastane")],
+                        columns=["Crimp line", "Warp crimp", "Basis", "Note"])
+
+
+def dye_wastage():
+    return pd.DataFrame([("Yarn dyed", 0.03, 0.03, BASIS, "The weft 3% is read from 'can be added if yarn dyed' (D2)"),
+                         ("Piece dyed", 0.0, 0.0, BASIS, "RFD / bleached too"), ("Printed", 0.0, 0.0, BASIS, "")],
+                        columns=["Dye type", "Warp wastage", "Weft wastage", "Basis", "Note"])
+
+
+def reed_width():
+    return pd.DataFrame([(STRETCH, 54, 67, 70, BASIS), (STRETCH, 56, 69, 72, BASIS), (NON_STRETCH, 57, 64, 65, BASIS)],
+                        columns=["Fabric", "Finished (in)", "Shirting (in)", "Bottom (in)", "Basis"])
+
+
+def weaving_types():
+    rows = [(PLAIN, 18, 25, 30), (OXFORD, 22, 32, 38), (SATIN, 30, 38, 45), (DOBBY9, 38, 50, 55), (JACQUARD, 55, 80, 80), (DOUBLE, 1, 1, 1)]
+    out = [(t, g / 100, s / 100, c / 100, "Placeholder: 1 paisa as typed in the cost table (D6)" if t == DOUBLE else BASIS)
+           for t, g, s, c in rows]
+    return pd.DataFrame(out, columns=["Weave type", GREIGE, YD_STRIPE, YD_CHECKS, "Basis"])
+
+
+def warp_sizing():
+    return pd.DataFrame([(GREIGE_FABRIC, UP_TO_30, 45, 40, BASIS), (GREIGE_FABRIC, ABOVE_30, 90, 60, BASIS),
+                         (YD_FABRIC, UP_TO_30, 60, 50, BASIS), (YD_FABRIC, ABOVE_30, 125, 100, BASIS)],
+                        columns=["Fabric", "Warp count", SINGLE_PLY, TWO_PLY, "Basis"])
+
+
+def piece_dye_shades():
+    return pd.DataFrame([(SCOUR, 75, 90, 120, BASIS), ("Light", 110, 125, 150, BASIS), ("Medium", 150, 175, 200, BASIS),
+                         ("Dark", 180, 200, 240, BASIS), ("Extra dark", 220, 250, 280, BASIS)],
+                        columns=["Shade"] + PROCESSES + ["Basis"])
+
+
+def dye_process():
+    return pd.DataFrame([(f, p, BASIS) for f, p in PROCESS_ROWS], columns=["Fibres", "Process", "Basis"])
+
+
+def finishing_base():
+    return pd.DataFrame([("Light shirting", "up to 120", 75, 125, BASIS), ("Medium shirting", "121 to 170", 60, 110, BASIS),
+                         ("Suiting", "171 to 250", 50, 95, BASIS), ("Heavy suiting", "above 250", 40, 80, BASIS)],
+                        columns=["Weight", "GSM", WITHOUT_MERC, WITH_MERC, "Basis"])
+
+
+NEW_TABLES = {"Warp_Crimp": warp_crimp, "Dye_Wastage": dye_wastage, "Reed_Width": reed_width, "Weaving_Types": weaving_types,
+              "Warp_Sizing": warp_sizing, "Piece_Dye_Shades": piece_dye_shades, "Dye_Process": dye_process,
+              "Finishing_Base": finishing_base}
+REPLACED = ("Weaving_Rates", "Sizing_Rates", "Piece_Dyeing")
+_YD_COL, _OTHER_COL = "Rs per kg greige (yarn dyed)", "Rs per kg greige (piece dyed / RFD / printed)"
+_MERC = re.compile(r"merc", re.I)
+
+
+def is_merc(finish):
+    return bool(_MERC.search(str(finish or "")))
+
+
+def _yarn_dyeing(yd):
+    yd = yd.copy()
+    yd["Shade"] = yd["Shade"].map(lambda s: SHADE_RENAMES.get(str(s).strip(), s))
+    have = set(yd["Shade"].astype(str))
+    add = [r for r in ((SCOUR, 80.0, BASIS), ("Extra dark", 260.0, BASIS)) if r[0] not in have]
+    if add:
+        yd = pd.concat([yd, pd.DataFrame(add, columns=["Shade", "Rs per kg yarn", "Basis"]).reindex(columns=yd.columns)], ignore_index=True)
+    return yd
+
+
+def _print_methods(pm):
+    kept = pm[~pm["Print method"].astype(str).isin(["Not selected", "Normal", "Pigment", "Reactive", "Discharge"])]
+    new = pd.DataFrame([(PRINT_DEFAULT, 12.0, BASIS, "The default when no method is said; on top of the ground's dyeing"),
+                        ("Pigment", 12.0, BASIS, ""), ("Reactive", 18.0, BASIS, ""), ("Discharge", 22.0, BASIS, "")],
+                       columns=["Print method", "Rs per metre", "Basis", "Note"])
+    kept = kept.assign(Note="Not in the cost table: today's figure kept") if "Note" in kept.columns else kept
+    return pd.concat([new, kept.reindex(columns=new.columns)], ignore_index=True)
+
+
+def _finishing_rates(fr):
+    fr = fr.copy()
+    if FIN_UP not in fr.columns:
+        fr[FIN_UP] = 0.0
+    if _YD_COL in fr.columns:
+        normal = fr.loc[fr["Finish"] == "Normal", _YD_COL]
+        base = float(normal.iloc[0]) if len(normal) else 0.0
+        top = (pd.to_numeric(fr[_YD_COL], errors="coerce").fillna(base) - base).clip(lower=0)
+        top[fr["Finish"].map(is_merc)] = 0.0          # mercerising is Finishing_Base's With merc. column
+        fr[TOP_UP] = top.round(2)
+    elif TOP_UP not in fr.columns:
+        fr[TOP_UP] = 0.0
+    cols = ["Finish", FIN_UP, TOP_UP] + [c for c in fr.columns if c not in ("Finish", FIN_UP, TOP_UP, _YD_COL, _OTHER_COL)]
+    return fr[cols]
+
+
+def _dobby_charges(dc):
+    dc = dc[dc["Type"].astype(str) != "Dobby shafts"].copy()
+    if not ((dc["Type"] == PILE[0]) & (dc["Value"] == PILE[1])).any():
+        dc = pd.concat([dc, pd.DataFrame([{"Type": PILE[0], "Value": PILE[1], "Rs per metre": float("nan"), "Basis": PILE_BASIS}])],
+                       ignore_index=True)
+    dc["Rs per metre"] = dc["Rs per metre"].astype(float)
+    return dc
+
+
+def _weaves(wv):
+    wv = wv.copy()
+    old = wv["Weave group"].astype(str)
+    wv["Weave group"] = [WEAVE_TYPE.get(str(w).strip()) or OLD_GROUP_TYPE.get(g.strip(), g) for w, g in zip(wv["Weave"], old)]
+    wv["Crimp line"] = [crimp_line(w, t) for w, t in zip(wv["Weave"], wv["Weave group"])]
+    return wv
+
+
+def apply(m):
+    """Bring a rate master held in memory onto the cost table, once. Returns the changes made ([] when already on it)."""
+    if FLAG_SHEET in m:
+        return []
+    log = []
+    for name, make in NEW_TABLES.items():
+        m[name] = make()
+    log.append("Cost table 14 Dec 2026: added " + ", ".join(NEW_TABLES))
+    gone = [n for n in REPLACED if n in m]
+    for n in gone:
+        del m[n]
+    if gone:
+        log.append("replaced and taken out: " + ", ".join(gone))
+    if "Yarn_Dyeing" in m:
+        m["Yarn_Dyeing"] = _yarn_dyeing(m["Yarn_Dyeing"])
+    if "Print_Methods" in m:
+        m["Print_Methods"] = _print_methods(m["Print_Methods"])
+    if "Finishing_Rates" in m:
+        m["Finishing_Rates"] = _finishing_rates(m["Finishing_Rates"])
+    if "Dobby_Charges" in m:
+        m["Dobby_Charges"] = _dobby_charges(m["Dobby_Charges"])
+    if "Weaves" in m:
+        m["Weaves"] = _weaves(m["Weaves"])
+    log.append("reworked: Yarn_Dyeing (shades renamed), Print_Methods (Rs a metre), Finishing_Rates (finish top-ups), "
+               "Dobby_Charges (corduroy and top beam), Weaves (weave types and crimp lines)")
+    return log
+
+
+# ------------------------------------------------------------------ a mill's card on the cost table (M9)
+# figures on these tables' rows are dropped: the table is gone, or the figure is no longer read
+DROP_TABLES = set(REPLACED) | {"Weaving_Uplifts"}
+DROP_COLUMNS = {"Finishing_Rates": {_YD_COL, _OTHER_COL}, "Class_Defaults": {"Warp crimp", "Warp wastage", "Weft wastage"}}
+DROP_ROWS = {"Dobby_Charges": lambda key: key and key[0] == "Dobby shafts", "Print_Methods": lambda key: key == ["Not selected"]}
+WHY = {"Weaving_Rates": "the weaving table is now Weave type x Greige / YD stripe / YD checks",
+       "Sizing_Rates": "the sizing table is now Warping and sizing (greige or yarn dyed, up to or above 30s, single or 2 ply)",
+       "Piece_Dyeing": "piece dyeing is now Shade x Single / Heat set + dye / Double",
+       "Weaving_Uplifts": "pattern and loom uplifts are no longer read",
+       "Finishing_Rates": "finishing per kg is now by GSM band (Finishing) plus the finish's top-up",
+       "Class_Defaults": "warp crimp and the wastages now come from Warp crimp and Yarn and process wastage",
+       "Dobby_Charges": "Dobby shafts Rs a metre are gone: the weaving line prices shafts",
+       "Print_Methods": "'Not selected' is gone: a print is always on the Rs a metre table"}
+
+
+def card_figures(figures):
+    """A mill card's figures brought onto the cost table: (new figures, carried, dropped). carried / dropped: [{table, row,
+    column, figure}] (row as its key words). Rows keep their key except Yarn_Dyeing's two renamed shades."""
+    new, carried, dropped = {}, [], []
+    for sheet, rows in (figures or {}).items():
+        for k, ov in (rows or {}).items():
+            key = json.loads(k)
+            vals = dict((ov or {}).get("values") or {})
+            row_words = " / ".join(str(x) for x in key)
+            if sheet == "Yarn_Dyeing" and key and key[0] in SHADE_RENAMES:
+                key = [SHADE_RENAMES[key[0]]]
+            if sheet in DROP_TABLES or (sheet in DROP_ROWS and DROP_ROWS[sheet](key)):
+                keep = {}
+            else:
+                keep = {c: v for c, v in vals.items() if c not in DROP_COLUMNS.get(sheet, set())}
+            for c, v in vals.items():
+                rec = {"table": sheet, "row": row_words, "column": c, "figure": v}
+                if c in keep:
+                    carried.append(rec)
+                else:
+                    dropped.append(dict(rec, why=WHY.get(sheet, "")))
+            if keep:
+                new.setdefault(sheet, {})[json.dumps(key)] = dict(ov, values=keep)
+    return new, carried, dropped
+
+
+def needs_card_move(figures):
+    """A card holding a figure the cost table drops or re-keys."""
+    new, _, dropped = card_figures(figures)
+    return bool(dropped) or new != {s: r for s, r in (figures or {}).items() if r}

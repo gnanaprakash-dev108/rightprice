@@ -738,7 +738,7 @@ def store_status() -> dict:
 def rate_table(sheet: str = "", max_rows: int = 300) -> dict:
     """The rate master's tables, as Rates and settings > Mill rate card shows them. Without `sheet`: every table, what it holds, its row
     count, and whether it can be edited (edit_rate_table). With `sheet` (a name from that list, for example "Yarn_Rates",
-    "Weaving_Rates", "Class_Defaults", "Settings"): its columns and rows, numbered from 1 as edit_rate_table refers to them
+    "Weaving_Types", "Class_Defaults", "Settings"): its columns and rows, numbered from 1 as edit_rate_table refers to them
     (a long table shows its last `max_rows` rows; their numbers stay those of the whole table), and rate_version: the version
     of the rates it was read at, to give as base_version when saving (edit_rate_table). A Basis that starts
     "Placeholder" means the rate has no data behind it: say so when a figure rests on it."""
@@ -909,7 +909,7 @@ def _same(a, b):
         return str(a).strip() == str(b).strip()
 
 
-TWO_KEYS = ("Weaving_Rates", "Weaving_Uplifts", "Sizing_Rates", "Piece_Dyeing", "Class_Defaults", "Dobby_Charges")   # as rates.save_table
+TWO_KEYS = ("Weaving_Uplifts", "Class_Defaults", "Dobby_Charges", "Reed_Width", "Warp_Sizing")   # as rates.save_table
 LARGE = 2.0         # a figure moved to more than twice, or under half, what it was needs large_change_confirmed
 
 

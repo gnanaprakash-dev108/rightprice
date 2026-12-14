@@ -19,6 +19,7 @@ import re
 
 import pandas as pd
 
+import cost_table
 import yarn_seed
 
 # The 41 headings, in the mill's order. The list page shows these, then RightPrice's own columns. Heading 19 is the mill's
@@ -266,7 +267,7 @@ def to_inputs(row, m):
         if not f:
             notes.append(f"finish '{row.get('Finish')}' is not recognised; costed as Normal")
 
-    if weave and group.get(weave) == "Dobby/Matt":
+    if weave and group.get(weave) in cost_table.DOBBY_TYPES:
         shafts = _num(row.get("Shaft"))
         if shafts:
             sel["Dobby shafts"] = "Up to 8" if shafts <= 8 else ("9 to 12" if shafts <= 12 else "13 and above")

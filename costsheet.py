@@ -37,7 +37,7 @@ COLUMNS = [
     ("Warp yarn Rs/kg", "warp_rate", "Rs/kg", "The mill's price of the warp yarn"),
     ("Weft yarn Rs/kg", "weft_rate", "Rs/kg", "The mill's price of the weft yarn"),
     ("Sizing Rs/kg warp", "sizing_rate", "Rs/kg", ""),
-    ("Weaving Rs/pick", "weaving_rate", "Rs/pick", "Rupees (not paise) per pick per inch of cloth, per metre: 0.32, not 32"),
+    ("Weaving Rs/pick", "weaving_rate", "Rs/pick", "Rupees (not paise) per pick per inch of cloth, per metre: 0.32, not 32 (the rate card shows paise)"),
     ("Yarn dyeing Rs/kg", "yarn_dye", "Rs/kg", "Yarn dyed only"),
     ("Piece dyeing Rs/kg greige", "piece_dye_rate", "Rs/kg", "Piece dyed, printed or bleached only"),
     ("Finishing Rs/kg greige", "finishing_rate", "Rs/kg", "Per kg of greige, leaving out any per-metre finish upcharge (ETI, LA and the like)"),
@@ -97,9 +97,9 @@ RANGE = {"warp_rate": (40, 4000), "weft_rate": (40, 4000), "sizing_rate": (0, 30
          "yarn_dye": (0, 1000), "piece_dye_rate": (0, 1000), "finishing_rate": (0, 600),
          "process_wastage": (0, 0.4), "overhead": (0, 0.4), "margin": (0, 0.4)}
 # who a rate master figure is used for, in words
-SCOPE = {"Yarn_Rates": "every fabric with this yarn, and the yarn master", "Weaving_Rates": "every fabric of this weave group and route",
-         "Sizing_Rates": "every fabric of this route type and warp count band", "Yarn_Dyeing": "every yarn-dyed fabric of this shade",
-         "Piece_Dyeing": "every fabric of this route and shade", "Finishing_Rates": "every fabric with this finish on these routes",
+SCOPE = {"Yarn_Rates": "every fabric with this yarn, and the yarn master", "Weaving_Types": "every fabric of this weave type and column",
+         "Warp_Sizing": "every fabric of this fabric type, warp count band and ply", "Yarn_Dyeing": "every yarn-dyed fabric of this shade",
+         "Piece_Dye_Shades": "every fabric of this shade and dyeing process", "Finishing_Base": "every fabric in this GSM band",
          "Class_Defaults": "every fabric of this weave group and route"}
 
 
@@ -224,7 +224,7 @@ def analyse(rows, m=None):
             if target and (target["id"], n) not in seen:
                 seen.add((target["id"], n))
                 d = drafts.setdefault(target["id"], dict(target, values=[], rows=[], mills=[]))
-                d["values"].append(v)
+                d["values"].append(v - target.get("offset", 0.0))
                 d["rows"].append(f"{mill} {r.get('Fabric code') or ''}".strip())
                 d["mills"].append(mill)
         if any(f.get("ignored") for f in item["figures"]) or any("left out" in x for x in item["notes"]):
@@ -240,14 +240,11 @@ def analyse(rows, m=None):
         per_mill = {}
         for v, ml in zip(d["values"], d["mills"]):
             per_mill.setdefault(ml, []).append(v)
-        d["proposed"] = round(statistics.median([statistics.median(v) for v in per_mill.values()]), 4 if d["pct"] or d["table"] == "Weaving_Rates" else 2)
+        d["proposed"] = round(statistics.median([statistics.median(v) for v in per_mill.values()]), 4 if d["pct"] or d["table"] == "Weaving_Types" else 2)
         d["sheets"], d["mill_count"] = len(d["values"]), len(per_mill)
         d["scope"] = SCOPE.get(d["table"], "")
-        if d["table"] == "Finishing_Rates":
-            up = m["Finishing_Rates"].set_index("Finish").get("Upcharge Rs per metre")
-            extra = float(up.get(d["match"]["Finish"], 0) or 0) if up is not None else 0
-            if extra:
-                d["scope"] += f"; the finish's Rs {extra:g} a metre upcharge stays on top, so the mill's figure must leave it out"
+        if d["table"] == "Finishing_Base":
+            d["scope"] += "; a finish's Rs a metre upcharge stays on top, so the mill's figure must leave it out"
         if abs(d["proposed"] - d["now"]) > (0.00005 if d["pct"] else 0.0005):   # a draft that changes nothing is not shown
             kept.append(d)
     return {"rows": out, "drafts": sorted(kept, key=lambda d: (d["table"], d["label"]))}
@@ -261,53 +258,35 @@ def _target(key, sel, inp, m, group, used, basis, key_cd, cd_row):
         yr = m["Yarn_Rates"].set_index("Yarn key")
         return {"id": f"Yarn_Rates|{yk}", "table": "Yarn_Rates", "match": {"Yarn key": yk}, "col": "Rate Rs/kg",
                 "label": f"Yarn {yk}", "now": float(yr.loc[yk, "Rate Rs/kg"]) if masters.has_price(yr.loc[yk, "Rate Rs/kg"]) else None, "basis": str(yr.loc[yk, "Basis"]), "pct": False}
-    if key == "weaving_rate":
-        wr = m["Weaving_Rates"]
-        hit = wr[(wr["Weave group"] == g) & (wr["Route"] == route)]
-        if hit.empty:
-            return None
-        return {"id": f"Weaving_Rates|{g}|{route}", "table": "Weaving_Rates", "match": {"Weave group": g, "Route": route}, "col": "Rs per pick",
-                "label": f"Weaving, {g}, {route}", "now": float(hit.iloc[0]["Rs per pick"]), "basis": str(hit.iloc[0]["Basis"]), "pct": False}
-    if key == "sizing_rate":
-        sr = m["Sizing_Rates"]
-        rtype = "Yarn Dyed" if route == "Yarn Dyed" else "Other"
-        hit = sr[(sr["Route type"] == rtype) & (sr["Warp count up to (Ne)"] >= inp["warp_ne"])].sort_values("Warp count up to (Ne)")
-        if hit.empty:
-            return None
-        upto = hit.iloc[0]["Warp count up to (Ne)"]
-        return {"id": f"Sizing_Rates|{rtype}|{upto}", "table": "Sizing_Rates", "match": {"Route type": rtype, "Warp count up to (Ne)": upto},
-                "col": "Rs per kg warp", "label": f"Sizing, {rtype}, warp up to Ne {upto:g}", "now": float(hit.iloc[0]["Rs per kg warp"]),
-                "basis": str(hit.iloc[0]["Basis"]), "pct": False}
-    if key == "yarn_dye":
-        shade = sel.get("Warp yarn dyeing", "Medium")
-        yd = m["Yarn_Dyeing"].set_index("Shade")
-        return {"id": f"Yarn_Dyeing|{shade}", "table": "Yarn_Dyeing", "match": {"Shade": shade}, "col": "Rs per kg yarn",
-                "label": f"Yarn dyeing, {shade}", "now": float(yd.loc[shade, "Rs per kg yarn"]), "basis": str(yd.loc[shade, "Basis"]), "pct": False}
-    if key == "piece_dye_rate":
-        pdt = m["Piece_Dyeing"]
-        shade = sel.get("Piece shade", "Any") if route == "Piece Dyed" else "Any"
-        hit = pdt[(pdt["Route"] == route) & (pdt["Shade"] == shade)]
-        if hit.empty:
-            return None
-        return {"id": f"Piece_Dyeing|{route}|{shade}", "table": "Piece_Dyeing", "match": {"Route": route, "Shade": shade}, "col": "Rs per kg greige",
-                "label": f"Piece dyeing, {route}, {shade}", "now": float(hit.iloc[0]["Rs per kg greige"]), "basis": str(hit.iloc[0]["Basis"]), "pct": False}
-    if key == "finishing_rate":
-        fr = m["Finishing_Rates"]
-        fin = sel.get("Finish", "Normal")
-        col = fr.columns[1] if route == "Yarn Dyed" else fr.columns[2]
-        hit = fr[fr["Finish"] == fin]
-        if hit.empty:
-            return None
-        return {"id": f"Finishing_Rates|{fin}|{col}", "table": "Finishing_Rates", "match": {"Finish": fin}, "col": col,
-                "label": f"Finishing, {fin} ({'yarn dyed' if route == 'Yarn Dyed' else 'other routes'})", "now": float(hit.iloc[0][col]),
-                "basis": str(hit.iloc[0]["Basis"]), "pct": False}
     if key in PCT:
-        col = {"process_wastage": "Process wastage", "overhead": "Overhead", "margin": "Margin"}[key]
-        exists = cd_row["Weave group"] == g and cd_row["Route"] == route
-        return {"id": f"Class_Defaults|{g}|{route}|{col}", "table": "Class_Defaults", "match": {"Weave group": g, "Route": route}, "col": col,
-                "label": f"{col}, {g}, {route}" + ("" if exists else " (new row; today the Default row is used)"),
-                "now": float(cd_row[col]), "basis": str(cd_row["Basis"]) + ("" if exists else ", Default row"), "pct": True, "new_row": not exists}
-    return None
+        return _class_target(key, g, route, cd_row)
+    look = (inp.get("lookups") or {}).get("warp_dye" if key == "yarn_dye" else key)       # where masters.resolve read it
+    if look is None:
+        return None
+    table, match, col = look[0], look[1], look[2]
+    hit = m[table]
+    for c, v in match.items():
+        hit = hit[hit[c] == v]
+    if hit.empty:
+        return None
+    where = ", ".join(str(v) for v in match.values())
+    offset = float(look[3]) if len(look) > 3 else 0.0         # finishing: the finish's top-up rides on the band's figure
+    label = {"weaving_rate": f"Weaving, {where}, {col}", "sizing_rate": f"Warping and sizing, {where}, {col}",
+             "yarn_dye": f"Yarn dyeing, {where}", "piece_dye_rate": f"Piece dyeing, {where}, {col}",
+             "finishing_rate": f"Finishing, {where}, {col}" + (f" (the finish's top-up Rs {offset:g} a kg stays on top)" if offset else "")}.get(key)
+    if label is None:
+        return None
+    return {"id": f"{table}|{'|'.join(str(v) for v in match.values())}|{col}", "table": table, "match": dict(match), "col": col,
+            "label": label, "now": float(hit.iloc[0][col]), "basis": str(hit.iloc[0]["Basis"]), "pct": False, "offset": offset}
+
+
+def _class_target(key, g, route, cd_row):
+    """Process wastage, overhead or margin: Class_Defaults' row of the weave group and route, or a new row for them."""
+    col = {"process_wastage": "Process wastage", "overhead": "Overhead", "margin": "Margin"}[key]
+    exists = cd_row["Weave group"] == g and cd_row["Route"] == route
+    return {"id": f"Class_Defaults|{g}|{route}|{col}", "table": "Class_Defaults", "match": {"Weave group": g, "Route": route}, "col": col,
+            "label": f"{col}, {g}, {route}" + ("" if exists else " (new row; today the Default row is used)"),
+            "now": float(cd_row[col]), "basis": str(cd_row["Basis"]) + ("" if exists else ", Default row"), "pct": True, "new_row": not exists}
 
 
 def apply(m, drafts, chosen, mills=None):
@@ -340,7 +319,7 @@ def apply(m, drafts, chosen, mills=None):
         t.loc[mask, d["col"]] = float(d["proposed"])
         if "Basis" in t.columns:
             old = str(t.loc[mask, "Basis"].iloc[0])
-            if d["table"] in ("Class_Defaults", "Finishing_Rates"):
+            if d["table"] in ("Class_Defaults", "Weaving_Types", "Warp_Sizing", "Piece_Dye_Shades", "Finishing_Base"):
                 kept = re.sub(r"; " + re.escape(d["col"]) + r" from mill cost sheet \([^)]*\), [^;]*", "", old)
                 t.loc[mask, "Basis"] = f"{kept}; {d['col']} from mill cost sheet ({who}), {today}"
             else:

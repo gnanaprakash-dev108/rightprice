@@ -93,14 +93,14 @@ def yarn_lookup(m):
     return out
 
 
-GROUP_WEAVE = {"Plain": "Plain", "Twill": "Twill-2/1", "Dobby/Matt": "Dobby", "Oxford": "Oxford",
-               "Satin": "Satin", "Jacquard": "Jacquard", "Corduroy": "Corduroy"}
+GROUP_WEAVE = {"Plain": "Plain", "Oxford, twill up to 4, matt, rib": "Twill-2/1", "Satin, sateen, dobby up to 8 shafts": "Dobby",
+               "Dobby above 8 shafts": "Dobby", "Jacquard": "Jacquard", "Double cloth": "Double", "Corduroy": "Corduroy"}
 PLM_ROUTE = {"yarn dyed": "Yarn Dyed", "piece dyed": "Piece Dyed", "print": "Printed",
              "bleached": "RFD / Bleached"}
 
 # GP's decisions of 30 Nov 2026 on a purchase-order fabric whose PLM pattern says print but whose PLM dye method does not:
-# Piece Dyed: "Cost them as Printed": the Printed route, with the rate master's printing rate per kg (Piece_Dyeing, Printed /
-# Any), as for every other Printed fabric (the PLM names no print method). Yarn Dyed: costed as Yarn Dyed PLUS printing, the
+# Piece Dyed: "Cost them as Printed": the Printed route, with the Normal print (Print_Methods, Rs a metre on a white ground;
+# GP's cost table, 14 Dec 2026), as for every other Printed fabric (the PLM names no print method). Yarn Dyed: costed as Yarn Dyed PLUS printing, the
 # yarn dyeing kept and the printing added on top as a print method of the mill rate card (Print_Methods: a charge per metre,
 # "it can also be set for a print over yarn dyed cloth"); the PLM names no method, so YD_PRINT_METHOD (Rotary, the rate card's
 # lower charge) is used and the row says so. The signal is the PLM pattern alone ("Print", "Engineered Print", "Yarn Dyed
@@ -249,8 +249,9 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
     printing = print_costing(route, s["pattern_name"])          # GP, 30 Nov 2026: a print pattern is costed with printing
     if printing:
         route, route_from = printing[0], printing[2]
-    wg = grouping.weave_group(s["weavetype_name"])
-    weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else GROUP_WEAVE.get(wg)
+    weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else grouping.weave_of(s["weavetype_name"])
+    if weave is not None and weave not in ctx["tool_weaves"]:          # a rate master without that weave: its type's usual one
+        weave = GROUP_WEAVE.get(grouping.weave_group(s["weavetype_name"]))
     warp, weft_yarn = plm_count(s["warpcount"], ctx["ybc"]), plm_count(s["weftcount"], ctx["ybc"])
     epi, ppi, width = plm_numbers(s)
     blend = None
@@ -280,7 +281,7 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
             "Finish": fin_by_norm.get(fkey, "Normal"), "Warp yarn": warp, "Weft yarn": weft_yarn,
             "Weft (yarn dyed)": weft, "Weft read from": weft_basis,
             "Print method": printing[1] if printing else None,
-            "Print method read from": ("Not in PLM; left on the printing rate per kg" if route == "Printed" else
+            "Print method read from": ("Not in PLM; the Normal print (Rs a metre on a white ground)" if route == "Printed" else
                                        f"Not in PLM; {printing[1]} for a print over yarn dyed cloth (GP, 30 Nov 2026)" if printing and printing[1] else ""),
             "Route read from": route_from,
             "Rate card quantity": quantity_band(route, metres), "PLM pattern": s["pattern_name"],
