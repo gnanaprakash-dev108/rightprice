@@ -9,7 +9,9 @@
 .pg .st-lead { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .pg .st-one { color: var(--rp-text2); }
 .pg .st-one::before { content: "· "; }
-.pg .st-sheet .rs-unit { color: var(--rp-text2); white-space: normal; font-size: 13px; min-width: 5em; max-width: 8.5em; line-height: 1.25; }
+.pg .st-sheet .rs-unit { color: var(--rp-text2); white-space: nowrap; font-size: 13px; line-height: 1.25; }
+/* a unit on one line (cost table, 14 Dec 2026): capped and wrapped, it left a gap beside its longest line once the Weave list's
+   longer weave types moved Tool unsure to a wider column (check 17) */
 .pg .st-sheet td.rs-word .rs-infow { margin-left: 2px; }
 /* a setting's name and its ⓘ together within the 240 px cap of a words column (C24) */
 .pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: 208px; }
@@ -22,5 +24,6 @@
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .pg .st-cols > .rs-col { min-width: 0; }
   .pg .st-sheet .rs-wrap { overflow-x: auto; }
+  .pg .st-sheet .rs-unit { white-space: normal; min-width: 5em; max-width: 8.5em; }
   .pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: none; }
 }
