@@ -1,9 +1,20 @@
-/* Rates and settings > Mill rate card > Rate card (FE-Rates-RateCard, Dec 11 part E; pictures 03-07): the one sheet in 3
-   columns at 1366 px, a mill's line and Remove card, the Create new pop-up. The boxes, the cards and the sheet tabs are
+/* Rates and settings > Mill rate card > Rate card (FE-Rates-RateCard, Dec 11 part E; pictures 03-07): the one sheet packed
+   in CSS columns (3 at 1366 px; L, GP 14 Dec 2026), a mill's line and Remove card, the Create new pop-up. The boxes, the cards and the sheet tabs are
    FE-Rates-Shared's (web/pages/rates-shared.css). Colours: FE-Kit's --rp-* only, light and dark. */
 
-/* E2, E6: three columns at 1366 px, every column in full (nothing cut, nothing sideways inside a card) */
-.pg .rc-cols > .rs-col { flex: 1 1 min-content; min-width: min-content; }          /* from its least width: a column goes under the others only when the least widths do not fit (GP, 13 Dec 2026: never a sideways scroll of the page) */
+/* L (GP, 14 Dec 2026): no empty space in or around a rate table. The cards packed in CSS columns, the browser balancing them
+   (3 at 1366 px, 2 at about 1100 px, 1 on a phone); each card as wide as its column, its table as wide as the card: the words
+   columns take the room and wrap (never cut with "…" here), the figure columns stay narrow with the box at the right. */
+.pg .rc-cols { columns: 3 330px; column-gap: 12px; }
+.pg .rc-sheet .rc-cols > .card.rs-table { display: block; break-inside: avoid; width: 100%; margin: 0 0 12px; padding: 10px 12px; }
+.pg .rc-cols .rs-cardhead:has(+ .rc-unit) { margin-bottom: 0; }
+.pg .rc-cols .rc-unit { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--rp-text2); }          /* the unit, once (L3) */
+.pg .rc-cols .rs-wrap { width: auto; }
+.pg .rc-cols table.rs-grid { width: 100%; }
+.pg .rc-cols table.rs-grid td { padding-top: 2px; padding-bottom: 2px; }
+.pg .rc-cols table.rs-grid td.rs-fig { width: 1%; }
+.pg .rc-cols table.rs-grid td.rs-word { white-space: normal; }
+.pg .rc-cols table.rs-grid .rs-cut { display: inline; max-width: none; overflow: visible; white-space: normal; }
 
 /* a mill's line, Remove card */
 .pg .rc-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--rp-text2); }
@@ -27,7 +38,8 @@
 .rc-adddlg .rc-has { font-size: 13px; }
 
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .pg .rc-cols > .rs-col { min-width: 0; }
+  .pg .rc-cols { columns: 1; }
+  .pg .rc-sheet .rc-cols > .card.rs-table { padding: 10px 8px; }          /* the phone's side room as today */
   .pg .rc-remove { min-height: 44px; }
   .rc-adddlg .rc-additem { min-height: 44px; }
   .rc-adddlg .rc-addq, .rc-adddlg .rc-from { min-height: 44px; font-size: 16px; }

@@ -1,5 +1,5 @@
 /* Rates and settings > Mill rate card > Rate card (Dec 11 part E, GP, 11-12 Dec 2026; pictures 03-07). One sheet: every
-   table of the Rate card in its own small card, in 3 columns at 1366 px (E2), with a sheet tab per mill above it: Standard
+   table of the Rate card in its own small card, packed in CSS columns, 3 at 1366 px (E2; L, GP 14 Dec 2026), with a sheet tab per mill above it: Standard
    first, then each mill with a card (A to Z, "N differ"), then "+ Create new" (E17). A mill's sheet is the same sheet: a
    figure that differs from Standard is shaded aqua with "Std <figure>" under it (E18); its Finishing card also holds the
    mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
@@ -13,18 +13,20 @@
   const { h, fill, getJSON, api, postJSON, toast, can, savedLine, byWho } = RP.kit;
   const enc = encodeURIComponent;
 
-  // E2: the cards, column by column, with the screen's own headings (the rate master keeps its own); [column, heading, opts]
+  // E2: the cards in this order, with the screen's own headings (the rate master keeps its own); [column, heading, opts]. Packed
+  // in CSS columns, the browser balancing them (L1, GP 14 Dec 2026). unit: the grey line under the title (L3), only where
+  // today's headings name it; Finishing's repeated "Rs/kg" moved from its headings to that line
   const PCT = ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage", "Overhead", "Margin"];
   const LAYOUT = [
-    [{ sheet: "Yarn_Dyeing", title: "Yarn dyeing", cols: [["Shade", "Shade"], ["Rs per kg yarn", "Rs/kg yarn"]] },
-      { sheet: "Sizing_Rates", title: "Sizing", cols: [["Route type", "Route"], ["Warp count up to (Ne)", "Warp count up to"], ["Rs per kg warp", "Rs/kg warp"]] },
-      { sheet: "Weaving_Rates", title: "Weaving", cols: [["Weave group", "Weave"], ["Route", "Route"], ["Rs per pick", "Rs/pick"]] },
+    [{ sheet: "Yarn_Dyeing", title: "Yarn dyeing", unit: "Rs/kg yarn", cols: [["Shade", "Shade"], ["Rs per kg yarn", "Rs/kg yarn"]] },
+      { sheet: "Sizing_Rates", title: "Sizing", unit: "Rs/kg warp", cols: [["Route type", "Route"], ["Warp count up to (Ne)", "Warp count up to"], ["Rs per kg warp", "Rs/kg warp"]] },
+      { sheet: "Weaving_Rates", title: "Weaving", unit: "Rs a pick", cols: [["Weave group", "Weave"], ["Route", "Route"], ["Rs per pick", "Rs/pick"]] },
       { sheet: "Weaving_Uplifts", title: "Pattern and loom uplifts", cols: [["Type", "Type"], ["Value", "Value"], ["Uplift % on weaving rate", "Uplift %"]] }],
-    [{ sheet: "Dobby_Charges", title: "Dobby shafts and top beam", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Weft_Options", title: "Weft options", cols: [["Weft (yarn dyed)", "Weft"], ["Rs per kg weft dyeing applies", "Dyeing at Rs/kg"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Piece_Dyeing", title: "Piece dyeing and printing", cols: [["Route", "Route"], ["Shade", "Shade"], ["Rs per kg greige", "Rs/kg greige"]] },
-      { sheet: "Print_Methods", title: "Print method", cols: [["Print method", "Print method"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Finishing_Rates", title: "Finishing", cols: [["Finish", "Finish"], ["Rs per kg greige (yarn dyed)", "YD Rs/kg"], ["Rs per kg greige (piece dyed / RFD / printed)", "PD Rs/kg"], ["Upcharge Rs per metre", "+ Rs/m"]] }],
+    [{ sheet: "Dobby_Charges", title: "Dobby shafts and top beam", unit: "Rs/m", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
+      { sheet: "Weft_Options", title: "Weft options", unit: "Rs/m", cols: [["Weft (yarn dyed)", "Weft"], ["Rs per kg weft dyeing applies", "Dyeing at Rs/kg"], ["Rs per metre", "Rs/m"]] },
+      { sheet: "Piece_Dyeing", title: "Piece dyeing and printing", unit: "Rs/kg greige", cols: [["Route", "Route"], ["Shade", "Shade"], ["Rs per kg greige", "Rs/kg greige"]] },
+      { sheet: "Print_Methods", title: "Print method", unit: "Rs/m", cols: [["Print method", "Print method"], ["Rs per metre", "Rs/m"]] },
+      { sheet: "Finishing_Rates", title: "Finishing", unit: "Rs/kg greige · upcharge Rs/m", cols: [["Finish", "Finish"], ["Rs per kg greige (yarn dyed)", "YD"], ["Rs per kg greige (piece dyed / RFD / printed)", "PD"], ["Upcharge Rs per metre", "+ Rs/m"]] }],
     [{ sheet: "Class_Defaults", id: "crimp", title: "Crimp & wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Warp crimp", "Warp crimp %"], ["Warp wastage", "Warp waste %"], ["Weft wastage", "Weft waste %"]] },
       { sheet: "Class_Defaults", id: "overhead", title: "Overhead and margin", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
       { sheet: "Class_Defaults", id: "wastage", title: "Process wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Wastage %"]] },
@@ -112,14 +114,17 @@
     });
   }
 
-  // ------------------------------------------------------------------ the sheet's cards in 3 columns
+  // ------------------------------------------------------------------ the sheet's cards, packed in columns (L1: 3 at 1366 px)
   function cardsOf(s, mill, extra) {
-    const cols = LAYOUT.map(col => h("div", { class: "rs-col" }, col.map(v => {
-      const first = LAYOUT.flat().find(x => x.sheet === v.sheet) === v;
-      return s.view(v.sheet, { title: v.title, id: v.id || v.sheet, cols: v.cols, add: !mill, anchor: first ? "rc-" + v.sheet : null,
+    const all = LAYOUT.flat();
+    const cards = all.map(v => {
+      const first = all.find(x => x.sheet === v.sheet) === v;
+      const card = s.view(v.sheet, { title: v.title, id: v.id || v.sheet, cols: v.cols, add: !mill, anchor: first ? "rc-" + v.sheet : null,
         dataSheet: first ? v.sheet : "", hints: first ? undefined : false, extra: extra && extra[v.sheet] });
-    })));
-    return h("div", { class: "rs-cols rc-cols" }, cols);
+      if (v.unit) card.querySelector(".rs-cardhead").after(h("p", { class: "rc-unit" }, v.unit));          // L3: the unit, once
+      return card;
+    });
+    return h("div", { class: "rc-cols" }, cards);
   }
 
   // a mill's Finishing card: the mill's own Finishing shrinkage under the finishes (E19)

@@ -84,6 +84,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Tables (GP, 12 Dec 2026):** every table's columns fit their content: no column wider than its widest cell or
   heading, no figure cut, headings on two lines at most, a long words column capped with '…' and the whole text on
   hover; a table narrower than its card hugs its columns.
+- **Rate card layout (GP, 14 Dec 2026):** no empty space in or around a rate table: the cards are packed in columns (CSS
+  columns, 3 at 1366 px, 2 at about 1100 px, 1 on a phone), each card fills its column's width and its table fills the card; a
+  long words cell wraps (2 lines), figure columns stay narrow. This replaces the 12 Dec "box hugs table" rule on this page only.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
 - **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
 - **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.
