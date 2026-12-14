@@ -99,7 +99,7 @@ are the memory. Where an attached old chat disagrees with these files, these fil
 
 - **Costing method v2 and the new Print / PDF: merged and live (9 Dec 2026, PR 81).** GP's corrected method
   (CLAUDE.md §12): EPI and PPI are finished counts; no finishing shrinkage on the warp (12 Dec 2026); process wastage and overhead are %
-  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 174.36/m on GP's rates. Settings "PPI is" (Finished / Greige) and
+  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 208.09/m on GP's rates. Settings "PPI is" (Finished / Greige) and
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
   Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
@@ -187,7 +187,7 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   claude/peaceful-gates-22pf80-* and worktree-agent-* branches). They are records only; main holds the merged work.
 - **Migrations:** 180 is used; the next free number is 190.
 - **Waiting on GP (ask these first in a new chat):**
-  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 174.36; Right cost shows
+  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 208.09; Right cost shows
      only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
      Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
   2. Package A (numbers that disagree) after GP reviews its logic; the old Qlty-1 line with no inputs (remove it and
@@ -196,6 +196,14 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   3. The iPhone notification test; the meeting sheet; the 68 IA v3 questions (docs, PR 84).
   4. One test restore of the backup (CLAUDE.md sections 9 and 11). The second Admin is done (GP, 13 Dec).
   5. PROGRESS.md "Open decisions for GP".
+
+## GP's cost table (14 Dec 2026, branch rc14-tables, stage 2; not merged)
+
+`cost_table.py` holds the cost table's tables, the seven weave types and the rules; `cost_table.apply` brings a rate master
+onto it once (masters.up_to_date, one rate version) and a mill card holding figures on a replaced table is moved once
+(`rules/mill_cards.py`; GP's list of what was dropped: `python -c "from rules import mill_cards; print(mill_cards.cost_table_moves_text())"`
+with DATABASE_URL set, read-only). Checks: `checks/cost_table_checks.py` (run by check_engine.py). The Excel check of the 74
+rows (C6) is a script kept outside the repo: GP's figures never enter it.
 
 ## Next work
 

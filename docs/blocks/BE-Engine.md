@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+`ARITHMETIC` moved (every kept costing is worked out again); `engine.compute`'s arithmetic unchanged. The "Dobby shafts"
+upcharge line is now "Corduroy pile cutting" (shafts are priced by the weaving line: Dobby above 8 shafts).
+
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K8: counts as GP's yarn list writes them are read (`blends.py`): 2/80/NM, 1/48SNM, "20 D" (a space before the D), "15D LY" (a stretch yarn), N40D/30D (a covered stretch yarn: its second denier 140 or under); below 10 denier (8D) is not read. A yarn with no price yet (D14) is never costed on nothing: a blend side naming it, a cotton reference and a fibre's family rate leave it out or refuse, "No price yet for <yarn key>: add its Rs/kg on Market prices > Yarn prices", unless a price override is typed. Checked: check_engine.py's new check of those counts; checks/yarn_list_checks.py.

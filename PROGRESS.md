@@ -43,7 +43,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
   sign-in and Claude holds that person's role; changes are recorded as "<name> via Claude". GP connected on 8 Dec 2026.
   Withdraw it at the user icon > Claude connections. Setup: docs/AZURE_DEPLOY.md.
 - **Costing method v2 (9 Dec 2026, PR 81):** GP's corrected method, CLAUDE.md §12 (finished EPI and PPI; shrinkage on the
-  wastage and overhead % of base; Qlty-1 = Rs 174.36/m, the latest figure; settings "PPI is" and "Overhead on").
+  wastage and overhead % of base; Qlty-1 = Rs 208.09/m, the latest figure; settings "PPI is" and "Overhead on").
 - **Create cost Print / PDF (9 Dec 2026, PR 81):** laid out as GP's reference (docs/reference/create-cost-print.pdf);
   "with chart" and "with paid for similar" off by default, 2 A4 pages.
 - **IA v3 (10 Dec 2026, PR 83):** the new side panel and phone bar, Market prices and Rates and settings as their own
@@ -57,6 +57,9 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
+0e. **GP's cost table (14 Dec 2026):** stage 1 (Rate card layout) merged; stage 2 (the cost table's tables and rules, New
+   cost's Warp / Weft dyed % and Print ground, the mill cards' move) built on branch rc14-tables, waiting on review and GP's
+   go. Made-up Qlty-1 Rs 187.83; on GP's rates Rs 208.09 expected live.
 0a. **IA v3 follow-up:** GP looks at the live site, answers the 68 questions, confirms Azure "Always on" and runs the
    iPhone notification test; then the changes GP picks, as one track.
 0c. **Look v2 (10 Dec 2026, live):** GP looks at the live site and says what to change next. The leftovers are small phone buttons, the rate card's "Last saved" line, Create cost checks' 13 px text, and a style file for Fab group.

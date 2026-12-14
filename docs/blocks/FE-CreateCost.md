@@ -6,6 +6,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+Warp dyed % and Weft dyed % on a yarn dyed fabric (blank: 100, a stripe's weft 0); Print ground (White / Dyed, with the
+piece shade) on a printed one; "Print over the cloth" defaults to No print; Dobby shafts and Top beam on the two dobby weave
+types.
+
 ## Yarn prices in GP's yarn list format; a yarn with no price yet (12 Dec 2026, GP, part K; track 6, branch dec11-t6-yarn; not merged)
 
 Part K: a yarn with no price yet stays in Create cost's yarn lists as "<yarn key> · no price yet"; costing it says why it is not costed (`web/pages/cost.js`).

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+`pilot.py`: a purchase's weave by `grouping.weave_of`; a printed purchase on a white ground with the Normal print.
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 GET /api/purchases/uploads: each upload's `uploaded_by_name`; GET /api/purchases/uploads/{id}: each disagreement's `settled_by_name` (rules/access.py add_names). The e-mails stay. Checked: check_server for this block.

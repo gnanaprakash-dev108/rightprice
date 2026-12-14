@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+The template columns gain Warp dyed %, Weft dyed % and Print ground.
+
 ## AG Grid's table, columns fitted (12 Dec 2026, branch dec11-integration; Dec 11 C15-C27, track 1's second step; not merged)
 
 - Right cost's list draws through RP.ag (FE-Kit) on a computer. Verdict capped at 132 px (its pill on two lines) and
