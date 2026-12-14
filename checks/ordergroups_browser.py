@@ -161,9 +161,9 @@ def run(data, check, cb):
                 if phone:
                     # GP, 13 Dec 2026 (look review, package B): the pill chips under the tab row are one row sliding sideways on
                     # a phone, as the tab row (FE-Kit RP.kit.chipRow), with the chip picked in view: Purchases' (Order · Order
-                    # group), Yarn forecast's (its last chip picked) and Yarn prices' (All · Cotton · ...)
+                    # group) and Yarn forecast's (its last chip picked)
                     rows_ = {}
-                    for addr, sel in (("order-groups", ".purchchips"), ("forecast/settings", ".yf-chiprow"), ("yarn", ".yp-chips")):
+                    for addr, sel in (("order-groups", ".purchchips"), ("forecast/settings", ".yf-chiprow")):          # Yarn prices' chips gone (GP, 14 Dec 2026)
                         page.goto(f"{app.base}/?at={time.time()}#{addr}")
                         page.wait_for_selector(f".main {sel} > *", timeout=60000)
                         page.wait_for_timeout(600)
@@ -177,7 +177,7 @@ def run(data, check, cb):
                     good = all(v["tops"] == 1 and v["row"] and v["inView"] and v["slides"] and v["ring"] and v["sideways"] <= 1 for v in rows_.values())
                     # the shell's tab row is named by its section (Yarn prices), the page's chips by the page (Yarn forecast): two names
                     good = good and rows_["forecast/settings"]["shell"] == "Yarn prices" and rows_["forecast/settings"]["own"] == "Yarn forecast"
-                    check("iPhone 13: the pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's, Yarn prices') are one row that "
+                    check("iPhone 13: the pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's) are one row that "
                           "slides sideways, the chip picked in view with room for its focus ring, nothing sideways on the page (GP, 13 Dec 2026); on Yarn "
                           "forecast the shell's tab row is named Yarn prices (its section), the chips Yarn forecast",
                           good and not page.errors, f"{rows_} {page.errors[:3]}")

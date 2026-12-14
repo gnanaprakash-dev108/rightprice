@@ -500,19 +500,19 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-Yarn
 
-**Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, IA v3 part D2): one table of every yarn of the yarn master, blend and other fibre yarns included, on Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with the chips All · Cotton · Blends and other fibres (`#yarn/cotton`, `#yarn/blends`; `#blendyarns` opens the Blends chip) and Edit above it. Edit: the yarn master (All, Cotton), or the Blend yarns page's functions moved here (Blends: a rate confirmed with its source, Add a yarn, the template, the fibre factors). Folded under the table: the dated yarn rates (FE-Market-Shared), the market reference, the master against the market, the prices asked for and every change.
+**Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, GP 14 Dec 2026: yarn prices by month): one table per month, chosen by Year (2010 to this year) and Month (no future month) in one bar with the month as its sub-heading and "N yarns · M at Rs 1 (ask price)"; on the right, for an editor, "N changed · Undo · Save", Upload and Template. Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with Yarn (pinned) · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge, across the page's width; an editor types Rs/kg, Dye charge and Similar names in the table and one Save writes the month. A month with no prices offers Migrate yarn price data (its popup opens by itself for an editor). ⋮: Export as shown, Fibre factors, Change history. `#yarn/<YYYY-MM>` keeps the month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month; `#yarn/<yarn key>` opens this month found by that yarn.
 
 **Files:**
 - `web/pages/yarn.js`
 - `web/pages/yarn.css`
 
-**Requests:** calls `GET /api/table/{sheet}` (Yarn_Rates, Fibre_Factors, Market_Yarn), `PUT /api/table/{sheet}` (RP.kit.editTable, tableCard), `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/dashboard` (master against market), `POST /api/yarn-list/upload` (Edit on All: Bring in a yarn list, part K), `POST /api/lists/yarn-prices/download` (Export as shown, part K); the dated rates card's (FE-Market-Shared).
+**Requests:** calls `GET /api/yarn-prices?month=`, `POST /api/yarn-prices/{month}` (Save), `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload`, `GET /api/table/Fibre_Factors` and `PUT /api/table/Fibre_Factors` (⋮ Fibre factors, RP.kit.editTable), `GET /api/blend-yarns` (⋮ Change history), `POST /api/lists/yarn-prices/download` (Export as shown).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (RP.table), FE-Market-Shared (`RPDated.card`), BE-Rates, BE-Dashboard.
+**Depends on:** FE-Kit, FE-Shell (`RP.beforeLeave`, `dialog`), FE-RightCost-Shared (RP.table), BE-Rates.
 
-**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), market ("Market prices, Yarn prices: 45 rows", "a blend rate confirmed in Edit"); check_server suite ("Yarn rate edit").
+**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), phones ("Offline: Upload (Yarn prices) says at once..."), market ("Yarn prices by month": the month's API answered in the page by checks/market_browser.py YarnMock); check_server suite ("Yarn rate edit").
 
 **Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, ordergroups, market
 
@@ -2033,7 +2033,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
-| `#yarn`, `#yarn/<cotton or blends>` | Market prices > Yarn prices | FE-Market-Yarn |
+| `#yarn`, `#yarn/<YYYY-MM>` (`#yarn/blends`, `#yarn/cotton`: this month) | Market prices > Yarn prices | FE-Market-Yarn |
 | `#cotton` | Market prices > Cotton prices | FE-Market-Cotton |
 | `#cotton-in` | Market prices > Cotton prices > Bring in prices | FE-Market-CottonIn |
 | `#fx` | Market prices > Exchange rates | FE-Market-FX |
