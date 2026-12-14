@@ -99,6 +99,11 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # the addresses that need an action permission (do:...) and have no tool of their own here, and why. check_server.py
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
+    # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
+    # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
+    "POST /api/yarn-prices/{month}": "one Save of a month's yarn prices, typed in the table on the screen (Market prices > Yarn prices)",
+    "POST /api/yarn-prices/{month}/migrate": "a month's yarn prices copied from another month, on the screen's Migrate popup",
+    "POST /api/yarn-prices/{month}/upload": "a month's yarn prices file (the page's template) brought in on the screen",
     "POST /api/yarn-list/upload": "a yarn list file GP brings in on the screen (Market prices > Yarn prices > Edit, Bring in a yarn list; 12 Dec 2026)",
     "POST /api/lists/yarn-prices/download": "Yarn prices as the screen shows it, sent by the page and given back as a CSV or Excel file; yarn_master gives the yarns",
     "GET /api/meeting/download": "a mill's meeting sheet as an Excel file, to download on the screen; meeting_sheet gives the same figures",

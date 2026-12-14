@@ -363,6 +363,7 @@ def rate_master():
         yr.loc[hit, "Rate Rs/kg"] = int(round(float(yr.loc[hit, "Rate Rs/kg"].iloc[0]) * factor[blend]))
     m["Mill_Sheet_Terms"] = mill_sheet_terms(rng)
     blends.apply(m)
+    yarn_seed.yarn_columns(m)           # Yarn prices by month (R1, 14 Dec 2026): Similar names and Dye charge, as the app adds them
     return {k: m[k] for k in ORDER}
 
 

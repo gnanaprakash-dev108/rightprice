@@ -368,13 +368,17 @@ def _run(reason):
     except Exception:
         pass
     try:
-        return _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot)
+        with masters.costing_run():         # the purchase and PLM lines costed: a yarn no name finds added at Rs 1 (R4)
+            return _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups,
+                         purchases, pilot)
     except Exception as e:
         with st.tx(write=dpc.STATUS) as c:
             dpc.set_run(c, run_id, status="failed", error=f"{type(e).__name__}: {e}", finished_at=_now(), seconds=round(time.time() - t0, 1))
         raise
     finally:
         _job["run"] = None
+        from rules import yarn_prices        # R4 (14 Dec 2026): yarns a background costing named that were not on the list
+        yarn_prices.flush_quietly()
 
 
 def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot):

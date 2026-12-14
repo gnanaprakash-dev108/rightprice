@@ -1,5 +1,7 @@
 """Rate master access, drop-down resolution, upload template and bulk costing."""
 import collections
+import contextlib
+import contextvars
 import io
 import os
 import re
@@ -105,6 +107,7 @@ def up_to_date(m, terms_from=None):
     card = rate_card.apply(m)
     log = card + yarn_seed.apply(m)       # placeholder yarns for poly cotton and linen, added once
     log += blends.apply(m)                # fibre factors and placeholder fibre yarns for blends (blends.py), added once
+    log += yarn_seed.yarn_columns(m)      # Yarn prices by month (R1, 14 Dec 2026): Similar names and Dye charge, added once
     # per-mill sheet terms; an older version taken back carries the newest table forward (terms_from: () -> (table, where))
     terms = mill_sheet.apply(m, terms_from() if terms_from is not None and mill_sheet.TERMS_SHEET not in m else None)
     log += terms
@@ -169,6 +172,125 @@ def has_price(v):
         return v is not None and str(v).strip() != "" and float(v) == float(v)
     except (TypeError, ValueError):
         return False
+
+
+# Rs 1 means no price yet (GP, 14 Dec 2026, R3; replaces D14): a blank Rs/kg is saved as Rs 1 with a Placeholder basis, so every
+# costing on it says Ask break-up. A yarn added by a costing (R4) is Rs 1 the same way, its basis saying so.
+RS1 = 1.0
+RS1_BASIS = "Placeholder: no price yet (Rs 1)"
+
+
+def is_rs1(rate, basis):
+    """A Rs 1 placeholder: no price yet (R3, R4)."""
+    try:
+        return abs(float(rate) - RS1) < 1e-9 and str(basis or "").startswith("Placeholder")
+    except (TypeError, ValueError):
+        return False
+
+
+def priced(row):
+    """A yarn with a price a count may be matched to (a PLM count, a mill sheet's count, a blend's fibre, a price scope): a
+    number, and not a Rs 1 placeholder (R3): those are picked by name only, as a yarn with no price was (D14)."""
+    return has_price(row.get("Rate Rs/kg")) and not is_rs1(row.get("Rate Rs/kg"), row.get("Basis"))
+
+
+def name_key(v):
+    """A yarn name as names are matched (R5): case and spaces ignored."""
+    return re.sub(r"\s+", "", str(v or "")).lower()
+
+
+def similar_names(v):
+    """A yarn's Similar names (R5): the names between ';', spaces trimmed, blanks left out."""
+    if v is None or (isinstance(v, float) and v != v):
+        return []
+    return [x for x in (re.sub(r"\s+", " ", p).strip() for p in str(v).split(";")) if x]
+
+
+def _yarn_names_now(yr):
+    out = {}
+    sim = yr["Similar names"] if "Similar names" in yr.columns else [None] * len(yr)
+    for key, s in zip(yr["Yarn key"], sim):
+        out.setdefault(name_key(key), str(key))
+    for key, s in zip(yr["Yarn key"], sim):
+        for n in similar_names(s):
+            out.setdefault(name_key(n), str(key))
+    return out
+
+
+def find_yarn(masters, name):
+    """The Yarn key a name finds (R5): the key itself, or a key or Similar name matched ignoring case and spaces; None."""
+    if _blank(name):
+        return None
+    yr = masters["Yarn_Rates"]
+    names = _once((yr,), "yarn names", None, lambda: _yarn_names_now(yr))
+    keys = _once((yr,), "yarn keys", None, lambda: {str(k) for k in yr["Yarn key"]})
+    v = str(name).strip()
+    return v if v in keys else names.get(name_key(v))
+
+
+def name_clashes(yr):
+    """R5: each name that would find two yarns: a Similar name that is another yarn's key, or one given to two yarns (case and
+    spaces ignored). ["'40MEL' is a Similar name of 40C Mel and of 40S Melange", ...]; [] when none."""
+    owner, out = {}, []
+    keys = {name_key(k): str(k) for k in yr["Yarn key"]}
+    sim = yr["Similar names"] if "Similar names" in yr.columns else [None] * len(yr)
+    for key, s in zip(yr["Yarn key"], sim):
+        for n in similar_names(s):
+            nk, key = name_key(n), str(key)
+            if nk in keys and keys[nk] != key:
+                out.append(f"'{n}' is the Yarn of {keys[nk]}, so it cannot be a Similar name of {key}")
+            elif nk in owner and owner[nk] != key:
+                out.append(f"'{n}' is a Similar name of {owner[nk]} and of {key}")
+            owner.setdefault(nk, key)
+    return list(dict.fromkeys(out))
+
+
+# R4 (GP, 14 Dec 2026): a warp or weft yarn a costing names that is neither a Yarn key nor a Similar name. Set by
+# rules/yarn_prices.py: (name) -> a Yarn_Rates row (dict) to cost it on (Rs 1, a placeholder) and to be added to the list, or
+# None when its count cannot be read (the costing then says "not on the list", as before). None here (the engine on its own,
+# check_engine.py): refused as before.
+AUTO_YARN = None
+# R4 fires only inside a real costing run (the cold review, 14 Dec 2026): Create cost's "Add to list", a bulk upload, a file
+# checked or its lines added, and the background costing of purchase and PLM lines (rules/brain.py). Everywhere else (a page
+# read, Create cost's live figures as the choices are typed, a what-if) a yarn no name finds is refused as before, and
+# nothing is added. Off by default; costing_run() switches it on for the code inside it (this thread or task only).
+AUTO_ON = contextvars.ContextVar("rightprice_auto_yarns", default=False)
+
+
+@contextlib.contextmanager
+def costing_run():
+    """The costings inside it are a real costing run: a warp or weft yarn no name finds is added at Rs 1 (R4, AUTO_YARN)."""
+    token = AUTO_ON.set(True)
+    try:
+        yield
+    finally:
+        AUTO_ON.reset(token)
+
+
+def _named_yarns(sel, masters):
+    """(sel, masters) with each Warp and Weft yarn named by its Yarn key (a Similar name or another spelling finds it, R5), and
+    a yarn no name finds put on a copy of the yarn list for this costing (R4, AUTO_YARN)."""
+    out, extra = None, {}
+    for side in ("Warp", "Weft"):
+        v = sel.get(f"{side} yarn")
+        if _blank(v):
+            continue
+        key = find_yarn(masters, v)
+        if key is None and AUTO_YARN is not None and AUTO_ON.get():
+            nk = name_key(v)
+            row = extra.get(nk) or AUTO_YARN(str(v).strip())
+            if row is not None:
+                extra[nk] = row
+                key = row["Yarn key"]
+        if key is not None and key != v:
+            out = dict(sel) if out is None else out
+            out[f"{side} yarn"] = key
+    if extra:
+        import copy
+        yr = masters["Yarn_Rates"]
+        masters = copy.copy(masters)
+        masters["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(list(extra.values())).reindex(columns=yr.columns)], ignore_index=True)
+    return (sel if out is None else out), masters
 
 
 def no_price_words(key):
@@ -377,6 +499,7 @@ def resolve(sel, masters, on=None, dated=None):
     given), and where there is none, today's rate, said per yarn in inputs['rates_of'] (cost() moves it to the result).
     Only yarn rates are dated; every other rate is today's.
     """
+    sel, masters = _named_yarns(sel, masters)        # R4, R5 (14 Dec 2026): a Similar name finds its yarn; a yarn no name finds, added
     L = _lists(masters)
     used = []
     month = None if on is None else month_of(on)

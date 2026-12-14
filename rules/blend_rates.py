@@ -181,7 +181,11 @@ def _apply(changes, how, who, based_on, filename="", refused=()):
                     yr.loc[hit, "Basis"] = basis
                 else:
                     yr = pd.concat([yr, pd.DataFrame([{"Yarn key": ch["key"], "Blend": ch["family"], "Count": ch["count"], "Count Ne (resultant)": ch["ne"],
-                                                        "Rate Rs/kg": ch["new"], "Rate date": ch["date"], "Basis": basis}])[yr.columns]], ignore_index=True)
+                                                        "Rate Rs/kg": ch["new"], "Rate date": ch["date"], "Basis": basis}]).reindex(columns=yr.columns)], ignore_index=True)
+            held = set(masters.name_clashes(m["Yarn_Rates"]))          # R5: a yarn added must not take another yarn's Similar name
+            clash = [x for x in masters.name_clashes(yr) if x not in held]
+            if clash:
+                raise common.Refused(400, "A Similar name must find one yarn only: " + "; ".join(clash[:5]) + ". Nothing was saved.")
             m["Yarn_Rates"] = yr
             st._insert_rates(c, masters.workbook(m), f"Blend yarn prices ({how}): " + ", ".join(f"{x['key']} Rs {x['new']:g}" for x in changes)[:400], who)
             version = c.one("SELECT max(id) FROM rate_version")[0]          # ours: written under the lock, in this transaction

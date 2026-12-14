@@ -1083,11 +1083,12 @@ def check(filename, data, payload=None, who=""):
     card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
     from rules import rightcost          # I4: "kept already" and the preview's marks against the person's own lines
     owner = rightcost.owner_of(who)
-    rows = _check_rows(rows, m, _known(owner), str((payload or {}).get("mill") or "").strip())
     mill = str((payload or {}).get("mill") or "").strip()
+    with masters.costing_run():         # the file check costs its lines: a yarn no name finds added at Rs 1 (R4)
+        rows = _check_rows(rows, m, _known(owner), mill)
+        preview = _preview(rows, m, mill, owner)
     counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("kept", "not costed", "left out", "already")}
     no_mill = sum(1 for r in rows if r["status"] in ("kept", "not costed") and not r["supplier"] and not mill)
-    preview = _preview(rows, m, mill, owner)
     return {"holds": _holds(data, sheet, kind, len(rows)), "marks": {k: sum(1 for r in rows if preview[r["n"]]["mark"] == k) for k in MARKS},
             "importable": counts["kept"] + counts["not costed"],
             "kind": kind, "sheet": sheet, "filename": filename, "terms": t, "mapping": mapping,

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Rs 1 says Ask break-up (14 Dec 2026, branch yarn-month-rules; GP's Yarn prices by month, R3; not merged)
+
+`rules/costing.py` brief: a costing resting on a yarn at Rs 1 (no price yet, a placeholder) is weak, so its verdict is Ask break-up
+however small that yarn's share of the price (`rs1_yarns`). `mill_sheet.py`: a sheet's count is never matched to a Rs 1 yarn.
+
 ## Stage 2 review fix: a line and its owner in one transaction (12 Dec 2026, branch claude/dec12-stage2; not merged)
 
 rules/fabric_list.py list_add writes the line inside calculator.add_one's transaction (keep()), so a desk sync never sees a line from New cost without its owner. Checked: check_server per_person (a failure writing the owner row leaves no line).

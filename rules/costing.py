@@ -162,6 +162,16 @@ def _placeholder_share(res):
     return amount / total
 
 
+def rs1_yarns(res):
+    """The yarns a costing rests on at Rs 1 (masters.is_rs1: no price yet, GP 14 Dec 2026): a warp or weft yarn, or a fibre of a
+    blend's side."""
+    out = [str(u["Choice"]).split(" (")[0].split(",")[0] for u in res.get("rates_used") or []
+           if u.get("Item") in ("Warp yarn", "Weft yarn") and masters.is_rs1(u.get("Value"), u.get("Basis"))]
+    for parts in ((res.get("fibres") or {}).get("sides") or {}).values():
+        out += [str(p.get("basis") or p.get("fibre")).split(":")[0] for p in parts if p.get("placeholder") and abs(float(p.get("rate") or 0) - masters.RS1) < 1e-9]
+    return list(dict.fromkeys(out))
+
+
 def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     """What a buyer takes into the meeting for one fabric with a quote on it.
 
@@ -200,6 +210,11 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
             weak.append(f"placeholder rates are used for {names}" + ("" if share is None else f", and {share:.0%} of the price rests on them"))
         else:
             ph_share = share           # whether the advice stands is decided once the range is known, below
+
+    # a yarn at Rs 1 (no price yet, R3; added by a costing, R4; GP 14 Dec 2026): Ask break-up, however small its share of the price
+    rs1 = rs1_yarns(res)
+    if rs1:
+        weak.insert(0, f"no price yet for {', '.join(rs1)} (Rs 1 a kg, a placeholder)")
 
     # the fit of this fabric type, in the dashboard's own figures (panel 1)
     cat, typ = None, None
