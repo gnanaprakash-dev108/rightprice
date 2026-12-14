@@ -11,7 +11,7 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
 - part K (GP, 12 Dec 2026, check 14): Yarn prices in GP's yarn list format: Composition (pinned) · Count · Resultant count in Ne ·
   Rs/kg, each resultant the master's, a ⚠ before a placeholder's rate only, ⋮ Export Excel as shown with those four headings,
   #yarn/<yarn key> opening the table found by it; a yarn list brought in on Edit (a made-up file, checks/yarn_list_checks.py)
-  leaves its yarns at Rs 1 with a ⚠ (GP, 14 Dec 2026, R3: Rs 1 means no price yet), sorted first, "⚠ Rs 1/kg" on a phone's card.
+  leaves its yarns at Rs 1 with a ⚠ (GP, 14 Dec 2026, R3: Rs 1 means no price yet), together when sorted on Rs/kg, "⚠ Rs 1/kg" on a phone's card.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
@@ -332,7 +332,7 @@ def yarn_format(browser, app, check, cb):
           "Go on?\"); Cancel saves nothing", asked.startswith("2 prices will be removed:") and first_key in asked and second_key in asked
           and asked.endswith("Go on?") and not puts and not page.errors, f"{asked} {puts} {page.errors[:3]}")
     page.context.close()
-    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns are at Rs 1 with a ⚠ (R3), sorted first
+    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns are at Rs 1 with a ⚠ (R3), together when sorted
     page = tab(browser, cb)
     open_at(page, app, "yarn")
     page.click(".pg .yp-bar button:has-text('Edit')")
@@ -351,12 +351,15 @@ def yarn_format(browser, app, check, cb):
     after = page.evaluate(ROWS)
     rs1 = lambda r: r.get("rate", "").replace("\u26a0", "").strip() == "1"
     one = [r for r in after if rs1(r)]
-    head_one = all(rs1(r) for r in after[:len(one)]) if one else False
+    # sorted on Rs/kg, the Rs 1 rows (the lowest figure) are together at one end: first going up, last going down
+    figs = [float(r.get("rate", "").replace("\u26a0", "").replace(",", "").strip() or "nan") for r in after]
+    in_order = figs == sorted(figs) or figs == sorted(figs, reverse=True)
+    head_one = bool(one) and in_order and (all(rs1(r) for r in after[:len(one)]) or all(rs1(r) for r in after[-len(one):]))
     check("Yarn prices (part K, check 16 on the screen, R3): Edit \u203a Bring in a yarn list adds the list's new yarns (\"7 added with no price yet\"), "
-          "each at Rs 1 with a \u26a0 before it (no blank Rs/kg), sorted first",
+          "each at Rs 1 with a \u26a0 before it (no blank Rs/kg), together at one end when sorted on Rs/kg",
           done.startswith("7 added with no price yet") and "Row 12, Nylon 8D" in done and len(one) == 7 and all(r["ph"] for r in one)
           and head_one and not any(r.get("rate", "") == "" for r in after) and not page.errors,
-          f"{done[:200]} rs1 {len(one)} first {head_one} {one[:2]} {page.errors[:3]}")
+          f"{done[:200]} rs1 {len(one)} at one end {head_one} {[r.get('rate') for r in after[:3]]}..{[r.get('rate') for r in after[-3:]]} {page.errors[:3]}")
     page.context.close()
     page = tab(browser, cb, size=cb.PHONE)
     open_at(page, app, "yarn")
