@@ -3948,13 +3948,17 @@ def main():
                 page.wait_for_selector(".pg .dr-card #dr-yarn", timeout=120000)
                 month_box = page.locator(".pg .dr-card .dr-month", has_text=label)
                 before = month_box.inner_text()
+                # the rates in force before this one: since Yarn prices by month (GP, 14 Dec 2026) the app's first start fills this
+                # month's dated rates from the yarn master, so the count is not 0 (only the yarn and month typed here are new)
+                held = re.search(r"In force \((\d+)\)", page.inner_text(".pg .dr-card"))
+                held = int(held.group(1)) if held else 0
                 page.select_option("#dr-yarn", yarn)
                 page.fill("#dr-month", month)
                 page.fill("#dr-rate", str(rate))
                 page.select_option("#dr-rests", "circular")
                 page.fill("#dr-note", "browser check")
                 page.click(".pg .dr-card button:has-text('Save the dated rate')")
-                page.wait_for_selector(".pg .dr-card h3:has-text('In force (1)')")
+                page.wait_for_selector(f".pg .dr-card h3:has-text('In force ({held + 1})')")
                 shown = page.locator(".pg .dr-card tr", has_text=yarn).filter(has_text=label).filter(has_text=f"{rate:,.2f}").count()
                 after = month_box.inner_text()
                 check("Yarn prices: a dated rate entered shows in the dated yarn rates card, and its month's orders say they have one",
