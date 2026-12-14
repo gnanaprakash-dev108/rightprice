@@ -210,6 +210,7 @@ rows (C6) is a script kept outside the repo: GP's figures never enter it.
 The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
 
 Notes the to-do items need:
+- **Yarn prices by month (14 Dec 2026).** There is one yarn list with a price for each month (dated rates). Today's rates are the latest month with prices. A blank price is Rs 1 (a placeholder, so Ask break-up). A costing run adds an unknown yarn at Rs 1. Similar names are separated by ";". GP's choices: December 2026 was filled once at deploy from the yarn list, and typed or uploaded prices are firm. Rules in rules/yarn_prices.py; the page is web/pages/yarn.js.
 - **Market file.** Live reads `inputs/Yarn_Inteliigence_Master.xlsx` only when an admin asks (Market prices > Yarn prices "See
   what it holds" / Load, the yarn data source "market_file", or their assistant tools), never at startup or for a forecast
   or yarn-data page; those read the database. The code's copy is made up and refused as data (409), so a new load needs

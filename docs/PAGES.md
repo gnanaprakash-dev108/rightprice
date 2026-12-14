@@ -32,7 +32,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Market prices
 
-- `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (the Blends chip: `#yarn/blends`; `#blendyarns` opens it) · Uses: BE-Rates, BE-Dashboard
+- `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (this month), `#yarn/<YYYY-MM>` (a month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month) · Uses: BE-Rates (the month's yarn prices: `/api/yarn-prices`, the Rs 1 placeholder, similar names, migrate, upload; Fibre_Factors; Change history from the blend yarn prices' log)
 - `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast (titled "Yarn forecast", crumb Market prices › Yarn forecast, 13 Dec 2026) · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
 - `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
 - `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` (`#intake/sources`, `#intake/mills`: Data sources and Our mills' prices; `#forecast/sources` and `#forecast/mills` open them) · Uses: BE-Rates, BE-Forecast

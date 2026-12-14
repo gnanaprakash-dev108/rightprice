@@ -78,9 +78,16 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   rates; one Save writes one version. Mill rate card: a sheet tab per mill, Standard first.
 - **Purchases menu (GP, 11 Dec 2026):** Order (Order, Order group), Fabric (Fabric list, Fabric group), Supplier
   (Suppliers).
-- **Yarn prices (GP, 12 Dec 2026):** the table shows Composition · Count · Resultant count in Ne · Rs/kg, in that order,
-  as GP's yarn list; the other columns stay in Columns. A yarn with no price yet is a row with Rs/kg blank, never costed
-  on a guessed figure.
+- **Yarn prices (GP, 14 Dec 2026):** one table per month, chosen by Year (from 2010) and Month at the top, the month as the
+  sub-heading; the same yarns and columns in every month, only the prices differ. Columns: Yarn · Similar names ·
+  Composition · Count · Resultant count in Ne · Rs/kg · Dye charge. Prices are edited in the table. A month with no prices
+  offers "Migrate yarn price data" from a chosen year and month. The upload template is the table's columns; every column
+  is required except Similar names and Rs/kg.
+- **Rs 1 means no price yet (GP, 14 Dec 2026; replaces D14):** a blank Rs/kg is saved as Rs 1, marked a placeholder (⚠), so
+  every costing on it says Ask break-up. A yarn a costing names that is not in the list (by Yarn or any Similar name) is
+  added at Rs 1 the same way.
+- **Similar names (GP, 14 Dec 2026):** a yarn's other names, separated by ";"; each one finds that yarn everywhere a yarn is
+  looked up.
 - **Tables (GP, 12 Dec 2026):** every table's columns fit their content: no column wider than its widest cell or
   heading, no figure cut, headings on two lines at most, a long words column capped with '…' and the whole text on
   hover; a table narrower than its card hugs its columns.

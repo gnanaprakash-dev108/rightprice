@@ -1,17 +1,19 @@
 """IA v3 part D (Market prices, picture 02): check_browser.py's section "market", called with one line. On an app of its
 own (users and roles on: an admin and a Viewer), on the run's made-up data:
-- D10: Yarn prices is one table of the yarn master on Right cost's table, its chips All · Cotton · Blends and other fibres
-  counting the rows (the made-up master: 45 = 27 cotton + 18 blends and other fibres);
-- D3/D10: a blend yarn's rate confirmed in Yarn prices > Blends and other fibres > Edit is sent and saved exactly as the
-  Blend yarns page sent it (POST /api/blend-yarns with the page's stamp), and reads back confirmed;
+- Yarn prices by month (GP, 14 Dec 2026, C1): the page opens on this month with its 7 columns in order (Yarn pinned · Similar
+  names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge); Year lists 2010 to this year; picking a month
+  with no prices opens the Migrate popup and Migrate copies every yarn's price; an edit + Save changes that month only; a
+  blank Rs/kg saves as 1 with a \u26a0; leaving with unsaved boxes asks first; Upload takes the good rows and lists the bad
+  ones by row number; a Similar name finds its yarn in search; a Viewer sees figures and no boxes; a phone shows one card
+  per yarn; \u22ee Export as shown writes the 7 headings; the old addresses (#blendyarns, #yarn/blends) open this month.
+  The month's API (GET/POST /api/yarn-prices...) is the server track's (R1-R6): here it is answered in the browser by
+  YarnMock (page.route) on the made-up yarn master, so the page is checked on its own; and once end to end with no mock
+  (yarn_real): this month's first-filled rows in the 7 columns, one Rs/kg edited and saved (put back after), an empty past
+  month migrated from this month, a small made-up file uploaded into it with one bad row listed as "Row N: ...";
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
 - D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
-- Q16: the old addresses open where their pieces now live;
-- part K (GP, 12 Dec 2026, check 14): Yarn prices in GP's yarn list format: Composition (pinned) · Count · Resultant count in Ne ·
-  Rs/kg, each resultant the master's, a ⚠ before a placeholder's rate only, ⋮ Export Excel as shown with those four headings,
-  #yarn/<yarn key> opening the table found by it; a yarn list brought in on Edit (a made-up file, checks/yarn_list_checks.py)
-  leaves its yarns at Rs 1 with a ⚠ (GP, 14 Dec 2026, R3: Rs 1 means no price yet), together when sorted on Rs/kg, "⚠ Rs 1/kg" on a phone's card.
+- Q16: the old addresses open where their pieces now live.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
@@ -33,12 +35,11 @@ def run(data, check, cb):
             pass
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
-            yarn_table(browser, app, check, cb)
-            blend_edit(browser, app, check, cb)
+            yarn_months(browser, app, check, cb)
+            yarn_real(browser, app, check, cb)
             cost_ahead(browser, app, check, cb)
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
-            yarn_format(browser, app, check, cb)
             fx_names(browser, app, check, cb)
             browser.close()
     finally:
@@ -46,7 +47,8 @@ def run(data, check, cb):
 
 
 def tab(browser, cb, who=ADMIN, size=None):
-    ctx = browser.new_context(viewport=size or cb.DESK, device_scale_factor=1, extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
+    # the service worker kept off: the month's API is answered in the page (YarnMock), which a worker's fetch would pass by
+    ctx = browser.new_context(viewport=size or cb.DESK, device_scale_factor=1, extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who}, service_workers="block")
     ctx.add_init_script(cb.INIT)
     page = ctx.new_page()
     page.set_default_timeout(60000)
@@ -69,79 +71,6 @@ def showing(page):
     page.wait_for_function(f"() => /[\\d,]+ of [\\d,]+ records/.test(({COUNT})())")
     got = re.search(r"([\d,]+) of ([\d,]+) records", page.evaluate(COUNT))
     return int(got.group(1).replace(",", "")), int(got.group(2).replace(",", ""))
-
-
-def master_counts():
-    """The made-up master file's yarns (data/Rate_Master.xlsx, Yarn_Rates): all, and cotton by its Blend."""
-    from openpyxl import load_workbook
-    ws = load_workbook(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "Rate_Master.xlsx"), read_only=True)["Yarn_Rates"]
-    rows = list(ws.iter_rows(values_only=True))
-    head = [str(x or "") for x in rows[0]]
-    blends = [r[head.index("Blend")] for r in rows[1:] if r[head.index("Yarn key")] not in (None, "")]
-    return len(blends), sum(1 for b in blends if re.match(r"(Cotton|Organic Cotton)", str(b or "")))
-
-
-def yarn_table(browser, app, check, cb):
-    t = app.api("/api/table/Yarn_Rates", who=ADMIN)
-    key, blend = t["columns"].index("Yarn key"), t["columns"].index("Blend")
-    rows = [r for r in t["rows"] if r[key] not in (None, "")]
-    n_all, n_cot = len(rows), sum(1 for r in rows if re.match(r"(Cotton|Organic Cotton)", str(r[blend] or "")))
-    page = tab(browser, cb)
-    open_at(page, app, "yarn")
-    got = {"all": showing(page)}
-    chips = page.evaluate("() => [...document.querySelectorAll('.pg .yp-chips .chip')].map(c => c.textContent.trim())")
-    for chip in ("cotton", "blends"):
-        page.click(f".pg .yp-chips .chip[data-chip='{chip}']")
-        page.wait_for_function("c => location.hash === '#yarn/' + c", arg=chip)
-        page.wait_for_timeout(300)
-        got[chip] = showing(page)
-    page.evaluate("location.hash = '#yarn'")          # #yarn alone after #yarn/blends: All again
-    page.wait_for_function("() => (document.querySelector(\".pg .yp-chips .chip[aria-pressed='true']\") || {}).dataset?.chip === 'all'")
-    page.wait_for_timeout(300)
-    got["back"] = showing(page)
-    tool = page.locator(".pg .rpt[data-table='yarn-prices'] .rctool").count() == 1 and page.locator(".pg .rpt[data-table='yarn-prices'] .colside button:has-text('Columns')").count() == 1
-    no_new = page.locator(".pg button:has-text('New cost'), .main .framehead button:has-text('New cost')").count() == 0
-    page.context.close()
-    file_all, file_cot = master_counts()
-    want = {"all": (n_all, n_all), "cotton": (n_cot, n_cot), "blends": (n_all - n_cot, n_all - n_cot), "back": (n_all, n_all)}
-    check(f"Market prices (D10): Yarn prices lists every yarn of the master on Right cost's table, All {n_all} = Cotton {n_cot} + Blends and other fibres "
-          f"{n_all - n_cot}; the made-up master file holds 45 = 27 + 18; the chips count the same; no New cost",
-          got == want and (file_all, file_cot) == (45, 27) and chips == [f"All {n_all}", f"Cotton {n_cot}", f"Blends and other fibres {n_all - n_cot}"]
-          and tool and no_new and not page.errors, f"{got} want {want} file {(file_all, file_cot)} chips {chips} toolbar {tool} no New cost {no_new} {page.errors[:3]}")
-    # a phone: the same table as one card per yarn, nothing sideways
-    page = tab(browser, cb, size=cb.PHONE)
-    open_at(page, app, "yarn")
-    n_phone = showing(page)
-    wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-    check("Market prices: Yarn prices on a phone counts the same rows and nothing reaches sideways", n_phone == (n_all, n_all) and wide <= 1 and not page.errors,
-          f"{n_phone} {wide} px {page.errors[:3]}")
-    page.context.close()
-
-
-def blend_edit(browser, app, check, cb):
-    before = app.api("/api/blend-yarns", who=ADMIN)
-    y = next((x for x in before["yarns"] if not x["confirmed"] and x.get("rate")), None)
-    if y is None:
-        check("Market prices (D10): a blend yarn not confirmed yet to confirm", False, str(before["yarns"][:3]))
-        return
-    page = tab(browser, cb)
-    open_at(page, app, "yarn/blends")
-    page.click(".pg .yp-bar button:has-text('Edit')")
-    page.wait_for_selector(".pg .yp-edit[data-edit='blends']")
-    page.fill(f".pg input[aria-label='New rate, Rs a kg, {y['key']}']", str(int(y["rate"])))
-    page.fill(f".pg input[aria-label='Source of the price, {y['key']}']", "market check quote")
-    page.locator(f".pg input[aria-label='New rate, Rs a kg, {y['key']}']").locator("xpath=..").locator("button:has-text('Save')").click()
-    page.wait_for_function("k => /saved/.test((document.querySelector('#toast') || {}).textContent || '') && (document.querySelector('#toast').textContent || '').includes(k)", arg=y["key"])
-    sent = [b for u, b in page.posted if u == "blend-yarns"]
-    after = app.api("/api/blend-yarns", who=ADMIN)
-    now = next((x for x in after["yarns"] if x["key"] == y["key"]), {})
-    check("Market prices (D10): a blend yarn's rate confirmed in Yarn prices > Blends and other fibres > Edit is sent as the Blend yarns page sent it "
-          "(key, rate, source, the page's stamp) and saved: the yarn reads back confirmed at that rate, one change more",
-          len(sent) == 1 and set(sent[0]) == {"key", "rate", "source", "based_on", "large_change_confirmed"} and sent[0]["based_on"] == before["stamp"]
-          and sent[0]["key"] == y["key"] and float(sent[0]["rate"]) == int(y["rate"]) and sent[0]["large_change_confirmed"] is False
-          and now.get("confirmed") and float(now.get("rate") or 0) == int(y["rate"]) and len(after["entries"]) == len(before["entries"]) + 1 and after["stamp"] != before["stamp"]
-          and not page.errors, f"sent {sent} now {now} entries {len(before['entries'])}->{len(after['entries'])} {page.errors[:3]}")
-    page.context.close()
 
 
 def cost_ahead(browser, app, check, cb):
@@ -232,141 +161,497 @@ def fx_names(browser, app, check, cb):
           json.dumps(seen)[:600])
 
 
+
+
 def old_addresses(browser, app, check, cb):
-    want = {"blendyarns": "#yarn/blends", "budget": "#forecast/ahead", "forecast/sources": "#intake/sources", "forecast/mills": "#intake/mills",
-            "forecast/report": "#forecast/report", "forecast/settings": "#forecast/settings", "intake": "#intake"}
+    """Q16 and D6 (GP, 14 Dec 2026): the old addresses open where their pieces now live; Blend yarns' (#blendyarns) and the old
+    chips' (#yarn/blends, #yarn/cotton), and a month before 2010 or still to come, open Yarn prices on this month (#yarn)."""
+    want = {"blendyarns": "#yarn", "yarn/blends": "#yarn", "yarn/cotton": "#yarn", "yarn/2009-12": "#yarn", "yarn/2027-01": "#yarn", "budget": "#forecast/ahead", "forecast/sources": "#intake/sources",
+            "forecast/mills": "#intake/mills", "forecast/report": "#forecast/report", "forecast/settings": "#forecast/settings", "intake": "#intake"}
     got, page = {}, tab(browser, cb)
-    for old, new in want.items():
+    YarnMock(app).attach(page)
+    for old in want:
         open_at(page, app, old)
         got[old] = page.evaluate("location.hash")
-    open_at(page, app, "blendyarns")
-    blends_on = page.evaluate("() => (document.querySelector(\".pg .yp-chips .chip[aria-pressed='true']\") || {}).dataset?.chip")
-    check("Market prices (Q16): the old addresses open where their pieces now live (Blend yarns on Yarn prices' Blends chip, Budget on Fabric cost ahead, "
-          "Data sources and Our mills' prices on Bring in prices)", got == want and blends_on == "blends" and not page.errors,
-          f"{got} chip {blends_on} {page.errors[:3]}")
+    page.errors[:] = [e for e in page.errors if "status of 400" not in e]          # the browser's own line for the months refused (expected)
+    month = page.inner_text(".pg .yp-month") if page.evaluate("location.hash") == "#yarn" else ""
+    check("Market prices (Q16, D6): the old addresses open where their pieces now live (Blend yarns and the old chips on Yarn prices, this month; "
+          "Budget on Fabric cost ahead; Data sources and Our mills' prices on Bring in prices)", got == want and not page.errors,
+          f"{got} {month} {page.errors[:3]}")
     page.context.close()
 
 
-HEADS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].map(t => [t.dataset.col,
-    t.textContent.replace(/[\u25b2\u25bc\u25be\u24d8]/g, '').trim(), (t.classList.contains('pin') || !!t.closest('.ag-grid-pinned-left-cells'))])"""
-ROWS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(tr => Object.fromEntries(
-    [...tr.querySelectorAll('td[data-col]')].map(td => [td.dataset.col, td.textContent.trim()]).concat([['ph', !!tr.querySelector('.yp-ph')]])))"""
+# ====================================================================== Yarn prices by month (GP, 14 Dec 2026)
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+PH = "Placeholder: no price yet (Rs 1)"
 
 
-def yarn_format(browser, app, check, cb):
-    """Part K, check 14 (GP, 12 Dec 2026): the yarn table in GP's yarn list format, its export, a yarn's own address, and a yarn
-    list brought in on Edit (a made-up file) giving rows with no price yet."""
-    import io
-    import sys
-    from openpyxl import load_workbook
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from checks import yarn_list_checks
+def label_of(m):
+    y, mm = m.split("-")
+    return ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][int(mm) - 1] + " " + y
+
+
+class YarnMock:
+    """The month's API (the server track's R1-R6, docs/blocks/FE-Market-Yarn.md) answered in the browser, so the page is
+    checked on its own: one yarn list (the made-up master's yarns, a few given similar names, a few at Rs 1) and a price per
+    yarn per month; this month December 2026 and November 2026 have prices, every other month none. Every request the page
+    sends is kept in `sent` (method, path, body)."""
+    THIS = "2026-12"
+
+    def __init__(self, app, who=ADMIN):
+        t = app.api("/api/table/Yarn_Rates", who=ADMIN)
+        col = {n: i for i, n in enumerate(t["columns"])}
+        self.yarns, self.sent, self.version, self.copied, self.files = [], [], 1, {}, {}          # files: a file's name -> its path (upload)
+        for i, r in enumerate(x for x in t["rows"] if x[col["Yarn key"]] not in (None, "")):
+            self.yarns.append({"key": str(r[col["Yarn key"]]), "similar": "", "composition": str(r[col["Blend"]] or ""), "count": str(r[col["Count"]] or ""),
+                               "ne": r[col["Count Ne (resultant)"]], "dye": "Dyed yarn" if i % 7 == 3 else "To be added", "rate": r[col["Rate Rs/kg"]]})
+        for y in self.yarns[1:4]:
+            y["similar"] = y["composition"] + " " + y["count"].replace("S", "C") + " alt"
+        self.prices = {}
+        for m, add in ((self.THIS, 0), ("2026-11", -5)):
+            p = {}
+            for i, y in enumerate(self.yarns):
+                if i % 9 == 4 or y["rate"] in (None, ""):
+                    p[y["key"]] = {"rate": 1, "basis": PH}
+                else:
+                    p[y["key"]] = {"rate": round(float(y["rate"]) + add), "basis": "Market price, made up"}
+            self.prices[m] = p
+        self.can_edit = who == ADMIN
+
+    def stamp(self, m):
+        return f"{m}:{self.version}"
+
+    def answer(self, m):
+        months = sorted(self.prices)
+        p = self.prices.get(m, {})
+        rows = [{"key": y["key"], "similar": y["similar"], "composition": y["composition"], "count": y["count"], "ne": y["ne"],
+                 "rate": p[y["key"]]["rate"] if y["key"] in p else None, "dye": y["dye"], "basis": p.get(y["key"], {}).get("basis", ""),
+                 "placeholder": p.get(y["key"], {}).get("basis", "").startswith("Placeholder"), "dated": y["key"] in p} for y in self.yarns]
+        return {"month": m, "label": label_of(m), "this_month": self.THIS, "first_month": "2010-01", "has_prices": bool(p), "copied_from": self.copied.get(m),
+                "can_edit": self.can_edit, "stamp": self.stamp(m), "nearest": {"earlier": next((x for x in reversed(months) if x < m), None), "later": next((x for x in months if x > m), None)},
+                "counts": {"yarns": len(rows) if p else 0, "rs1": sum(1 for r in rows if r["placeholder"]) if p else 0}, "rows": rows}
+
+    def find(self, name):
+        n = re.sub(r"\s+", "", name).lower()
+        return next((y for y in self.yarns if re.sub(r"\s+", "", y["key"]).lower() == n
+                     or n in [re.sub(r"\s+", "", s).lower() for s in y["similar"].split(";") if s.strip()]), None)
+
+    def handle(self, route):
+        import io
+        from urllib.parse import urlsplit, parse_qs
+        req = route.request
+        u = urlsplit(req.url)
+        parts = u.path.split("/")[3:]          # after /api/yarn-prices
+        body = None
+        if req.method == "POST" and (req.headers.get("content-type") or "").startswith("application/json"):
+            body = json.loads(req.post_data or "{}")
+        self.sent.append((req.method, u.path, body))
+
+        def js(obj, status=200):
+            route.fulfill(status=status, content_type="application/json", body=json.dumps(obj))
+        # the server's month_ok: YYYY-MM from January 2010 to this month, else 400 (rules/yarn_prices.py)
+        def month_ok(m, what="Month"):
+            if not re.fullmatch(r"\d{4}-\d{2}", m or "") or not 1 <= int(m[5:]) <= 12:
+                return None, js({"detail": f"{what}: give the month as YYYY-MM (for example 2026-12)"}, 400)
+            if m > self.THIS:
+                return None, js({"detail": f"{what}: {label_of(m)} is still to come; prices are for this month or an earlier one"}, 400)
+            if m < "2010-01":
+                return None, js({"detail": f"{what}: {label_of(m)} is before January 2010"}, 400)
+            return m, None
+        if req.method == "GET" and not parts:
+            m, _ = month_ok((parse_qs(u.query).get("month") or [self.THIS])[0])
+            return js(self.answer(m)) if m else None
+        m, _ = month_ok(parts[0])
+        if not m:
+            return None
+        if req.method == "GET" and parts[1:] == ["template"]:
+            import openpyxl
+            wb = openpyxl.Workbook()
+            wb.active.append(["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"])
+            buf = io.BytesIO()
+            wb.save(buf)
+            return route.fulfill(status=200, body=buf.getvalue(), headers={"content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                                                           "content-disposition": f'attachment; filename="Yarn prices {m}.xlsx"'})
+        if req.method == "POST" and parts[1:] == []:
+            if body.get("based_on") != self.stamp(m):
+                return js({"detail": f"The yarn prices of {label_of(m)} have changed since they were read. Reload them; nothing was saved."}, 409)
+            p = self.prices.setdefault(m, {})
+            for c in body["changes"]:
+                y = self.find(c["key"])
+                if "similar" in c:
+                    y["similar"] = c["similar"]
+                if "dye" in c:
+                    y["dye"] = c["dye"]
+                if "rate" in c:
+                    p[y["key"]] = {"rate": 1, "basis": PH} if c["rate"] == "" else {"rate": c["rate"], "basis": "Typed in the table"}
+            self.version += 1
+            return js(dict(self.answer(m), saved=len(body["changes"]), rate_version=self.version))
+        if req.method == "POST" and parts[1:] == ["migrate"]:
+            frm, _ = month_ok(body.get("from"), "Copy from")
+            if not frm:
+                return None
+            if frm == m:
+                return js({"detail": f"Choose another month to copy {label_of(m)}'s prices from."}, 400)
+            if self.prices.get(m):
+                return js({"detail": f"{label_of(m)} has yarn prices already: edit them in the table. Nothing was copied."}, 409)
+            src = self.prices.get(frm)
+            if not src:
+                return js({"detail": f"{label_of(frm)} has no yarn prices to copy. Nothing was copied."}, 400)
+            self.prices[m] = {k: {"rate": v["rate"], "basis": v["basis"] if v["basis"].startswith("Placeholder") else f"Copied from {label_of(body['from'])}: {v['basis']}"} for k, v in src.items()}
+            self.copied[m] = label_of(body["from"])
+            self.version += 1
+            return js(dict(self.answer(m), copied=len(src), rate_version=self.version, **{"from": frm, "from_label": label_of(frm)}))
+        if req.method == "POST" and parts[1:] == ["upload"]:
+            import openpyxl
+            raw = req.post_data_buffer or b""
+            start = raw.find(b"PK\x03\x04")
+            if start >= 0:
+                end = raw.rfind(b"\r\n--")          # the multipart's closing boundary after the file
+                book = io.BytesIO(raw[start:end if end > start else None])
+            else:
+                # Playwright hands the request's body without a file's bytes: the file the check chose, by the name the page sent
+                name = re.search(rb'name="file"; filename="([^"]*)"', raw)
+                if not name or name.group(1).decode() not in self.files:
+                    return js({"detail": f"no file in the upload ({len(raw)} bytes)"}, 400)
+                book = self.files[name.group(1).decode()]
+            ws = openpyxl.load_workbook(book, read_only=True).active
+            got = list(ws.iter_rows(values_only=True))
+            taken, added, rejected = 0, 0, []
+            p = self.prices.setdefault(m, {})
+            for n, row in enumerate(got[1:], start=2):
+                key, similar, comp, count, ne, rate, dye = (list(row) + [None] * 7)[:7]
+                missing = [h for h, v in (("Yarn", key), ("Composition", comp), ("Count", count), ("Resultant count in Ne", ne), ("Dye charge", dye)) if v in (None, "")]
+                if missing:
+                    rejected.append({"row": n, "why": "; ".join(f"{c} missing" for c in missing)})
+                    continue
+                y = self.find(str(key))
+                if y is None:
+                    y = {"key": str(key), "similar": similar or "", "composition": comp, "count": str(count), "ne": ne, "dye": dye, "rate": None}
+                    self.yarns.append(y)
+                    added += 1
+                else:
+                    y["dye"] = dye
+                    if similar:
+                        y["similar"] = similar
+                p[y["key"]] = {"rate": 1, "basis": PH} if rate in (None, "") else {"rate": rate, "basis": "Uploaded"}
+                taken += 1
+            for x in rejected:
+                x["text"] = f"Row {x['row']}: {x['why']}"
+            self.version += 1 if taken else 0
+            words = f"{taken} taken" + (f" ({added} new)" if added else "") + (f" · {len(rejected)} not taken" if rejected else "")
+            # the server's answer: the rows taken, the new yarns, the rows not taken in words (rules/yarn_prices.py upload)
+            return js({"taken": taken, "added": added, "rejected": rejected, "words": words, "month": m, "label": label_of(m),
+                       "rate_version": self.version if taken else None})
+        return js({"detail": "not in the mock"}, 404)
+
+    def safe(self, route):
+        try:
+            self.handle(route)
+        except Exception as e:  # noqa: BLE001 - the mock's own fault, said as the server would (never passed on to the app)
+            route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": f"YarnMock: {e!r}"}))
+
+    def attach(self, page):
+        page.route(re.compile(r"/api/yarn-prices(/|\?|$)"), self.safe)
+        return self
+
+
+# the table's rows as shown, one per yarn (AG Grid draws a row's pinned Yarn apart from its other cells: joined by row index):
+# each column's words, a box's value in its place, whether the box is aqua, whether a ⚠ is before the Rs/kg
+YROWS = """() => { const out = {}; for (const tr of document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(tbody tr, .ag-row)")) {
+  const i = tr.getAttribute('row-index') ?? String(out.__n = (out.__n || 0) + 1), r = out[i] = out[i] || {};
+  for (const td of tr.querySelectorAll('td[data-col]')) { const inp = td.querySelector('input'); r[td.dataset.col] = inp ? inp.value : td.textContent.trim();
+    if (inp) r[td.dataset.col + '_box'] = true; if (inp && inp.classList.contains('yp-changed')) r[td.dataset.col + '_aqua'] = true;
+    if (td.dataset.col === 'rate') r.ph = !!td.querySelector('.yp-ph'); } }
+  delete out.__n; return Object.values(out); }"""
+YHEADS = """() => [...document.querySelectorAll(".rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col]")].filter(t => t.dataset.col !== 'select')
+  .map(t => [t.dataset.col, t.textContent.replace(/[\\u25b2\\u25bc\\u25be\\u24d8]/g, '').trim(), t.classList.contains('pin') || !!t.closest('.ag-pinned-left-header, .ag-grid-pinned-left-cells')])"""
+
+
+def yarn_open(page, app, address="yarn"):
+    open_at(page, app, address)
+    page.wait_for_selector(".pg .yp-bar .yp-month")
+    page.wait_for_function("() => !document.querySelector('.pg .rpag') || document.querySelector('.pg .rpag').dataset.drawn === '1'")
+    page.wait_for_timeout(600)
+
+
+def yarn_real(browser, app, check, cb):
+    """Yarn prices by month end to end, no mock (14 Dec 2026): the page on the real server (rules/yarn_prices.py) and the run's
+    made-up yarn master. This month (the server's clock) holds the first fill (today's yarn master); one Rs/kg typed and saved
+    there reaches the month and the yarn master (R2) and is put back after; an empty month long past (no purchase order in it) is
+    migrated from this month; a small made-up file uploaded into it takes its good rows and lists the bad one by number. Nothing
+    is added to the yarn list (every row of the file is a yarn of the list), so the sections after this one read the same rates."""
+    import openpyxl
+    import masters
+    d = app.api("/api/yarn-prices", who=ADMIN)
+    this, label = d["this_month"], d["label"]
+    page = tab(browser, cb)
+    yarn_open(page, app)
+    heads = page.evaluate(YHEADS)
+    picked = page.evaluate("() => [document.querySelector('.pg .yp-bar select[data-pick=year]').value, document.querySelector('.pg .yp-bar select[data-pick=month]').value]")
+    rows = page.evaluate(YROWS)
+    want = {r["key"]: r for r in d["rows"]}
     t = app.api("/api/table/Yarn_Rates", who=ADMIN)
     col = {n: i for i, n in enumerate(t["columns"])}
-    master = {(str(r[col["Blend"]]), str(r[col["Count"]])): r for r in t["rows"] if r[col["Yarn key"]] not in (None, "")}
-    page = tab(browser, cb)
-    open_at(page, app, "yarn")
-    showing(page)
-    heads = page.evaluate(HEADS)
-    shown = [h for c, h, _ in heads if c not in ("select", "acts")]
-    pinned = [c for c, _, p in heads if p]
-    rows = page.evaluate(ROWS)
-    off = []
-    for r in rows:
-        m = master.get((r.get("fibre"), r.get("count")))
-        if m is None:
-            off.append(("not in the master", r))
-            continue
-        ne, rate, basis = float(m[col["Count Ne (resultant)"]]), m[col["Rate Rs/kg"]], str(m[col["Basis"]] or "")
-        want_ne = f"{ne:,.0f}" if ne == int(ne) else f"{ne:,.2f}"
-        if r.get("ne") != want_ne or r["ph"] != basis.startswith("Placeholder") or (rate is not None and str(rate).rstrip("0").rstrip(".") not in r.get("rate", "").replace(",", "")):
-            off.append((r, want_ne, rate, basis[:30]))
-    check("Yarn prices (part K, check 14): the table reads Composition (pinned) · Count · Resultant count in Ne · Rs/kg, in that order; each row's "
-          "resultant count is the yarn master's, a \u26a0 before a placeholder's rate and before no other",
-          shown[:4] == ["Composition", "Count", "Resultant count in Ne", "Rs/kg"] and "fibre" in pinned and len(rows) >= 40 and not off and not page.errors,
-          f"{shown} pinned {pinned} rows {len(rows)} off {off[:3]} {page.errors[:3]}")
-    # Dec 11 C20-C27 (GP's picture 21): each column as wide as its widest content (heading or cell) and no wider, no heading
-    # cut, the table narrower than its card hugging its columns
-    fit = page.evaluate(rp_ui.FIT, ".pg .rpt[data-table='yarn-prices']")
-    loose = [c for c in (fit or {}).get("cols", []) if c["slack"] > 24 or c["slack"] < -1 or c["cut"]]
-    check("Yarn prices (Dec 11 C20-C27): AG Grid's table, each column fitted to its widest heading or cell (no more than 24 px over, "
-          "nothing cut), the table narrower than its card",
-          bool(fit) and len(fit["cols"]) >= 4 and not loose and fit["box"] < fit["card"] - 100 and not page.errors, f"{fit} loose {loose}")
-    page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
-    with page.expect_download(timeout=120000) as dl:
-        page.click(".menu :is(button, wa-dropdown-item):has-text('Export Excel, as shown')")          # dec11 C17: a desktop menu's rows are wa-dropdown-item
-    ws = load_workbook(io.BytesIO(open(dl.value.path(), "rb").read()), read_only=True).active
-    got = [list(x) for x in ws.iter_rows(values_only=True)]
-    head_row = next((x for x in got if x and "Composition" in [str(v) for v in x]), [])
-    check("Yarn prices (part K): \u22ee Export Excel, as shown: an .xlsx with the four headings shown, in their order, and every row",
-          dl.value.suggested_filename.endswith(".xlsx") and [str(v) for v in head_row if v is not None] == ["Composition", "Count", "Resultant count in Ne", "Rs/kg"]
-          and len(got) - got.index(head_row) - 1 >= len(master), f"{dl.value.suggested_filename} {head_row} {len(got)}")
-    page.context.close()
-    # a yarn's own address: the table found by it
-    key = next(iter(sorted(str(r[col["Yarn key"]]) for r in master.values())))
-    page = tab(browser, cb)
-    open_at(page, app, "yarn/" + key.replace(" ", "%20"))
-    page.wait_for_function(f"() => /records?/.test(({COUNT})())")
-    said = page.evaluate(COUNT)
-    found = page.evaluate(ROWS)
-    check(f"Yarn prices (part K): #yarn/<yarn key> opens the table found by that yarn ({key}: \"1 record\")",
-          said.strip().startswith("1 record") and len(found) == 1 and not page.errors, f"{said} {len(found)} {page.errors[:3]}")
-    page.context.close()
-    # Edit on All: deleting a priced yarn's row, or blanking its Rs/kg, asks first; Cancel saves nothing (the cold review, 12 Dec 2026)
-    page = tab(browser, cb)
-    open_at(page, app, "yarn")
-    page.click(".pg .yp-bar button:has-text('Edit')")
-    page.wait_for_selector(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row)")
-    first_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(1) input[aria-label='Yarn key']")
-    second_key = page.input_value(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(2) input[aria-label='Yarn key']")
-    page.fill(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(2) input[aria-label='Rate Rs/kg']", "")
-    page.click(".pg .yp-edit[data-edit='master'] table.edit :is(tbody tr, .ag-row):nth-child(1) button[aria-label='Remove this row']")
-    puts = []
-    page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
-    page.click(".pg .yp-edit[data-edit='master'] button:has-text('Save')")
-    page.wait_for_selector(".scrim.confirm, [data-confirm='1']")
-    asked = page.inner_text("[data-confirm='1'] .confirm-words")
-    page.click("[data-confirm='1'] button:has-text('Cancel')")
+    master = {str(r[col["Yarn key"]]): r[col["Rate Rs/kg"]] for r in t["rows"] if r[col["Yarn key"]] not in (None, "")}
+    off = [r for r in rows if r.get("key") not in want or float((r.get("rate") or "0").replace(",", "").replace("\u26a0", "")) != float(want[r["key"]]["rate"] or 0)]
+    check(f"Yarn prices by month, no mock: the page opens on this month ({label}) with the 7 columns in order and every yarn of the list, "
+          "each Rs/kg the month's on the server (the first fill's, from the yarn master)",
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          and picked == [this[:4], str(int(this[5:]))] and d["has_prices"] and len(rows) == len(want) == len(master) and not off and not page.errors,
+          f"heads {[h for _, h, _ in heads]} picked {picked} rows {len(rows)} want {len(want)} master {len(master)} off {off[:3]} {page.errors[:3]}")
+    # a search narrows the rows; the table still spans the page's width (Y4: no unused room)
+    first = rows[0]["key"]
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", first)
+    page.wait_for_function(f"() => /^1 record/.test(({COUNT})().trim())")
+    page.wait_for_timeout(1500)
+    wide = page.evaluate("""() => { const w = document.querySelector('.pg .rpt[data-table=yarn-prices] .gridwrap'), g = w && w.querySelector('.rpag');
+      return w && g ? [Math.round(g.getBoundingClientRect().width + (w.querySelector('.colside') || { offsetWidth: 0 }).offsetWidth), Math.round(w.clientWidth)] : null; }""")
+    check("Yarn prices by month, no mock (Y4): a search that narrows the rows leaves the table spanning the page's width (within 12 px)",
+          bool(wide) and wide[1] - wide[0] <= 12, f"{wide}")
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", "")
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(len(want)))
+    # one Rs/kg edited and saved (a priced yarn Qlty-1 does not use)
+    used = {masters.EXAMPLE_ROW["Warp yarn"], masters.EXAMPLE_ROW["Weft yarn"]}
+    y = next(r for r in d["rows"] if r["key"] not in used and not r["placeholder"] and r["rate"])
+    old, new = y["rate"], round(float(y["rate"]) + 7)
+    box = page.locator(f".pg .rpt[data-table='yarn-prices'] input.yp-box[data-f='rate'][data-key='{y['key']}']")
+    box.fill(str(new))
+    page.wait_for_timeout(200)
+    said = page.inner_text(".pg .yp-bar .yp-acts")
+    page.click(".pg .yp-bar button.yp-save")
+    page.wait_for_function("() => !document.querySelector('.pg .yp-bar .yp-save')", timeout=30000)
     page.wait_for_timeout(500)
-    check("Yarn prices (part K): a save that deletes a priced yarn's row and blanks another's Rs/kg asks first (\"2 prices will be removed: ... "
-          "Go on?\"); Cancel saves nothing", asked.startswith("2 prices will be removed:") and first_key in asked and second_key in asked
-          and asked.endswith("Go on?") and not puts and not page.errors, f"{asked} {puts} {page.errors[:3]}")
+    shown = {r["key"]: r for r in page.evaluate(YROWS)}
+    d2 = app.api("/api/yarn-prices", who=ADMIN)
+    t2 = app.api("/api/table/Yarn_Rates", who=ADMIN)
+    m2 = {str(r[t2["columns"].index("Yarn key")]): r[t2["columns"].index("Rate Rs/kg")] for r in t2["rows"]}
+    check(f"Yarn prices by month, no mock (Y5, R2): {y['key']}'s Rs/kg typed ({old} -> {new}) says \"1 changed\"; Save writes it to {label} "
+          "and, this being the current month, to the yarn master", said.startswith("1 changed") and shown[y["key"]]["rate"].replace(",", "") == str(new)
+          and next(r["rate"] for r in d2["rows"] if r["key"] == y["key"]) == new and m2.get(y["key"]) == new and not page.errors,
+          f"said {said!r} shown {shown.get(y['key'])} month {next(r['rate'] for r in d2['rows'] if r['key'] == y['key'])} master {m2.get(y['key'])} {page.errors[:3]}")
+    # an empty month long past (no purchase order in it): picked, the Migrate popup opens by itself; Migrate from this month
+    past = next(m for m in ("2012-06", "2012-07", "2013-02", "2014-09") if not app.api("/api/yarn-prices?month=" + m, who=ADMIN)["has_prices"])
+    page.select_option(".pg .yp-bar select[data-pick=year]", past[:4])
+    page.wait_for_function("y => location.hash.startsWith('#yarn/' + y + '-')", arg=past[:4])
+    page.select_option(".pg .yp-bar select[data-pick=month]", str(int(past[5:])))
+    page.wait_for_function("m => location.hash === '#yarn/' + m", arg=past)
+    page.wait_for_selector(".scrim[data-yp=migrate]", timeout=20000)
+    empty = page.inner_text(".pg .yarnp")
+    page.select_option(".scrim[data-yp=migrate] select[aria-label='Copy from: year']", this[:4])
+    page.select_option(".scrim[data-yp=migrate] select[aria-label='Copy from: month']", str(int(this[5:])))
+    page.click(".scrim[data-yp=migrate] button.yp-go")
+    page.wait_for_function("() => !document.querySelector('.scrim[data-yp=migrate]')", timeout=30000)
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(len(want)))
+    copied = {r["key"]: float(r["rate"].replace(",", "").replace("\u26a0", "").strip() or "nan") for r in page.evaluate(YROWS)}
+    now_this = {r["key"]: r["rate"] for r in app.api("/api/yarn-prices", who=ADMIN)["rows"]}
+    bar = page.inner_text(".pg .yp-bar")
+    plabel = label_of(past)
+    check(f"Yarn prices by month, no mock (Y6, R6): {plabel} has no prices (\"No yarn prices for {plabel} yet.\", the Migrate popup by itself); "
+          f"Migrate from {label} copies every yarn's Rs/kg and the bar says \"copied from {label}\"",
+          f"No yarn prices for {plabel} yet." in empty and copied == {k: float(v) for k, v in now_this.items()}
+          and f"copied from {label}" in bar and not page.errors, f"empty {empty[:100]!r} bar {bar!r} copied {list(copied.items())[:3]} {list(now_this.items())[:3]} {page.errors[:3]}")
+    # Upload into it: a good row (a yarn of the list, a new price), a blank Rs/kg (Rs 1 with a warning sign), a row with no Composition
+    a, b = [r for r in d["rows"] if r["key"] not in used and r["key"] != y["key"]][:2]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"])
+    ws.append([a["key"], None, a["composition"], a["count"], a["ne"], 444, a["dye"]])          # each yarn's other columns as on the list:
+    ws.append([b["key"], None, b["composition"], b["count"], b["ne"], None, b["dye"]])          # the yarn list unchanged, only June's prices
+    ws.append([y["key"], None, None, y["count"], y["ne"], 300, "To be added"])
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn prices, no mock (made up).xlsx")
+    wb.save(path)
+    page.click(".pg .yp-bar button.yp-upload")
+    page.wait_for_selector(".scrim[data-yp=upload]")
+    page.set_input_files(".scrim[data-yp=upload] input[type=file]", path)
+    page.click(".scrim[data-yp=upload] button.yp-go")
+    page.wait_for_selector(".scrim[data-yp=upload] .yp-rejected", timeout=30000)
+    listed = page.inner_text(".scrim[data-yp=upload] .yp-rejected")
+    page.click(".scrim[data-yp=upload] button.yp-cancel")
+    page.wait_for_timeout(800)
+    up = {r["key"]: r for r in page.evaluate(YROWS)}
+    check(f"Yarn prices by month, no mock (Y7): Upload into {plabel} takes the 2 good rows ({a['key']} at 444; {b['key']} blank, so Rs 1 with a "
+          "\u26a0) and lists the bad one by its number (\"Row 4: Composition missing\")",
+          "Row 4: Composition missing" in listed and "2 rows taken" in listed and up[a["key"]]["rate"] == "444"
+          and up[b["key"]]["rate"].replace("\u26a0", "").strip() == "1" and up[b["key"]]["ph"] and not page.errors,
+          f"listed {listed!r} {up.get(a['key'])} {up.get(b['key'])} {page.errors[:3]}")
     page.context.close()
-    # Edit on All: Bring in a yarn list (the made-up file of check 16); its yarns are at Rs 1 with a ⚠ (R3), together when sorted
+    # the price typed in this month put back (the sections after this one read the rates as they were)
+    back = app.api(f"/api/yarn-prices/{this}", {"based_on": app.api("/api/yarn-prices", who=ADMIN)["stamp"], "changes": [{"key": y["key"], "rate": old}]}, who=ADMIN)
+    check(f"Yarn prices by month, no mock: {y['key']}'s Rs/kg put back to {old} in {label}",
+          next(r["rate"] for r in back["rows"] if r["key"] == y["key"]) == old, str(back.get("saved")))
+
+
+def yarn_months(browser, app, check, cb):
+    import io
+    import openpyxl
+    from openpyxl import load_workbook
+    mock = YarnMock(app)
     page = tab(browser, cb)
-    open_at(page, app, "yarn")
-    page.click(".pg .yp-bar button:has-text('Edit')")
-    page.wait_for_selector(".pg .yp-list input[type=file]")
-    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn list (made up).xlsx")
-    with open(path, "wb") as f:
-        f.write(yarn_list_checks.yarn_list_file())
-    page.set_input_files(".pg .yp-list input[type=file]", path)
-    page.click(".pg .yp-list button:has-text('Bring in a yarn list')")
-    page.wait_for_selector(".pg .yp-done", timeout=60000)
-    done = page.inner_text(".pg .yp-done")
-    open_at(page, app, "yarn")
-    showing(page)
-    page.click(".pg .rpt[data-table='yarn-prices'] :is(table, .rpag).grid :is(thead th, .ag-header-cell)[data-col='rate']")
+    mock.attach(page)
+    yarn_open(page, app)
+    n_all = len(mock.yarns)
+    n_rs1 = sum(1 for p in mock.prices[mock.THIS].values() if p["basis"] == PH)
+    shown_ = showing(page)
+    heads = page.evaluate(YHEADS)
+    years = page.evaluate("() => [...document.querySelectorAll('.pg .yp-bar select[data-pick=year] option')].map(o => o.value)")
+    picked = page.evaluate("() => [document.querySelector('.pg .yp-bar select[data-pick=year]').value, document.querySelector('.pg .yp-bar select[data-pick=month]').value]")
+    bar = page.inner_text(".pg .yp-bar")
+    rows = page.evaluate(YROWS)
+    ph_ok = all(r.get("ph") == (mock.prices[mock.THIS][r.get("key")]["basis"] == PH) for r in rows)
+    gone = page.locator(".pg .yp-chips, .pg .yp-fold, .pg button:has-text('Edit')").count()
+    check("Yarn prices by month (C1): the page opens on this month (December 2026) with the 7 columns in order, Yarn pinned; Year lists 2010 "
+          "to this year, newest first; the bar says how many yarns and how many at Rs 1; a ⚠ before each Rs 1 row's price only; "
+          "no chips, no Edit, no folded cards",
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          and [c for c, _, p in heads if p] == ["key"] and years == [str(y) for y in range(2026, 2009, -1)] and picked == ["2026", "12"]
+          and "December 2026" in bar and f"{n_all} yarns · {n_rs1} at Rs 1 (ask price)" in bar and shown_ == (n_all, n_all) and len(rows) == n_all
+          and ph_ok and gone == 0 and not page.errors,
+          f"heads {heads} years {years[:3]}..{years[-1:]} picked {picked} bar {bar!r} showing {shown_} rows {len(rows)} ph {ph_ok} gone {gone} {page.errors[:3]}")
+    # the table across the page's width (GP: no unused room)
+    wide = page.evaluate("""() => { const w = document.querySelector('.pg .rpt[data-table=yarn-prices] .gridwrap'), g = w && w.querySelector('.rpag');
+      return w && g ? [Math.round(g.getBoundingClientRect().width + (w.querySelector('.colside') || { offsetWidth: 0 }).offsetWidth), Math.round(w.clientWidth)] : null; }""")
+    check("Yarn prices by month (Y4): the table spans the page's width (its columns and the Columns rail fill the card, within 12 px)",
+          bool(wide) and wide[1] - wide[0] <= 12, f"{wide}")
+    # a Similar name finds its yarn
+    sim = mock.yarns[2]
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", sim["similar"])
+    page.wait_for_function(f"() => /^1 record/.test(({COUNT})().trim())")
+    page.wait_for_timeout(800)
+    found = page.evaluate(YROWS)
+    check("Yarn prices by month (C1): a Similar name typed in the search finds its yarn (1 record)",
+          len(found) == 1 and found[0].get("key") == sim["key"], f"{sim} {found}")
+    page.fill(".pg .rpt[data-table='yarn-prices'] input.search", "")
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(n_all))
+    # an edit + Save: one yarn's price, another's blanked (Rs 1), a Dye charge
+    a, b = next(y for y in mock.yarns if mock.prices[mock.THIS][y["key"]]["basis"] != PH), [y for y in mock.yarns if mock.prices[mock.THIS][y["key"]]["basis"] != PH][1]
+    nov_before = {k: v["rate"] for k, v in mock.prices["2026-11"].items()}
+    box = lambda k, f: page.locator(f".pg .rpt[data-table='yarn-prices'] input.yp-box[data-f='{f}'][data-key='{k}']")
+    box(a["key"], "rate").fill("333")
+    box(b["key"], "rate").fill("")
+    box(a["key"], "dye").fill("45")
+    page.wait_for_timeout(200)
+    said = page.inner_text(".pg .yp-bar .yp-acts")
+    aqua = page.evaluate("() => document.querySelectorAll('.pg .rpt input.yp-box.yp-changed').length")
+    # leaving the month with unsaved boxes asks first; Stay keeps them
+    page.select_option(".pg .yp-bar select[data-pick=month]", "10")
+    page.wait_for_selector(".scrim.confirm.leave, .scrim.leave", timeout=10000)
+    asked = page.inner_text(".scrim.leave")
+    page.click(".scrim.leave button:has-text('Stay')")
+    page.wait_for_timeout(500)
+    stayed = page.evaluate("location.hash") in ("#yarn", "#yarn/2026-12") and box(a["key"], "rate").input_value() == "333"
+    # picking the month on screen again asks nothing (from #yarn too)
+    page.select_option(".pg .yp-bar select[data-pick=month]", "12")
     page.wait_for_timeout(400)
-    after = page.evaluate(ROWS)
-    rs1 = lambda r: r.get("rate", "").replace("\u26a0", "").strip() == "1"
-    one = [r for r in after if rs1(r)]
-    # sorted on Rs/kg, the Rs 1 rows (the lowest figure) are together at one end: first going up, last going down
-    figs = [float(r.get("rate", "").replace("\u26a0", "").replace(",", "").strip() or "nan") for r in after]
-    in_order = figs == sorted(figs) or figs == sorted(figs, reverse=True)
-    head_one = bool(one) and in_order and (all(rs1(r) for r in after[:len(one)]) or all(rs1(r) for r in after[-len(one):]))
-    check("Yarn prices (part K, check 16 on the screen, R3): Edit \u203a Bring in a yarn list adds the list's new yarns (\"7 added with no price yet\"), "
-          "each at Rs 1 with a \u26a0 before it (no blank Rs/kg), together at one end when sorted on Rs/kg",
-          done.startswith("7 added with no price yet") and "Row 12, Nylon 8D" in done and len(one) == 7 and all(r["ph"] for r in one)
-          and head_one and not any(r.get("rate", "") == "" for r in after) and not page.errors,
-          f"{done[:200]} rs1 {len(one)} at one end {head_one} {[r.get('rate') for r in after[:3]]}..{[r.get('rate') for r in after[-3:]]} {page.errors[:3]}")
+    again = page.locator(".scrim.leave").count()
+    # someone saves this month meanwhile: the Save is refused (409), the month read again, the boxes typed kept
+    mock.version += 1
+    page.click(".pg .yp-bar button.yp-save")
+    page.wait_for_function("() => /press Save again/.test(document.body.innerText)", timeout=20000)
+    stale = rp_ui.toast_text(page)
+    kept = box(a["key"], "rate").input_value() == "333" and page.locator(".pg .yp-bar button.yp-save").is_enabled()
+    page.errors[:] = [e for e in page.errors if "status of 409" not in e]          # the browser's own line for the refused Save (expected)
+    check("Yarn prices by month (Y5): a Save refused as stale (someone saved the month since) reads the month again and keeps what was typed; "
+          "picking the month on screen again asks nothing",
+          "your changes are kept" in stale and kept and again == 0, f"{stale!r} kept {kept} asked {again}")
+    page.click(".pg .yp-bar button.yp-save")
+    try:
+        page.wait_for_function("() => !document.querySelector('.pg .yp-bar .yp-save')", timeout=20000)
+    except Exception:  # noqa: BLE001 - not saved: the check below says what the page said
+        said += " | not saved: " + rp_ui.toast_text(page)
+    page.wait_for_timeout(500)
+    posts = [x for x in mock.sent if x[0] == "POST"]
+    after = {r["key"]: r for r in page.evaluate(YROWS)}
+    check("Yarn prices by month (C1, Y5): boxes changed are aqua and the bar says \"3 changed\" with Undo and Save; leaving the month asks "
+          "first (Stay keeps the boxes); one Save sends that month's changes alone (the stamp read with it); the price reads back, a blank Rs/kg "
+          "as 1 with a ⚠; another month's prices are untouched",
+          said.startswith("3 changed") and "Undo" in said and "Save" in said and aqua == 3 and "not saved" in asked and stayed
+          and len(posts) == 2 and [x[1] for x in posts] == ["/api/yarn-prices/2026-12"] * 2 and [x[2]["based_on"] for x in posts] == ["2026-12:1", "2026-12:2"]
+          and sorted(posts[1][2]["changes"], key=lambda c: c["key"]) == sorted([{"key": a["key"], "rate": 333, "dye": "45"}, {"key": b["key"], "rate": ""}], key=lambda c: c["key"])
+          and after[a["key"]]["rate"] == "333" and after[a["key"]]["dye"] == "45" and after[b["key"]]["rate"] == "1" and after[b["key"]]["ph"]
+          and {k: v["rate"] for k, v in mock.prices["2026-11"].items()} == nov_before and not page.errors,
+          f"said {said!r} aqua {aqua} asked {asked!r} stayed {stayed} posts {posts} a {after.get(a['key'])} b {after.get(b['key'])} {page.errors[:3]}")
+    # a month with no prices: the Migrate popup opens by itself (the nearest month with prices: November 2026, later), Migrate copies
+    page.select_option(".pg .yp-bar select[data-pick=year]", "2025")
+    page.wait_for_function("() => location.hash === '#yarn/2025-12'")
+    page.wait_for_selector(".scrim[data-yp=migrate]", timeout=10000)
+    pop = page.inner_text(".scrim[data-yp=migrate]")
+    deflt = page.evaluate("() => [...document.querySelectorAll('.scrim[data-yp=migrate] select')].map(s => s.value)")
+    empty = page.inner_text(".pg .yarnp")
+    page.click(".scrim[data-yp=migrate] button:has-text('Migrate')")
+    page.wait_for_function("() => !document.querySelector('.scrim[data-yp=migrate]')")
+    page.wait_for_function(f"n => ({COUNT})().includes(n + ' of ' + n)", arg=str(n_all))
+    copied = {r["key"]: r["rate"].replace(",", "") for r in page.evaluate(YROWS)}
+    want_c = {k: str(v["rate"]) for k, v in mock.prices["2026-11"].items()}
+    bar2 = page.inner_text(".pg .yp-bar")
+    check("Yarn prices by month (C1, Y6): picking a month with no prices (December 2025) says so with \"Migrate yarn price data\" and opens the Migrate popup by "
+          "itself (the nearest month with prices picked: November 2026); Migrate copies every yarn's price into the month and the bar says where from",
+          "No yarn prices for December 2025 yet." in empty and "Migrate yarn price data" in empty and "December 2025 has no yarn prices yet. Copy them from:" in pop
+          and deflt == ["2026", "11"] and copied == want_c and "copied from November 2026" in bar2 and ("POST", "/api/yarn-prices/2025-12/migrate", {"from": "2026-11"}) in mock.sent
+          and not page.errors, f"pop {pop!r} default {deflt} empty {empty[:120]!r} bar {bar2!r} copied {len(copied)} of {len(want_c)} {page.errors[:3]}")
+    # Upload: the good rows taken (one found by its similar name, one new yarn, one blank Rs/kg), the bad row listed by number
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"])
+    ws.append([mock.yarns[1]["similar"], None, mock.yarns[1]["composition"], mock.yarns[1]["count"], 20, 401, "To be added"])
+    ws.append(["Made-up Lyocell 40s", "Lyo 40", "Lyocell", "40s", 40, None, "Dyed yarn"])
+    ws.append([mock.yarns[5]["key"], None, None, mock.yarns[5]["count"], 30, 300, "To be added"])
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yarn prices (made up).xlsx")
+    wb.save(path)
+    mock.files[os.path.basename(path)] = path
+    page.click(".pg .yp-bar button.yp-upload")
+    page.wait_for_selector(".scrim[data-yp=upload]")
+    title = page.inner_text(".scrim[data-yp=upload]")
+    page.set_input_files(".scrim[data-yp=upload] input[type=file]", path)
+    page.click(".scrim[data-yp=upload] button.yp-go")
+    page.wait_for_selector(".scrim[data-yp=upload] .yp-rejected", timeout=20000)
+    listed = page.inner_text(".scrim[data-yp=upload] .yp-rejected")
+    page.click(".scrim[data-yp=upload] button.yp-cancel")
+    page.wait_for_timeout(500)
+    up = {r["key"]: r for r in page.evaluate(YROWS)}
+    check("Yarn prices by month (C1, Y7): Upload yarn prices · December 2025 takes the good rows (a yarn found by its similar name gets "
+          "the file's price, a new yarn is added, a blank Rs/kg is Rs 1 with a ⚠) and lists the bad row by its number (\"Row 4: Composition missing\")",
+          "Upload yarn prices · December 2025" in title and "Row 4: Composition missing" in listed and "2 rows taken" in listed
+          and up.get(mock.yarns[1]["key"], {}).get("rate") == "401" and up.get("Made-up Lyocell 40s", {}).get("rate") == "1" and up.get("Made-up Lyocell 40s", {}).get("ph")
+          and not page.errors, f"{title[:80]!r} listed {listed!r} {up.get(mock.yarns[1]['key'])} {up.get('Made-up Lyocell 40s')} {page.errors[:3]}")
+    # ⋮ Export as shown: the 7 headings, in order (the page's own address writes the file)
+    yarn_open(page, app, "yarn/2026-12")
+    page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
+    items = page.evaluate("() => [...document.querySelectorAll('.menu :is(button, wa-dropdown-item)')].map(b => b.textContent.trim())")
+    with page.expect_download(timeout=120000) as dl:
+        page.click(".menu :is(button, wa-dropdown-item):has-text('Export Excel, as shown')")
+    got = [list(x) for x in load_workbook(io.BytesIO(open(dl.value.path(), "rb").read()), read_only=True).active.iter_rows(values_only=True)]
+    head_row = next((x for x in got if x and "Composition" in [str(v) for v in x]), [])
+    check("Yarn prices by month (Y3, Y8): ⋮ holds Fibre factors and Change history; Export Excel, as shown writes the 7 headings in order and every row",
+          any(i.startswith("Fibre factors") for i in items) and any(i.startswith("Change history") for i in items)
+          and [str(v) for v in head_row if v is not None] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          and len(got) - got.index(head_row) - 1 == len(mock.yarns), f"{items} {head_row} {len(got)}")
+    page.click(".pg .rpt[data-table='yarn-prices'] .rctool button[aria-label='More']")
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Fibre factors')")
+    page.wait_for_selector(".scrim[data-yp=fibre] table", timeout=20000)
+    fibre = page.locator(".scrim[data-yp=fibre] table tbody tr").count()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    check("Yarn prices by month (Y8): ⋮ Fibre factors opens today's fibre factors table in a popup", fibre >= 3 and not page.errors, f"{fibre} {page.errors[:3]}")
     page.context.close()
+    # a Viewer: the figures, no boxes, no Upload / Template; no Migrate popup on an empty month
+    page = tab(browser, cb, VIEWER)
+    vmock = YarnMock(app, who=VIEWER).attach(page)
+    yarn_open(page, app)
+    v = page.evaluate("() => [document.querySelectorAll('.pg .rpt input.yp-box').length, document.querySelectorAll('.pg .yp-bar .yp-upload, .pg .yp-bar .yp-template').length]")
+    vrows = page.evaluate(YROWS)
+    yarn_open(page, app, "yarn/2024-03")
+    page.wait_for_timeout(600)
+    vpop = page.locator(".scrim[data-yp=migrate]").count()
+    check("Yarn prices by month (Y5): a Viewer sees the figures, no boxes, no Upload or Template, and no Migrate popup on a month with no prices",
+          v == [0, 0] and len(vrows) == len(vmock.yarns) and all(r.get("rate") for r in vrows) and vpop == 0 and not page.errors, f"{v} {len(vrows)} {[r for r in vrows if not r.get('rate')][:3]} {vpop} {page.errors[:3]}")
+    page.context.close()
+    # a phone: one card per yarn, the Rs/kg box on the right, nothing sideways
     page = tab(browser, cb, size=cb.PHONE)
-    open_at(page, app, "yarn")
-    showing(page)
-    cards = page.evaluate("""() => [...document.querySelectorAll(".pg .rpt[data-table='yarn-prices'] .yp-ph")].map(e => e.parentElement.textContent.trim())""")
+    YarnMock(app).attach(page)
+    yarn_open(page, app)
+    cards = page.locator(".pg .rpt[data-table='yarn-prices'] .yp-card").count()
+    boxes = page.locator(".pg .rpt[data-table='yarn-prices'] .yp-card input.yp-box[data-f=rate]").count()
     wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-    check("Yarn prices (part K) on a phone: a yarn with no price yet shows \"\u26a0 Rs 1/kg\" on its card (R3), never a blank; nothing sideways",
-          any(c.replace("\u26a0", "").strip() == "Rs 1/kg" for c in cards) and page.locator(".pg .rpt[data-table='yarn-prices'] .yp-noprice").count() == 0
-          and wide <= 1 and not page.errors, f"{cards[:5]} {wide} {page.errors[:3]}")
+    check("Yarn prices by month (Y4) on a phone: one card per yarn with its Rs/kg box; nothing reaches sideways",
+          cards == n_all and boxes == n_all and wide <= 1 and not page.errors, f"{cards} {boxes} {wide} px {page.errors[:3]}")
     page.context.close()

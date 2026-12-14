@@ -91,6 +91,19 @@ def run(browser, app, p, check, cb):
     page.goto(f"{app.base}/#dashboard")
     page.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('rp-table:') || k.startsWith('rp-grid:')) localStorage.removeItem(k); }")
     _open(page, app)
+    # 14 Dec 2026 (the flaky Uploads check): the admin's settings answering slowly (held 3 s here) while AG Grid arrives
+    # left the three lists as grey outlines for good; they are read before the lists are drawn, so the lists still show
+    slow = _tab(browser, {"viewport": cb.DESK}, cb)
+    slow.route("**/api/calculator/settings", lambda r: (slow.wait_for_timeout(3000), r.continue_()))
+    slow.set_default_timeout(20000)
+    try:
+        _open(slow, app)
+        drawn = True
+    except Exception as e:  # noqa: BLE001 - a timeout here is the failure checked
+        drawn = repr(e)[:200]
+    check("Uploads (1366 px): with the admin's settings slow to answer (3 s), the three lists still draw their rows (no grey outline left)",
+          drawn is True and not slow.errors, f"{drawn} {slow.errors[:3]}")
+    slow.context.close()
     want = ["Search: contains the words", None, "vdiv", "search", "Search", "count", "spacer", "Cards", "List", "saved", "sort", "Filters", "More"]
     for t, k in LISTS:
         col, name, field = SORT[t]

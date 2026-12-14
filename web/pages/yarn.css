@@ -1,39 +1,94 @@
-/* FE-Market-Yarn: Market prices > Yarn prices > Yarn prices' own look (web/pages/yarn.js; IA v3 part D2). The chips and Edit
-   above the table; Right cost's table (RP.table) inside this page's box (.pg), the box's own table, card and chip rules
-   (web/pages/common.css) kept off it so it looks as on Right cost; the folded cards under it. */
-.pg .yarnp .yp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
-.pg .yarnp .yp-chips .chip { display: inline-flex; align-items: center; gap: 6px; }
-.pg .yarnp .yp-n { font-variant-numeric: tabular-nums; }
+/* FE-Market-Yarn: Market prices > Yarn prices > Yarn prices' own look (web/pages/yarn.js; GP, 14 Dec 2026: yarn prices by
+   month). One bar under the tab row (Year · Month · the month · its counts; the editor's buttons on the right), then Right
+   cost's table (RP.table) across the page's width with its heading row sticky; the boxes an editor types in; the popups
+   (Migrate, Upload, Fibre factors, Change history); a phone's card per yarn. Colours and the type scale are FE-Kit's variables (CLAUDE.md rule 5: nothing under 12 px, controls radius 8). */
+.pg .yarnp .yp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 12px; }
+.pg .yarnp .yp-left { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; min-width: 0; }
+.pg .yarnp .yp-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.pg .yarnp .yp-month { font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); margin: 0 0 0 10px; color: var(--text); line-height: 1.3; }
+.pg .yarnp .yp-count { font-size: var(--rp-fs-body); color: var(--text2); }
+.pg .yarnp .yp-n { font-size: var(--rp-fs-body); font-weight: 500; color: var(--rp-link); margin-right: 4px; }
+.pg .yarnp .yp-acts .btn { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.pg .yarnp .yp-ic { display: inline-flex; }
+/* Year and Month: a label and a white box with its chevron (controls radius 8) */
+.pg .yp-pick { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.pg .yp-lbl { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--text2); }
+.pg .yp-selw, .yp-dialog .yp-selw { position: relative; display: inline-flex; }
+.pg .yp-sel, .yp-dialog .yp-sel { appearance: none; -webkit-appearance: none; min-width: 84px; height: 34px; padding: 0 30px 0 11px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: var(--rp-fs-body); cursor: pointer; }
+.pg .yp-selw::after, .yp-dialog .yp-selw::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--text2);
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.pg .yp-sel:focus-visible, .yp-dialog .yp-sel:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 1px; }
+/* the table: Right cost's, across the page's width (GP: no unused room), its heading row sticky while the page scrolls */
 .pg .yarnp .yp-table { padding: 0; }
-.pg .yarnp .yp-fold { margin-top: 12px; }
-.pg .yarnp .yp-fold .dr-card, .pg .yarnp .yp-fold .card { box-shadow: none; border: 0; padding: 0; margin: 0; }
-.pg .yarnp .yp-sub { margin-top: 18px; }
-.pg .yarnp .yp-sub h3 { margin: 0 0 8px; }
-.pg .yarnp .yp-fields { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
 .pg .yarnp .rpt { line-height: normal; }
+.pg .yarnp .rpt .gridwrap { width: 100%; max-width: 100%; }
+/* (when the columns fit the card, yarn.js's yp-fits: nothing scrolls sideways, so no box between the heading row and the page's
+   scroll holds it back) */
+.pg .yarnp .rpt .gridwrap.yp-fits { overflow: clip; }
+.pg .yarnp .rpt .yp-fits .rpag-grow, .pg .yarnp .rpt .yp-fits .rpag-grow :is(.ag-root-wrapper, .ag-root-wrapper-body, .ag-root, .ag-grid-viewport) { overflow: visible; }
+.pg .yarnp .rpt .yp-fits .rpag-grow .ag-header { position: sticky; top: 0; z-index: 5; }
+.pg .yarnp .rpt .yp-key { font-weight: 500; }
 .pg .yarnp .rpt table.grid { display: table; gap: 0; border-collapse: separate; }
 .pg .yarnp .rpt .grid th, .pg .yarnp .rpt .grid td { text-align: left; border-bottom: 1px solid var(--border); }
 .pg .yarnp .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); z-index: 3; font-variant-numeric: normal; }
 .pg .yarnp .rpt .grid th.pin { z-index: 4; }
 .pg .yarnp .rpt .grid td { padding: 0 10px; }
 .pg .yarnp .rpt .grid th.n, .pg .yarnp .rpt .grid td.n { text-align: right; }
-.pg .yarnp .rpt .grid tr:hover td { background: var(--hover); }
-.pg .yarnp .rpt .grid tr.picked td { background: var(--selected); }
 .pg .yarnp .rpt .chips { gap: 6px; margin: 0 0 10px; }
-.pg .yarnp .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: 12px; font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
-.pg .yarnp .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
-/* a card's or a phone row's basis: a long one wraps inside it, never cut off */
-.pg .yarnp .yp-basis { display: block; max-width: 100%; min-width: 0; }
-.pg .yarnp .yp-basis .tag { white-space: normal; max-width: 100%; height: auto; }
-/* part K (GP, 12 Dec 2026): a placeholder rate's ⚠ (its basis on hover), a yarn with no price yet in grey, what a yarn list
-   brought in did */
-.pg .yarnp .yp-ph { color: var(--amber); cursor: help; }
-.pg .yarnp .yp-noprice { color: var(--text2); }
-.pg .yarnp .yp-done { margin: 0 0 12px; }
-.pg .yarnp .yp-refused { margin: 6px 0 0; padding-left: 18px; }
-.pg .yarnp .yp-list .yp-fields input[type="file"] { min-width: 0; max-width: 100%; }
+.pg .yarnp .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: var(--rp-fs-label); font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
+/* Rs/kg: a placeholder's ⚠ in amber before it, its figure amber (Rs 1: no price yet) */
+.pg .yarnp .yp-rate { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
+.pg .yarnp .yp-ph { color: var(--amber); cursor: help; font-size: var(--rp-fs-body); }
+.pg .yarnp .yp-one { color: var(--amber); font-weight: 600; }
+/* the boxes an editor types in: no frame until hovered or focused, aqua once changed, red edge when the figure cannot be saved */
+.pg .yarnp .yp-box { box-sizing: border-box; height: 28px; padding: 0 7px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text);
+  font: inherit; font-size: var(--rp-fs-body); min-width: 0; }
+.pg .yarnp .yp-box:hover { border-color: var(--border); background: var(--panel); }
+.pg .yarnp .yp-box:focus { outline: none; border-color: var(--rp-aqua); background: var(--panel); }
+.pg .yarnp .yp-box.yp-rate { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.pg .yarnp .yp-box.yp-dye { width: 120px; }
+.pg .yarnp .yp-box.yp-similar { width: 100%; min-width: 150px; }
+.pg .yarnp .yp-ph + .yp-box.yp-rate:not(.yp-changed) { color: var(--amber); font-weight: 600; }
+.pg .yarnp .yp-box.yp-changed { background: var(--rp-aqua-soft); border-color: var(--rp-aqua); }
+.pg .yarnp .yp-box.yp-bad { border-color: var(--above); }
+/* a month with no prices: one line and Migrate, in the table's place */
+.pg .yarnp .yp-none .estate .eicon, .pg .yarnp .yp-none .estate .etitle { display: none; }
+.pg .yarnp .yp-none .estate { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 56px 20px; margin: 0; width: 100%; max-width: none; box-sizing: border-box; }
+.pg .yarnp .yp-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+/* the popups */
+.yp-dialog .yp-pop { display: flex; flex-direction: column; gap: 12px; min-width: min(420px, 80vw); }
+.yp-dialog .yp-pop p { margin: 0; }
+.yp-dialog .yp-pops { display: flex; gap: 14px; flex-wrap: wrap; }
+.yp-dialog .yp-pick { display: inline-flex; align-items: center; gap: 6px; }
+.yp-dialog .yp-lbl { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--text2); }
+.yp-dialog .yp-tpl { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.yp-dialog .yp-file { max-width: 100%; }
+.yp-dialog .yp-rejected ul { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }
+.yp-dialog.yp-big .yp-pop { min-width: min(760px, 88vw); }
+/* a phone (picture 08): the month first, Year and Month under it, the counts, then Upload and Template side by side; one card
+   per yarn, the Rs/kg box on the right (no tick box: nothing here acts on picked yarns) */
 @media (max-width: 699.98px) {
-  .pg .yarnp .yp-bar .btn { min-height: 44px; }
-  /* a row's tick box: a 44 px hit area round the 16 px box (look v2, 10 Dec 2026) */
-  .pg .yarnp .rpt .ck { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+  .pg .yarnp .yp-bar { display: block; }
+  .pg .yarnp .yp-left { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; }
+  .pg .yarnp .yp-month { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+  .pg .yarnp .yp-count { grid-column: 1 / -1; }
+  .pg .yarnp .yp-pick .yp-lbl { display: none; }
+  .pg .yarnp .yp-sel { height: 44px; font-size: var(--rp-fs-body); }
+  .pg .yarnp .yp-acts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; }
+  .pg .yarnp .yp-acts .yp-n { grid-column: 1 / -1; }
+  .pg .yarnp .yp-acts .btn { min-height: 44px; justify-content: center; }
+  .pg .yarnp .rpt .rpt-own > .ck { display: none; }
+  .pg .yarnp .rpt .rpt-own { display: block; padding: 12px 14px; min-width: 0; }
+  .pg .yarnp .rpt .rpt-own > .txt, .pg .yarnp .rpt .rpt-own > .ctext { padding: 0; width: 100%; min-width: 0; }
+  .pg .yarnp .yp-card { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 4px 0; }
+  .pg .yarnp .yp-cl { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .pg .yarnp .yp-cname { font-weight: 600; font-size: var(--rp-fs-body); color: var(--text); }
+  .pg .yarnp .yp-cline { color: var(--text2); font-size: var(--rp-fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg .yarnp .yp-cr { display: flex; align-items: center; gap: 8px; flex: none; }
+  .pg .yarnp .yp-cr .yp-box.yp-rate { width: 76px; height: 44px; border-color: var(--border); background: var(--panel); font-size: var(--rp-fs-body); }
+  .pg .yarnp .yp-cfig { font-size: var(--rp-fs-body); }
+  .pg .yarnp .yp-cunit { color: var(--text2); font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); }
 }
+/* the page's own primary buttons (Save, Migrate yarn price data): aqua with navy words (GP, 11 Dec 2026) */
+.pg .yarnp .btn.fill { background: var(--rp-aqua); border-color: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 600; }

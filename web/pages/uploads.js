@@ -78,6 +78,9 @@
     empty: () => "No layout kept yet." }));
 
   RP.page("uploads", { title: "Quote uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
+    // 14 Dec 2026 (the flaky Uploads check): the admin's settings are read with the uploads, before any list is drawn. Read
+    // after, the lists sat outside the page while it waited, and AG Grid arriving then left them grey outlines for good.
+    const stAsk = can("do:calculator_settings") ? getJSON("/api/calculator/settings").catch(() => null) : null;
     let d;
     try { d = await getJSON("/api/calculator"); }
     catch (e) { return [...pageHead("Quote uploads", "The quote sheets kept for Right cost."), h("div", { class: "notice" }, e.message)]; }
@@ -85,6 +88,7 @@
       ctx.info("The quote sheets kept for Right cost.", "Quote uploads, the Negotiation desk and What-if are shown to admins first. Bring in quotes from New cost › Bulk upload as before.");
       return [h("div", { class: "notice info" }, "Shown to admins first."), h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
     }
+    const stRead = stAsk ? await stAsk : null;
     P.ctx = ctx; D = d;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // the page drawn again (a Clear): each list's rows read again in place
     const acts = h("div", { class: "calc-acts" },
@@ -105,8 +109,7 @@
     // the Calculator's settings: an admin's (the price basis, the C2FO %, who sees the new pages)
     let settingsCard = null;
     if (can("do:calculator_settings")) {
-      let st = null;
-      try { st = await getJSON("/api/calculator/settings"); } catch (e) { st = null; }
+      const st = stRead;
       if (st) {
         const val = k => st.settings.find(x => x.name === k).value;
         const basis = h("select", { "aria-label": "Price basis" }, st.choices.calc_price_basis.map(([k, w]) => h("option", { value: k }, w)));

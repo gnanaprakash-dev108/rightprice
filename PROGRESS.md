@@ -57,6 +57,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
+00. **Yarn prices by month (14 Dec 2026):** part 1, the shared rules, is live (PR 105). Part 2, the page, is the next pull request. After it is live, GP uploads "Yarn price - revised Dec 2026.xlsx" into December 2026 and checks the Rs 1 rows.
 0e. **GP's cost table (14 Dec 2026):** stage 1 (Rate card layout) merged; stage 2 (the cost table's tables and rules, New
    cost's Warp / Weft dyed % and Print ground, the mill cards' move) built on branch rc14-tables, waiting on review and GP's
    go. Made-up Qlty-1 Rs 187.83; on GP's rates Rs 208.09 expected live.
