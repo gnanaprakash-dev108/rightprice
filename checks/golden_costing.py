@@ -75,6 +75,13 @@ CASES = [
     _c("G30-YD-finish-LA-ETI", "Yarn Dyed", "Twill-2/1", "Cotton 40S", "Cotton 40S", 136, 90, 57, Finish="F- LA + ETI"),
     _c("G31-PD-rapier-tier2", "Piece Dyed", "Twill-2/1", "Cotton 30S", "Cotton 30S", 108, 64, 58, **{"Loom type": "Rapier", "Mill tier": "Tier 2"}),
     _c("G32-RFD-ratecard-qty", "RFD / Bleached", "Plain", "Cotton 50S", "Cotton 50S", 144, 80, 58, **{"Rate card quantity": "Above 6,000 m"}),
+    # GP's cost table (14 Dec 2026): a stripe with an undyed weft, part-dyed sides, a dyed print ground, the other weave types
+    _c("G33-YD-stripe-half-warp", "Yarn Dyed", "Plain", "Cotton 40S", "Cotton 40S", 132, 84, 58, Pattern="Stripe", **{"Warp dyed %": 50}),
+    _c("G34-PR-dyed-ground", "Printed", "Plain", "Cotton 40S", "Cotton 40S", 132, 72, 58, Pattern="Print",
+       **{"Print ground": "Dyed", "Piece shade": "Dark", "Print method": "Discharge"}),
+    _c("G35-PD-jacquard-40s", "Piece Dyed", "Jacquard", "Cotton 40S", "Cotton 40S", 140, 90, 58),
+    _c("G36-RFD-double-cloth", "RFD / Bleached", "Double Weave", "Cotton 40S", "Cotton 40S", 120, 100, 58),
+    _c("G37-PD-corduroy-16s", "Piece Dyed", "Corduroy", "Cotton 16S", "Cotton 16S", 64, 160, 58),
 ]
 
 

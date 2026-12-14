@@ -99,9 +99,12 @@ def gp_method_checks():
 
 
 def rate_card_checks(m):
-    pdt = m["Piece_Dyeing"].set_index("Route")["Rs per kg greige"]
-    PRINT_RATE_PER_KG, PREP_RATE_PER_KG = float(pdt["Printed"]), float(pdt["RFD / Bleached"])
-    """The mill rate card items: each is a fixed amount on top of the price, and none is on by default."""
+    """The mill rate card items: each is a fixed amount on top of the price, and none is on by default. GP's cost table
+    (14 Dec 2026): a printed fabric is its ground's dyeing (scouring / bleaching on a white ground) plus the print's Rs a metre;
+    a dobby on 9 shafts or more is the "Dobby above 8 shafts" weave type."""
+    import cost_table
+    SCOUR_PER_KG = float(m["Piece_Dye_Shades"].set_index("Shade").loc[cost_table.SCOUR, "Single"])
+    wt = m["Weaving_Types"].set_index("Weave type")
     ex = masters.EXAMPLE_ROW
     base = masters.cost(ex, m)["total_per_m"]
     undyed = masters.cost(dict(ex, **{"Weft (yarn dyed)": "Undyed"}), m)
@@ -128,9 +131,10 @@ def rate_card_checks(m):
         return out["Error"].iloc[0]
 
     checks = [
-        ("Dobby 9 to 12 shafts adds Rs 6", total(ex, **{"Dobby shafts": "9 to 12"}) - base, 6),
-        ("Dobby 13 shafts with top beam adds Rs 21 (9 + 12)",
-         total(ex, **{"Dobby shafts": "13 and above", "Top beam": "Yes"}) - base, 21),
+        ("Dobby 9 to 12 shafts weaves at Dobby above 8 shafts' rate", masters.cost(dict(ex, **{"Dobby shafts": "9 to 12"}), m)["inputs"]["weaving_rate"],
+         float(wt.loc[cost_table.DOBBY9, cost_table.YD_CHECKS])),
+        ("Dobby 13 shafts with top beam: Dobby above 8 shafts' rate, plus Rs 12",
+         total(ex, **{"Dobby shafts": "13 and above", "Top beam": "Yes"}) - total(ex, **{"Dobby shafts": "13 and above"}), 12),
         ("Top beam alone adds Rs 12", total(ex, **{"Top beam": "Yes"}) - base, 12),
         ("Undyed weft equals weft shade Undyed", undyed["total_per_m"], no_shade),
         ("Chambray dyed weft is undyed weft plus Rs 8",
@@ -148,13 +152,14 @@ def rate_card_checks(m):
         ("The order size slab's points leave the yarn in the price as it was",
          sum(l["amount"] for b in masters.cost(small, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"]),
          sum(l["amount"] for b in masters.cost(ex, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"])),
-        ("Digital print is Rs 22 above rotary",
-         total(pr, **{"Print method": "Digital"}) - total(pr, **{"Print method": "Rotary"}), 22),
-        ("Printed fabric, no method chosen, stays on the printing rate per kg",
-         masters.cost(pr, m)["inputs"]["piece_dye_rate"], PRINT_RATE_PER_KG),
-        ("Printed fabric, no method chosen, has no charge per metre", masters.cost(pr, m)["inputs"]["print_per_m"], 0),
-        ("Rotary on a printed fabric is preparation plus Rs 14", total(pr, **{"Print method": "Rotary"}),
-         engine.compute(dict(masters.cost(pr, m)["inputs"], piece_dye_rate=PREP_RATE_PER_KG, print_per_m=14,
+        ("Digital print is Rs 41 above rotary (Digital 55, the brief's T11; Rotary 14 kept)",
+         total(pr, **{"Print method": "Digital"}) - total(pr, **{"Print method": "Rotary"}), 41),
+        ("Printed fabric, no method chosen: a white ground, scouring / bleaching",
+         masters.cost(pr, m)["inputs"]["piece_dye_rate"], SCOUR_PER_KG),
+        ("Printed fabric, no method chosen: the Normal print a metre", masters.cost(pr, m)["inputs"]["print_per_m"],
+         float(m["Print_Methods"].set_index("Print method").loc["Normal", "Rs per metre"])),
+        ("Rotary on a printed fabric is the white ground plus Rs 14", total(pr, **{"Print method": "Rotary"}),
+         engine.compute(dict(masters.cost(pr, m)["inputs"], piece_dye_rate=SCOUR_PER_KG, print_per_m=14,
                              labels={}))["total_per_m"]),
         ("Print over yarn dyed adds Rs 14", total(ex, **{"Print method": "Rotary"}) - base, 14),
     ]
@@ -180,8 +185,8 @@ def rate_card_checks(m):
             ("Count typed as Tex 14.7625 changes nothing",
              total(ex, **{"Count system": "Tex", "Warp count": 14.7625, "Weft count": 14.7625}), base),
             ("A finer typed count lowers the cost", total(ex, **{"Warp count": 50}) < base, True),
-            ("Tex 14.76 (Ne 40.007) stays in the Ne 40 sizing band",
-             masters.cost(dict(ex, **{"Count system": "Tex", "Warp count": 14.76}), m)["inputs"]["sizing_rate"], 21)]
+            ("Tex 14.76 (Ne 40.007) stays in the Ne 40 sizing band (yarn dyed, above 30s, single ply)",
+             masters.cost(dict(ex, **{"Count system": "Tex", "Warp count": 14.76}), m)["inputs"]["sizing_rate"], 125)]
     for name, got, want in conv:
         good = got is want if isinstance(want, bool) else abs(got - want) < 0.005
         ok &= good
@@ -271,8 +276,7 @@ def blend_checks(m):
     yr.loc[yr["Yarn key"].isin(["Polyester 30S", "Polyester 40S", "Viscose 30S", "Viscose 40S"]), "Basis"] = "Quote, made up for the check"
     m2["Yarn_Rates"] = yr
     pv2 = cost(bl("65% Polyester 35% Viscose", "40s", "30s"), m2)
-    # GP, 12 Dec 2026: no finishing shrinkage on the warp: the six blend figures below moved down (were 197.7434, 640.3434,
-    # 531.5471, 139.8901, 138.5735, 77.7901)
+    # GP's cost table, 14 Dec 2026: piece dyeing by shade x the fibres' process, wastage by dye type, finishing by GSM band
     checks = [
         ("Compositions read into a blend", blends.parse("65%Polyester35%Viscose") == {"Polyester": 65.0, "Viscose": 35.0}
          and blends.parse("97% Cotton 3% Spandex") == {"Cotton": 97.0, "Elastane": 3.0} and blends.parse("100%Linen") == {"Linen": 100.0}
@@ -298,26 +302,26 @@ def blend_checks(m):
          and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
         ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
         ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
-        ("PV 65/35 2/40 piece dyed: Rs 192.8736", round(pv["total_per_m"], 4) == 192.8736),
+        ("PV 65/35 2/40 piece dyed: Rs 249.2065", round(pv["total_per_m"], 4) == 249.2065),
         ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 281)", round(pv["inputs"]["warp_rate"], 4) == 205.501),
-        ("...1 point of viscose wastage x 35% on warp and weft", abs(pv["inputs"]["warp_wastage"] - 0.0335) < 1e-12),
-        ("...disperse dyeing Rs 30 x 65% on piece dyeing", pv["inputs"]["piece_dye_rate"] == 161.5),
+        ("...1 point of viscose wastage x 35% on warp and weft (piece dyed: 0% by the cost table)", abs(pv["inputs"]["warp_wastage"] - 0.0035) < 1e-12),
+        ("...no disperse dyeing add on piece dyeing: the Double process column prices it (Medium, Double: Rs 200; GP, 14 Dec 2026)", pv["inputs"]["piece_dye_rate"] == 200),
         ("...a placeholder costing that names its fibres", "Warp yarn" in pv["placeholders"] and pv["fibres"]["summary"]["not_confirmed"] == ["Polyester"]
          and pv["fibres"]["summary"]["confirmed"] == ["Viscose"]),
-        ("100% linen 60 lea: Rs 623.6315, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
-         round(linen["total_per_m"], 4) == 623.6315 and linen["inputs"]["warp_rate"] == 1182 and abs(linen["inputs"]["warp_wastage"] - 0.07) < 1e-12
+        ("100% linen 60 lea: Rs 653.7486, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
+         round(linen["total_per_m"], 4) == 653.7486 and linen["inputs"]["warp_rate"] == 1182 and abs(linen["inputs"]["warp_wastage"] - 0.04) < 1e-12
          and linen["fibres"]["summary"]["not_confirmed"] == ["Linen"]),
-        ("Cotton linen 55/45 40 lea: Rs 517.718 (55% x Rs 886 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 517.718
+        ("Cotton linen 55/45 40 lea: Rs 563.5913 (55% x Rs 886 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 563.5913
          and round(cl["inputs"]["warp_rate"], 4) == 595.75 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
-        ("Cotton elastane 97/3 40s: Rs 136.6647; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 136.6647
+        ("Cotton elastane 97/3 40s: Rs 176.7455; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 176.7455
          and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 349.6),
-        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 135.3081", round(pc["total_per_m"], 4) == 135.3081
+        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 176.5774", round(pc["total_per_m"], 4) == 176.5774
          and pc["inputs"]["warp_rate"] == 209),
-        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 76.6264", round(poly["total_per_m"], 4) == 76.6264
+        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 105.0886", round(poly["total_per_m"], 4) == 105.0886
          and poly["inputs"]["warp_rate"] == 126 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
         ("Polyester confirmed: the fibres say so, the yarn lines are no placeholders; the fibre factors still are",
          pv2["fibres"]["summary"]["confirmed"] == ["Polyester", "Viscose"] and "Warp yarn" not in pv2["placeholders"]
-         and "Fibre dyeing add" in pv2["placeholders"]),
+         and "Fibre wastage add" in pv2["placeholders"]),
         ("A blend without its counts is refused", _refused(lambda: masters.cost(dict(ex, Blend="100% Linen", **{"Warp yarn": None}), m))),
         ("A composition that does not add to 100 is refused", _refused(lambda: masters.cost(dict(ex, Blend="60% Cotton 20% Linen"), m))),
     ]
@@ -382,6 +386,8 @@ def main():
     ok &= golden_costing.run()
     import fast_resolve         # track 3: the lookups kept give every answer as worked out each time (checks/fast_resolve.py)
     ok &= fast_resolve.run()
+    import cost_table_checks    # GP's cost table (14 Dec 2026): one check per rule, and the mill cards' move (checks/cost_table_checks.py)
+    ok &= cost_table_checks.run()
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

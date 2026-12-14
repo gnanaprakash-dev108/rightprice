@@ -1,0 +1,310 @@
+"""GP's cost table (14 Dec 2026, FE-Rates-Ratecard brief parts T and M): one check per rule masters.resolve reads the cost
+table by, and the mill cards' move onto it (cost_table.card_figures), on the made-up rate master (data/Rate_Master.xlsx).
+Each figure is read from the made-up tables, never typed here. Offline, as check_engine.py (which runs it). Run alone:
+python checks/cost_table_checks.py"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+for p in (ROOT, os.path.join(HERE, "fixtures")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+
+def run(verbose=True):
+    os.environ.pop("DATABASE_URL", None)
+    import cost_table as ct
+    import masters
+    m = masters.load()
+    ex = dict(masters.EXAMPLE_ROW)
+    cost = lambda **more: masters.cost(dict(ex, **more), m)          # noqa: E731
+    inp = lambda **more: cost(**more)["inputs"]                       # noqa: E731
+    t = lambda name, key: m[name].set_index(key)                      # noqa: E731
+    crimp, dw, wt = t("Warp_Crimp", "Crimp line")["Warp crimp"], t("Dye_Wastage", "Dye type"), t("Weaving_Types", "Weave type")
+    ws, pds, fb = m["Warp_Sizing"], t("Piece_Dye_Shades", "Shade"), m["Finishing_Base"]
+    yd = t("Yarn_Dyeing", "Shade")["Rs per kg yarn"]
+    pd_ = dict(ex, Route="Piece Dyed", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None, "Piece shade": "Dark"})
+    pr = dict(ex, Route="Printed", Pattern="Print", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})
+    stretch = dict(pd_, Blend="97% Cotton 3% Elastane", **{"Warp yarn": None, "Weft yarn": None, "Warp count": 40, "Weft count": 40,
+                                                          "Warp count system": "English count (Ne)", "Weft count system": "English count (Ne)",
+                                                          "Warp yarn kind": "Spun", "Weft yarn kind": "Spun"})
+    on = lambda sel: masters.cost(sel, m)["inputs"]                   # noqa: E731
+    size = lambda fabric, band, col: float(ws[(ws["Fabric"] == fabric) & (ws["Warp count"] == band)][col].iloc[0])     # noqa: E731
+    scour = float(yd[ct.SCOUR])
+    gsm = cost()["gsm"]
+    band = next(r for _, r in fb.iterrows() if ct.gsm_upper(r["GSM"]) is None or gsm <= ct.gsm_upper(r["GSM"]))
+    fin = t("Finishing_Rates", "Finish")
+    merc = next((f for f in fin.index if ct.is_merc(f)), None)
+    checks = [
+        # T1 warp crimp: by the weave's crimp line; Bi-stretch only when warp and weft both carry elastane
+        ("Crimp line: Plain is Plain", inp(Weave="Plain")["warp_crimp"], float(crimp[ct.CRIMP_PLAIN])),
+        ("Crimp line: a twill is Twill and satin", inp(Weave="Twill-2/1")["warp_crimp"], float(crimp[ct.CRIMP_TWILL])),
+        ("Crimp line: Satin (the satin names of the dobby-up-to-8 line) is Twill and satin", inp(Weave="Satin")["warp_crimp"], float(crimp[ct.CRIMP_TWILL])),
+        ("Crimp line: Dobby is Dobby", inp()["warp_crimp"], float(crimp[ct.CRIMP_DOBBY])),
+        ("Crimp line: Jacquard is Jacquard", inp(Weave="Jacquard")["warp_crimp"], float(crimp[ct.CRIMP_JACQUARD])),
+        ("Crimp line: elastane on both sides is Bi-stretch", on(dict(stretch, **{"Stretch side": "Both"}))["warp_crimp"], float(crimp[ct.CRIMP_STRETCH])),
+        ("Crimp line: elastane in the weft only keeps the weave's line", on(dict(stretch, **{"Stretch side": "Weft"}))["warp_crimp"], float(crimp[ct.CRIMP_DOBBY])),
+        # T2 wastage by route (the dye type)
+        ("Wastage: yarn dyed", (inp()["warp_wastage"], inp()["weft_wastage"]),
+         (float(dw.loc["Yarn dyed", "Warp wastage"]), float(dw.loc["Yarn dyed", "Weft wastage"]))),
+        ("Wastage: piece dyed", on(pd_)["warp_wastage"], float(dw.loc["Piece dyed", "Warp wastage"])),
+        ("Wastage: printed", on(pr)["weft_wastage"], float(dw.loc["Printed", "Weft wastage"])),
+        # T3 reed width: a blank reed space from Reed_Width (the nearest finished width), a shirting or a bottom
+        ("Reed width: a shirting", inp(**{"Reed space (in)": None, "Finished width (in)": 57})["reed_in"],
+         float(t("Reed_Width", "Fabric").loc[[ct.NON_STRETCH]].set_index("Finished (in)").loc[57, "Shirting (in)"])),
+        ("Reed width: a bottom (the description says chino)", inp(**{"Reed space (in)": None, "Finished width (in)": 57, "Description": "Made-up chino"})["reed_in"],
+         float(t("Reed_Width", "Fabric").loc[[ct.NON_STRETCH]].set_index("Finished (in)").loc[57, "Bottom (in)"])),
+        ("Reed width: a typed reed space wins", inp(**{"Reed space (in)": 70})["reed_in"], 70.0),
+        # T4 weaving by weave type x Greige / YD stripe / YD checks
+        ("Weaving: piece dyed Plain on Greige", on(dict(pd_, Weave="Plain"))["weaving_rate"], float(wt.loc[ct.PLAIN, ct.GREIGE])),
+        ("Weaving: yarn dyed Plain, a stripe pattern, on YD stripe", inp(Weave="Plain", Pattern="Stripe")["weaving_rate"], float(wt.loc[ct.PLAIN, ct.YD_STRIPE])),
+        ("Weaving: yarn dyed, YDS in the description, on YD stripe", inp(Weave="Plain", Pattern="Solid", Description="Made-up YDS shirt")["weaving_rate"],
+         float(wt.loc[ct.PLAIN, ct.YD_STRIPE])),
+        ("Weaving: yarn dyed Dobby checks on YD checks", inp()["weaving_rate"], float(wt.loc[ct.SATIN, ct.YD_CHECKS])),
+        ("Weaving: a typed override still wins", inp(**{"Weaving rate override (Rs/pick)": 0.5})["weaving_rate"], 0.5),
+        # T5 warping and sizing: the band by the single count, the column by the ply
+        ("Sizing: yarn dyed 40s, above 30s, single ply", inp()["sizing_rate"], size(ct.YD_FABRIC, ct.ABOVE_30, ct.SINGLE_PLY)),
+        ("Sizing: yarn dyed 30s, up to 30s", inp(**{"Warp yarn": "Cotton 30S", "Weft yarn": "Cotton 30S"})["sizing_rate"], size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
+        ("Sizing: 2/100 is single 100s, above 30s, on 2 ply", inp(**{"Warp yarn": "Cotton 2/100", "Weft yarn": "Cotton 2/100"})["sizing_rate"],
+         size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
+        ("Sizing: piece dyed on Greige", on(pd_)["sizing_rate"], size(ct.GREIGE_FABRIC, ct.ABOVE_30, ct.SINGLE_PLY)),
+        # T7 yarn dyeing with the dyed share (Q4): the dyed part the shade's rate, the rest scouring / bleaching
+        ("Yarn dyeing: 100% dyed by default", inp()["warp_dye"], float(yd["Medium"])),
+        ("Yarn dyeing: Warp dyed 50% is half the shade, half scouring", inp(**{"Warp dyed %": 50})["warp_dye"], 0.5 * float(yd["Medium"]) + 0.5 * scour),
+        ("Yarn dyeing: Weft dyed 0% takes no dyeing", inp(**{"Weft dyed %": 0})["weft_dye"], 0.0),
+        ("Yarn dyeing: a stripe's weft is 0% by default", inp(Pattern="Stripe")["weft_dye"], 0.0),
+        ("Yarn dyeing: a share above 100 is refused", _refused(lambda: cost(**{"Warp dyed %": 120})), True),
+        # T9, T10 piece dyeing by shade x the fibres' process
+        ("Piece dyeing: cotton Dark on Single", on(pd_)["piece_dye_rate"], float(pds.loc["Dark", "Single"])),
+        ("Piece dyeing: cotton elastane on Heat set + dye", on(stretch)["piece_dye_rate"], float(pds.loc["Dark", "Heat set + dye"])),
+        ("Bleached: Scouring / bleaching on Single", on(dict(pd_, Route="RFD / Bleached", **{"Piece shade": None}))["piece_dye_rate"],
+         float(pds.loc[ct.SCOUR, "Single"])),
+        # T8 printing: the ground's dyeing plus the print a metre
+        ("Printing: a white ground is scouring / bleaching", on(pr)["piece_dye_rate"], float(pds.loc[ct.SCOUR, "Single"])),
+        ("Printing: a dyed ground takes the piece shade", on(dict(pr, **{"Print ground": "Dyed", "Piece shade": "Light"}))["piece_dye_rate"], float(pds.loc["Light", "Single"])),
+        ("Printing: Discharge a metre", on(dict(pr, **{"Print method": "Discharge"}))["print_per_m"],
+         float(t("Print_Methods", "Print method").loc["Discharge", "Rs per metre"])),
+        ("Printing: no print over yarn dyed unless chosen", inp()["print_per_m"], 0.0),
+        # T11 finishing: the GSM band, mercerised or not, plus the finish's top-up
+        ("Finishing: the GSM band without merc.", inp()["finishing_rate"], float(band[ct.WITHOUT_MERC]) + float(fin.loc["Normal", ct.TOP_UP])),
+        ("Finishing: a mercerised finish takes With merc. plus its top-up", inp(Finish=merc)["finishing_rate"] if merc else 0.0,
+         float(band[ct.WITH_MERC]) + float(fin.loc[merc, ct.TOP_UP]) if merc else 0.0),
+        ("Finishing: the Rs a metre upcharge stays", inp(Finish="F- ETI Easy to Iron")["finish_upcharge_per_m"], float(fin.loc["F- ETI Easy to Iron", ct.FIN_UP])),
+        # T6 corduroy: weaves on the satin line; pile cutting blank is 0 and a placeholder (D5)
+        ("Corduroy: weaves on the satin / dobby up to 8 line", on(dict(pd_, Weave="Corduroy"))["weaving_rate"], float(wt.loc[ct.SATIN, ct.GREIGE])),
+        ("Corduroy: pile cutting blank is 0", on(dict(pd_, Weave="Corduroy"))["dobby_shaft_per_m"], 0.0),
+        ("Corduroy: pile cutting blank is a placeholder", "Corduroy pile cutting" in masters.cost(dict(pd_, Weave="Corduroy"), m)["placeholders"], True),
+        # Q2 dobby above 8 shafts by the shafts chosen; shafts refused on another type
+        ("Dobby 9 to 12 shafts weaves at Dobby above 8 shafts", inp(**{"Dobby shafts": "9 to 12"})["weaving_rate"], float(wt.loc[ct.DOBBY9, ct.YD_CHECKS])),
+        ("Dobby up to 8 shafts stays on its line", inp(**{"Dobby shafts": "Up to 8"})["weaving_rate"], float(wt.loc[ct.SATIN, ct.YD_CHECKS])),
+        ("A satin with 9 to 12 shafts keeps the satin / dobby up to 8 line (only a dobby moves up), and the working says so",
+         (inp(Weave="Satin", **{"Dobby shafts": "9 to 12"})["weaving_rate"],
+          float("keeps this line" in _weaving_words(cost(Weave="Satin", **{"Dobby shafts": "9 to 12"})))),
+         (float(wt.loc[ct.SATIN, ct.YD_CHECKS]), 1.0)),
+        ("Dobby shafts on a twill is refused", _refused(lambda: cost(Weave="Twill-2/1", **{"Dobby shafts": "9 to 12"})), True),
+        # an old shade word (a costing saved before the cost table) costs exactly as its new name (cold review, 14 Dec 2026)
+        ("Old shade words: Heavy dark costs as Extra dark, Bleaching as Scouring / bleaching",
+         (cost(**{"Warp yarn dyeing": "Heavy dark", "Weft yarn dyeing": "Bleaching"})["total_per_m"],),
+         (cost(**{"Warp yarn dyeing": "Extra dark", "Weft yarn dyeing": ct.SCOUR})["total_per_m"],)),
+        # T11 print methods: Normal 12, Pigment 12, Reactive 18, Discharge 22, Digital 55 (the brief's figures), Rotary kept
+        ("Print methods: the brief's figures, Digital 55, Rotary kept", _prints(ct, m), True),
+        # Q3 Double cloth weaving is a placeholder (amber)
+        ("Double cloth weaving is a placeholder", "Weaving" in masters.cost(dict(pd_, Weave="Double Weave"), m)["placeholders"], True),
+        # the weave types: grouping.weave_group gives the seven types, the Weaves table first
+        ("Weave types: a spelling by the rules, and by the Weaves table", _types(), True),
+    ]
+    checks += _warp_mix(ct, m, cost, size)
+    checks += _fibre_dye_add(ct, m, stretch, pds, yd)
+    checks += _card_move(ct)
+    checks += _class_moves(ct, m, cost)
+    ok = True
+    for name, got, want in checks:
+        good = got is want if isinstance(want, bool) else _same(got, want)
+        ok &= good
+        if verbose:
+            print(f"  {name}: {got if isinstance(got, (bool, tuple)) else round(got, 4)}  {'OK' if good else 'MISMATCH'}")
+    if verbose:
+        print("Cost table rules", "OK" if ok else "MISMATCH")
+    return ok
+
+
+def _same(a, b):
+    if isinstance(a, tuple):
+        return len(a) == len(b) and all(abs(x - y) < 1e-9 for x, y in zip(a, b))
+    return abs(float(a) - float(b)) < 1e-9
+
+
+def _refused(fn):
+    try:
+        fn()
+    except (ValueError, KeyError):
+        return True
+    return False
+
+
+def _weaving_words(res):
+    return next(str(u["Choice"]) for u in res["rates_used"] if u["Item"] == "Weaving")
+
+
+def _prints(ct, m):
+    import rate_card
+    want = {"Normal": 12.0, "Pigment": 12.0, "Reactive": 18.0, "Discharge": 22.0, "Digital": 55.0}
+    ok = True
+    for pm in (m["Print_Methods"], ct._print_methods(rate_card.print_methods())):        # the shipped table, and the move itself
+        got = dict(zip(pm["Print method"].astype(str), pm["Rs per metre"].astype(float)))
+        ok &= all(got.get(k) == v for k, v in want.items()) and "Rotary" in got and "Not selected" not in got
+    return bool(ok)
+
+
+def _types():
+    import cost_table as ct
+    import grouping
+    return (grouping.weave_group("Plain") == ct.PLAIN and grouping.weave_group("2/1 twill") == ct.OXFORD
+            and grouping.weave_group("Made-up weave", {"made-up weave": ct.JACQUARD}) == ct.JACQUARD
+            and grouping.weave_group("Corduroy") == ct.CORDUROY)
+
+
+def _warp_mix(ct, m, cost, size):
+    """GP, 14 Dec 2026 ("Build a warp mix input now"): a warp of two or more yarns, the largest share (the first on a tie) sets
+    the sizing band and ply by its own single count; the warp yarn's price and count stay; blank or one yarn is today's."""
+    mix = lambda text: cost(**{ct.WARP_MIX: text})          # noqa: E731
+    sz = lambda text: mix(text)["inputs"]["sizing_rate"]          # noqa: E731
+    base, two = cost(), mix("30C 50% + 70/2 50%")
+    words = next(str(u["Choice"]) for u in two["rates_used"] if u["Item"] == "Sizing")
+    return [("Warp mix: 30C 50% + 70/2 50% (a tie, the first listed) is up to 30s, single ply, on a 40s warp",
+             sz("30C 50% + 70/2 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
+            ("Warp mix: 2/60 40% + 30s 40% + 30s 20% (a tie, the first listed) is above 30s, 2 ply",
+             sz("2/60 40% + 30s 40% + 30s 20%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
+            ("Warp mix: 40s 40% + 2/80 60% is above 30s, 2 ply (the larger share)", sz("40s 40% + 2/80 60%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
+            ("Warp mix: 30C 50% + 2/70C 50% reads as the first, up to 30s", sz("30C 50% + 2/70C 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
+            ("Warp mix: the mill sheet's 40+2/80 (98/2) is 40s, above 30s, single ply", sz("40+2/80 (98/2)"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.SINGLE_PLY)),
+            ("Warp mix: blank and one yarn cost exactly as today", (mix(None)["total_per_m"], mix("")["total_per_m"], mix("2/80")["total_per_m"]),
+             (base["total_per_m"],) * 3),
+            ("Warp mix: the warp yarn's price and count stay the typed warp yarn's",
+             (two["inputs"]["warp_rate"], two["inputs"]["warp_ne"]), (base["inputs"]["warp_rate"], base["inputs"]["warp_ne"])),
+            ("Warp mix: the working's sizing line names the yarn that set the band", "largest share, 30C 50%" in words, True),
+            ("Warp mix: a bad mix is refused with the field named (no share, shares not 100, a yarn that does not read)",
+             all(_refused_naming(lambda t=t: mix(t), ct.WARP_MIX) for t in ("30s + 2/70", "30s 60% + 40s 60%", "abc 50% + 30s 50%", "40+2/80 (98/2/1)")), True)]
+
+
+def _fibre_dye_add(ct, m, stretch, pds, yd):
+    """GP, 14 Dec 2026 ("Drop the fibre dyeing add where Double or Heat set applies"): a blend's Fibre dyeing add only where the
+    dyeing process is Single (and on yarn dyeing, which uses no process column); the working says why it is not added."""
+    import blends
+    fac = blends.factors(m)
+    blend = lambda b: dict(stretch, Blend=b, **{"Stretch side": None})          # noqa: E731
+    pv = masters_cost(m, blend("65% Polyester 35% Viscose"))
+    poly = masters_cost(m, blend("100% Polyester"))
+    cl = masters_cost(m, blend("55% Cotton 45% Linen"))
+    ydpv = masters_cost(m, dict(blend("65% Polyester 35% Viscose"), Route="Yarn Dyed", **{"Warp yarn dyeing": "Medium", "Weft yarn dyeing": "Medium", "Piece shade": None}))
+    add = lambda r: next((u for u in r["rates_used"] if u["Item"] == "Fibre dyeing add"), None)          # noqa: E731
+    linen = 0.45 * float(fac["Linen"]["Dyeing add Rs/kg"])
+    return [("Fibre dyeing add: polyester viscose on Double takes none (the Double column only)", pv["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Double"])),
+            ("Fibre dyeing add: 100% polyester on Heat set + dye takes none", poly["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Heat set + dye"])),
+            ("Fibre dyeing add: the working says it is not added, and why", "not added, the Double dyeing column" in str(add(pv)["Choice"])
+             and add(pv)["Value"] == 0 and not str(add(pv)["Basis"]).startswith("Placeholder"), True),
+            ("Fibre dyeing add: cotton linen on Single keeps it", cl["inputs"]["piece_dye_rate"], float(pds.loc["Dark", "Single"]) + linen),
+            ("Fibre dyeing add: yarn dyed polyester viscose keeps it on the yarn dyeing (no process column)",
+             ydpv["inputs"]["warp_dye"], float(yd["Medium"]) + 0.65 * float(fac["Polyester"]["Dyeing add Rs/kg"]))]
+
+
+def masters_cost(m, sel):
+    import masters
+    return masters.cost(sel, m)
+
+
+def _refused_naming(fn, field):
+    try:
+        fn()
+    except ValueError as e:
+        return field in str(e)
+    return False
+
+
+def _card_move(ct):
+    """M9: a made-up mill card holding figures on the old tables: the rows that keep their key carried (the renamed shades under
+    their new names), the rest dropped and listed with the reason."""
+    k = lambda *v: json.dumps(list(v))          # noqa: E731
+    fig = lambda **v: {"values": v, "basis": "Made-up mill card"}          # noqa: E731
+    card = {"Weaving_Rates": {k("Plain", "Any"): fig(**{"Rs per pick": 0.2})},
+            "Yarn_Dyeing": {k("Bleaching"): fig(**{"Rs per kg yarn": 70}), k("Medium"): fig(**{"Rs per kg yarn": 150})},
+            "Class_Defaults": {k("Default", "Any"): fig(**{"Warp crimp": 0.06, "Overhead": 0.05})},
+            "Finishing_Rates": {k("Normal"): fig(**{"Rs per kg greige (yarn dyed)": 40, ct.FIN_UP: 2})},
+            "Dobby_Charges": {k("Dobby shafts", "9 to 12"): fig(**{"Rs per metre": 7}), k("Top beam", "Yes"): fig(**{"Rs per metre": 11})},
+            "Print_Methods": {k("Not selected"): fig(**{"Rs per metre": 1}), k("Rotary"): fig(**{"Rs per metre": 15})}}
+    new, carried, dropped = ct.card_figures(card)
+    want_new = {"Yarn_Dyeing": {k(ct.SCOUR): fig(**{"Rs per kg yarn": 70}), k("Medium"): fig(**{"Rs per kg yarn": 150})},
+                "Class_Defaults": {k("Default", "Any"): fig(Overhead=0.05)},
+                "Finishing_Rates": {k("Normal"): fig(**{ct.FIN_UP: 2})},
+                "Dobby_Charges": {k("Top beam", "Yes"): fig(**{"Rs per metre": 11})},
+                "Print_Methods": {k("Rotary"): fig(**{"Rs per metre": 15})}}
+    gone = sorted((d["table"], d["row"], d["column"]) for d in dropped)
+    want_gone = sorted([("Weaving_Rates", "Plain / Any", "Rs per pick"), ("Class_Defaults", "Default / Any", "Warp crimp"),
+                        ("Finishing_Rates", "Normal", "Rs per kg greige (yarn dyed)"), ("Dobby_Charges", "Dobby shafts / 9 to 12", "Rs per metre"),
+                        ("Print_Methods", "Not selected", "Rs per metre")])
+    again = ct.card_figures(new)
+    return [("Mill card move: the figures whose rows keep their key carried, the renamed shade under its new name", _plain(new) == _plain(want_new), True),
+            ("Mill card move: each figure on a replaced table or column dropped and listed with its reason",
+             gone == want_gone and all(d["why"] for d in dropped) and len(carried) == 6, True),
+            ("Mill card move: done once (a moved card has nothing to move)", not ct.needs_card_move(new) and not again[2] and ct.needs_card_move(card), True),
+            ("Mill card move: only what is moved counts (a row with no figures, a key 54.0 for 54, nothing to move)",
+             not ct.needs_card_move({"Yarn_Dyeing": {k("Heavy dark"): {"values": {}, "basis": "x"}},
+                                     "Reed_Width": {k("Non-stretch", 54.0): fig(**{"Shirting (in)": 64})},
+                                     "Weaving_Rates": {k("Plain", "Any"): {"values": {}}}})
+             and ct.needs_card_move({"Yarn_Dyeing": {k("Heavy dark"): fig(**{"Rs per kg yarn": 240})}}), True)]
+
+
+def _class_moves(ct, m, cost):
+    """GP, 14 Dec 2026 ("Move today's rows to new types"): Class_Defaults' rows on the weave types, same figures; a made-up old
+    table moved (Dobby/Matt to both lines, a clash keeps the first), once; a costing reads its type's row; a card's rows too."""
+    import pandas as pd
+    cols = ["Weave group", "Route", "Process wastage", "Overhead", "Margin", "Basis"]
+    old = pd.DataFrame([("Plain", "Yarn Dyed", .07, .05, .07, "A"), ("Twill", "Yarn Dyed", .03, .06, .07, "B"),
+                        ("Dobby/Matt", "Yarn Dyed", .065, .06, .07, "C"), ("Oxford", "Yarn Dyed", .01, .01, .01, "D"),
+                        ("Corduroy", "Yarn Dyed", .03, .05, .07, "E"), ("Default", "Any", .03, .03, .07, "Placeholder")], columns=cols)
+    new, moves, clashes = ct.class_defaults(old)
+    rows = {(r["Weave group"], r["Route"]): (r["Process wastage"], r["Overhead"], r["Margin"], r["Basis"]) for _, r in new.iterrows()}
+    want = {(ct.PLAIN, "Yarn Dyed"): (.07, .05, .07, "A"), (ct.OXFORD, "Yarn Dyed"): (.03, .06, .07, "B"),
+            (ct.SATIN, "Yarn Dyed"): (.065, .06, .07, "C"), (ct.DOBBY9, "Yarn Dyed"): (.065, .06, .07, "C"),
+            (ct.CORDUROY, "Yarn Dyed"): (.03, .05, .07, "E"), ("Default", "Any"): (.03, .03, .07, "Placeholder")}
+    again = ct.class_defaults(new)
+    cd = m["Class_Defaults"]
+    at = lambda g, r="Yarn Dyed": cd[(cd["Weave group"] == g) & (cd["Route"] == r)].iloc[0]          # noqa: E731
+    q1 = cost()["inputs"]
+    d9 = cost(**{"Dobby shafts": ct.SHAFTS[1]})["inputs"]
+    tw = cost(Weave="Twill-2/1")["inputs"]
+    k = lambda *v: json.dumps(list(v))          # noqa: E731
+    fig = lambda **v: {"values": v, "basis": "Made-up mill card"}          # noqa: E731
+    card = {"Class_Defaults": {k("Dobby/Matt", "Yarn Dyed"): fig(Overhead=0.08), k("Twill", "Yarn Dyed"): fig(Margin=0.09),
+                               k(ct.OXFORD, "Yarn Dyed"): fig(Margin=0.1)}}
+    moved = []
+    cnew, carried, dropped = ct.card_figures(card, moved)
+    want_card = {"Class_Defaults": {k(ct.SATIN, "Yarn Dyed"): fig(Overhead=0.08), k(ct.DOBBY9, "Yarn Dyed"): fig(Overhead=0.08),
+                                    k(ct.OXFORD, "Yarn Dyed"): fig(Margin=0.09)}}
+    return [("Class_Defaults move: each old group's row on its weave type with the same figures and Basis (Dobby/Matt on both dobby "
+             "lines, Default / Any kept); two rows on one key keep the first and list the clash",
+             rows == want and len(new) == 6 and [c["from"][0] for c in clashes] == ["Oxford"] and len(moves) == 3, True),
+            ("Class_Defaults move: done once (a table on the types moves nothing)", not again[1] and not again[2] and len(again[0]) == len(new), True),
+            ("Class_Defaults move: the made-up master's rows are on the weave types (no old group left)",
+             not set(cd["Weave group"]) & (set(ct.CLASS_TYPES) - set(ct.TYPES)) and len(cd[cd["Weave group"] == ct.DOBBY9]) == 1, True),
+            ("Class_Defaults move: Qlty-1 (a dobby) reads its own row, not Default; 9 to 12 shafts reads Dobby above 8; a twill its line",
+             (q1["overhead"], q1["margin"], q1["process_wastage"]) == (float(at(ct.SATIN)["Overhead"]), float(at(ct.SATIN)["Margin"]),
+                                                                    float(at(ct.SATIN)["Process wastage"]))
+             and d9["overhead"] == float(at(ct.DOBBY9)["Overhead"]) and tw["process_wastage"] == float(at(ct.OXFORD)["Process wastage"]), True),
+            ("Class_Defaults move on a mill card: the rows re-keyed (Dobby/Matt's to both lines), a clash keeps the first and drops the "
+             "other with why; listed for cost_table_moves; done once",
+             _plain(cnew) == _plain(want_card) and len(dropped) == 1 and "another row" in dropped[0]["why"]
+             and [mv["row"] for mv in moved] == ["Dobby/Matt / Yarn Dyed", "Twill / Yarn Dyed", f"{ct.OXFORD} / Yarn Dyed"]
+             and moved[0]["to"] == [f"{ct.SATIN} / Yarn Dyed", f"{ct.DOBBY9} / Yarn Dyed"] and moved[2]["to"] == []
+             and moved[2]["clash"] == [f"{ct.OXFORD} / Yarn Dyed"]
+             and ct.needs_card_move(card) and not ct.needs_card_move(cnew), True)]
+
+
+def _plain(d):
+    return json.loads(json.dumps(d, sort_keys=True))
+
+
+if __name__ == "__main__":
+    raise SystemExit(0 if run() else 1)

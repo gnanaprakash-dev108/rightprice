@@ -17,12 +17,11 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 
 ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
-# E2: the cards in this order ([table, view]; the Rate card packs them in CSS columns, part L); Class_Defaults is three views of one table
-COLUMNS = [[("Yarn_Dyeing", "Yarn_Dyeing"), ("Sizing_Rates", "Sizing_Rates"), ("Weaving_Rates", "Weaving_Rates"), ("Weaving_Uplifts", "Weaving_Uplifts")],
-           [("Dobby_Charges", "Dobby_Charges"), ("Weft_Options", "Weft_Options"), ("Piece_Dyeing", "Piece_Dyeing"), ("Print_Methods", "Print_Methods"),
-            ("Finishing_Rates", "Finishing_Rates")],
-           [("Class_Defaults", "crimp"), ("Class_Defaults", "overhead"), ("Class_Defaults", "wastage"), ("Mill_Tier", "Mill_Tier"),
-            ("Quantity_Terms", "Quantity_Terms"), ("Order_Slab", "Order_Slab"), ("Mill_Sheet_Terms", "Mill_Sheet_Terms")]]
+# the cards in GP's order of 14 Dec 2026 (the cost table; [table, view]; the Rate card packs them in CSS columns, part L)
+COLUMNS = [[(t, t) for t in ("Warp_Crimp", "Dye_Wastage", "Reed_Width", "Weaving_Types", "Warp_Sizing", "Yarn_Dyeing", "Piece_Dye_Shades",
+                             "Dye_Process", "Print_Methods", "Finishing_Base", "Finishing_Rates", "Dobby_Charges", "Class_Defaults",
+                             "Weft_Options", "Mill_Tier", "Quantity_Terms", "Order_Slab", "Mill_Sheet_Terms")]]
+OFF_SCREEN = ["Weaving_Uplifts"]          # the Pattern and Loom type lists only: GP, 14 Dec 2026, its uplifts off the screen
 CALC = [[("Settings", "general"), ("Tool_unsure", "unsure")], [("Weaves", "Weaves")], [("Content_Groups", "Content_Groups")]]
 MARKET = ["Yarn_Rates", "Market_Yarn", "Cotton_Prices", "Fibre_Factors"]          # Market prices' tables
 
@@ -132,8 +131,8 @@ def run(data, check, cb):
             create = page.locator(".pg .rs-create").count()
             new_cost = page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
             fit = {"ratecard": page.evaluate(FIT, True)}
-            check(f"{k} Mill rate card's Standard sheet: the 14 tables in E2's order packed in 3 columns (part L), Class_Defaults as its three cards "
-                  "(Crimp & wastage, Overhead and margin, Process wastage); every figure a box, no chips, no Edit button, no Mill picker; "
+            check(f"{k} Mill rate card's Standard sheet: the 18 tables in GP's order of 14 Dec 2026 (the cost table) packed in 3 columns (part L), "
+                  "Class_Defaults as one card (Overhead, margin, process wastage); every figure a box, no chips, no Edit button, no Mill picker; "
                   "the sheet tabs with Standard first and on, + Create new; no New cost button",
                   std == [list(x) for c in COLUMNS for x in c] and n_cols == 3 and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
                   and old == (0, 0) and create == 1 and new_cost == 0 and not page.errors, f"{std} {n_cols} {tabs} {on} {n_boxes} {old} {create} {new_cost} {page.errors[:3]}")
@@ -164,10 +163,11 @@ def run(data, check, cb):
             check(f"{k} check 17 at 1366 x 900: on the three sheets no cell or box is cut (a capped words column ends in … with the whole "
                   "text in the hover), no card scrolls sideways, no column wider than its widest cell or heading line plus padding and 8 px, "
                   "headings on two lines at most, each table's box no wider than the table; on the Rate card each table fills its card (C8: 24 px at most)", not any(fit.values()), str(fit)[:900])
-            # E9: the rate master's 22 sheets each shown once: 18 here, 4 on Market prices
+            # E9: the rate master's 27 sheets each shown once: 22 here, 4 on Market prices; Weaving_Uplifts off the screen (GP, 14 Dec 2026)
             here = sorted({t for c in COLUMNS for t, _ in c} | {"Settings", "Weaves", "Content_Groups", "Supplier_Benchmarks"})
-            check(f"{k} E9: the rate master's 22 sheets each shown once: 14 on the Rate card, 4 on Calculation settings, the 4 others Market prices'",
-                  len(here) == 18 and set(here) | set(MARKET) == set(meta["tables"]) and len(meta["tables"]) == 22,
+            check(f"{k} E9: the rate master's 27 sheets each shown once: 18 on the Rate card, 4 on Calculation settings, 4 Market prices'; "
+                  "the pattern and loom uplifts off the screen",
+                  len(here) == 22 and set(here) | set(MARKET) | set(OFF_SCREEN) == set(meta["tables"]) and len(meta["tables"]) == 27,
                   f"{here} {sorted(set(meta['tables']) - set(here) - set(MARKET))}")
 
             # the ⓘ: the explanation behind it, opened by a click, closed by Escape
@@ -182,7 +182,7 @@ def run(data, check, cb):
             # E8: the old addresses, through shell-base.js "moved": the sheet scrolled to that table
             moved = {}
             want = {"rates": ("ratecard", ""), "rates/Dobby_Charges": ("ratecard/Dobby_Charges", "Dobby_Charges"),
-                    "ratecard/Print_Methods": ("ratecard/Print_Methods", "Print_Methods"), "ratecard/weaving": ("ratecard/weaving", "Weaving_Rates"),
+                    "ratecard/Print_Methods": ("ratecard/Print_Methods", "Print_Methods"), "ratecard/weaving": ("ratecard/weaving", "Weaving_Types"),
                     "ratecard/wastage": ("ratecard/wastage", "Class_Defaults"), "settings/Mill_Tier": ("ratecard/Mill_Tier", "Mill_Tier"),
                     "settings/Order_Slab": ("ratecard/Order_Slab", "Order_Slab"), "rates/Weaves": ("settings/Weaves", "Weaves"),
                     "rates/Content_Groups": ("settings/Content_Groups", "Content_Groups"), "rates/Settings": ("settings/Settings", "Settings"),
@@ -259,7 +259,7 @@ def run(data, check, cb):
             blank = page.inner_text(".pg .rs-msg").strip()
             page.click(".pg [data-act=undo]")
             check(f"{k} item 2: + Row on Class_Defaults with a blank figure is refused before saving, naming the card and the row",
-                  "Crimp & wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
+                  "Overhead, margin, process wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
                   and api("/api/rates/versions")["in_use"]["id"] == vb and not page.errors, f"{blank!r} {page.errors[:3]}")
             # a figure that is not a number by the one rule (review, serious 2): "1,45" (not real grouping), "0x10", "1e2" marked, Save
             # refused naming the card and the row, nothing saved
@@ -364,9 +364,9 @@ def run(data, check, cb):
                 page.wait_for_function(f"() => location.hash === '{back_to}'")
                 page.wait_for_timeout(300)
             page.evaluate("() => { location.hash = '#ratecard'; }")
-            page.wait_for_selector(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in")
+            page.wait_for_selector(".pg .rs-table[data-table='Weaving_Types'] tbody input.rs-in")
             page.wait_for_timeout(300)
-            fig = page.locator(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in").first
+            fig = page.locator(".pg .rs-table[data-table='Weaving_Types'] tbody input.rs-in").first
             was = fig.input_value()
             typed = "0.777" if was.strip() != "0.777" else "0.778"
             fig.fill(typed)
@@ -431,7 +431,7 @@ def run(data, check, cb):
             # so nothing is asked (asking there looped) and nothing is lost: the figure typed, its count, the same page box
             page = person()
             at(page, "ratecard")
-            fig = page.locator(".pg .rs-table[data-table='Weaving_Rates'] tbody input.rs-in").first
+            fig = page.locator(".pg .rs-table[data-table='Weaving_Types'] tbody input.rs-in").first
             was = fig.input_value()
             typed = "0.777" if was.strip() != "0.777" else "0.778"
             fig.fill(typed)

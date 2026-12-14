@@ -8,6 +8,7 @@ import pandas as pd
 from rules import common
 from foundation import clock
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
+import cost_table
 import masters
 import price_import as pi
 
@@ -15,11 +16,13 @@ import price_import as pi
 # sheet -> (label, group) for the read-only table pages
 TABLES = {
     "Yarn_Rates": "Yarn master", "Market_Yarn": "Market reference", "Cotton_Prices": "Cotton prices",
-    "Weaving_Rates": "Weaving", "Weaving_Uplifts": "Pattern and loom uplifts", "Sizing_Rates": "Sizing",
-    "Yarn_Dyeing": "Yarn dyeing", "Piece_Dyeing": "Piece dyeing and printing", "Finishing_Rates": "Finishing",
-    "Class_Defaults": "Crimp, wastage, overhead, margin", "Weaves": "Weave list",
-    "Content_Groups": "Content groups", "Print_Methods": "Print method",
-    "Dobby_Charges": "Dobby shafts and top beam", "Weft_Options": "Weft (yarn dyed)",
+    # GP's cost table (14 Dec 2026, cost_table.py): the rate card's tables
+    "Warp_Crimp": "Warp crimp", "Dye_Wastage": "Yarn and process wastage", "Reed_Width": "Reed width",
+    "Weaving_Types": "Weaving", "Warp_Sizing": "Warping and sizing", "Yarn_Dyeing": "Yarn dyeing",
+    "Piece_Dye_Shades": "Piece dyeing", "Dye_Process": "Dyeing process by fibre", "Print_Methods": "Printing",
+    "Finishing_Base": "Finishing", "Finishing_Rates": "Finish top-ups", "Dobby_Charges": "Corduroy and top beam",
+    "Weaving_Uplifts": "Pattern and loom lists", "Class_Defaults": "Overhead, margin, process wastage", "Weaves": "Weave list",
+    "Content_Groups": "Content groups", "Weft_Options": "Weft (yarn dyed)",
     "Quantity_Terms": "Rate card quantity", "Settings": "Calculation settings", "Mill_Tier": "Mill tiers",
     "Order_Slab": "Order size slabs", "Supplier_Benchmarks": "Supplier cost ratios",
     "Mill_Sheet_Terms": "Mill sheet terms (per end, per pick)",
@@ -64,9 +67,11 @@ _stash = {}       # tables read by the price intake, waiting for their columns t
 # RULE: a rate is never below zero; the rates always paid for are above zero. Adds, uplifts, points, upcharges and
 # discounts may be below zero (a cheaper mill tier, a lighter weave, a smaller order slab), as before.
 NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn": ["Low Rs/kg", "High Rs/kg"],
-                  "Weaving_Rates": ["Rs per pick"], "Sizing_Rates": ["Rs per kg warp", "Warp count up to (Ne)"],
-                  "Yarn_Dyeing": ["Rs per kg yarn"], "Piece_Dyeing": ["Rs per kg greige"],
-                  "Finishing_Rates": ["Rs per kg greige (yarn dyed)", "Rs per kg greige (piece dyed / RFD / printed)"],
+                  "Weaving_Types": ["Greige", "YD stripe", "YD checks"], "Warp_Sizing": ["Single ply", "2 ply"],
+                  "Yarn_Dyeing": ["Rs per kg yarn"], "Piece_Dye_Shades": ["Single", "Heat set + dye", "Double"],
+                  "Finishing_Base": ["Without merc.", "With merc."], "Finishing_Rates": ["Upcharge Rs per metre", "Top-up Rs per kg"],
+                  "Warp_Crimp": ["Warp crimp"], "Dye_Wastage": ["Warp wastage", "Weft wastage"],
+                  "Reed_Width": ["Finished (in)", "Shirting (in)", "Bottom (in)"],
                   "Print_Methods": ["Rs per metre"], "Dobby_Charges": ["Rs per metre"], "Weft_Options": ["Rs per metre"],
                   "Class_Defaults": ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage",
                                      "Overhead", "Margin"],
@@ -74,13 +79,15 @@ NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_
                   "Fibre_Factors": ["Spun ratio to cotton", "Filament ratio to cotton", "Wastage add", "Core-spun premium Rs/kg",
                                     "Dyeing add Rs/kg"]}
 # a cell that may be left blank (GP, 12 Dec 2026, D14): a yarn with no price yet is a row of the yarn master with Rs/kg blank
-BLANK_ALLOWED = {("Yarn_Rates", "Rate Rs/kg")}
+BLANK_ALLOWED = {("Yarn_Rates", "Rate Rs/kg"),
+                 ("Dobby_Charges", "Rs per metre")}      # Corduroy pile cutting: blank until GP gives a figure (D5), read as 0 and a placeholder
 NO_PRICE = "No price yet"
 # the yarn list's text columns (Yarn prices by month, GP 14 Dec 2026, R1): words, though a column left blank reads as numbers
 TEXT_COLUMNS = {("Yarn_Rates", "Similar names"), ("Yarn_Rates", "Dye charge")}
 ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn": ["Low Rs/kg", "High Rs/kg"],
-              "Weaving_Rates": ["Rs per pick"], "Sizing_Rates": ["Rs per kg warp", "Warp count up to (Ne)"],
-              "Piece_Dyeing": ["Rs per kg greige"], "Finishing_Rates": ["Rs per kg greige (yarn dyed)"],
+              "Weaving_Types": ["Greige", "YD stripe", "YD checks"], "Warp_Sizing": ["Single ply", "2 ply"],
+              "Piece_Dye_Shades": ["Single", "Heat set + dye", "Double"], "Finishing_Base": ["Without merc.", "With merc."],
+              "Reed_Width": ["Finished (in)", "Shirting (in)", "Bottom (in)"],
               "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"],
               "Fibre_Factors": ["Spun ratio to cotton"]}
 
@@ -131,7 +138,7 @@ def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
 
 
 # Each table's row key: the columns that name a row (a repeat of them is refused; a changed row is found by them).
-TWO_KEYS = ("Weaving_Rates", "Weaving_Uplifts", "Sizing_Rates", "Piece_Dyeing", "Class_Defaults", "Dobby_Charges")
+TWO_KEYS = ("Weaving_Uplifts", "Class_Defaults", "Dobby_Charges", "Reed_Width", "Warp_Sizing")
 BASIS_OF = {"Supplier_Benchmarks": "Source"}       # a table whose rows' source is not called Basis (D1)
 
 
@@ -271,7 +278,16 @@ def _checked(sheet, t, m, label=""):
         clash = [x for x in masters.name_clashes(df) if x not in held]
         if clash:
             raise common.Refused(400, f"{pre}A Similar name must find one yarn only: " + "; ".join(clash[:5]) + ". Nothing was saved.")
+    # the cost table's words a costing reads (cost_table.py): a drop-down's value, never other words
+    for col, allowed in WORDS_OF.get(sheet, {}).items():
+        if col in df.columns:
+            bad = [i for i in df.index if not _blank(df.at[i, col]) and str(df.at[i, col]).strip() not in allowed]
+            if bad:
+                raise common.Refused(400, f"{pre}'{col}' in {row(bad[0])} must be one of: {', '.join(allowed)}")
     return df
+
+
+WORDS_OF = {"Dye_Process": {"Process": cost_table.PROCESSES}, "Weaves": {"Crimp line": cost_table.CRIMP_LINES}}
 
 
 def _row_keys(sheet, df):

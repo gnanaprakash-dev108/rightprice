@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+New `checks/cost_table_checks.py` (run by check_engine.py): one check per rule and a mill card's move, on the made-up master.
+Figures moved with the reason "GP's cost table, 14 Dec 2026": `checks/fixtures/made_up.py` (Qlty-1 199.34 and its groups), the
+golden set (5 constructions added), check_engine.py, check_server.py, checks/millcards_checks.py (F8 202.38; the M9 move),
+checks/sheets_save_checks.py, checks/fast_resolve.py and the browser checks of the Rate card. Class_Defaults' rows moved to the
+weave types (GP, 14 Dec 2026): the made-up yarn dyed twill, oxford and dobby prices up with their should-costs (169, 178, 188),
+Qlty-1 199.34, F8 202.38, the list's T-1 169.94, F2.5's EXPECT and the golden set (reason "Class_Defaults rows moved to the weave
+types"); new checks of the move (master and card) in checks/cost_table_checks.py.
+
 ## Mill rate card's tab and AG Grid's headings (13 Dec 2026)
 
 checks/ordergroups_browser.py, on a computer: Mill rate card's browser tab title, and every sortable AG Grid heading on Yarn forecast with no background and no border.

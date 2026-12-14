@@ -31,7 +31,7 @@
       const drafts = d.drafts.map(x => {
         const cb = h("input", { type: "checkbox", "aria-label": "Apply " + x.label }); cb.checked = picked.has(x.id);
         cb.addEventListener("change", () => { cb.checked ? picked.add(x.id) : picked.delete(x.id); applyBtn.disabled = !picked.size; applyBtn.textContent = picked.size ? `Apply ${plural(picked.size, "draft")}` : "Apply"; });
-        const show = v => x.pct ? pct(v, 1) : x.table === "Weaving_Rates" ? "Rs " + Number(v).toFixed(3) : "Rs " + fmt(v, Number.isInteger(Number(v)) ? 0 : 2);
+        const show = v => x.pct ? pct(v, 1) : x.table === "Weaving_Types" ? fmt(Number(v) * 100, 2) + " paise" : "Rs " + fmt(v, Number.isInteger(Number(v)) ? 0 : 2);
         // a percentage moves in points; a rupee rate in per cent; from nothing it is new
         const move = x.pct ? `${x.proposed >= x.now ? "+" : "−"}${(Math.abs(x.proposed - x.now) * 100).toFixed(1)} points` : x.now ? pctSigned((x.proposed / x.now - 1) * 100) : "new";
         // each cell names its heading (data-label): a phone shows one card a draft (web/pages/rates-shared.css, .cs-drafts)

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+A print method's own line no longer hides the Normal print. `mill_sheet.py`: shafts and top beam read for the two dobby weave
+types.
+
 ## Rs 1 says Ask break-up (14 Dec 2026, branch yarn-month-rules; GP's Yarn prices by month, R3; not merged)
 
 `rules/costing.py` brief: a costing resting on a yarn at Rs 1 (no price yet, a placeholder) is weak, so its verdict is Ask break-up

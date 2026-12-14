@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+A weaving draft is shown in paise.
+
 ## Its own title (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - GP: the page was titled "Mill rate card"; it is now "Mill cost sheets" (FE-Shell's CONFIG.sections), crumb Rates and

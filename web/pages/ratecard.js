@@ -4,8 +4,8 @@
    figure that differs from Standard is shaded aqua with "Std <figure>" under it (E18); its Finishing card also holds the
    mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
    one Save is one rate version (Standard: PUT /api/tables) or one card version (a mill: POST /api/mill-cards/<key>/save).
-   Crimp & wastage, Overhead and margin and Process wastage are three views of the one table Class_Defaults, its fractions
-   shown as % (E3, E4). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
+   GP's cost table (14 Dec 2026): the cards in GP's order; shares shown as %, weaving's Rs a pick shown in paise; Class_Defaults
+   is one card (Overhead, margin, process wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
    screen and kept (E5). #ratecard/<table or old chip> opens Standard scrolled to that table (E8); a mill's sheet is
    #ratecard/mill/<mill key>. Versions and Go back as before (E16). Screens only: no rate or rule changes here. */
 (function () {
@@ -17,19 +17,23 @@
   // in CSS columns, the browser balancing them (L1, GP 14 Dec 2026). unit: the grey line under the title (L3), only where
   // today's headings name it; Finishing's repeated "Rs/kg" moved from its headings to that line
   const PCT = ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage", "Overhead", "Margin"];
+  // GP's cost table (14 Dec 2026): the cards in GP's order. Weaving is kept in Rs a pick and shown in paise (x100, as a %)
+  const PAISE = ["Greige", "YD stripe", "YD checks"];
   const LAYOUT = [
-    [{ sheet: "Yarn_Dyeing", title: "Yarn dyeing", unit: "Rs/kg yarn", cols: [["Shade", "Shade"], ["Rs per kg yarn", "Rs/kg yarn"]] },
-      { sheet: "Sizing_Rates", title: "Sizing", unit: "Rs/kg warp", cols: [["Route type", "Route"], ["Warp count up to (Ne)", "Warp count up to"], ["Rs per kg warp", "Rs/kg warp"]] },
-      { sheet: "Weaving_Rates", title: "Weaving", unit: "Rs a pick", cols: [["Weave group", "Weave"], ["Route", "Route"], ["Rs per pick", "Rs/pick"]] },
-      { sheet: "Weaving_Uplifts", title: "Pattern and loom uplifts", cols: [["Type", "Type"], ["Value", "Value"], ["Uplift % on weaving rate", "Uplift %"]] }],
-    [{ sheet: "Dobby_Charges", title: "Dobby shafts and top beam", unit: "Rs/m", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
+    [{ sheet: "Warp_Crimp", title: "Warp crimp", unit: "% of the warp", cols: [["Crimp line", "Crimp line"], ["Warp crimp", "Warp crimp %"]] },
+      { sheet: "Dye_Wastage", title: "Yarn and process wastage", unit: "% of the yarn", cols: [["Dye type", "Dye type"], ["Warp wastage", "Warp %"], ["Weft wastage", "Weft %"]] },
+      { sheet: "Reed_Width", title: "Reed width", unit: "inches", cols: [["Fabric", "Fabric"], ["Finished (in)", "Finished"], ["Shirting (in)", "Shirting"], ["Bottom (in)", "Bottom"]] },
+      { sheet: "Weaving_Types", title: "Weaving", unit: "paise a pick", cols: [["Weave type", "Weave type"], ["Greige", "Greige"], ["YD stripe", "YD stripe"], ["YD checks", "YD checks"]] },
+      { sheet: "Warp_Sizing", title: "Warping and sizing", unit: "Rs/kg warp", cols: [["Fabric", "Fabric"], ["Warp count", "Warp count"], ["Single ply", "Single ply"], ["2 ply", "2 ply"]] },
+      { sheet: "Yarn_Dyeing", title: "Yarn dyeing", unit: "Rs/kg yarn", cols: [["Shade", "Shade"], ["Rs per kg yarn", "Rs/kg yarn"]] },
+      { sheet: "Piece_Dye_Shades", title: "Piece dyeing", unit: "Rs/kg greige", cols: [["Shade", "Shade"], ["Single", "Single"], ["Heat set + dye", "Heat set + dye"], ["Double", "Double"]] },
+      { sheet: "Dye_Process", title: "Dyeing process by fibre", cols: [["Fibres", "Fibres"], ["Process", "Process"]] },
+      { sheet: "Print_Methods", title: "Printing", unit: "Rs/m", cols: [["Print method", "Print method"], ["Rs per metre", "Rs/m"]] },
+      { sheet: "Finishing_Base", title: "Finishing", unit: "Rs/kg greige", cols: [["Weight", "Weight"], ["GSM", "GSM"], ["Without merc.", "Without merc."], ["With merc.", "With merc."]] },
+      { sheet: "Finishing_Rates", title: "Finish top-ups", unit: "top-up Rs/kg · upcharge Rs/m", cols: [["Finish", "Finish"], ["Top-up Rs per kg", "Top-up"], ["Upcharge Rs per metre", "+ Rs/m"]] },
+      { sheet: "Dobby_Charges", title: "Corduroy and top beam", unit: "Rs/m", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
+      { sheet: "Class_Defaults", title: "Overhead, margin, process wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Wastage %"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
       { sheet: "Weft_Options", title: "Weft options", unit: "Rs/m", cols: [["Weft (yarn dyed)", "Weft"], ["Rs per kg weft dyeing applies", "Dyeing at Rs/kg"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Piece_Dyeing", title: "Piece dyeing and printing", unit: "Rs/kg greige", cols: [["Route", "Route"], ["Shade", "Shade"], ["Rs per kg greige", "Rs/kg greige"]] },
-      { sheet: "Print_Methods", title: "Print method", unit: "Rs/m", cols: [["Print method", "Print method"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Finishing_Rates", title: "Finishing", unit: "Rs/kg greige · upcharge Rs/m", cols: [["Finish", "Finish"], ["Rs per kg greige (yarn dyed)", "YD"], ["Rs per kg greige (piece dyed / RFD / printed)", "PD"], ["Upcharge Rs per metre", "+ Rs/m"]] }],
-    [{ sheet: "Class_Defaults", id: "crimp", title: "Crimp & wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Warp crimp", "Warp crimp %"], ["Warp wastage", "Warp waste %"], ["Weft wastage", "Weft waste %"]] },
-      { sheet: "Class_Defaults", id: "overhead", title: "Overhead and margin", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
-      { sheet: "Class_Defaults", id: "wastage", title: "Process wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Wastage %"]] },
       { sheet: "Mill_Tier", title: "Mill tiers", cols: [["Mill tier", "Tier"], ["Overhead add (points)", "Overhead +pts"], ["Margin add (points)", "Margin +pts"]] },
       { sheet: "Quantity_Terms", title: "Order quantity", cols: [["Quantity band", "Quantity band"], ["Small-lot upcharge %", "Small-lot %"], ["Volume discount Rs per metre", "Discount Rs/m"]] },
       { sheet: "Order_Slab", title: "Order size slab", cols: [["Order size", "Order size"], ["Overhead add (points)", "Overhead +pts"]] },
@@ -38,14 +42,19 @@
   ];
   const SHEETS = [...new Set(LAYOUT.flat().map(v => v.sheet))];
   // each table's row key (the server's own, rules/mill_cards.py KEYS)
-  const KEYS = { Yarn_Dyeing: ["Shade"], Sizing_Rates: ["Route type", "Warp count up to (Ne)"], Weaving_Rates: ["Weave group", "Route"], Weaving_Uplifts: ["Type", "Value"],
-    Dobby_Charges: ["Type", "Value"], Weft_Options: ["Weft (yarn dyed)"], Piece_Dyeing: ["Route", "Shade"], Print_Methods: ["Print method"], Finishing_Rates: ["Finish"],
+  const KEYS = { Warp_Crimp: ["Crimp line"], Dye_Wastage: ["Dye type"], Reed_Width: ["Fabric", "Finished (in)"], Weaving_Types: ["Weave type"],
+    Warp_Sizing: ["Fabric", "Warp count"], Yarn_Dyeing: ["Shade"], Piece_Dye_Shades: ["Shade"], Dye_Process: ["Fibres"], Print_Methods: ["Print method"],
+    Finishing_Base: ["Weight"], Finishing_Rates: ["Finish"], Dobby_Charges: ["Type", "Value"], Weft_Options: ["Weft (yarn dyed)"],
     Class_Defaults: ["Weave group", "Route"], Mill_Tier: ["Mill tier"], Quantity_Terms: ["Quantity band"], Order_Slab: ["Order size"], Mill_Sheet_Terms: ["Mill"], Settings: ["Setting"] };
-  // an old chip's address (IA v3) names the first table it held
-  const OLD_CHIPS = { "yarn-dyeing": "Yarn_Dyeing", sizing: "Sizing_Rates", weaving: "Weaving_Rates", "dyeing-printing": "Piece_Dyeing", finishing: "Finishing_Rates",
-    wastage: "Class_Defaults", "wastage-overhead-margin": "Class_Defaults", quantity: "Quantity_Terms", "order-quantity": "Quantity_Terms", "sheet-terms": "Mill_Sheet_Terms", "mill-sheet-terms": "Mill_Sheet_Terms" };
+  // the figures shown x100: shares as %, weaving's Rs a pick as paise
+  const pctOf = k => k === "Weaving_Types" ? PAISE : ["Class_Defaults", "Warp_Crimp", "Dye_Wastage"].includes(k) ? PCT : [];
+  // an old address (an IA v3 chip, or a table the cost table replaced) names the first table it held now
+  const OLD_CHIPS = { "yarn-dyeing": "Yarn_Dyeing", sizing: "Warp_Sizing", weaving: "Weaving_Types", "dyeing-printing": "Piece_Dye_Shades", finishing: "Finishing_Base",
+    wastage: "Class_Defaults", "wastage-overhead-margin": "Class_Defaults", "crimp-wastage": "Warp_Crimp", quantity: "Quantity_Terms", "order-quantity": "Quantity_Terms",
+    "sheet-terms": "Mill_Sheet_Terms", "mill-sheet-terms": "Mill_Sheet_Terms", Sizing_Rates: "Warp_Sizing", Weaving_Rates: "Weaving_Types", Weaving_Uplifts: "Weaving_Types",
+    Piece_Dyeing: "Piece_Dye_Shades" };
   const INFO = ["Every drop-down choice of a costing looks up a number here; the rate master is the source of truth for all of them.",
-    "The upcharges (print method, dobby, weft, rate card quantity) are rupees a metre on the price and are not marked up.",
+    "The upcharges (printing, corduroy pile cutting, top beam, weft, rate card quantity) are rupees a metre on the price and are not marked up.",
     h("p", {}, "A figure in a white box with an amber edge and ⚠ is a placeholder: a starting guess with no data behind it; a costing warns whenever one is used."),
     "Each figure keeps its source in the rate master; the source typed on Save is written there for every changed or new row."];
   const CARD_INFO = ["A mill's card holds only the figures changed on it; every other figure, and any row Standard rates add later, follows Standard rates.",
@@ -54,7 +63,7 @@
   const differWords = n => n === 1 ? "1 rate differs" : `${n} rates differ`;
 
   // the Weft options' Yes / No, and each table's choices
-  const CHOICES = { Weft_Options: { "Rs per kg weft dyeing applies": ["Yes", "No"] } };
+  const CHOICES = { Weft_Options: { "Rs per kg weft dyeing applies": ["Yes", "No"] }, Dye_Process: { Process: ["Single", "Heat set + dye", "Double"] } };
   const classChoices = rows => ({ "Weave group": [...new Set(rows.map(r => r[0]).filter(Boolean))] });
 
   // ------------------------------------------------------------------ the sheet tabs (E17) and Create new (E21)
@@ -140,14 +149,14 @@
 
   // ------------------------------------------------------------------ Standard
   async function standard(want, cards, ctx) {
-    const mayEdit = can("do:edit_rates") && RP.state.meta.editable.includes("Weaving_Rates");
+    const mayEdit = can("do:edit_rates") && RP.state.meta.editable.includes("Weaving_Types");
     const got = await Promise.all(SHEETS.map(k => getJSON("/api/table/" + k)));
     const s = RPRates.sheet({ edit: mayEdit });
     const versions = got.map(t => t.rate_version).filter(v => v !== null && v !== undefined);
     const base = versions.length ? Math.min(...versions) : null;
     SHEETS.forEach((k, i) => {
       const t = got[i], bi = t.columns.indexOf("Basis");
-      s.table(k, { label: t.label, columns: t.columns, rows: t.rows, keys: KEYS[k], pct: k === "Class_Defaults" ? PCT : [],
+      s.table(k, { label: t.label, columns: t.columns, rows: t.rows, keys: KEYS[k], pct: pctOf(k),
         choices: Object.assign({}, CHOICES[k], k === "Class_Defaults" ? classChoices(t.rows) : {}), basis: i_ => bi >= 0 ? t.rows[i_][bi] : "" });
     });
     // a new Class_Defaults row: its off-screen "Weft crimp (old method only)" from the first row of its Weave group, else the
@@ -190,7 +199,7 @@
     for (const c of d.chips) for (const t of c.tables) {
       figsOf[t.table] = t.figures;
       s.table(t.table, { label: t.label, columns: t.columns, rows: t.rows.map(r => r.card), std: t.rows.map(r => r.standard), keys: t.keys,
-        pct: t.table === "Class_Defaults" ? PCT : [], choices: CHOICES[t.table] || {}, basis: i => t.rows[i].basis,
+        pct: pctOf(t.table), choices: CHOICES[t.table] || {}, basis: i => t.rows[i].basis,
         numeric: t.table === "Settings" ? ["Value"] : [] });
     }
     const acts = RPRates.actions({ sheet: s, label: `${name}'s sheet`,
@@ -235,7 +244,7 @@
     const shrink = s.tables.Settings ? shrinkLine(s, s.tables.Settings) : null;
     let lineInfo = RPRates.info(`${name}'s card`, CARD_INFO);
     const lead = h("p", { class: "rc-line" }, `${name} · ${differWords(d.differ)} from Standard`, lineInfo);
-    const body = cardsOf(s, key, shrink ? { Finishing_Rates: shrink } : null);
+    const body = cardsOf(s, key, shrink ? { Finishing_Base: shrink } : null);
     return { node: [h("div", { class: "rs-line" }, h("div", { class: "rs-bar" }, h("div", { class: "rs-lead" }, lead)), acts.node), acts.line, vers,
       h("div", { class: "rs-sheet rc-sheet rc-mill", "data-mill": key }, body)] };
   }

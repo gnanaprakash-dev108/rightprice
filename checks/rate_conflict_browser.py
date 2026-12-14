@@ -11,11 +11,11 @@ MOVED = "Someone saved the rates since you opened this page"
 def run(page, api, at, check):
     at(page, "ratecard")
     first_box = lambda s: page.locator(f".pg .rs-table[data-table='{s}'] :is(tbody tr, .ag-row)").first.locator("input.rs-in").first
-    held0 = {s: api(f"/api/table/{s}") for s in ("Dobby_Charges", "Weaving_Rates")}
-    d_was, w_was = first_box("Dobby_Charges").input_value(), first_box("Weaving_Rates").input_value()
+    held0 = {s: api(f"/api/table/{s}") for s in ("Dobby_Charges", "Weaving_Types")}
+    d_was, w_was = first_box("Dobby_Charges").input_value(), first_box("Weaving_Types").input_value()
     d_new, w_new = f"{float(d_was.replace(',', '')) + 2.5:g}", f"{float(w_was.replace(',', '')) + 0.01:g}"
     first_box("Dobby_Charges").fill(d_new)
-    first_box("Weaving_Rates").fill(w_new)
+    first_box("Weaving_Types").fill(w_new)
     # someone else saves the rates meanwhile (another table, its figures as they were: a new version, nothing moved)
     other = api("/api/table/Weft_Options")
     api("/api/table/Weft_Options", {"columns": other["columns"], "rows": other["rows"], "base_version": other["rate_version"]}, method="PUT")
@@ -28,7 +28,7 @@ def run(page, api, at, check):
     # the browser logs the refused request itself (409); that one is expected, any other error is not
     page.errors[:] = [e for e in page.errors if "status of 409" not in e]
     words = page.locator(".pg .rs-msg .notice.err").inner_text()
-    still = (first_box("Dobby_Charges").input_value(), first_box("Weaving_Rates").input_value())
+    still = (first_box("Dobby_Charges").input_value(), first_box("Weaving_Types").input_value())
     held = {s: api(f"/api/table/{s}")["rows"] for s in held0}
     check("Two saves at once (10 Dec 2026, the one sheet since 11 Dec): a Save on Mill rate card's Standard sheet after someone else's "
           "save shows the plain refusal, keeps every figure typed on the screen (two tables), and saves neither",

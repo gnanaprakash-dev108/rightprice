@@ -22,6 +22,7 @@ import time
 
 import pandas as pd
 
+import cost_table
 import data_mill_cards as dmc
 import masters as masters_mod
 import store
@@ -35,23 +36,24 @@ AUDIT = "mill_card"
 
 # the Rate card's chips in costing order (E2), each table once; Finishing also holds the card's Finishing shrinkage (answer 35)
 CHIPS = [
+    ("crimp-wastage", "Warp crimp, wastage and reed width", ["Warp_Crimp", "Dye_Wastage", "Reed_Width"]),
+    ("weaving", "Weaving and sizing", ["Weaving_Types", "Warp_Sizing", "Dobby_Charges", "Weft_Options"]),
     ("yarn-dyeing", "Yarn dyeing", ["Yarn_Dyeing"]),
-    ("sizing", "Sizing", ["Sizing_Rates"]),
-    ("weaving", "Weaving", ["Weaving_Rates", "Weaving_Uplifts", "Dobby_Charges", "Weft_Options"]),
-    ("dyeing-printing", "Dyeing and printing", ["Piece_Dyeing", "Print_Methods"]),
-    ("finishing", "Finishing", ["Finishing_Rates", "Settings"]),
+    ("dyeing-printing", "Dyeing and printing", ["Piece_Dye_Shades", "Dye_Process", "Print_Methods"]),
+    ("finishing", "Finishing", ["Finishing_Base", "Finishing_Rates", "Settings"]),
     ("wastage-overhead-margin", "Wastage, overhead and margin", ["Class_Defaults", "Mill_Tier"]),
     ("order-quantity", "Order quantity", ["Quantity_Terms", "Order_Slab"]),
     ("mill-sheet-terms", "Mill sheet terms", ["Mill_Sheet_Terms"]),
 ]
 CHIP_OF = {t: key for key, _, tables in CHIPS for t in tables}
 # each table's row key (the columns that name a row; as Rate tables' own save checks repeats)
-KEYS = {"Yarn_Dyeing": ["Shade"], "Sizing_Rates": ["Route type", "Warp count up to (Ne)"], "Weaving_Rates": ["Weave group", "Route"],
-        "Weaving_Uplifts": ["Type", "Value"], "Dobby_Charges": ["Type", "Value"], "Weft_Options": ["Weft (yarn dyed)"],
-        "Piece_Dyeing": ["Route", "Shade"], "Print_Methods": ["Print method"], "Finishing_Rates": ["Finish"],
+KEYS = {"Warp_Crimp": ["Crimp line"], "Dye_Wastage": ["Dye type"], "Reed_Width": ["Fabric", "Finished (in)"],
+        "Weaving_Types": ["Weave type"], "Warp_Sizing": ["Fabric", "Warp count"], "Yarn_Dyeing": ["Shade"],
+        "Piece_Dye_Shades": ["Shade"], "Dye_Process": ["Fibres"], "Print_Methods": ["Print method"], "Finishing_Base": ["Weight"],
+        "Finishing_Rates": ["Finish"], "Dobby_Charges": ["Type", "Value"], "Weft_Options": ["Weft (yarn dyed)"],
         "Class_Defaults": ["Weave group", "Route"], "Mill_Tier": ["Mill tier"], "Quantity_Terms": ["Quantity band"],
         "Order_Slab": ["Order size"], "Mill_Sheet_Terms": ["Mill"], "Settings": ["Setting"]}
-TABLES = [t for t in KEYS if t != "Settings"]       # the 14 Rate card tables (E2)
+TABLES = [t for t in KEYS if t != "Settings"]       # the Rate card tables (E2; the cost table, 14 Dec 2026)
 NOT_FIGURES = {"Basis", "Note"}                    # a row's words: never a figure of a card (its Basis is the figure's source)
 ROLES_OFF = "Turn on user roles to go back to an earlier version of a mill's card: until then anyone could. Nothing was changed."
 
@@ -93,7 +95,7 @@ def _held():
         if _state["key"] == key:
             _state["at"] = now
             return _state["latest"]
-    got = _read_all()
+    got = _read_all()       # read only: the cards' move onto the cost table is run_once's, at start (cold review, 14 Dec 2026)
     with _lock:
         _state.update(key=key, latest=got, cards={k: v for k, v in got.items() if not v["removed"]}, at=now)
     return got
@@ -938,3 +940,121 @@ def restore(key, payload, who=""):
     _after(f"{cur['mill_name']}'s rate card gone back to an earlier version")
     return {"done": True, "version": new, "copy_of": vid, "was": cur["id"], "reason": reason,
             "words": f"{cur['mill_name']}'s card is now version {vid}'s figures, kept as version {new}. Version {cur['id']} is kept too."}
+
+
+# ------------------------------------------------------------------ the cost table (GP, 14 Dec 2026; brief M9)
+MOVE_ACTION = "cost table"
+MOVE_WHO = "RightPrice (cost table, 14 Dec 2026)"
+
+
+def _move_reason(name, carried, dropped, rekeyed=()):
+    words = [f"{name}'s card moved onto GP's cost table (14 Dec 2026): {len(carried)} figure(s) carried over"]
+    if rekeyed:
+        words.append("rows moved to the weave types: " + "; ".join(f"{mv['table']} {mv['row']} -> {' and '.join(mv['to'])}"
+                                                                  + (" (clash: another row kept)" if mv["clash"] else "") for mv in rekeyed))
+    if dropped:
+        words.append(f"{len(dropped)} dropped (their tables or columns are no longer read): "
+                     + "; ".join(f"{d['table']} {d['row']} {d['column']} {d['figure']}" for d in dropped))
+    else:
+        words.append("none dropped")
+    return ", ".join(words)
+
+
+MOVE_STEP = "091_mill_cards_cost_table.py"        # recorded in schema_migration once done (as rules/mill_rekey.py's step)
+
+
+def _move(c, who):
+    """Within the rates' write transaction: each card holding a figure the cost table drops or re-keys gets one new version."""
+    moved = []
+    rv = _rates_version(c)
+    for key, cur in dmc.latest(c).items():
+        if cur["removed"] or not cost_table.needs_card_move(cur["figures"]):
+            continue
+        rekeyed = []
+        new, carried, dropped = cost_table.card_figures(cur["figures"], rekeyed)
+        dmc.add(c, key, cur["mill_name"], new, False, MOVE_ACTION, "", _move_reason(cur["mill_name"], carried, dropped, rekeyed), rv,
+                who, _now())
+        moved.append(cur["mill_name"])
+    return moved
+
+
+def move_to_cost_table(who=MOVE_WHO):
+    """The one-time move of the mill cards onto GP's cost table (brief M9), at start beside the rate master's own move
+    (server.py's lifespan; masters.up_to_date moves the rate master on its first read): each card holding a figure the cost
+    table drops or re-keys (cost_table.card_figures) gets one new version, the figures whose rows keep their key carried over
+    (Yarn_Dyeing's renamed shades under their new names), the rest dropped and named in the version's reason. Never on a read
+    of the cards. Done once: recorded as MOVE_STEP in schema_migration under the rates' lock, so a second run (another start,
+    another process at the same time) writes nothing. Returns the cards moved ([] when done already)."""
+    if store.missing():
+        return []
+    with store.get().tx(write=dmc.KIND) as c:
+        if c.one("SELECT name FROM schema_migration WHERE name = %s", (MOVE_STEP,)):
+            return []
+        moved = _move(c, who)
+        c.run("INSERT INTO schema_migration (name, applied_at) VALUES (%s, %s)", (MOVE_STEP, store._now()))
+    if moved:
+        with _lock:
+            _state["key"] = None
+        _memo.clear()
+    return moved
+
+
+def run_once(who=MOVE_WHO):
+    """At start: move_to_cost_table, never raising (an error is logged; the cards are read as they are, apply skipping what
+    is gone, and the move is tried again at the next start)."""
+    try:
+        return move_to_cost_table(who)
+    except Exception as e:
+        try:
+            from foundation import errors
+            errors.note(e, source="startup: mill cards onto the cost table (rules/mill_cards.py)",
+                        message="The mill cards were not moved onto the cost table: tried again at the next start. " + str(e)[:300])
+        except Exception:
+            pass
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+def cost_table_moves():
+    """Read-only, for GP (brief M9): what the cost table does to each mill's card, figure by figure. For a card moved already,
+    the version before the move against the move; for one not moved yet, what the move will do. {"cards": [{mill, key,
+    status: "moved" | "to move", version, carried: [{table, row, column, figure (, to)}], dropped: [... + why], moved:
+    [{table, row, to, clash}] (Class_Defaults rows re-keyed to the weave types)}], "rate_master": {version, words} | None
+    (the rate master's Class_Defaults rows moved to the weave types, from the reason of the rate version that moved them)};
+    an empty list when no card held a figure the cost table drops or re-keys."""
+    out = []
+    if store.missing():
+        return {"cards": out, "rate_master": None}
+
+    def entry(cur, key, status, version, figures):
+        moved = []
+        _, carried, dropped = cost_table.card_figures(figures, moved)
+        return {"mill": cur["mill_name"], "key": key, "status": status, "version": version, "carried": carried,
+                "dropped": dropped, "moved": moved}
+    with store.get().tx() as c:
+        for key, cur in sorted(dmc.latest(c).items(), key=lambda kv: kv[1]["mill_name"].lower()):
+            vers = dmc.versions(c, key, limit=1000)
+            done = next((i for i, v in enumerate(vers) if v["action"] == MOVE_ACTION), None)
+            if done is not None and done + 1 < len(vers):
+                out.append(entry(cur, key, "moved", vers[done]["id"], vers[done + 1]["figures"]))
+            elif not cur["removed"] and cost_table.needs_card_move(cur["figures"]):
+                out.append(entry(cur, key, "to move", cur["id"], cur["figures"]))
+        rv = c.one("SELECT id, reason FROM rate_version WHERE reason LIKE %s ORDER BY id LIMIT 1", ("%" + cost_table.CLASS_MOVED + "%",))
+    master = None
+    if rv:
+        r = str(rv[1] or "")
+        master = {"version": int(rv[0]), "words": r[r.index(cost_table.CLASS_MOVED):].split("]")[0] + "]"}
+    return {"cards": out, "rate_master": master}
+
+
+def cost_table_moves_text():
+    """cost_table_moves() as lines to print or paste for GP: the rate master's Class_Defaults moves, then per card one line
+    per figure dropped and per row moved, then the count carried."""
+    got = cost_table_moves()
+    lines = [f"Rate master (version {got['rate_master']['version']}): {got['rate_master']['words']}"] if got.get("rate_master") else []
+    for card in got["cards"]:
+        lines.append(f"{card['mill']} ({card['status']}, version {card['version']}): {len(card['carried'])} carried, "
+                     f"{len(card['dropped'])} dropped")
+        lines += [f"  moved: {mv['table']} · {mv['row']} -> {', '.join(mv['to']) or 'nothing'}"
+                  + (f" (clash, the first row kept: {', '.join(mv['clash'])})" if mv["clash"] else "") for mv in card.get("moved") or []]
+        lines += [f"  dropped: {d['table']} · {d['row']} · {d['column']} = {d['figure']} ({d['why']})" for d in card["dropped"]]
+    return "\n".join(lines) or "No mill card held a figure the cost table drops or re-keys."

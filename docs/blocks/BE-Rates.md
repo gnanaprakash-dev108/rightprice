@@ -4,6 +4,26 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+New `cost_table.py`: the cost table's tables (Warp_Crimp, Dye_Wastage, Reed_Width, Weaving_Types in Rs a pick, Warp_Sizing,
+Piece_Dye_Shades, Dye_Process, Finishing_Base), the seven weave types (Q1, Q2) and the rules. `apply` runs once in
+masters.up_to_date (one rate version): Weaving_Rates, Sizing_Rates and Piece_Dyeing go (kept in earlier versions); Yarn_Dyeing's
+Bleaching and Heavy dark become Scouring / bleaching and Extra dark; Print_Methods is Rs a metre on the ground (Normal, Pigment,
+Reactive, Discharge; "Not selected" goes); Finishing_Rates holds the finish top-ups; the Dobby shafts rows go and Corduroy pile
+cutting comes blank (a Placeholder, D5); Weaves gets the new groups and a Crimp line column. `masters.resolve` reads them all
+(crimp line, wastage by dye type, reed width, weaving by type x Greige / YD stripe / YD checks, sizing by band and ply, yarn
+dyeing with Warp / Weft dyed %, piece dyeing by shade x the fibres' process, a print's ground, finishing by GSM band and
+mercerising plus the top-up); Class_Defaults gives process wastage, overhead and margin only. Pattern and loom uplifts are no
+longer read. Mill cards (`rules/mill_cards.py`, M9): KEYS and chips on the new tables; a card holding figures on a replaced table
+is moved once (one version, reason listing each drop); `cost_table_moves()` / `cost_table_moves_text()` list it, read-only.
+`costsheet.py` drafts point at the new tables (Q5). Class_Defaults (GP, 14 Dec 2026, "Move today's rows to new types"): its rows
+move to the weave types in the same one-time move, same figures and Basis (Dobby/Matt to both dobby lines; a clash keeps the
+first, listed in the version's reason); masters.resolve reads the row of the costing's weave type (a dobby on 9+ shafts: Dobby
+above 8 shafts); a card's rows move the same way and `cost_table_moves()` lists them (and the rate master's moves). `rules/rates.py`: labels, save checks, Dye_Process and Crimp line words.
+Qlty-1: Rs 199.34 on the made-up rates. Checked: check_engine ALL OK (checks/cost_table_checks.py, the golden set updated with
+the reason "GP's cost table, 14 Dec 2026"), check_server suite on BE-Rates, ruff.
+
 ## Yarn prices by month, the shared rules R1-R6 (14 Dec 2026, branch yarn-month-rules; GP's prompt of 14 Dec 2026; not merged)
 
 GP: one yarn list, a price per month; Rs 1 means no price yet; a yarn a costing names that is not on the list is added at Rs 1;

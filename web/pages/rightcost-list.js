@@ -356,11 +356,11 @@ const RC_GROUP_WIDTHS = [52, 52, 64, 66, 66, 70, 56, 78];          // each heade
 // the quote template's columns in its order after the fabric code (masters.TEMPLATE_COLUMNS, then rules/calculator.py
 // TEMPLATE_EXTRA; the code and the quoted price are the list's own columns): rules/fabric_detail.py template_columns
 const RC_TEMPLATE = ["Description", "Supplier", "Route", "Weave", "Pattern", "Finish", "Warp yarn", "Weft yarn", "Count system", "Warp count",
-  "Weft count", "Warp yarn dyeing", "Weft yarn dyeing", "Piece shade", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Loom type", "Mill tier",
-  "Order size", "Print method", "Dobby shafts", "Top beam", "Weft (yarn dyed)", "Rate card quantity", "Warp yarn price override",
+  "Weft count", "Warp yarn dyeing", "Weft yarn dyeing", "Warp dyed %", "Weft dyed %", "Piece shade", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Loom type", "Mill tier",
+  "Order size", "Print method", "Print ground", "Dobby shafts", "Top beam", "Weft (yarn dyed)", "Rate card quantity", "Warp yarn price override",
   "Weft yarn price override", "Weaving rate override (Rs/pick)", "Extra charge (Rs/m)", "Order quantity (m)", "Receiving plant", "Price unit",
   "GST included", "Freight included"];
-const RC_TEMPLATE_NUM = new Set(["Warp count", "Weft count", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Dobby shafts", "Warp yarn price override",
+const RC_TEMPLATE_NUM = new Set(["Warp count", "Weft count", "Warp dyed %", "Weft dyed %", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Dobby shafts", "Warp yarn price override",
   "Weft yarn price override", "Weaving rate override (Rs/pick)", "Extra charge (Rs/m)", "Order quantity (m)"]);
 const RC_TEMPLATE_WIDE = { Description: 170, Supplier: 160, Route: 120, Weave: 116, "Piece shade": 110, "Loom type": 110, "Mill tier": 100, Finish: 120, "Warp yarn": 120, "Weft yarn": 120, "Order size": 120, "Rate card quantity": 130 };
 // the list's columns a template column shows in List view (not offered twice in its Columns panel)

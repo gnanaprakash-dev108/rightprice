@@ -5,6 +5,7 @@ import math
 import re
 import pandas as pd
 from rules import common, dashboard, rates
+import cost_table
 import engine
 import masters
 import rate_card
@@ -84,10 +85,10 @@ PLACEHOLDER_SHARE_LIMIT = 0.10
 
 
 # Rate items whose cost shows on more than one line of the cost table
-PLACEHOLDER_LINES = {"Finishing": ("Finishing", "Finish upcharge"),
+PLACEHOLDER_LINES = {"Finishing": ("Finishing",), "Finish top-up": ("Finishing",),
                      # a blend's fibre factors (blends.py): the wastage add lands in the yarn lines, the dyeing add in the dyeing ones
                      "Fibre wastage add": ("Warp yarn", "Weft yarn"),
-                     "Fibre dyeing add": ("Piece dyeing", "Printing", "Warp yarn dyeing", "Weft yarn dyeing")}
+                     "Fibre dyeing add": ("Piece dyeing", "Printing ground", "Bleaching", "Warp yarn dyeing", "Weft yarn dyeing")}
 
 
 def _qty_range(label):
@@ -197,7 +198,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     picks = i["ppi"] / (1 - i["shrinkage"]) if engine.ppi_greige(i.get("ppi_is")) else i["ppi"]
     cost_before_margin = (res["total_per_m"] + i.get("volume_discount_per_m", 0.0)) / (1 + i["margin"])      # close enough: upcharges are small
     grp = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
-    route = next((u["Choice"].split(", ")[1] for u in res["rates_used"] if u["Item"] == "Weaving" and ", " in str(u["Choice"])), None)
+    route = str((sel or {}).get("Route") or "").strip() or None          # the costing's route (the weaving line names the weave type since 14 Dec 2026)
     basis = {u["Item"]: str(u["Basis"]) for u in res["rates_used"]}
     is_ph = lambda item: basis.get(item, "").startswith("Placeholder")
     weak, caveats, ph_share, ask_first = [], [], None, False
@@ -223,7 +224,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     fit = dashboard.fit() if fit is False else fit
     ins = (None, fit)
     if ins and ins[1]:
-        weave = next((u["Choice"].split(" (")[0] for u in res["rates_used"] if u["Item"] == "Weaving"), None)
+        weave = next((u["Choice"].split(" (")[0].split(":")[0] for u in res["rates_used"] if u["Item"] == "Weaving"), None)
         cat = next((c for c in ins[1]["categories"] if c["route"] == route and c["weave"] == grp.get(weave)), None)
         g = str(grp.get(weave) or weave or "")
         typ = f"{(route or '').lower()} {g.lower()}".strip()
@@ -308,7 +309,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
             "weaving": {"rate": i["weaving_rate"] + gap / mult / picks, "now": i["weaving_rate"], "placeholder": is_ph("Weaving"),
                         "per_m_before": gap / mult, "picks": picks},
             "margin": {"rate": (quote + i.get("volume_discount_per_m", 0.0)) / cost_before_margin - 1, "now": i["margin"],
-                       "placeholder": is_ph("Crimp, wastage, overhead, margin")},
+                       "placeholder": is_ph("Overhead, margin, process wastage")},
         },
     }
 
@@ -350,6 +351,7 @@ def meta():
     return {
         "lists": masters.lists(m),
         "weave_group": dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"])),
+        "dobby_types": list(cost_table.DOBBY_TYPES),     # the weave types that take Dobby shafts and Top beam (GP's cost table)
         "yarns": [{"key": r["Yarn key"], "rate": common.clean(r["Rate Rs/kg"]), "ne": common.clean(r["Count Ne (resultant)"]),
                    "basis": str(r["Basis"]), "date": common.clean(r["Rate date"]), "blend": str(r["Blend"]),
                    "content": yarn_seed.content_of(r["Blend"])} for _, r in yr.iterrows()],

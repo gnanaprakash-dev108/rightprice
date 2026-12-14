@@ -182,8 +182,9 @@ const CONFIG = {
   frames: {},          // filled at the start (web/rightcost.js): each page of the shell's [menu's name, the page's title]
 };
 // the rate master's tables by their new place (IA v3 part E2 and E5): an old #rates/<table> or #settings/<table> opens there
-const RATE_CARD_TABLES = ["Yarn_Dyeing", "Sizing_Rates", "Weaving_Rates", "Weaving_Uplifts", "Dobby_Charges", "Weft_Options", "Piece_Dyeing", "Print_Methods",
-  "Finishing_Rates", "Class_Defaults", "Mill_Tier", "Quantity_Terms", "Order_Slab", "Mill_Sheet_Terms"];
+const RATE_CARD_TABLES = ["Warp_Crimp", "Dye_Wastage", "Reed_Width", "Weaving_Types", "Warp_Sizing", "Yarn_Dyeing", "Piece_Dye_Shades", "Dye_Process",
+  "Print_Methods", "Finishing_Base", "Finishing_Rates", "Dobby_Charges", "Class_Defaults", "Weft_Options", "Mill_Tier", "Quantity_Terms", "Order_Slab",
+  "Mill_Sheet_Terms"];
 const CALC_SETTINGS_TABLES = ["Settings", "Supplier_Benchmarks", "Weaves", "Content_Groups"];
 // each menu's name, as the crumb, the browser's title and the section line say it
 const MENU_NAME = { home: "Home", costs: "Right cost", market: "Market prices", rates: "Rates and settings", purchases: "Purchases" };

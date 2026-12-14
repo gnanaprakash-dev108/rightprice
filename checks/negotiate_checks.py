@@ -22,13 +22,11 @@ _setup = {}
 # figures whichever parts ran before: they moved then, from the master with that cost sheet applied, about Rs 1.5 down)
 # part P1 (4 Dec 2026): MILL_D's 245, the rival both ladders rest on, is itself above its own range (Push), so their walk-aways
 # stop at the top of their range (a1 was 245.0, ba1 240.0)
-# GP's costing method of 8 Dec 2026 (CLAUDE.md section 12) moved every figure, and "GP, 12 Dec 2026: no finishing shrinkage
-# on the warp" again (a1 was (183.84, 201.17, 201.17), ba1 (177.7, 194.45, 194.45), c1 191.06, d1 (154.13, 168.66, 168.66),
-# sheet_a 32298 and 24415, sheet_a_sure 56713, club_a (183.84, 177.7, 6.13, 6743, 0), index_change 2.37; the tops of the
-# ranges also move with the made-up purchases' prices, lowered with it); these are its
-EXPECT = {"a1": (179.72, 196.97, 196.97), "ba1": (173.69, 190.36, 190.36), "c1": (186.97, 186.97, 186.97), "d1": (150.62, 165.08, 165.08),
-          "sheet_a": [("MU25A1", 34818), ("MU25A2", 26515), ("MU25C2", None)], "sheet_a_sure": (61333, 0),
-          "club_a": (179.72, 173.69, 6.03, 6633, 0), "index_change": 2.3}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
+# GP's costing method (CLAUDE.md section 12) and GP's cost table of 14 Dec 2026 (Class_Defaults' rows moved to the weave types)
+# moved every figure; these are the latest (the tops of the ranges move with the made-up purchases' prices too)
+EXPECT = {"a1": (208.51, 220.4, 220.4), "ba1": (200.5, 211.93, 211.93), "c1": (214.93, 214.93, 214.93), "d1": (173.55, 183.44, 183.44),
+          "sheet_a": [("MU25A1", 20760), ("MU25A2", 14800), ("MU25C2", None)], "sheet_a_sure": (35560, 0),
+          "club_a": (208.51, 200.5, 8.01, 8811, 0), "index_change": 2.25}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
 
 
 def _rpc(c):

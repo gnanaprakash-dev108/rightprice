@@ -26,7 +26,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## New cost (Right cost's button)
 
-- `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings
+- `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings, BE-Rates (the cost table's rules, `cost_table.py`: weave types, Warp / Weft dyed %, Print ground)
 - `FE-BulkUpload` · New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too; Right cost's Upload quotes opens it) · Uses: BE-Uploads
 - `FE-Pack` · Negotiation pack (a popup over Right cost › Negotiation desk) · `#rightcost?new=pack` · Uses: BE-Pack
 
@@ -45,7 +45,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Rates and settings
 
-- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card: one sheet, a sheet tab per mill (Standard, each mill's sheet with "N differ", + Create new) · `#ratecard` (Standard), `#ratecard/mill/<mill key>` (a mill's sheet); `#ratecard/<table or old chip>`, `#rates`, `#rates/<table>`, `#settings/<rate card table>` open Standard scrolled to that table · Uses: BE-Rates
+- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card: one sheet, a sheet tab per mill (Standard, each mill's sheet with "N differ", + Create new) · `#ratecard` (Standard), `#ratecard/mill/<mill key>` (a mill's sheet); `#ratecard/<table or old chip>`, `#rates`, `#rates/<table>`, `#settings/<rate card table>` open Standard scrolled to that table · Uses: BE-Rates (the cost table's tables and the mill cards' move onto them, `cost_table.py`)
 - `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets (titled "Mill cost sheets", crumb Rates and settings › Mill cost sheets, 13 Dec 2026) · `#costsheets` · Uses: BE-Rates
 - `FE-Rates-Freight` · Rates and settings › Freight charges: one sheet for every mill (lanes; Default Rs/kg, Excel template, History) · `#freight` · Uses: BE-Rates
 - `FE-Rates-Settings` · Rates and settings › Calculation settings: one sheet (General, Tool unsure, Create cost checks' line; Weave list; Content groups; Supplier cost ratios below) · `#settings`, `#settings/<table or old chip>` scrolled to that card (`#rates/<Settings, Supplier_Benchmarks, Weaves or Content_Groups>` too) · Uses: BE-Rates, BE-Settings

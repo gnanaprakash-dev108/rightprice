@@ -22,18 +22,22 @@
     return s;
   }
   // what each route asks for in the colouring step; anything else is not shown and not sent
-  const ROUTE_FIELDS = { "Yarn Dyed": ["Warp yarn dyeing", "Weft (yarn dyed)", "Weft yarn dyeing", "Print method"], "Piece Dyed": ["Piece shade"], "Printed": ["Print method"], "RFD / Bleached": [] };
+  const ROUTE_FIELDS = { "Yarn Dyed": ["Warp yarn dyeing", "Warp dyed %", "Weft (yarn dyed)", "Weft yarn dyeing", "Weft dyed %", "Print method"], "Piece Dyed": ["Piece shade"],
+    "Printed": ["Print method", "Print ground", "Piece shade"], "RFD / Bleached": [] };
+  const ROUTE_ONLY = ["Warp yarn dyeing", "Warp dyed %", "Weft (yarn dyed)", "Weft yarn dyeing", "Weft dyed %", "Piece shade", "Print method", "Print ground"];
   const yarnText = (sel, side) => blank(sel[side + " count"]) ? sel[side + " yarn"] : `${sel[side + " yarn"]} typed as ${sel[side + " count"]} ${String(sel["Count system"] || "English count (Ne)").replace(/ count| \(linen\)/g, "")}`;
   const COUNT_TO_NE = { "English count (Ne)": v => v, "Metric count (Nm)": v => v / 1.6934, Tex: v => 590.5 / v, Denier: v => 5315 / v, "Lea (linen)": v => v * 300 / 840, "Worsted count (Nw)": v => v * 560 / 840 };
   const NE_TO_COUNT = { "English count (Ne)": v => v, "Metric count (Nm)": v => v * 1.6934, Tex: v => 590.5 / v, Denier: v => 5315 / v, "Lea (linen)": v => v * 840 / 300, "Worsted count (Nw)": v => v * 840 / 560 };
   function fieldOn(sel, name) {
     const L = state.meta.lists, first = n => L[n][0];
-    if (["Warp yarn dyeing", "Weft (yarn dyed)", "Weft yarn dyeing", "Piece shade", "Print method"].includes(name)) {
+    if (ROUTE_ONLY.includes(name)) {
       if (!(ROUTE_FIELDS[sel.Route] || []).includes(name)) return false;
-      if (name === "Weft yarn dyeing") return (sel["Weft (yarn dyed)"] || first("Weft (yarn dyed)")) === first("Weft (yarn dyed)");
+      if (name === "Piece shade" && sel.Route === "Printed") return sel["Print ground"] === "Dyed";      // a dyed ground takes its shade
+      if (name === "Weft yarn dyeing" || name === "Weft dyed %") return (sel["Weft (yarn dyed)"] || first("Weft (yarn dyed)")) === first("Weft (yarn dyed)");
       return true;
     }
-    if (name === "Dobby shafts" || name === "Top beam") return state.meta.weave_group[sel.Weave] === "Dobby/Matt";
+    // GP's cost table (14 Dec 2026): the satin / dobby up to 8 shafts and dobby above 8 shafts weave types
+    if (name === "Dobby shafts" || name === "Top beam") return (state.meta.dobby_types || []).includes(state.meta.weave_group[sel.Weave]);
     if (name === "Order size") return (sel["Rate card quantity"] || first("Rate card quantity")) === first("Rate card quantity");
     return true;
   }
@@ -43,7 +47,7 @@
      field says so in words and the cost waits: nothing out of range is costed here. */
   const DEFAULT_LIMITS = { "EPI": [20, 400], "PPI": [20, 400], "Finished width (in)": [30, 130], "Reed space (in)": [30, 176], "Yarn count (Ne)": [4, 200],
     "Quoted price (Rs/m)": [1, 5000], "Order quantity (m)": [1, 1000000], "Extra charge (Rs/m)": [-500, 500], "Weaving rate override (Rs/pick)": [0.05, 2],
-    "GSM on the spec sheet": [20, 1000] };          // part P2 (gap study row 12): shown beside the worked-out GSM, never costed
+    "GSM on the spec sheet": [20, 1000], "Warp dyed %": [0, 100], "Weft dyed %": [0, 100] };          // part P2 (gap study row 12): shown beside the worked-out GSM, never costed
   const limitOf = name => ((state.meta && state.meta.cost_limits) || DEFAULT_LIMITS)[name] || DEFAULT_LIMITS[name];
   const sayN = v => fmt(v, Number.isInteger(v) ? 0 : 2);
   const sayRs = v => (v < 0 ? "−Rs " : "Rs ") + sayN(Math.abs(v));
@@ -57,6 +61,8 @@
     "Extra charge (Rs/m)": (a, b) => `An extra charge is from ${sayRs(a)} to ${sayRs(b)} a metre`,
     "Weaving rate override (Rs/pick)": (a, b) => `A weaving rate is from ${sayRs(a)} to ${sayRs(b)} a pick; leave it blank for the rate table's`,
     "GSM on the spec sheet": (a, b) => `A spec sheet's weight is from ${sayN(a)} to ${sayN(b)} g/m²; leave it blank if there is none`,
+    "Warp dyed %": (a, b) => `The warp's dyed share is from ${sayN(a)} to ${sayN(b)}%; leave it blank for the usual`,
+    "Weft dyed %": (a, b) => `The weft's dyed share is from ${sayN(a)} to ${sayN(b)}%; leave it blank for the usual`,
   };
   const LIMITS = new Proxy({}, { get: (t, name) => LIMIT_WORDS[name] ? [...limitOf(name), LIMIT_WORDS[name](...limitOf(name))] : undefined,
     has: (t, name) => name in LIMIT_WORDS, ownKeys: () => Object.keys(LIMIT_WORDS), getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
@@ -101,7 +107,7 @@
     { id: "fabric", title: "Fabric", need: "Choose the fabric", done: s => !!s.Content, sum: s => s.Content },
     { id: "route", title: "How it is coloured", need: "Choose yarn dyed, piece dyed, bleached or printed", done: s => !!s.Route, sum: s => s.Route },
     { id: "yarn", title: "Yarn", need: "Choose the warp and weft yarn", done: s => !!s["Warp yarn"] && !!s["Weft yarn"] && !errorsOf(s, COUNT_FIELDS).length, sum: s => `${yarnText(s, "Warp")} × ${yarnText(s, "Weft")}` },
-    { id: "dye", title: s => ({ "Yarn Dyed": "Yarn dyeing", "Piece Dyed": "Piece dyeing", Printed: "Printing", "RFD / Bleached": "Bleaching" }[s.Route] || "Dyeing"), done: () => true, sum: s => [["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Weft yarn dyeing", "weft shade "], ["Piece shade", ""], ["Print method", "print: "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f]).join(" · ") },
+    { id: "dye", title: s => ({ "Yarn Dyed": "Yarn dyeing", "Piece Dyed": "Piece dyeing", Printed: "Printing", "RFD / Bleached": "Bleaching" }[s.Route] || "Dyeing"), done: () => true, sum: s => [["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Weft yarn dyeing", "weft shade "], ["Piece shade", ""], ["Print method", "print: "], ["Print ground", "ground "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f]).join(" · ") },
     { id: "cons", title: "Weave and construction", need: "Choose the weave and type EPI, PPI and width", done: s => !!s.Weave && s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)"]).length, sum: s => `${s.Weave} · ${s.EPI} × ${s.PPI} · ${s["Finished width (in)"]} in` },
     { id: "finish", title: "Finish, mill and order", done: () => true, sum: s => [s.Finish, fieldOn(s, "Order size") ? s["Order size"] : s["Rate card quantity"]].filter(Boolean).join(" · ") },
     { id: "name", title: "Name and compare (optional)", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)", "GSM on the spec sheet"]).length, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
@@ -146,6 +152,7 @@
       }
       sel[name] = value;
       if (name === "Pattern") { state.patternChosen = true; state.patternAuto = false; }
+      if (name === "Print ground" && value === "Dyed" && blank(sel["Piece shade"])) sel["Piece shade"] = "Medium";
       if (name === "Content") { let cleared = false; for (const y of ["Warp yarn", "Weft yarn"]) if (sel[y] && contentOfYarn(sel[y]) !== value) { sel[y] = ""; cleared = true; } if (cleared) toast(`Yarn cleared: choose a ${value.toLowerCase()} yarn in step 3`); }
       if (name === "Route") {                    // each route starts from its own defaults
         // choices made for another route are kept, out of sight, in case the buyer comes back to it
@@ -206,6 +213,8 @@
         sel.Content && sel.Content !== M.contents[0] ? h("div", { class: "notice wide", style: "margin:0" }, "Yarn rates for this content are placeholders, and the weaving, dyeing and finishing rates were measured on 100% cotton. Treat the cost as provisional.") : null],
       route: () => [chipset("Route", L.Route, "Route")],
       yarn: () => { const opts = yarnOptions(); return opts.length ? [pick("Warp yarn", null, { options: opts, blank: "Choose...", wide: true }), pick("Weft yarn", null, { options: opts, blank: "Choose...", wide: true }),
+        // GP, 14 Dec 2026: a warp of two or more yarns; the largest share sets the warping and sizing band (the server reads it)
+        typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and shares. The largest share sets the sizing" }),
         h("details", { class: "wide more", open: state.countOpen || !blank(sel["Warp count"]) || !blank(sel["Weft count"]) || null, ontoggle: e => { state.countOpen = e.target.open; } }, h("summary", {}, "Type a different count (optional)"),
           h("div", { class: "fields", style: "margin-top:10px" }, pick("Count system", "Count system", { wide: true, hint: "Ne for cotton, lea for linen, denier for filament" }),
             typed("Warp count", { hint: "Blank = the yarn's own" }), typed("Weft count", { hint: "Blank = the yarn's own" }),
@@ -213,14 +222,18 @@
       dye: () => {
         const f = [];
         if (fieldOn(sel, "Warp yarn dyeing")) f.push(pick("Warp yarn dyeing", "Yarn shade", { label: "Warp shade" }));
+        if (fieldOn(sel, "Warp dyed %")) f.push(typed("Warp dyed %", { label: "Warp dyed %", hint: "Blank = 100" }));
         if (fieldOn(sel, "Weft (yarn dyed)")) f.push(pick("Weft (yarn dyed)", "Weft (yarn dyed)", { label: "Weft: dyed or undyed" }));
         if (fieldOn(sel, "Weft yarn dyeing")) f.push(pick("Weft yarn dyeing", "Yarn shade", { label: "Weft shade" }));
+        if (fieldOn(sel, "Weft dyed %")) f.push(typed("Weft dyed %", { label: "Weft dyed %", hint: "Blank = 100; 0 for a stripe" }));
+        if (fieldOn(sel, "Print method")) f.push(pick("Print method", "Print method", sel.Route === "Printed" ? { hint: "Rs a metre on top of the ground's dyeing" }
+          : { label: "Print over the cloth", blank: "No print", hint: "Leave at No print for none" }));
+        if (fieldOn(sel, "Print ground")) f.push(pick("Print ground", "Print ground", { hint: "White: scouring / bleaching; Dyed: the piece shade" }));
         if (fieldOn(sel, "Piece shade")) f.push(pick("Piece shade", "Piece shade"));
-        if (fieldOn(sel, "Print method")) f.push(pick("Print method", "Print method", sel.Route === "Printed" ? { hint: "Not selected = the calibrated printing rate per kg. Rotary or Digital uses the mill rate card instead", wide: true } : { label: "Print over the cloth", hint: "Leave at Not selected for no print" }));
         return f.length ? f : [h("p", { class: "sub wide", style: "margin:0" }, "Bleached only: nothing to choose here.")];
       },
       cons: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Rates and settings > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
-        pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel) }), pick("Pattern", "Pattern", { hint: "No price uplift is set for any pattern yet" }),
+        pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel) }), pick("Pattern", "Pattern", { hint: "A stripe pattern on yarn dyed cloth takes the YD stripe weaving rate" }),
         typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
         fieldOn(sel, "Dobby shafts") ? pick("Dobby shafts", "Dobby shafts") : null, fieldOn(sel, "Top beam") ? pick("Top beam", "Top beam") : null],
       finish: () => [pick("Finish", "Finish", { wide: true }), pick("Loom type", "Loom type"), pick("Mill tier", "Mill tier"),

@@ -681,7 +681,7 @@ def po_rows(codes, costs_, m, L):
     def print_line(ch):
         """A print method's charge per metre, for the Costing tab's own "Printing (Rotary)" line (the cold review of 9aa559a)."""
         meth = (ch or {}).get("Print method")
-        if not meth or meth == L["Print method"][0] or meth not in pm_rate.index:
+        if not meth or meth == "Not selected" or meth not in pm_rate.index:
             return None
         return {"label": f"Printing ({meth})", "amount": float(pm_rate[meth])}
     zl = brain.zloi()

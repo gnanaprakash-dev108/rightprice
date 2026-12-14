@@ -52,7 +52,7 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
 takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
 kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
-`checks/golden_costing.py`, `checks/fast_resolve.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+`checks/golden_costing.py`, `checks/fast_resolve.py`, `checks/cost_table_checks.py`, a check file used outside any part, a check file whose parts cover more than six blocks
 (the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
 `check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
 changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
@@ -1191,6 +1191,7 @@ drafts, the bulk costing template.
 **Files:**
 - `masters.py`
 - `rate_card.py` (also run by hand to rebuild the rate card tables; its `apply`, `NO_QTY` and `QTY_SETTING` are used at run time)
+- `cost_table.py` (GP's cost table, 14 Dec 2026: the rate card's tables, the weave types and the rules masters.resolve reads them by; its `apply` brings a rate master onto it once, `card_figures` a mill card)
 - `yarn_seed.py` (the placeholder yarns, put into the rate master as it loads)
 - `paths.py`
 - `costsheet.py`
@@ -1905,6 +1906,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/fast_resolve.py` (track 3, 10 Dec 2026: the lookups masters.resolve keeps give every costing exactly as worked out each time: the golden set, the made-up fabrics and 400 made-up variations on Standard, a mill's card, a what-if copy and dated rates; run by check_engine.py)
+- `checks/cost_table_checks.py` (GP's cost table, 14 Dec 2026: one check per rule (crimp line, wastage, reed width, weaving, sizing, yarn dyeing with the dyed share, piece dyeing, printing, finishing, corduroy, dobby above 8 shafts) and a mill card's move, on the made-up master; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)

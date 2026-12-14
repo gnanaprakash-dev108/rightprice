@@ -438,16 +438,23 @@ def process_adds(m, blend):
             d, words(db, lambda x: f"{x[1]:.4g}% {x[0]} x Rs {x[2]:g} ({x[4] or 'dyeing'})") if db else "")
 
 
-def add_process(m, blend, fibres, inp, note, piece_dyed):
+def add_process(m, blend, fibres, inp, note, piece_dyed, process=None):
     """masters.resolve's hook for a blend's process factors: the weighted wastage add on warp and weft wastage, and the
     weighted dyeing add on the yarn dyeing of a dyed yarn and on piece dyeing or printing by the kilo (piece_dyed: Piece Dyed,
-    or Printed without a card print method; never bleaching or a print's preparation)."""
+    or Printed without a card print method; never bleaching or a print's preparation). process: the Dyeing process by fibre
+    column the costing used (None for yarn dyed): on Heat set + dye or Double that column prices the extra dye class, so the
+    dyeing add is not added (GP, 14 Dec 2026); it stays on Single."""
     w_add, w_basis, d_add, d_basis = process_adds(m, blend)
     if w_add:
         inp["warp_wastage"] += w_add
         inp["weft_wastage"] += w_add
         note("Fibre wastage add", fibres["blend"], f"+{w_add:.2%} on warp and weft wastage", "share", w_basis)
     dyed = [k for k in ("warp_dye", "weft_dye") if inp.get(k)] + (["piece_dye_rate"] if inp.get("piece_dye_rate") and piece_dyed else [])
+    import cost_table
+    if d_add and dyed and process is not None and process != cost_table.PROCESSES[0]:
+        note("Fibre dyeing add", f"{fibres['blend']}: not added, the {process} dyeing column prices the extra dye class", 0.0, "Rs/kg",
+             "Cost table: no fibre dyeing add on Heat set + dye or Double (GP, 14 Dec 2026)")
+        return
     if d_add and dyed:
         for k in dyed:
             inp[k] += d_add

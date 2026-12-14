@@ -2,9 +2,9 @@
 rules/mill_card_routes.py) and Standard rates' default freight (rules/freight.py). Run inside check_server.py's suite
 (TAGS.unit("millcards")) on the made-up purchases stage 2 loads (checks/fixtures/made_up.py), through its TestClient `c`.
 
-GP's F8 on made-up data: Mill A's card copied costs Qlty-1 as Standard; Weaving_Rates Dobby/Matt, Yarn Dyed 0.37 to 0.40 on it
-gives 176.34 (Sizing and weaving 36.24, Process wastage 9.52, Overhead 8.79, Margin 11.54; 180.19, 36.36, 9.73, 8.98 and 11.79 until
-GP, 12 Dec 2026: no finishing shrinkage on the warp) for Mill A only; no mill and Mill B
+GP's F8 on made-up data: Mill A's card copied costs Qlty-1 as Standard; Weaving_Types "Satin, sateen, dobby up to 8 shafts",
+YD checks 45 to 48 paise on it gives 202.38 (Sizing and weaving 55.59, Process wastage 10.93, Overhead 10.09, Margin 13.24; GP's cost
+table, 14 Dec 2026) for Mill A only; no mill and Mill B
 stay on Standard; only the rows naming the mill move (Right cost, purchases, Home); Go back returns to Standard's figure. With no
 card (and with a card that changes nothing) every page's figures are the same as before."""
 import io
@@ -90,48 +90,49 @@ def run(c, check, server, ready_costs):
     lst = c.get("/api/mill-cards").json()
     check(f"{k} the Mill picker lists Standard first and Mill A with 0 rates differing; the supplier list offers the mills",
           lst["standard"]["key"] == "standard" and [x["key"] for x in lst["cards"]] == [key] and lst["cards"][0]["differ"] == 0
-          and any(s["key"] == key for s in lst["suppliers"]) and len(lst["chips"]) == 8 and len(lst["tables"]) == 14, str(lst["cards"]))
+          and any(s["key"] == key for s in lst["suppliers"]) and len(lst["chips"]) == 8 and len(lst["tables"]) == 18, str(lst["cards"]))
 
-    # ---------------------------------------------------------------- F8 (2): Weaving_Rates Dobby/Matt, Yarn Dyed on Mill A's card
+    # ---------------------------------------------------------------- F8 (2): Weaving_Types, Qlty-1's line, YD checks on Mill A's card
+    import cost_table
     wr = c.get(f"/api/mill-cards/{key}", params={"chip": "weaving"}).json()
-    tbl = next(t for t in wr["chips"][0]["tables"] if t["table"] == "Weaving_Rates")
+    tbl = next(t for t in wr["chips"][0]["tables"] if t["table"] == "Weaving_Types")
     from rules import common
     m = common.get_masters()
-    wrt = m["Weaving_Rates"]
-    now = float(wrt[(wrt["Weave group"] == "Dobby/Matt") & (wrt["Route"] == "Yarn Dyed")].iloc[0]["Rs per pick"])
-    new = 0.40 if abs(now - 0.37) < 1e-9 else round(now + 0.03, 4)
-    row = {"Weave group": "Dobby/Matt", "Route": "Yarn Dyed", "Rs per pick": new}
-    no_source = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [row]}}})
-    bad_row = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, Route="Nowhere")]}}, "source": "x"})
-    below = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, **{"Rs per pick": 0})]}}, "source": "x"})
-    other_chip = c.post(f"/api/mill-cards/{key}/chip/sizing", json={"tables": {"Weaving_Rates": {"rows": [row]}}, "source": "x"})
-    stale = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [row]}}, "source": "x", "in_use_id": -5})
-    saved = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [row]}},
+    wrt = m["Weaving_Types"].set_index("Weave type")
+    now = float(wrt.loc[cost_table.SATIN, cost_table.YD_CHECKS])
+    new = 0.48 if abs(now - 0.45) < 1e-9 else round(now + 0.03, 4)
+    row = {"Weave type": cost_table.SATIN, **{col: float(wrt.loc[cost_table.SATIN, col]) for col in (cost_table.GREIGE, cost_table.YD_STRIPE)},
+           cost_table.YD_CHECKS: new}
+    no_source = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [row]}}})
+    bad_row = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [dict(row, **{"Weave type": "Nowhere"})]}}, "source": "x"})
+    below = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [dict(row, **{cost_table.YD_CHECKS: 0})]}}, "source": "x"})
+    other_chip = c.post(f"/api/mill-cards/{key}/chip/yarn-dyeing", json={"tables": {"Weaving_Types": {"rows": [row]}}, "source": "x"})
+    stale = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [row]}}, "source": "x", "in_use_id": -5})
+    saved = c.post(f"/api/mill-cards/{key}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [row]}},
                                                                    "source": "Mill A's letter (made up)", "in_use_id": a.json()["version"]})
     check(f"{k} a changed figure needs its source; a row Standard does not hold, a rate of 0, a table of another chip and a stale "
           "version are refused, and nothing is saved by them", no_source.status_code == 400 and "comes from" in no_source.json()["detail"]
           and bad_row.status_code == 400 and below.status_code == 400 and other_chip.status_code == 400 and stale.status_code == 409
           and saved.status_code == 200, f"{no_source.status_code} {bad_row.status_code} {below.status_code} {other_chip.status_code} {stale.status_code} {saved.status_code} {saved.text[:200]}")
     mm = {t: v.copy() for t, v in m.items()}
-    w2 = mm["Weaving_Rates"]
-    w2["Rs per pick"] = w2["Rs per pick"].astype(float)
-    w2.loc[(w2["Weave group"] == "Dobby/Matt") & (w2["Route"] == "Yarn Dyed"), "Rs per pick"] = new
+    w2 = mm["Weaving_Types"]
+    w2[cost_table.YD_CHECKS] = w2[cost_table.YD_CHECKS].astype(float)
+    w2.loc[w2["Weave type"] == cost_table.SATIN, cost_table.YD_CHECKS] = new
     expect = masters.cost(dict(ex), mm)
     on_a, on_b, on_none = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
     bk = {b["name"]: round(b["amount"], 2) for b in on_a["buckets"]}
     # GP's F8 figures, on the clean made-up base (check_server's isolation: every part before this one left Qlty-1 as it began)
-    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 176.34 and bk["Sizing and weaving"] == 36.24
-                                            and bk["Process wastage"] == 9.52 and bk["Overhead"] == 8.79 and bk["Margin"] == 11.54)
-    check(f"{k} F8 (2): Mill A's weaving Dobby/Matt, Yarn Dyed {now:g} to {new:g}: Qlty-1 for Mill A costs as the rate master would "
-          "with that one figure (176.34 on the made-up rates: Sizing and weaving 36.24, Process wastage 9.52, Overhead 8.79, Margin 11.54; "
-          "180.19 until GP, 12 Dec 2026: no finishing shrinkage on the warp)",
+    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 202.38 and bk["Sizing and weaving"] == 55.59
+                                            and bk["Process wastage"] == 10.93 and bk["Overhead"] == 10.09 and bk["Margin"] == 13.24)
+    check(f"{k} F8 (2): Mill A's weaving, Qlty-1's line, YD checks {now:g} to {new:g}: Qlty-1 for Mill A costs as the rate master would "
+          "with that one figure (202.38 on the made-up rates: Sizing and weaving 55.59, Process wastage 10.93, Overhead 10.09, Margin 13.24)",
           abs(on_a["total_per_m"] - expect["total_per_m"]) < 0.005 and f8 and on_a["rates_card"] == "Mill A's card",
           f"{on_a['total_per_m']:.2f} vs {expect['total_per_m']:.2f}; {bk}")
     check(f"{k} F8 (3): no mill and Mill B stay on Standard rates (Rs {std_total})",
           abs(on_b["total_per_m"] - std["total_per_m"]) < 0.005 and abs(on_none["total_per_m"] - std["total_per_m"]) < 0.005
           and on_b["rates_card"] == on_none["rates_card"] == "Standard rates")
     v = c.get(f"/api/mill-cards/{key}", params={"chip": "weaving"}).json()
-    tw = next(t for t in v["chips"][0]["tables"] if t["table"] == "Weaving_Rates")
+    tw = next(t for t in v["chips"][0]["tables"] if t["table"] == "Weaving_Types")
     lst = c.get("/api/mill-cards").json()
     check(f"{k} the card's view: 1 rate differs (on the weaving chip), that figure with Standard's beside it and its source as Basis; "
           "the Mill picker says so", v["differ"] == 1 and v["by_chip"] == {"weaving": 1} and tw["differ"] == 1
@@ -181,6 +182,7 @@ def run(c, check, server, ready_costs):
     cs.loc[0, "Mill"] = "Mill A"
     cs.loc[0, "Fabric code"] = "MC-CS-1"
     cs.loc[0, "Overhead %"] = 9.5
+    cs.loc[0, "Weave"] = "Plain"          # a weave type Class_Defaults holds a row for
     buf = io.BytesIO()
     cs.to_excel(buf, index=False)
     rv_before = c.get("/api/table/Class_Defaults").json()
@@ -218,7 +220,7 @@ def run(c, check, server, ready_costs):
     ax = c.post("/api/mill-cards", json={"mill": ex_name})
     xk = ax.json().get("key") if ax.status_code == 200 else None
     xv = c.get(f"/api/mill-cards/{xk}")
-    xs = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [row]}}, "source": "made up", "in_use_id": (ax.json() or {}).get("version")})
+    xs = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [row]}}, "source": "made up", "in_use_id": (ax.json() or {}).get("version")})
     on_x = cost(Supplier=ex_name)
     sp_x = c.get("/api/supplier", params={"mill": ex_name})
     sp_k = c.get("/api/supplier", params={"mill": xk})
@@ -235,11 +237,11 @@ def run(c, check, server, ready_costs):
           f"{sp_x.json().get('rates_card') if sp_x.status_code == 200 else sp_x.text[:100]} {mt_x.status_code}")
     # a save built on a card read before another save is refused, whatever the request says (no lost update)
     stale = dict(mill_cards.cards())
-    c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, **{"Rs per pick": round(new + 0.01, 4)})]}}, "source": "made up"})
+    c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [dict(row, **{cost_table.YD_CHECKS: round(new + 0.01, 4)})]}}, "source": "made up"})
     real = mill_cards.cards
     mill_cards.cards = lambda: stale
     try:
-        lost = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, **{"Rs per pick": round(new + 0.02, 4)})]}}, "source": "made up"})
+        lost = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Types": {"rows": [dict(row, **{cost_table.YD_CHECKS: round(new + 0.02, 4)})]}}, "source": "made up"})
         lost_rm = c.post(f"/api/mill-cards/{xk}/remove", json={})
     finally:
         mill_cards.cards = real
@@ -320,11 +322,11 @@ def run(c, check, server, ready_costs):
           "the should-cost up", g1["weft_kg"] > g0["weft_kg"] + 1e-6 and abs(g1["warp_kg"] - g0["warp_kg"]) < 1e-12
           and g1["total_per_m"] > g0["total_per_m"], f"weft {g0['weft_kg']:.5f} -> {g1['weft_kg']:.5f}, warp {g0['warp_kg']:.5f} -> {g1['warp_kg']:.5f}, "
           f"{g0['total_per_m']:.2f} -> {g1['total_per_m']:.2f}")
-    fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Rates")
-    fcols = [x for x in fin["figures"] if x.startswith("Rs per kg")]
+    fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Base")          # by GSM band (GP's cost table, 14 Dec 2026)
+    fcols = [x for x in fin["figures"] if x in ("Without merc.", "With merc.")]
     frows = [dict({kc: r["standard"][fin["columns"].index(kc)] for kc in fin["keys"]},
                   **{x: round(float(r["standard"][fin["columns"].index(x)] or 0) + 5, 4) for x in fcols}) for r in fin["rows"]]
-    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Finishing_Rates": {"rows": frows}},
+    sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Finishing_Base": {"rows": frows}},
                                                               "source": "the mill's finishing figures (made up)"})
     d1 = ready_costs(c, until=lambda d_: any(r.get("rates_card") == label and r.get("should") is not None
                                              and r["should"] != before["rows"].get(_key(r), (None,))[0] for r in d_["rows"]))
@@ -355,6 +357,47 @@ def run(c, check, server, ready_costs):
     after, _ = _figures(c, ready_costs, until=lambda d_: not any(r.get("rates_card") == label for r in d_["rows"]))
     check(f"{k} the purchase mill's card removed: every page's figures are as before the cards (Right cost, Home, Suppliers, Calculator)",
           rm.status_code == 200 and not _same(before, after), str(_same(before, after)))
+
+    # ---------------------------------------------------------------- M9: a card saved on the old tables moves onto the cost table once
+    import data_mill_cards as dmc
+    import store
+    old_key = mills.mill_key("Mill Old Tables (made up)")
+    k_ = lambda *v: json.dumps(list(v))          # noqa: E731
+    fig = lambda **v: {"values": v, "basis": "made up"}          # noqa: E731
+    old = {"Weaving_Rates": {k_("Plain", "Any"): fig(**{"Rs per pick": 0.2})},
+           "Yarn_Dyeing": {k_("Bleaching"): fig(**{"Rs per kg yarn": 70})},
+           "Dobby_Charges": {k_("Top beam", "Yes"): fig(**{"Rs per metre": 11})}}
+    with store.get().tx(write=dmc.KIND) as tc:
+        dmc.add(tc, old_key, "Mill Old Tables (made up)", old, False, "chip saved", "weaving", "made up", mill_cards._rates_version(tc), "check", mill_cards._now())
+    with mill_cards._lock:
+        mill_cards._state["key"] = None
+    mill_cards._memo.clear()
+    c.get("/api/mill-cards")
+    # a read of the cards never moves one (the cold review of 14 Dec 2026): the move is the one-time step at start
+    before_move = next((x for x in mill_cards.cost_table_moves()["cards"] if x["key"] == old_key), None)
+    check(f"{k} M9: reading the cards moves nothing; the read-only listing says, before the move, what it will drop and carry",
+          c.get(f"/api/mill-cards/{old_key}/versions").json()["count"] == 1 and before_move is not None and before_move["status"] == "to move"
+          and [d["table"] for d in before_move["dropped"]] == ["Weaving_Rates"] and len(before_move["carried"]) == 2,
+          str(before_move)[:400])
+    with store.get().tx(write=dmc.KIND) as tc:          # the step as on a database that has not had it yet
+        tc.run("DELETE FROM schema_migration WHERE name = %s", (mill_cards.MOVE_STEP,))
+    first, second = mill_cards.run_once(), mill_cards.run_once()
+    vs_old = c.get(f"/api/mill-cards/{old_key}/versions").json()
+    listing = next((x for x in mill_cards.cost_table_moves()["cards"] if x["key"] == old_key), None)
+    now_figs = c.get(f"/api/mill-cards/{old_key}").json()
+    check(f"{k} M9: a card on the old tables is moved once, as one version: the renamed shade and top beam carried, the weaving "
+          "figure dropped and named in the version's reason and in the read-only listing (mill_cards.cost_table_moves)",
+          vs_old["in_use"]["action"] == mill_cards.MOVE_ACTION and "Weaving_Rates" in vs_old["in_use"]["reason"] and vs_old["count"] == 2
+          and listing is not None and listing["status"] == "moved" and [d["table"] for d in listing["dropped"]] == ["Weaving_Rates"]
+          and len(listing["carried"]) == 2 and now_figs["differ"] == 2 and "Mill Old Tables" in mill_cards.cost_table_moves_text(),
+          str([vs_old.get("in_use"), listing, now_figs.get("differ")])[:600])
+    with mill_cards._lock:
+        mill_cards._state["key"] = None
+    c.get("/api/mill-cards")
+    check(f"{k} M9: the migration run twice writes one card version only (the second run, and a read, move nothing)",
+          "Mill Old Tables (made up)" in (first or []) and second == [] and c.get(f"/api/mill-cards/{old_key}/versions").json()["count"] == 2,
+          str([first, second]))
+    c.post(f"/api/mill-cards/{old_key}/remove", json={})
 
     # ---------------------------------------------------------------- F4: Standard rates' default freight
     fr = c.get("/api/freight-rates").json()

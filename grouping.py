@@ -88,28 +88,53 @@ def has_stretch(text):
     return parse_blend(text).get("Elastane", 0) > 0
 
 
-WEAVE_GROUP_RULES = [  # first match wins; text is lower-cased
-    ("jacquard", "Jacquard"), ("brocade", "Jacquard"),
-    ("velvet", "Corduroy"), ("pile", "Corduroy"), ("corduroy", "Corduroy"),
-    ("oxford", "Oxford"), ("satin", "Satin"), ("sateen", "Satin"),
-    ("plain and", "Dobby/Matt"), ("dobby", "Dobby/Matt"), ("matt", "Dobby/Matt"), ("basket", "Dobby/Matt"),
-    ("honeycomb", "Dobby/Matt"), ("waffle", "Dobby/Matt"), ("mockleno", "Dobby/Matt"), ("crepe", "Dobby/Matt"),
-    ("bedford", "Dobby/Matt"), ("ottoman", "Dobby/Matt"), ("ribstop", "Dobby/Matt"), ("ripstop", "Dobby/Matt"),
-    ("double", "Dobby/Matt"), ("royal", "Dobby/Matt"), ("birds eye", "Dobby/Matt"), ("fancy", "Dobby/Matt"),
-    ("twill", "Twill"), ("herringbone", "Twill"), ("hbt", "Twill"), ("drill", "Twill"),
-    ("gabardine", "Twill"), ("denim", "Twill"), ("chino", "Twill"),
-    ("plain", "Plain"), ("poplin", "Plain"), ("gauze", "Plain"), ("rib", "Plain"), ("canvas", "Plain"),
-    ("voile", "Plain"), ("cambric", "Plain"), ("chambray", "Plain"),
+# the weave types of GP's cost table (14 Dec 2026, cost_table.py: answers Q1 and Q2); first match wins, text lower-cased.
+# Each rule: (words, the weave type, the weave of the rate master a text with only these words is costed as)
+_O, _S = "Oxford, twill up to 4, matt, rib", "Satin, sateen, dobby up to 8 shafts"
+WEAVE_RULES = [
+    ("jacquard", "Jacquard", "Jacquard"), ("brocade", "Jacquard", "Jacquard"),
+    ("velvet", "Corduroy", "Corduroy"), ("pile", "Corduroy", "Corduroy"), ("terry", "Corduroy", "Corduroy"),
+    ("corduroy", "Corduroy", "Corduroy"),
+    ("double", "Double cloth", "Double"),
+    ("plain and oxford", _O, "Oxford"), ("more than 4", _S, "Dobby"), ("plain and", _S, "Dobby"),
+    ("twill-3/3", _S, "Dobby"), ("twill 3/3", _S, "Dobby"), ("twill-4/4", _S, "Dobby"), ("twill 4/4", _S, "Dobby"),
+    ("matt 2/2 and", _S, "Dobby"),
+    ("satin", _S, "Satin"), ("sateen", _S, "Satin"),
+    ("oxford", _O, "Oxford"),
+    ("dobby", _S, "Dobby"), ("royal", _S, "Dobby"), ("crepe", _S, "Dobby"), ("honeycomb", _S, "Dobby"), ("waffle", _S, "Dobby"),
+    ("mockleno", _S, "Dobby"), ("bedford", _S, "Dobby"), ("ribstop", _S, "Dobby"), ("ripstop", _S, "Dobby"),
+    ("birds eye", _S, "Dobby"), ("fancy", _S, "Dobby"),
+    ("matt", _O, "Matt"), ("basket", _O, "Matt"), ("ottoman", _O, "Matt"), ("weft rib", _O, "Matt"),
+    ("twill", _O, "Twill-2/1"), ("herringbone", _O, "Twill-2/1"), ("hbt", _O, "Twill-2/1"), ("drill", _O, "Twill-2/1"),
+    ("gabardine", _O, "Twill-2/1"), ("denim", _O, "Twill-2/1"), ("chino", _O, "Twill-2/1"), ("cavalry", _O, "Twill-2/1"),
+    ("plain", "Plain", "Plain"), ("poplin", "Plain", "Plain"), ("gauze", "Plain", "Plain"), ("rib", "Plain", "Plain"),
+    ("canvas", "Plain", "Plain"), ("voile", "Plain", "Plain"), ("cambric", "Plain", "Plain"), ("chambray", "Plain", "Plain"),
 ]
+WEAVE_GROUP_RULES = [(k, g) for k, g, _ in WEAVE_RULES]        # older readers
 
 
-def weave_group(text):
-    """Map any weave spelling to one of the seven weave groups that carry a weaving rate."""
+def _rule(text):
     t = "" if text is None else str(text).strip().lower()
-    for key, group in WEAVE_GROUP_RULES:
-        if key in t:
-            return group
-    return None
+    return next((r for r in WEAVE_RULES if r[0] in t), None) if t else None
+
+
+def weave_group(text, weaves=None):
+    """Any weave spelling's weave type (one of the cost table's seven, the Weaves table's Weave group). weaves: the Weaves
+    table as {weave: group}; a text that is one of its weaves (case and spaces ignored) takes its group from there, as the
+    rate master holds it; any other text by WEAVE_RULES. None when nothing reads."""
+    if weaves:
+        k = re.sub(r"\s+", "", str(text or "")).lower()
+        hit = next((g for w, g in weaves.items() if re.sub(r"\s+", "", str(w)).lower() == k), None)
+        if hit is not None:
+            return hit
+    r = _rule(text)
+    return r[1] if r else None
+
+
+def weave_of(text):
+    """The weave of the rate master a weave spelling not on the Weaves table is costed as (its type's usual weave), or None."""
+    r = _rule(text)
+    return r[2] if r else None
 
 
 if __name__ == "__main__":

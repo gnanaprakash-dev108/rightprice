@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+`mcp_server.py`: the two-key tables as rates.py; the example names Weaving_Types.
+
 ## The sheets' Save addresses are not mirrored (12 Dec 2026, Dec 11 track 2, branch dec11-t2-save; not merged)
 
 `mcp_server.py` NOT_MIRRORED, with GP's reasons (prompt D6): `PUT /api/tables` "the assistant saves one table at a time (edit_rate_table)"; `POST /api/mill-cards/{key}/save` "the assistant's mill-card tools: Later"; `POST /api/freight-rates/batch` "set_freight_rate adds one rate at a time". No tool changes. Checked: check_server's assistant part.

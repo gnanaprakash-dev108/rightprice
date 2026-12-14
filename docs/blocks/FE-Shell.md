@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
+
+The Rate card's tables for old addresses: the new tables.
+
 ## Wording after package B (13 Dec 2026, GP's yes)
 
 Mill rate card's browser tab reads "Mill rate card · Rates and settings" (a tab's `{ doc }` option, read by rightcost.js pageTitle; the tab row still says Rate card). "the Dashboard" is "Home" in three hover texts (shell-base.js's price column, purchases-shared.js's period note, settings.js's Tool unsure hint).
