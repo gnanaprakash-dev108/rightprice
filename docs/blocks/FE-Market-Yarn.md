@@ -27,6 +27,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
   (the card is gone from this page); the print check reads the first Yarn; the roles check reads Upload as "edit rates".
 - Checked: market section alone 14 of 14 OK (on the mock); blocks_check ALL OK; ruff; node --check. Pictures:
   reviews/yarn-month-dec14/before and after.
+- After yarn-month-rules was merged in (14 Dec 2026): run on the real server. Fixed: after a search or filter FE-Kit puts
+  the columns back to their fitted widths, and the stretch to the card's width was lost until a resize; it now stretches
+  again after each of FE-Kit's resizes. Added `yarn_real`, the page end to end with no mock (this month's first-filled rows,
+  one Rs/kg saved and put back, an empty past month migrated, a made-up upload with one bad row listed by number). Market
+  section 21 of 21 OK. Pictures retaken against the real server.
 
 ## Chips in one row on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
 
