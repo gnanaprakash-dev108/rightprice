@@ -4,6 +4,30 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices by year and month (14 Dec 2026, branch yarn-month-page, track 2 of "Yarn prices by month"; not merged)
+
+- GP (14 Dec 2026): one table per month, Year (from 2010) and Month at the top with the month as the sub-heading; prices
+  edited in the table; a month with no prices offers "Migrate yarn price data"; the upload in the table's format; Rs 1 =
+  no price yet (Ask break-up); a Similar names column; Dye charge for later; no chips, no unused space.
+- Built Y1-Y9 of the spec: the chips, Edit, both editors and the folded cards are gone (no data deleted; the MCP tools and
+  `/api/blend-yarns` stay); one bar (Year · Month · "December 2026" · "N yarns · M at Rs 1 (ask price)"; for an editor
+  "N changed · Undo · Save", Upload, Template); RP.table with Yarn (pinned) · Similar names · Composition · Count ·
+  Resultant count in Ne · Rs/kg · Dye charge (Rate date, Basis, Confirmed gone), a ⚠ before a placeholder's Rs/kg;
+  search over Yarn, Similar names, Composition and Count (an exact search by any similar name too); filters Composition and
+  "Rs 1 (no price yet)"; boxes for Rs/kg, Dye charge and Similar names (aqua once changed), one Save; leaving with unsaved
+  boxes asks first (the shell's RP.beforeLeave); Migrate popup (opens by itself for an editor); Upload popup; ⋮ Fibre
+  factors and Change history popups; ⓘ one line; a phone's card per yarn with its Rs/kg box.
+- The table spans the page's width (GP: no unused room): the room left in the card goes to Yarn, Similar names,
+  Composition and Count, from their fitted widths, at each drawing and resize; the heading row is sticky while the columns
+  fit the card.
+- D6: `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month (`#yarn`); `#yarn/<YYYY-MM>` keeps the month.
+- The month's API (`/api/yarn-prices...`) is the server track's (R1-R6); the page was built and checked against it answered
+  in the browser (checks/market_browser.py YarnMock).
+- check_browser: the offline check presses Upload (was Edit); the dated rate is entered through `POST /api/dated-rates`
+  (the card is gone from this page); the print check reads the first Yarn; the roles check reads Upload as "edit rates".
+- Checked: market section alone 14 of 14 OK (on the mock); blocks_check ALL OK; ruff; node --check. Pictures:
+  reviews/yarn-month-dec14/before and after.
+
 ## Chips in one row on a phone (13 Dec 2026, branch look14-b, look review package B; not merged)
 
 - GP: the chips All · Cotton · ... wrapped on a phone; they go through `RP.kit.chipRow`: one sliding row, the picked one in view.

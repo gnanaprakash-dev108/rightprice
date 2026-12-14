@@ -249,7 +249,7 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Market prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
-NEEDS["blendyarns"] = "page:prices"          # Blend yarns' old address: Yarn prices > Blends and other fibres (IA v3 D3)
+NEEDS["blendyarns"] = "page:prices"          # Blend yarns' old address: Yarn prices, this month (D6, 14 Dec 2026)
 NEEDS.update({"bulk": "do:upload", "cotton-in": {"all": ("page:prices", "do:edit_rates")}, "fx-in": {"all": ("page:prices", "do:edit_rates")}})          # IA v3: New cost > Bulk upload; the Bring in tabs
 # what the menus offer (IA v3): Home's, Market prices' and Rates and settings' sections, each tab of them this person sees
 # (not the ones not built yet), and the New cost popup's tabs
@@ -590,7 +590,7 @@ def smoke_pages(app, rich):
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "order-groups", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "all-uploads", "plan", "audit", "errors", "switches", "health", "connections"]
-    pages += ["blendyarns", "cotton-in", "fx-in"]          # Blend yarns' old address (now Yarn prices > Blends); IA v3 part D's Bring in tabs
+    pages += ["blendyarns", "cotton-in", "fx-in"]          # Blend yarns' old address (now Yarn prices, this month: D6, 14 Dec 2026); IA v3 part D's Bring in tabs
     # IA v3: New cost (a popup), the Negotiation pack (its own popup over Right cost), Compare (a tab of Right cost)
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t in ("cost", "bulk", "pack")] + [
         ("dashboard?new=compare", PAGE_BLOCK["compare"], ".main .rc-compare > .pg")]
@@ -954,7 +954,7 @@ def phones_and_offline(browser, p, app, rich, check):
     page.reload(); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(1000)
     worker = page.evaluate("navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : ''")
     version = page.evaluate("document.documentElement.dataset.v")
-    page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .btn >> text=Edit", timeout=30000)          # seen once, so kept
+    page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .yp-bar .btn >> text=Upload", timeout=30000)          # seen once, so kept
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(500)
     page.context.set_offline(True)
     page.reload(); until(page, OFF_BAR, "showing data from"); until(page, DRAWN, ".pgbox > .pg")            # the app opened afresh with no connection
@@ -967,15 +967,16 @@ def phones_and_offline(browser, p, app, rich, check):
     opened = page.locator(".rail .item").count() > 0 and page.locator(".pgbox > .pg").count() > 0
     said = page.evaluate("""async () => { try { await fetch('/api/rates/cell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return 'sent'; } catch (e) { return e.message; } }""")
     text = page.inner_text("body")
-    page.evaluate("location.hash = '#yarn'"); until(page, "() => [...document.querySelectorAll('.pg .btn')].some(b => /Edit/.test(b.textContent))")
-    edit = page.locator(".pg .btn", has_text="Edit")
+    # Yarn prices' Upload (GP, 14 Dec 2026: the page's Edit is gone; its prices are typed in the table, Upload is its change button)
+    page.evaluate("location.hash = '#yarn'"); until(page, "() => [...document.querySelectorAll('.pg .yp-bar .btn')].some(b => /Upload/.test(b.textContent))")
+    edit = page.locator(".pg .yp-bar .btn", has_text="Upload")
     refused = edit.count() > 0
     if refused:
         edit.first.click(); page.wait_for_timeout(500)
-        refused = "needs a connection" in page.inner_text("#offline") and page.locator(".pg td input, .pg input.cell").count() == 0
+        refused = "needs a connection" in page.inner_text("#offline") and page.locator(".scrim.yp-dialog").count() == 0
     room = page.evaluate("Math.max(...[document.querySelector('.main'), document.querySelector('.main .pgbox')].filter(Boolean).map(e => parseFloat(getComputedStyle(e).paddingBottom)))")
     page.context.set_offline(False)
-    check("Offline: Edit says at once that the change needs a connection and opens nothing; the page leaves room under it for the offline line",
+    check("Offline: Upload (Yarn prices) says at once that the change needs a connection and opens nothing; the page leaves room under it for the offline line",
           refused and room >= 84, f"refused {refused} room {room}")
     check("Offline: after one visit the app opens with its last data, says \"You're offline – showing data from ...\" with Retry, and a change says it needs a connection (the worker is the deployed version's)",
           worker.endswith("/sw.js?v=" + version) and opened and "showing data from" in line and "Retry" in line and "needs a connection" in said
@@ -1034,7 +1035,7 @@ def signed_out(browser, p, app, check):
         page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".cards .card, .crows .crow", timeout=60000)
         if sw == "allow":
             page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000)
-            page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .btn >> text=Edit", timeout=30000)    # kept by the worker
+            page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .yp-bar .btn >> text=Upload", timeout=30000)    # kept by the worker
             page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card, .crows .crow", timeout=30000)
         ctx.route("**/api/**", lapsed)
         page.evaluate("location.hash = '#yarn'"); until(page, OFF_BAR, "sign-in has ended"); ready(page)
@@ -3776,9 +3777,8 @@ def main():
                 open_at(page, "yarn")
                 off = type_on_paper(page, [".main .title", ".pg .rpt .count"])          # IA v3 D2: the table's count
                 check("Yarn prices prints its type at the size it has on screen", not off, "; ".join(off))
-                # the first yarn as the table shows it since part K (GP, 12 Dec 2026): its Composition, then its Count (the Yarn key hidden)
-                yt_ = app.api("/api/table/Yarn_Rates")
-                first = f"{yt_['rows'][0][yt_['columns'].index('Blend')]}\n{yt_['rows'][0][yt_['columns'].index('Count')]}\n"
+                # the first yarn as the month's table shows it (GP, 14 Dec 2026): its Yarn first
+                first = app.api("/api/yarn-prices")["rows"][0]["key"]
                 doc = _pdf(page.pdf())
                 check("Yarn prices on paper: the yarn master's table starts on page 1 (a card with a table is not pushed whole to the next page)",
                       first in doc[0].get_text(), f"{doc.page_count} pages; page 1: {doc[0].get_text()[-160:]!r}")
@@ -3942,25 +3942,13 @@ def main():
                 other = next((r for r in rows if r["source"] == "Purchase orders" and yarn in (r["warp"], r["weft"])
                               and (r.get("rates") or {}).get("month") not in (None, month)), None)
                 rate = round(next(y["rate"] for y in app.api("/api/meta")["yarns"] if y["key"] == yarn) * 1.2, 2)
-                page = tab()
-                open_at(page, "yarn")
-                page.click(".pg details[data-fold='dated'] > summary")          # IA v3 D2: Dated yarn rates is a folded card under the table
-                page.wait_for_selector(".pg .dr-card #dr-yarn", timeout=120000)
-                month_box = page.locator(".pg .dr-card .dr-month", has_text=label)
-                before = month_box.inner_text()
-                page.select_option("#dr-yarn", yarn)
-                page.fill("#dr-month", month)
-                page.fill("#dr-rate", str(rate))
-                page.select_option("#dr-rests", "circular")
-                page.fill("#dr-note", "browser check")
-                page.click(".pg .dr-card button:has-text('Save the dated rate')")
-                page.wait_for_selector(".pg .dr-card h3:has-text('In force (1)')")
-                shown = page.locator(".pg .dr-card tr", has_text=yarn).filter(has_text=label).filter(has_text=f"{rate:,.2f}").count()
-                after = month_box.inner_text()
-                check("Yarn prices: a dated rate entered shows in the dated yarn rates card, and its month's orders say they have one",
-                      shown == 1 and "no dated yarn rate yet" in before
-                      and "no dated yarn rate yet" not in after and not page.errors, f"{shown} rows; {before!r} then {after!r}; {page.errors[:3]}")
-                page.context.close()
+                # GP, 14 Dec 2026: Yarn prices no longer has the dated rates card ("Enter a dated rate" not required: prices are
+                # typed in the month's table); the dated rate is entered through its own address, as the card sent it
+                said_ = app.api("/api/dated-rates", {"yarn_key": yarn, "month": month, "rate": rate, "low": None, "high": None, "note": "browser check",
+                                                     "rests_on": "circular", "gst": False})
+                kept_ = [e for e in app.api("/api/dated-rates")["entries"] if e.get("yarn_key", e.get("key")) == yarn and str(e.get("month", ""))[:7] == str(month)[:7]]
+                check("Dated yarn rates: a dated rate entered (POST /api/dated-rates) is kept for its yarn and month",
+                      bool(said_) and len(kept_) == 1, f"{said_} {kept_[:2]}")
                 moved = None
                 for _ in range(120):
                     rows = app.costs()
@@ -4626,10 +4614,8 @@ def main():
                         return page.locator(where)
 
                     box = at("yarn")
-                    page.click(".pg details[data-fold='dated'] > summary")          # IA v3 D2: Dated yarn rates is a folded card under the table
-                    page.wait_for_selector(".pg .dr-card h3:has-text('In force')", timeout=120000)
-                    seen["edit rates"] = box.locator("button:has-text('Edit'):visible").count() > 0
-                    seen["dated rate entry"] = box.locator("#dr-yarn").count() > 0
+                    page.wait_for_selector(".pg .yp-bar .yp-month", timeout=120000)
+                    seen["edit rates"] = box.locator(".yp-bar .yp-upload:visible").count() > 0          # GP, 14 Dec 2026: prices typed in the month's table, Upload
                     seen["rate tables edit"] = at("ratecard").locator(".rs-sheet input.rs-in").first.is_visible()          # Dec 11 E9: every figure a box
                     page.goto(f"{app.base}/?at={time.time()}#cotton-in")          # IA v3 D5: Cotton prices > Bring in prices
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
@@ -4734,7 +4720,7 @@ def main():
 
                 # IA v3 D8: Bring in prices opens for page:forecast too (Data sources and Our mills' prices), its three ways in for do:edit_rates only
                 want = {"Viewer": {"intake page"}, "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload", "intake page"}}
-                want["Rates editor"] = {"edit rates", "bring in prices", "dated rate entry", "rate tables edit", "add cotton", "cost sheet upload",
+                want["Rates editor"] = {"edit rates", "bring in prices", "rate tables edit", "add cotton", "cost sheet upload",
                                         "apply drafts", "mark seen", "list upload", "add to list", "intake page",
                                         "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
                 want["Admin"] = want["Rates editor"] | {"clear uploads"}            # part F2: Clear is an admin's only
