@@ -27,6 +27,9 @@ calculator.check, keep_passed) and the brain's background run; never on /api/cos
 A clash of Similar names is refused only when the change makes it (save, upload, the yarn table, a blend yarn added). A flush
 that keeps failing waits (5 s x 2^n) and after 5 tries lets the yarns go with an error logged. TYPED_FIRM (True) keeps typed and
 uploaded prices firm until GP answers.
+After the page's real-server run (14 Dec 2026): an upload into a past month writes a rate version only when the yarn list
+changes (a yarn added, or its Similar names, Composition, Count, Ne or Dye charge); a past month's prices alone are its dated
+rates only (R2), as a Save of a past month already was. Server check added (yarn_month_checks).
 
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
