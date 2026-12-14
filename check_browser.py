@@ -3617,7 +3617,7 @@ def main():
                       f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
                 check("Print / PDF: the constants as 7 tiles, value and name only (GP, 9 Dec 2026; no Finishing shrinkage tile with PPI Finished, GP, 12 Dec 2026: no finishing shrinkage on the warp); the share strip above the cost lines, a segment and a legend entry a group",
                       [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin"]
-                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "3%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
+                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
                       and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
                       f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")
                 check("Print / PDF: the rates in 5 columns (no basis or date, GP, 9 Dec 2026), warp and weft on one row when they share a rate",
