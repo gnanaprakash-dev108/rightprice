@@ -183,10 +183,11 @@ RS1 = 1.0
 RS1_BASIS = "Placeholder: no price yet (Rs 1)"
 
 
-def is_rs1(rate, basis):
-    """A Rs 1 placeholder: no price yet (R3, R4)."""
+def is_rs1(rate, basis=None):
+    """A Rs 1 placeholder: no price yet (R3, R4). Rs 1/kg means no price yet whatever its Basis says (dec15 P3, GP 15 Dec 2026):
+    a file that held the number 1 saved it with a firm basis, and a count match then landed on it. basis is kept for callers."""
     try:
-        return abs(float(rate) - RS1) < 1e-9 and str(basis or "").startswith("Placeholder")
+        return abs(float(rate) - RS1) < 1e-9
     except (TypeError, ValueError):
         return False
 

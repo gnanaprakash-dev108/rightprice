@@ -180,7 +180,7 @@ def _rows(yr, cur):
         out.append({"key": key, "similar": _similar_text(r.get("Similar names")), "composition": _text(r.get("Blend")),
                     "count": _text(r.get("Count")), "ne": None if pd.isna(ne) else round(float(ne), 2),
                     "rate": None if d is None else d["rate"], "dye": _dye_shown(r.get("Dye charge")),
-                    "basis": "" if d is None else d["basis"], "placeholder": bool(d) and d["basis"].startswith("Placeholder"),
+                    "basis": "" if d is None else d["basis"], "placeholder": bool(d) and (d["basis"].startswith("Placeholder") or masters.is_rs1(d["rate"])),
                     "dated": d is not None})
     return out
 
@@ -321,7 +321,7 @@ def save(month, payload, who=""):
             try:
                 if "rate" in ch:
                     rate = rate_of(ch.get("rate"), key)
-                    basis = masters.RS1_BASIS if rate is None else _typed_basis(month, who, "typed")
+                    basis = masters.RS1_BASIS if rate is None or masters.is_rs1(rate) else _typed_basis(month, who, "typed")     # Rs 1 = no price yet (dec15 P3)
                     rate = masters.RS1 if rate is None else rate
                     same = (held is not None and abs(held["rate"] - rate) < 1e-9
                             and held["basis"].startswith("Placeholder") == basis.startswith("Placeholder"))
@@ -514,7 +514,7 @@ def upload(month, filename, data, who=""):
             if clash:
                 rejected.append({"row": n, "why": "a Similar name must find one yarn only: " + "; ".join(clash[:3])})
                 continue
-            basis = masters.RS1_BASIS if rate is None else _typed_basis(month, who, f"from {filename or 'an upload'},")
+            basis = masters.RS1_BASIS if rate is None or masters.is_rs1(rate) else _typed_basis(month, who, f"from {filename or 'an upload'},")
             rate = masters.RS1 if rate is None else rate
             if today:
                 _set_today(trial, key, rate, basis)

@@ -174,6 +174,16 @@ def run(c, check, server):
           cost60.status_code == 200 and "Warp yarn" in b60.get("placeholders", []) and b60.get("brief", {}).get("stance") == "ask"
           and "no price yet for Cotton 60S" in " ".join(b60["brief"].get("weak") or []),
           f"{cost60.status_code} {b60.get('placeholders')} {b60.get('brief', {}).get('stance')} {b60.get('brief', {}).get('weak')}")
+    # dec15 P3 (15 Dec 2026): Rs 1/kg means no price yet whatever its Basis says. A file that held the number 1 saved it as a firm
+    # price, so count matching landed on it; now a typed or uploaded 1 is saved as the placeholder, and an old firm Rs 1 is one too
+    t1 = c.post(f"/api/yarn-prices/{now}", json={"based_on": page()["stamp"], "changes": [{"key": "Cotton 60S", "rate": "1"}]}, headers=gp_h)
+    firm1 = {"Rate Rs/kg": 1, "Basis": "Yarn prices December 2026: from a made-up file, by someone, 2026-12-14"}
+    check(f"{k} P3: a typed Rs 1 is saved as \"{masters.RS1_BASIS}\"; a Rs 1 row with a firm Basis is no price yet (not priced, so no "
+          "count match lands on it)",
+          t1.status_code == 200 and rows()["Cotton 60S"]["basis"] == masters.RS1_BASIS and rows()["Cotton 60S"]["placeholder"]
+          and masters.is_rs1(firm1["Rate Rs/kg"], firm1["Basis"]) and not masters.priced(firm1)
+          and masters.priced({"Rate Rs/kg": 1.5, "Basis": "firm"}),
+          f"{t1.status_code} {t1.text[:200]} {rows()['Cotton 60S']}")
 
     # ---------------------------------------------------------------- R5: Similar names
     s5 = c.post(f"/api/yarn-prices/{now}", json={"based_on": page()["stamp"], "changes": [{"key": "Cotton 40S", "similar": " MU 40C ; mu combed 40 "}]},

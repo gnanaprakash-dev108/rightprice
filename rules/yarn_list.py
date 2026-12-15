@@ -161,7 +161,7 @@ def plan(rows, yr, filename, source):
             refused.append({"row": r["row"], "yarn": name, "why": f"{key} is already another yarn's key in the yarn master"})
             continue
         rate = r["rate"]
-        if rate is None:            # Rs 1 means no price yet (GP, 14 Dec 2026, R3): never a blank Rs/kg, and no date
+        if rate is None or masters.is_rs1(rate):     # Rs 1 means no price yet (GP, 14 Dec 2026, R3; a typed 1 too, dec15 P3): no date
             rate, basis, date = masters.RS1, masters.RS1_BASIS, None
         elif rate == "bad" or not 0 < rate <= MAX_RATE:
             refused.append({"row": r["row"], "yarn": name, "why": f"the Rs/kg must be a number above 0 and at most Rs {MAX_RATE:,.0f} a kg"})

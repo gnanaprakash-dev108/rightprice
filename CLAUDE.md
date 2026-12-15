@@ -107,6 +107,14 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Warp mix and fibre dyeing add (GP, 14 Dec 2026):** an optional "Warp yarn mix" (New cost and the upload) of two or more
   yarns: the largest share (the first on a tie) sets the sizing band and ply; price and count stay the warp yarn's. A blend's
   Fibre dyeing add is not added on Heat set + dye or Double, only on Single.
+- **Several yarns on a side (GP, 15 Dec 2026; replaces the 14 Dec "Warp mix" sizing rule when built):** a yarn's share is its
+  share of ends (warp) or picks (weft); a Weft yarn mix like the warp's; each yarn its own content and its own shade (replaces
+  dyed %); yarn wastage one % by route. Built together with the three-stage wastage below, on GP's go.
+- **Wastage in three stages (GP, 15 Dec 2026; built with several yarns):** yarn wastage as today, x (1 + %); weaving wastage =
+  today's process wastage figures, renamed, on the woven cloth only, x (1 + %); final process wastage Dyeing 8%, Printing 10%,
+  RFD and bleached 6%, none on yarn dyed, as cost / (1 - %) on everything before it, the print charge inside that base.
+- **Rs 1/kg is no price yet whatever its basis (GP, 15 Dec 2026, dec15 P3):** a typed or uploaded 1 is saved as the
+  placeholder too.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
 - **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
 - **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.
@@ -134,7 +142,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 ## 6. Reporting
 
 - **One figure, the latest (GP, 13 Dec 2026):** notes and reports give a calculation's latest figure only (Qlty-1 =
-  Rs 200.31 on GP's rates), never its older values beside it.
+  Rs 203.89 on GP's rates, rate version 17), never its older values beside it.
 
 - Report to GP in **short, plain words**. No jargon, file paths or commit hashes unless asked.
 - Say what is done, what is live, what waits on GP, and the time left.
@@ -191,9 +199,9 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **EPI and PPI are finished counts. No finishing shrinkage on the warp (GP, 12 Dec 2026):** the warp kg is EPI x
   finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
   shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
-  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 200.31/m on GP's
-  rates; Rs 199.34 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
-  wastage).
+  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.89/m on GP's
+  rates (version 17); Rs 199.34 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  wastage); live runs Overhead on Base + wastage, as GP set it.
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
   tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
   share strip always above the cost lines; "with chart" and "with paid for similar" tick boxes for those two sections.
