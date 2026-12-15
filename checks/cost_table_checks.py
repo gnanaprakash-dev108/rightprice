@@ -121,6 +121,7 @@ def run(verbose=True):
     checks += _fibre_dye_add(ct, m, stretch, pds, yd)
     checks += _card_move(ct)
     checks += _class_moves(ct, m, cost)
+    checks += _review_fixes(ct, m, cost)
     ok = True
     for name, got, want in checks:
         good = got is want if isinstance(want, bool) else _same(got, want)
@@ -134,7 +135,8 @@ def run(verbose=True):
 
 def _same(a, b):
     if isinstance(a, tuple):
-        return len(a) == len(b) and all(abs(x - y) < 1e-9 for x, y in zip(a, b))
+        return len(a) == len(b) and all(abs(x - y) < 1e-9 if isinstance(x, (int, float)) and isinstance(y, (int, float)) else x == y
+                                        for x, y in zip(a, b))
     return abs(float(a) - float(b)) < 1e-9
 
 
@@ -258,7 +260,7 @@ def _remarks_and_stages(ct, m, cost):
     woven = sum(ln["amount"] for b in pdr["buckets"] if b["name"] in ("Yarn", "Yarn dyeing", "Sizing and weaving") for ln in b["lines"])
     dnf = pdr["base"] - woven
     want_w = woven * i["process_wastage"] + (woven * (1 + i["process_wastage"]) + dnf) * (1 / (1 - i["final_wastage"]) - 1)
-    weight = dict(pd_, **{"GSM on the spec sheet": round(pdr["gsm"], 3)})
+    weight = dict(pd_, **{"GSM on the spec sheet": round(pdr["gsm"], 3), "Cost on weight": "Yes"})      # as Create cost marks it
     weight.pop("EPI")
     weight.pop("PPI")
     wr = masters.cost(weight, m)
@@ -398,6 +400,80 @@ def _class_moves(ct, m, cost):
              and moved[0]["to"] == [f"{ct.SATIN} / Yarn Dyed", f"{ct.DOBBY9} / Yarn Dyed"] and moved[2]["to"] == []
              and moved[2]["clash"] == [f"{ct.OXFORD} / Yarn Dyed"]
              and ct.needs_card_move(card) and not ct.needs_card_move(cnew), True)]
+
+
+def _review_fixes(ct, m, cost):
+    """Track 3's cold review (15 Dec 2026), made-up figures only: a mill's process wastage is its final process wastage; yarn lines
+    found by their prefix; dyeing and finishing carry no weaving wastage; every warp line's sizing band; a moved flat count and a
+    large fall in a flat rate keep the lines whole and never negative; cost on weight only from Create cost."""
+    import costsheet
+    import engine
+    import masters
+    from rules import costing, fabric_detail
+    # 1. a mill cost sheet's "Process wastage %": the final process wastage, drafted to Final_Wastage, never to Class_Defaults
+    row = {"Mill": "Made Up Mill Aster", "Fabric code": "MU-1", "Route": "Piece Dyed", "Weave": "Plain", "Warp yarn": "Cotton 40S",
+           "Weft yarn": "Cotton 40S", "EPI": 132, "PPI": 84, "Finished width (in)": 58, "Shade": "Medium", "Process wastage %": 5}
+    a = costsheet.analyse([row], m)
+    it = a["rows"][0]
+    fig = next(f for f in it["figures"] if f["column"] == "Process wastage %")
+    inp, _ = masters.resolve(costsheet._choices(row), m)
+    inp.pop("lookups", None)
+    own_want = engine.compute(dict(inp, final_wastage=0.05))["total_per_m"]
+    dr = [d for d in a["drafts"] if "wastage" in d["label"].lower() or d["table"] == "Final_Wastage"]
+    m2 = {k: v.copy() for k, v in m.items()}
+    costsheet.apply(m2, dr, {d["id"] for d in dr})
+    fw2 = m2[ct.FINAL_SHEET].set_index("Process")["Final process wastage"]
+    # 4. a placeholder on finishing: its share is what the finishing line adds to the price (no weaving wastage on it)
+    pdr = masters.cost(dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Weave="Plain", Pattern="Solid",
+                            **{"Warp yarn dyeing": None, "Weft yarn dyeing": None}), m)
+    ph = dict(pdr, placeholders=["Finishing"])
+    no_fin = engine.compute(dict(pdr["inputs"], finishing_rate=0.0))["total_per_m"]
+    # 2, 3, 5: a warp of two yarns in two sizing bands
+    two = cost(**{ct.WARP_MIX: "30C 50% + 70/2 50%"})
+    same_band = cost(**{ct.WARP_MIX: "40s 50% + 50s 50%"})
+    look2 = masters.resolve(dict(masters.EXAMPLE_ROW, **{ct.WARP_MIX: "30C 50% + 70/2 50%"}), m)[0]["lookups"]
+    look1 = masters.resolve(dict(masters.EXAMPLE_ROW, **{ct.WARP_MIX: "40s 50% + 50s 50%"}), m)[0]["lookups"]
+    shown = fabric_detail.lines_of(dict(two, placeholders=["Fibre wastage add"]))
+    flagged = {ln["name"] for b in shown for ln in b["lines"] if ln["placeholder"]}
+    # 6. a reader moves the flat count up 20% and the flat warp rate below the cheaper line's share of it
+    i2 = dict(two["inputs"])
+    lines0 = i2["warp_lines"]
+    agg = sum(x["kg"] * x["rate"] for x in two["warp_lines"]) / two["warp_kg"]
+    low = 0.5 * (agg - min(x["rate"] for x in lines0))
+    moved = engine.compute(dict(i2, warp_ne=i2["warp_ne"] * 1.2, warp_rate=low))
+    # 7. cost on weight: only a costing Create cost marked
+    w = dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Weave="Plain", Pattern="Solid", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None,
+                                                                                          "GSM on the spec sheet": 135})
+    w.pop("EPI")
+    w.pop("PPI")
+    marked = masters.mark_on_weight(w)
+    wr = masters.cost(marked, m)
+    return [("Mill cost sheet: its Process wastage % is the final process wastage (route's 8% shown beside it, the mill's 5% costed "
+             "in its place, the weaving wastage the rate master's)", (fig["now"], fig["mill"], round(it["own"], 9)), (0.08, 0.05, round(own_want, 9))),
+            ("Mill cost sheet: the process wastage drafts to Final_Wastage (Dyeing), never to Class_Defaults' weaving wastage",
+             [(d["table"], d["match"], d["col"], d["proposed"], d["pct"]) for d in dr] == [(ct.FINAL_SHEET, {"Process": "Dyeing"}, "Final process wastage", 0.05, True)]
+             and not any(d["table"] == "Class_Defaults" and d["col"] == "Process wastage" for d in a["drafts"]), True),
+            ("Mill cost sheet: the draft applied writes Final_Wastage's Dyeing row only, Class_Defaults as it was",
+             (float(fw2["Dyeing"]), float(fw2["Printing"]), m2["Class_Defaults"].equals(m["Class_Defaults"])), (0.05, 0.10, True)),
+            ("Placeholder share: a finishing placeholder counts what finishing adds to the price (final process wastage, no weaving wastage)",
+             round(costing._placeholder_share(ph), 9), round((pdr["total_per_m"] - no_fin) / pdr["total_per_m"], 9)),
+            ("Yarn lines found by their prefix: a placeholder on the warp yarn flags each 'Warp yarn: <yarn>' line",
+             {"Warp yarn: Cotton 30S", "Weft yarn"} <= flagged and any(n.startswith("Warp yarn: ") and "70" in n for n in flagged), True),
+            ("Sizing bands: every warp line's band and ply kept; a mill's sizing figure drafts to a row only when all lines share it",
+             (sorted(x["sizing_band"] for x in two["inputs"]["warp_lines"]) == sorted([ct.UP_TO_30, ct.ABOVE_30]),
+              "sizing_rate" in look2, len(look2["sizing_rate_lines"]), "sizing_rate" in look1, len(same_band["inputs"]["warp_lines"])),
+             (True, False, 2, True, 2)),
+            ("Yarn lines: a moved flat count shows each line's new Ne; a fall below a line's rate takes it to 0, the side still adds up",
+             (all(abs(x["ne"] - y["ne"] * 1.2) < 1e-9 for x, y in zip(moved["warp_lines"], lines0)),
+              min(x["rate"] for x in moved["warp_lines"]) >= 0, min(x["rate"] for x in moved["warp_lines"]) == 0,
+              round(sum(x["kg"] * x["rate"] for x in moved["warp_lines"]), 9), round(sum(x["kg"] for x in moved["warp_lines"]), 9)),
+             (True, True, True, round(moved["warp_kg"] * low, 9), round(moved["warp_kg"], 9))),
+            ("Cost on weight: only Create cost's mark costs it (unmarked, as a bulk upload or calculator line: refused naming EPI); the "
+             "50 / 50 split is a remark; a row with EPI and PPI is never marked",
+             (marked.get("Cost on weight"), wr["costed_on_weight"], _refused_naming(lambda: masters.cost(w, m), "EPI"),
+              _refused_naming(lambda: masters.cost(dict(w, GSM=135, **{"GSM on the spec sheet": None, "Cost on weight": "Yes"}), m), "EPI"),
+              any("50 / 50" in x["text"] for x in wr["remarks"]), "Cost on weight" in masters.mark_on_weight(dict(masters.EXAMPLE_ROW))),
+             ("Yes", True, True, True, True, False))]
 
 
 def _plain(d):

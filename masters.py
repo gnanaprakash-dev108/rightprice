@@ -636,6 +636,29 @@ def _line_yarn(g, side, side_key, side_row, masters, ytab, yr, yarn_rate, sel, r
             "label": label, "content": content}
 
 
+ON_WEIGHT = "Cost on weight"       # a choice Create cost alone sets (mark_on_weight); kept with the line by Add to list
+
+
+def _weight_case(sel):
+    """EPI and PPI blank and a GSM on the spec sheet above zero. A figure that is not a number is not this case: the costing
+    then refuses it, naming the field."""
+    try:
+        spec = _num(sel.get("GSM on the spec sheet"))
+        return _num(sel.get("EPI")) is None and _num(sel.get("PPI")) is None and spec is not None and spec > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def mark_on_weight(sel):
+    """Create cost's choices (GP, 15 Dec 2026, Q9): EPI and PPI blank and a GSM on the spec sheet given: marked to be costed on
+    weight. Only Create cost calls this; a bulk upload or a calculator line is never costed on weight (CLAUDE.md section 13).
+    Any other case: the choices without the mark."""
+    sel = {k: v for k, v in sel.items() if k != ON_WEIGHT}
+    if _weight_case(sel):
+        sel[ON_WEIGHT] = "Yes"
+    return sel
+
+
 def resolve(sel, masters, on=None, dated=None):
     """Turn drop-down choices into numeric engine inputs.
 
@@ -744,9 +767,9 @@ def resolve(sel, masters, on=None, dated=None):
         note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
 
     # cost on weight (GP, 15 Dec 2026, Q9): a GSM and a width but no EPI or PPI: costed on the weight (GSM x width), marked
-    spec_gsm = _num(sel.get("GSM on the spec sheet"))
-    spec_gsm = spec_gsm if spec_gsm is not None else _num(sel.get("GSM"))
-    on_weight = (_num(sel.get("EPI")) is None and _num(sel.get("PPI")) is None and spec_gsm is not None and spec_gsm > 0)
+    # only a costing Create cost marked (mark_on_weight): a bulk upload or calculator line with no EPI or PPI stays "PPI missing"
+    on_weight = str(sel.get(ON_WEIGHT) or "").strip().lower() == "yes" and _weight_case(sel)
+    spec_gsm = _num(sel.get("GSM on the spec sheet")) if on_weight else None
     for f in (("Finished width (in)",) if on_weight else ("EPI", "PPI", "Finished width (in)")):
         if _num(sel.get(f)) is None or _num(sel.get(f)) <= 0:
             raise ValueError(f"'{f}' must be a number above zero")
@@ -903,8 +926,8 @@ def resolve(sel, masters, on=None, dated=None):
         inp["costed_on_weight"] = True
         note("Cost on weight", f"GSM {spec_gsm:g} x {inp['width_in']:g} in = {kg_m * 1000:.1f} g a metre, warp and weft half each: "
              f"EPI {inp['epi']:.1f}, PPI {inp['ppi']:.1f} worked out", round(kg_m, 4), "kg/m", "Costed on weight: no EPI or PPI given")
-        remark("Costed on weight: GSM x width, the warp and the weft half the weight each (no EPI or PPI given); ask the "
-               "construction", situation_of("4.11"))
+        remark("Costed on weight: GSM x width (no EPI or PPI given); assumed the warp and the weft half the weight each "
+               "(50 / 50); ask the construction", situation_of("4.11"))
 
     # Yarn dyeing (T8, T8a, D4): each yarn's shade on its side's dyed share, the rest scouring / bleaching; a side 0% dyed takes
     # none; a yarn whose Dye charge is "Dyed yarn" (indigo, melange, grindle) none at all, yarn by yarn (GP, 15 Dec 2026). YD
@@ -993,15 +1016,21 @@ def resolve(sel, masters, on=None, dated=None):
         pcol = cost_table.SINGLE_PLY if ply < 2 else cost_table.TWO_PLY
         szrow = _loc(masters["Warp_Sizing"], ("Fabric", "Warp count"), (fabric, band))
         x["sizing"] = float(szrow[pcol])
-        lookups["sizing_rate"] = ("Warp_Sizing", {"Fabric": fabric, "Warp count": band}, pcol)
+        x["sizing_lookup"] = ("Warp_Sizing", {"Fabric": fabric, "Warp count": band}, pcol)
         tag = f"{x['label']}: " if len(wlines) > 1 else ""
         note("Sizing", f"{tag}{fabric}, {band.lower()} (single Ne {single:g}), {pcol.lower()}", x["sizing"], "Rs/kg warp", szrow["Basis"])
+    # every warp line's band and ply is kept (on its line, below); a mill's one sizing figure (costsheet) drafts to a row only
+    # when every line is costed on that same row, never to whichever line came last
+    lookups["sizing_rate_lines"] = [x["sizing_lookup"] for x in wlines]
+    if all(x["sizing_lookup"] == wlines[0]["sizing_lookup"] for x in wlines):
+        lookups["sizing_rate"] = wlines[0]["sizing_lookup"]
     w = [x["share"] / x["ne"] for x in wlines]
     inp["sizing_rate"] = sum(wi * x["sizing"] for wi, x in zip(w, wlines)) / sum(w)
     for s_ in ("warp", "weft"):
         if len(sides[s_]) > 1:
             inp[f"{s_}_lines"] = [{"share": x["share"], "ne": x["ne"], "rate": x["rate"], "dye": x["dye"], "label": x["label"], "yarn": x["key"],
-                                   **({"sizing": x["sizing"]} if s_ == "warp" else {})} for x in sides[s_]]
+                                   **({"sizing": x["sizing"], "sizing_band": x["sizing_lookup"][1]["Warp count"], "sizing_ply": x["sizing_lookup"][2]}
+                                      if s_ == "warp" else {})} for x in sides[s_]]
 
     # Content (GP, 15 Dec 2026: each yarn its own content; Q8: a linen yarn sets linen content): with no Blend given, the fabric's
     # content is its yarns' by weight; it picks the dyeing process and the fibre factors as a Blend would. All cotton: as before.

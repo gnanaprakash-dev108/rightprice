@@ -177,7 +177,7 @@ def lines_of(res):
     out = []
     for b in res["buckets"]:
         shown = [{"name": ln["name"], "basis": ln["basis"], "amount": ln["amount"], "share": ln["amount"] / total * 100 if total else None,
-                  "placeholder": ln["name"] in ph} for ln in b["lines"] if abs(ln["amount"]) >= 0.005]
+                  "placeholder": ln["name"] in ph or ln["name"].split(": ")[0] in ph} for ln in b["lines"] if abs(ln["amount"]) >= 0.005]
         out.append({"name": b["name"], "amount": b["amount"], "share": b["amount"] / total * 100 if total else None, "lines": shown,
                     "at_zero": len(b["lines"]) - len(shown)})
     return out

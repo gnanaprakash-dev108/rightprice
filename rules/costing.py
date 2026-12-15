@@ -144,10 +144,13 @@ def _placeholder_share(res):
     if not names:
         return 0.0
     i, total = res["inputs"], res["total_per_m"]
-    mk = engine.markup(i)
+    mk, mk_fin = engine.markup(i), engine.finishing_markup(i)
     mult = mk * (1 + i["margin"])
-    # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026)
-    lot = (1 + i.get("small_lot_pct", 0.0)) * (1 + i.get("small_lot_oh", 0.0) / mk)
+    # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026); a line's
+    # carry: the woven cloth's (yarn dyeing, sizing, weaving) or, for dyeing and finishing, its own: no weaving wastage on it
+    on_conv = (1 + i.get("small_lot_pct", 0.0)) * (1 + i["margin"])
+    conv = {"Dyeing and finishing": (mk_fin + i.get("small_lot_oh", 0.0)) * on_conv}
+    woven_conv = (mk + i.get("small_lot_oh", 0.0)) * on_conv
     found, amount = set(), 0.0
     for b in res["buckets"]:
         for l in b["lines"]:
@@ -158,7 +161,8 @@ def _placeholder_share(res):
             owners = {n for n in names if l["name"] in PLACEHOLDER_LINES.get(n, (n,)) or l["name"].split(": ")[0] in PLACEHOLDER_LINES.get(n, (n,))}
             if owners:
                 found |= owners
-                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult if b["name"] == "Yarn" else mult * lot)
+                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult if b["name"] == "Yarn"
+                                         else conv.get(b["name"], woven_conv))
     if found != names or not total:
         return None
     return amount / total
@@ -399,6 +403,7 @@ def cost(sel: dict):
         except ValueError as e:
             raise common.Refused(400, str(e))
     qty = _quantity_or_400(sel.get("Order quantity (m)"))
+    sel = masters.mark_on_weight(sel)       # Create cost (GP, 15 Dec 2026, Q9): no EPI or PPI but a spec GSM: on weight
     from rules import mill_cards
     m = mill_cards.masters_for(sel.get("Supplier"))         # IA v3 F5: the Supplier's card, else Standard rates
     res = cost_or_400(sel, m, on=on)

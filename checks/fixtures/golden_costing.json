@@ -2124,7 +2124,8 @@
     "Finished width (in)": 58,
     "Finish": "Normal",
     "Piece shade": "Medium",
-    "GSM on the spec sheet": 135
+    "GSM on the spec sheet": 135,
+    "Cost on weight": "Yes"
    },
    "expected": {
     "total_per_m": 165.5275,

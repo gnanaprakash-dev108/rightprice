@@ -120,6 +120,13 @@ def markup(inp):
     return c * (1 + oh) if overhead_with_wastage(inp.get("overhead_on")) else c + oh
 
 
+def finishing_markup(inp):
+    """markup() for a line of finishing or piece dyeing (and the rest of the Dyeing and finishing group): no weaving wastage
+    on it, only the final process wastage, 1 / (1 - %), then overhead as markup() puts it (GP, 15 Dec 2026)."""
+    c, oh = 1 / (1 - _n(inp, "final_wastage")), _n(inp, "overhead")
+    return c * (1 + oh) if overhead_with_wastage(inp.get("overhead_on")) else c + oh
+
+
 def _g(v, places=4):
     """A number as the working shows it: up to `places` decimals, no trailing zeros, thousands with commas."""
     t = f"{v:,.{places}f}".rstrip("0").rstrip(".")
@@ -364,20 +371,42 @@ def compute(inp):
 
 def _split(lines, side_kg, side_ne, flat):
     """A side's yarn lines costed (GP, 15 Dec 2026): each line's kg (its share of the ends or picks / its count) and its rates.
-    The flat figures win: a line's rate moves by the difference between the flat rate and the lines' kg-weighted one, and the
-    kg by the flat count's (a reader that moved a flat key), so the lines always add up to the side. None for under two lines."""
+    The flat figures win: a line's rate moves by the difference between the flat rate and the lines' kg-weighted one, and its
+    count by the flat count's (a reader that moved a flat key: each line's Ne in the same proportion, so the Ne shown is the one
+    costed), so the lines always add up to the side. A line's rate never goes below 0: a fall larger than a line's rate takes
+    it to 0 and the rest of the fall is spread over the other lines, so the side's total stays the flat one. None for under
+    two lines."""
     if not lines or len(lines) < 2:
         return None
     w = [_n(x, "share") / _n(x, "ne", 1.0) if _n(x, "ne") > 0 else 0.0 for x in lines]
     tot = sum(w)
     if tot <= 0:
         raise ValueError("Each yarn line needs a share and a count above zero")
+    # the lines' own side count (shares over their counts, harmonic); a flat count moved since scales every line's Ne
+    own_ne = 1.0 / tot                   # as masters.resolve sets the flat count from the lines
+    scale = side_ne / own_ne if side_ne > 0 and own_ne > 0 else 1.0
     out = [{"label": str(x.get("label") or x.get("yarn") or f"Yarn {i + 1}"), "yarn": x.get("yarn"), "share": _n(x, "share"),
-            "ne": _n(x, "ne"), "kg": side_kg * wi / tot} for i, (x, wi) in enumerate(zip(lines, w))]
+            "ne": _n(x, "ne") * scale, "kg": side_kg * wi / tot} for i, (x, wi) in enumerate(zip(lines, w))]
     for key, value in flat.items():
-        agg = sum(o["kg"] * _n(x, key) for o, x in zip(out, lines)) / side_kg if side_kg else 0.0
-        for o, x in zip(out, lines):
-            o[key] = _n(x, key) + (value - agg)
+        own = [_n(x, key) for x in lines]
+        if value <= 0 or not side_kg:
+            for o, v in zip(out, own):
+                o[key] = value if value <= 0 else v       # a side at no cost: every line at the flat figure
+            continue
+        want = value * side_kg                           # the side's rupees the lines must add up to
+        free = list(range(len(out)))
+        while True:
+            fixed = sum(out[j]["kg"] * own[j] for j in free)
+            kg_free = sum(out[j]["kg"] for j in free)
+            delta = (want - fixed) / kg_free if kg_free else 0.0
+            below = [j for j in free if own[j] + delta < 0]
+            if not below:
+                break
+            for j in below:
+                out[j][key] = 0.0
+            free = [j for j in free if j not in below]
+        for j in free:
+            out[j][key] = own[j] + delta
     return out
 
 
