@@ -1135,7 +1135,8 @@ def resolve(sel, masters, on=None, dated=None):
     labels["final_wastage"] = proc_name
     sources["final_wastage"] = f"{cost_table.FINAL_SHEET}: {proc_name}"
     lookups["final_wastage"] = (cost_table.FINAL_SHEET, {"Process": proc_name}, "Final process wastage")
-    note("Final process wastage", proc_name, inp["final_wastage"], "share", frow["Basis"])
+    if inp["final_wastage"]:      # none (yarn dyed: 0) is no rate used, so not listed among the rates (as a Rs 0 line is left out)
+        note("Final process wastage", proc_name, inp["final_wastage"], "share", frow["Basis"])
     cd_src = f"Class_Defaults: {row['Weave group']}, {row['Route']}"
     sources.update({key: cd_src for key in ("weft_crimp", "process_wastage", "overhead", "margin")})
     lookups.update({key: ("Class_Defaults", {"Weave group": row["Weave group"], "Route": row["Route"]}, colname)

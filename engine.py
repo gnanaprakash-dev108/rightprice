@@ -302,7 +302,7 @@ def compute(inp):
         # the group keeps its name; it holds the weaving wastage and the final process wastage (GP, 15 Dec 2026)
         {"name": "Process wastage", "lines": [
             line("Weaving wastage", f"{pw:.1%} of the woven cloth", weave_w,
-                 f"{_pct(pw)} x woven cloth {_rs(woven)} (yarn, yarn dyeing, sizing, weaving)"),
+                 f"{_pct(pw)} x woven cloth {_rs(woven)}"),       # the woven cloth: yarn, yarn dyeing, sizing, weaving (its ⓘ)
             line("Final process wastage", label("final_wastage", "None") + f", {fp:.1%}: cost / (1 - {_pct(fp)})", final_w,
                  f"{_rs(fp_on)} / (1 - {_pct(fp)}) - {_rs(fp_on)} (woven cloth with its wastage {_rs(woven + weave_w)}, dyeing and "
                  f"finishing {_rs(finishing + piece_dyeing)}" + (f", print {_rs(print_pm)}" if print_pm else "") + ")")]},
