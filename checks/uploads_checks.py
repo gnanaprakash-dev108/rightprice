@@ -173,6 +173,10 @@ def _run(c, check, server):
         quote_job.run(i2)
     finally:
         quote_job._line_result, quote_job._kick = real, kick
+    # the page's read tends the jobs (quote_job.tend, at most every 30 s): marked done just now, so this read sees the job as
+    # the stop left it, working at line 50, and the restart below is the one that takes it up (a slow runner made the read itself
+    # find it stopped and queue it again)
+    quote_job._tended["at"] = time.monotonic()
     mid = c.get(f"/api/uploads/{r2['batch']}").json()
     with store.get().tx(write=du.WRITE) as cx:          # as a process that died: its runner gone, no sign of life for long
         du.set(cx, i2, alive_at="2026-01-01T00:00:00+00:00", runner="nowhere:1")
