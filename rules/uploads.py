@@ -520,6 +520,12 @@ def _plain(why):
     return calculator.plain_reason(why)
 
 
+def _understood(x):
+    """A quote line's "Understood as" in words (GP's answer Q14, 15 Dec 2026; rules/quote_job.understood_words), or None."""
+    from rules import quote_job
+    return quote_job.understood_words(x.get("understood") or "") or None
+
+
 def batch(log_id, headers=None, offset=0, limit=500):
     """One batch, line by line (the side panel, picture 07): the file and the object, "86 of 86 lines · 84 costed · 1 not
     costed · 1 left out", each line (Line, Fabric, Should-cost Rs/m, Status), and Import while it is ready."""
@@ -554,11 +560,12 @@ def batch(log_id, headers=None, offset=0, limit=500):
     imported = bool(r.get("imported_at")) or kept_at_once
     added = imported or at_once                     # its lines were added: "Added", "Already in your Right cost", "Not added: why"
     out_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "should": None if x["should"] is None else round(float(x["should"]), 2),
-                  "status": x["status"], "status_words": line_words(x, x["n"] == current, imported, added)} for x in lines[offset:offset + limit]]
+                  "status": x["status"], "status_words": line_words(x, x["n"] == current, imported, added),
+                  "understood": _understood(x)} for x in lines[offset:offset + limit]]
     bad = [x for x in lines if x["status"] in ("not_costed", "left_out")] if r["object"] in ADDED_OBJECTS and s["status"] != "working" else []
     failed_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "status": x["status"], "why": x["why"],
                      "reason": _plain(x["why"]) if added else x["why"],
-                     "status_words": line_words(x, imported=imported, added=added)} for x in bad[:FAILED_SHOWN]]
+                     "status_words": line_words(x, imported=imported, added=added), "understood": _understood(x)} for x in bad[:FAILED_SHOWN]]
     no_pass = job and s["status"] == "completed" and not imported and not at_once and bool(lines) and not s["importable"]
     n_added = by.get("costed", 0) if added else 0
     n_not = by.get("not_costed", 0) + by.get("left_out", 0)

@@ -298,6 +298,47 @@ def _line_result(r, m):
     return st_, calculator.plain_reason(why, r.get("sel")) if why else why, should
 
 
+# ------------------------------------------------------------------ "Understood as" (GP's answer Q14 of 15 Dec 2026, I3)
+def understood_as(r):
+    """What a checked line (calculator._check_rows' row) was understood as: each side's yarns (the count reader's lines,
+    counts.py; or the yarn the template names), the width in inches, the route, weave, finish and pattern as mapped, and
+    what was assumed (the reader's remarks and the sheet's notes)."""
+    import counts
+    sel = r.get("sel") or {}
+    lines = {"warp": sel.get("Warp yarn lines") or [], "weft": sel.get("Weft yarn lines") or []}
+    sides = counts.words(lines)
+    for side in ("warp", "weft"):
+        if not sides[side] and sel.get(f"{side.capitalize()} yarn"):
+            sides[side] = str(sel[f"{side.capitalize()} yarn"])
+    width = sel.get("Finished width (in)")
+    try:
+        width = None if width in (None, "") else round(float(width), 1)
+    except (TypeError, ValueError):
+        width = str(width)
+    assumed = list(dict.fromkeys([str(x) for x in (sel.get("Count remarks") or [])] + [str(x) for x in (r.get("notes") or [])]))
+    return {"warp": sides["warp"], "weft": sides["weft"], "width_in": width,
+            **{k.lower(): (None if sel.get(k) in (None, "") else str(sel.get(k))) for k in ("Route", "Weave", "Finish", "Pattern")},
+            "assumed": assumed}
+
+
+def understood_words(u):
+    """'Warp 40s (65%) + 2/80s (35%) · Weft 40s · 58 in · Yarn Dyed · Plain · Normal · Solid · Assumed: …' ('' for none)."""
+    if isinstance(u, str):
+        try:
+            u = json.loads(u) if u.strip() else None
+        except ValueError:
+            return ""
+    if not u:
+        return ""
+    parts = [f"Warp {u['warp']}" if u.get("warp") else None, f"Weft {u['weft']}" if u.get("weft") else None,
+             f"{u['width_in']:g} in" if isinstance(u.get("width_in"), (int, float)) else None,
+             u.get("route"), u.get("weave"), u.get("finish"), u.get("pattern")]
+    out = " · ".join(x for x in parts if x)
+    if u.get("assumed"):
+        out += (" · " if out else "") + "Assumed: " + "; ".join(u["assumed"])
+    return out
+
+
 def _verdict(got):
     """A line's (status, why, should-cost) from its costing (brain.quote_costings' answer for it)."""
     sh = got.get("shown") or {}
@@ -354,7 +395,8 @@ def _cost(i):
         done += 1
         with st.tx(write=du.WRITE) as c:
             _mine_now(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
-            du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"])
+            du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"],
+                        understood=json.dumps(understood_as(row), default=str)[:4000])
         time.sleep(GIVE_WAY)
     _finish(i, data, sheet, kind)
 
@@ -448,6 +490,8 @@ def failed_book(data, sheet, kind, failed):
     pick = [k for k in df.index if k in why]
     out = df.loc[pick].copy()
     out = out[[c for c in out.columns if not str(c).startswith("Unnamed") and not str(c).startswith("Column ")]]
+    said = {int(x["line"]) - 2: understood_words(x.get("understood")) for x in failed if x.get("line") is not None}
+    out[calculator.UNDERSTOOD_COLUMN] = [said.get(k, "") for k in pick]
     out[calculator.REASON_COLUMN] = [why[k] for k in pick]
     return calculator.excel_bytes({str(sheet)[:31] or "Quotes": out})
 

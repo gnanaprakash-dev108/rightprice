@@ -71,6 +71,15 @@ TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at
 # a quote's own terms (the gap study of 3 Dec 2026, iFactory's quote form): per row, over the upload's ticks
 ROW_TERMS = ("Price unit", "GST included", "Freight included")
 REASON_COLUMN = "Reason"      # Bulk upload's "Download the failed rows" adds it last (rules/quote_job.py); read back, set aside
+UNDERSTOOD_COLUMN = "Understood as"     # ... and this one just before it (GP's Q14, 15 Dec 2026): set aside with it
+
+
+def _without_reason(df):
+    if len(df.columns) and str(df.columns[-1]).strip() == REASON_COLUMN:
+        df = df.iloc[:, :-1]
+        if len(df.columns) and str(df.columns[-1]).strip() == UNDERSTOOD_COLUMN:
+            df = df.iloc[:, :-1]
+    return df
 TERM_WORDS = {"Price unit": ("per_kg", {"rs/kg": True, "kg": True, "per kg": True, "rs per kg": True, "/kg": True,
                                         "rs/m": False, "m": False, "per m": False, "rs per m": False, "/m": False, "mtr": False, "metre": False, "meter": False}),
               "GST included": ("gst_included", None), "Freight included": ("freight_included", None)}
@@ -741,7 +750,8 @@ def open_book(data):
         raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
     # the failed rows downloaded from Bulk upload, fixed and uploaded again: their Reason column is not part of the quote
     # (only when it is the sheet's last column, as that download writes it: a mill's own Reason column elsewhere stays)
-    book = {k: (df.iloc[:, :-1] if len(df.columns) and str(df.columns[-1]).strip() == REASON_COLUMN else df) for k, df in book.items()}
+    # (and the "Understood as" column just before it, GP's Q14, 15 Dec 2026)
+    book = {k: _without_reason(df) for k, df in book.items()}
     size = sum(int(df.memory_usage(deep=True).sum()) for df in book.values())
     if size <= BOOK_MEMO_MB * 1024 * 1024:
         with _book_lock:
@@ -954,6 +964,8 @@ def missing_inputs(r):
     sel = r.get("sel") or {}
     out = []
     for f in REQUIRED:
+        if f in YARN_FIELDS and f"{f} lines" in sel and r.get("problems"):
+            continue        # a count the reader held or could not price: its own reason says why (GP's Q14, 15 Dec 2026)
         v = r.get("code") if f == "Fabric code" else (r.get("supplier") or sel.get("Supplier")) if f == "Supplier" else sel.get(f)
         if _blank(v):
             out.append(f)
