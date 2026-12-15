@@ -623,7 +623,7 @@
       }
     }
     // the should-cost said as its parts, each named with its value
-    const parts = [["base", res.base], ["process wastage", res.process_wastage], ["overhead", res.overhead], ["order-size overhead", res.order_size_overhead],
+    const parts = [["base", res.base], ["wastage", res.process_wastage], ["overhead", res.overhead], ["order-size overhead", res.order_size_overhead],
       ["margin", res.margin], ["extra charge", extras.reduce((a, l) => a + l.amount, 0)]].filter(([k, v]) => typeof v === "number" && (Math.abs(v) >= 0.005 || ["base", "margin"].includes(k)));
     const rest = tot - parts.reduce((a, [, v]) => a + v, 0);
     if (parts.length && Math.abs(rest) >= 0.005) parts.push(["upcharges and terms", rest]);
