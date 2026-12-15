@@ -47,3 +47,29 @@ Rule 8: only what changes a should-cost or a rate, who may see or do something, 
 **D-16. The 1:1 stored as an Excel time** (0.042361, which is 1:01) reads as 1:1.
 
 **D-17. The track order follows file 01's suggested order,** with one change: the Rs 1 fix (P3) goes first and alone, because it changes verdicts on live today. GP picks the order on the decision card.
+
+## GP's answers to the questions (15 Dec 2026, evening; cards and GP's own words)
+
+Every assumption is costed and said in the line's Remarks, with a link to change it (GP's rule).
+
+| Q | GP's answer |
+|---|---|
+| 1 | 14 Dec defaults; remark "Assumed 100% dyed" when no coverage is given; a "Dyed coverage breakup" link opens a pop-up of each warp and weft yarn with its shade (light, medium, dark …) |
+| 2 | Same yarn both sides; remark "One count for both sides"; a "Count breakup" link opens a pop-up to type the counts |
+| 3 | Rs 1 = no price yet whatever its basis (recommended, built in track 1) |
+| 4 | Coverage, then composition, else hold; remark "Ask ratio"; plus GP's reverse check: the fibres' weight shares from the costing against the blend's stated %, said in the remark |
+| 5 | Hold a bare 2/xx on wool for now. **GP pending:** GP confirms Ne or Nm |
+| 6 | Default: warp dyed only, remark "Assumed warp yarn dyed" with the dye; the pop-up has a warp toggle and a weft toggle for a yarn-dyed stripe |
+| 7 | Only Pattern decides; remark asks back when the description says otherwise |
+| 8 | A linen yarn sets the linen content |
+| 9 | Cost on weight, marked |
+| 10 | The count's ratio wins, with a remark and a link to change it (GP's words replace the card's "hold") |
+| 11 | Printing stays Rs a metre; GP turns a mill's Rs/kg into a per-metre row on the rate card |
+| 12 | **GP pending:** FFT, a lone M, ML on linen are held until GP names them |
+| 13 | Overhead on Base + wastage, as live (recommended) |
+| 14 | A partly read count fails with its reason, and every line shows "Understood as" |
+| 15 | A dash between two full counts: hold for review |
+| 16 | A separate yarn (it may be a denier polyester, a double yarn), with a remark |
+| 17 | Woven only: knits are skipped (a knit module comes later) |
+| 18 | One finish alias list for every mill |
+| 19 | Claude fills the rates from research, each marked (colour and ⚠) for GP to relook on the rate card |
