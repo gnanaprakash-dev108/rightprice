@@ -3626,7 +3626,8 @@ def main():
                 check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
                       f"{count} pages; on each page the content's lowest block (pt from the top, its words): "
                       + str([max(([round(b[3]), b[4][:60]] for b in p.get_text("blocks") if "printed" not in b[4] and "Page " not in b[4]),
-                                 default=None) for p in _pdf(pdf)]))
+                                 default=None) for p in _pdf(pdf)])
+                      + ("; page 2's blocks: " + str([[round(b[1]), b[4].replace("\n", " / ")[:50]] for b in _pdf(pdf)[1].get_text("blocks")]) if count > 2 else ""))
                 # both boxes ticked: "Paid for similar cloth" after the rates, the chart at the very end
                 page.evaluate("dispatchEvent(new Event('afterprint'))")
                 page.emulate_media(media="screen")
