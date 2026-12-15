@@ -157,7 +157,7 @@
             h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, res ? "Not added because" : "Why"), h("th", { class: "bulk-und" }, "Understood as"))),
             h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, String(x.n)),          // the line's place in the file, 1..N, as the Uploads panel numbers it
               h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, res ? x.reason || x.status_words : x.status_words),
-              h("td", { class: "bulk-und", title: x.understood || "" }, x.understood || "—"))))),      // "Understood as" (Q14)
+              h("td", { class: "bulk-und" }, h("div", { class: "bulk-und-t", title: x.understood || "" }, x.understood || "—")))))),      // "Understood as" (Q14)
           d.failed_more || d.failed_rows_url ? h("div", { class: "bulk-facts" },
             d.failed_more ? h("a", { class: "bulk-more", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: go(null, d.batch) }, `and ${n0(d.failed_more)} more on Uploads`) : null,
             d.failed_rows_url ? h("button", { type: "button", class: "btn line small bulk-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null) : null) : null;

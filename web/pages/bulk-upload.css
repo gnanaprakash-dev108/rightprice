@@ -66,7 +66,11 @@
 }
 
 /* "Understood as" (GP, 15 Dec 2026, Q14): what the line was read as; a long text capped with '…', the whole on hover */
-.bulk-und { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rp-text2); }
+/* the cap sits on a block inside the cell: a table cell's own max-width is ignored, so a nowrap cell would widen the table */
+.bulk-und { color: var(--rp-text2); }
+.bulk-und-t { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .bulk-und { max-width: 24vw; font-size: 12px; }      /* a phone: a narrow column, nothing sideways */
+  .bulk-ftable th { white-space: normal; }      /* a phone: a heading may take two lines ("Not added / because") */
+  .bulk-und { font-size: 12px; }
+  .bulk-und-t { max-width: 20vw; }      /* a phone: a narrow column, nothing sideways */
 }
