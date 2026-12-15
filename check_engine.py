@@ -72,7 +72,7 @@ def gp_method_checks():
          and [b["name"] for b in r["buckets"]] == engine.BUCKETS, True, 0),
         ("Every line says its working, e.g. '0.1221 kg x Rs 345/kg', '3% x base 152.10' (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
          line(r, "Warp yarn")["calc"] == "0.1221 kg x Rs 345/kg" and line(r, "Weaving")["calc"] == "84 picks x Rs 0.45/pick"
-         and line(r, "Weaving wastage")["calc"] == "3% x woven cloth 143.83"
+         and line(r, "Weaving wastage")["calc"] == "3% x woven 143.83"
          and line(r, "Mill overhead")["calc"] == "4% x base 152.10"
          and line(r, "Mill margin")["calc"] == "7% x 162.50 (base + wastage + overhead)", True, 0),
         ("The yarn's steps: warp a-e ending at the warp kg (no step f, GP, 12 Dec 2026: no finishing shrinkage on the warp), weft a-d ending at the weft kg",

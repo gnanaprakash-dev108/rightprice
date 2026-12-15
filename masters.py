@@ -1125,7 +1125,7 @@ def resolve(sel, masters, on=None, dated=None):
         inp[key] = float(row[colname])
     # its "Process wastage" figure is the weaving wastage since GP's three stages (15 Dec 2026): on the woven cloth only
     note(CLASS_ITEM, label,
-         f"weaving wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
+         f"wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
          "", row["Basis"])
     # Final process wastage (GP, 15 Dec 2026): by route, cost / (1 - %) on everything before it (engine.compute)
     ft = masters[cost_table.FINAL_SHEET] if cost_table.FINAL_SHEET in masters else cost_table.final_wastage()
