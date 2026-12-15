@@ -32,6 +32,7 @@ import re
 
 import pandas as pd
 
+import counts
 import engine
 import grouping
 
@@ -111,77 +112,30 @@ def of_sel(sel):
 
 
 # ------------------------------------------------------------------ a count as the PLM writes it
-STRETCH_WORDS = re.compile(r"spx|spdx|spandex|lycra|elast|(?<![a-z])sp(?![a-z])|spd|(?<![a-z])ly(?![a-z])", re.I)      # "LY": Lycra (D11)
-# a second denier after "/" (140 D or finer, as after "+"): a covered stretch yarn, "N40D/30D" (D11); "100D/144F" is a filament
-_SECOND_DENIER = re.compile(r"\d\s*d(?:en(?:ier)?)?\s*/\s*[a-z]*\s*(\d{2,3})\s*d(?:en(?:ier)?)?(?![a-z])")
-MIN_DENIER = 10              # a denier reads from 10 D (Ne 531.5) up, finer than Ne 200 (D11); every other system Ne 2 to 200
-
-
-def read_count(text):
-    """A count as written in the PLM, for a blend: {'value', 'system' (a name of engine.COUNT_SYSTEMS), 'ne', 'kind'
-    ('Spun' | 'Filament'), 'ply', 'stretch' (a stretch yarn shows in it)}; None when no count reads.
-    '60S LEA' lea; '33 NM', '2/48 Nm', '26NML' metric (a ply divides); '75D', 'T75D', '100D/144F', '150/72' denier (filament);
-    '2/40', '40/2', '50S/2' two-ply (Ne 20); '30/1', 'TEL40S', 'CPT40', '42CVC' singles; '+40D', 'spx', 'lycra' a stretch yarn.
-    Only the first yarn of a side ('20S+21S', '30/1+26NML') sets its count.
-    As GP's yarn list writes counts (D11, 12 Dec 2026): '2/80/NM' two-ply Nm 80 (a '/' before NM); '1/48SNM' Nm 48 (an 'S'
-    before NM); a denier finer than Ne 200, from 10 D ('20 D' Ne 265.75; '8D' does not read); 'LY' (Lycra) a stretch word;
-    a second denier after '/' (140 D or finer) a stretch yarn ('N40D/30D' reads 40 D)."""
-    t = str(text or "").strip().lower()
+def read_count(text, content=None):
+    """A count as written, for a blend or a yarn's name: {'value', 'system' (a name of engine.COUNT_SYSTEMS), 'ne', 'kind'
+    ('Spun' | 'Filament'), 'ply', 'plies', 'stretch' (a stretch yarn shows in it)}; None when no count reads or the reader
+    holds it. Read by the one count reader (counts.py, GP 15 Dec 2026, D-8): '60S LEA' lea; '60 L' lea only on a linen
+    content; '33 NM', '2/48 Nm', '26NML', '2/80/NM', '1/48SNM' metric; '75D', '100D/144F', '150/72' denier (filament);
+    '2/40', '40/2' two-ply (Ne 20); '30/1', 'TEL40S', 'CPT40' singles; '+40D', '(70D)', 'N40D/30D', 'spx', 'LY' a stretch
+    yarn (a denier in brackets or after '/' is the core, never the count, D-9). A side of several yarns ('30/1+26NML')
+    names its lead yarn here; a costing reads every yarn through counts.read_sides."""
+    t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
     if not t:
         return None
-    parts = [p.strip() for p in t.split("+") if p.strip()]
-    if not parts:
+    got = counts.read_one(t, content)
+    if got["held"] or not got["lines"]:
         return None
-    base = parts[0]
-    stretch = bool(STRETCH_WORDS.search(t)) or any(re.fullmatch(r"[a-z]*\s*\d{2,3}\s*d(en(ier)?)?[a-z]*", p) and
-                                                   _num(re.search(r"\d+", p).group()) <= 140 for p in parts[1:])
-    second = _SECOND_DENIER.search(base)
-    stretch = stretch or bool(second and _num(second.group(1)) <= 140)
-    ply = 1
-    hit = re.search(r"(\d+(?:\.\d+)?)\s*s?\s*lea", base)
-    if hit:
-        value, system = _num(hit.group(1)), "Lea (linen)"
-    else:
-        # '2/48 Nm' and '48/2 Nm' (two-ply 48), '100/4 Nm', '36 Nm', '26NML': a ply divides
-        # ('2/80/NM': a '/' before NM; '1/48SNM': an 'S' before NM, D11)
-        hit = (re.search(r"(?<![\d.])([1-4])\s*/\s*(\d+(?:\.\d+)?)\s*s?\s*/?\s*nm", base)
-               or re.search(r"(\d+(?:\.\d+)?)\s*/\s*([1-4])\s*s?\s*/?\s*nm", base))
-        if hit:
-            a_, b_ = _num(hit.group(1)), _num(hit.group(2))
-            ply, n = (int(a_), b_) if a_ <= 4 and b_ > 4 else (int(b_), a_)
-            hit = True
-        else:
-            hit = re.search(r"(\d+(?:\.\d+)?)\s*s?\s*/?\s*nm", base)
-            if hit:
-                n = _num(hit.group(1))
-        if hit:
-            value, system = n / ply, "Metric count (Nm)"
-        else:
-            hit = (re.search(r"(\d+(?:\.\d+)?)\s*d(?:en(?:ier)?)?(?![a-z]{2})", base)
-                   or re.fullmatch(r"[a-z ]*(\d{2,3})\s*/\s*(\d{2,3})\s*f?[a-z ]*", base))
-            if hit and (hit.lastindex == 1 or _num(hit.group(2)) >= 12):
-                value, system = _num(hit.group(1)), "Denier"
-            else:
-                hit = re.search(r"(?<!\d)([1-4])\s*/\s*(\d+(?:\.\d+)?)", base) or re.search(r"(\d+(?:\.\d+)?)\s*s?\s*/\s*([1-4])(?!\d)", base)
-                if hit:
-                    a, b = _num(hit.group(1)), _num(hit.group(2))
-                    ply, n = (int(a), b) if a <= 4 and b > 4 else (int(b), a)
-                    value, system = n / ply, "English count (Ne)"
-                else:
-                    hit = re.search(r"(\d+(?:\.\d+)?)", base)
-                    if not hit:
-                        return None
-                    value, system = _num(hit.group(1)), "English count (Ne)"
-    if value is None or value <= 0:
-        return None
-    ne = engine.to_ne(value, system)
-    if system == "Denier":
-        if value < MIN_DENIER or ne < 2:
-            return None
-    elif not 2 <= ne <= 200 or (system == "English count (Ne)" and value < 4):
-        return None
-    return {"value": round(value, 4), "system": system, "ne": ne, "kind": "Filament" if system == "Denier" else "Spun",
-            "ply": ply > 1, "plies": ply, "stretch": stretch}
+    return count_of(counts.lead(got["lines"]), stretch=any(counts.is_stretch(x) for x in got["lines"]))
+
+
+def count_of(line, stretch=None):
+    """A reader's line (counts.py) in read_count's form."""
+    system = counts.SYSTEM_NAMES[line["system"]]
+    value = line["count"] / line["ply"] if line["system"] in ("Ne", "Nm", "Lea") else line["count"]
+    return {"value": round(value, 4), "system": system, "ne": engine.to_ne(value, system),
+            "kind": "Filament" if line["system"] == "Denier" else "Spun", "ply": line["ply"] > 1, "plies": line["ply"],
+            "stretch": counts.is_stretch(line) if stretch is None else stretch}
 
 
 def norm_count(c):
@@ -567,19 +521,25 @@ BLEND_KEYS = ("Blend", "Warp count", "Warp count system", "Warp yarn kind", "War
               "Weft yarn kind", "Weft yarn ply", "Stretch side")
 
 
-def choices(s):
-    """(the blend's own choices, None) for a blend whose composition and counts read, or (None, why not)."""
+def choices(s, read=None):
+    """(the blend's own choices, None) for a blend whose composition and counts read, or (None, why not). read: the count
+    reader's answer for the fabric (counts.read_sides; worked out here when not given). A side of several yarns is costed on
+    its lead yarn until several-yarn costing is live (the remark says so; its lines are in 'Warp yarn lines' /
+    'Weft yarn lines')."""
     b = parse(s["blend_name"])
     if b is None:
         return None, f"Not 100% cotton: {s['Content group']} (the composition does not read: {s['blend_name'] or 'blank'})"
     if "Other" in b:
         return None, f"Not 100% cotton: {s['Content group']} (a fibre the tool does not know: {s['blend_name']})"
+    if read is None:
+        read = counts.read_sides(s["warpcount"], s["weftcount"], s["blend_name"])
+    if read["held"]:
+        return None, "; ".join(read["held"])
     out = {"Blend": label(b)}
     stretch = []
-    for side, text in (("Warp", s["warpcount"]), ("Weft", s["weftcount"])):
-        c = read_count(text)
-        if c is None:
-            return None, f"Blend count not read: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
+    for side in ("Warp", "Weft"):
+        lines = read[side.lower()]
+        c = count_of(counts.lead(lines), stretch=any(counts.is_stretch(x) for x in lines))
         out.update({f"{side} count": c["value"], f"{side} count system": c["system"], f"{side} yarn kind": c["kind"]})
         if c["ply"]:
             out[f"{side} yarn ply"] = "Yes"

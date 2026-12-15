@@ -52,7 +52,7 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
 takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
 kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
-`checks/golden_costing.py`, `checks/fast_resolve.py`, `checks/cost_table_checks.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+`checks/golden_costing.py`, `checks/fast_resolve.py`, `checks/cost_table_checks.py`, `checks/count_reader_checks.py`, a check file used outside any part, a check file whose parts cover more than six blocks
 (the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
 `check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
 changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
@@ -1170,6 +1170,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 **Files:**
 - `engine.py`
 - `blends.py` (fibres and blends, 3 Dec 2026: a composition read into a blend, each fibre priced by its yarn family, the fibre factors; called by `masters.resolve`)
+- `counts.py` (the one count reader, GP 15 Dec 2026, D-8: a count as written read into yarn lines per side, with what was assumed and what is held; used by the PLM / purchase-order costing, the Calculator's mill sheets, the yarn list import, the Warp yarn mix and `blends.read_count`; GP's reverse check of fibre weight shares)
 - `rules/costing.py`
 
 **Requests:** serves `GET /api/meta`, `POST /api/cost`, `POST /api/cost-sheet`.
@@ -1854,6 +1855,7 @@ file held until Import (30 days at most), and each batch's lines (Line, Fabric, 
 **Files:**
 - `db/100_uploads.sql`
 - `db/170_upload_failed_rows.sql` (10 Dec 2026: upload_log.failed_file, a quote batch's failed rows as an Excel to download)
+- `db/190_line_understood.sql` (15 Dec 2026, GP's Q14: upload_log_line.understood, what each quote line was understood as)
 - `data_uploads.py` (their SQL)
 
 **Tables:** upload_log, upload_log_line.
@@ -1907,6 +1909,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/fast_resolve.py` (track 3, 10 Dec 2026: the lookups masters.resolve keeps give every costing exactly as worked out each time: the golden set, the made-up fabrics and 400 made-up variations on Standard, a mill's card, a what-if copy and dated rates; run by check_engine.py)
 - `checks/cost_table_checks.py` (GP's cost table, 14 Dec 2026: one check per rule (crimp line, wastage, reed width, weaving, sizing, yarn dyeing with the dyed share, piece dyeing, printing, finishing, corduroy, dobby above 8 shafts) and a mill card's move, on the made-up master; run by check_engine.py)
+- `checks/count_reader_checks.py` (the one count reader, 15 Dec 2026: every golden-set pattern and every hold on made-up look-alikes, GP's answers Q2, Q4, Q5, Q10, Q12, Q14-Q17, and each path on it; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
@@ -2113,6 +2116,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/110_notifications.sql` | notify_key, notify_device, notify_choice, notify_claim, notify_morning (DB-Notifications) |
 | `db/100_uploads.sql` | upload_log, upload_log_line (DB-Uploads) |
 | `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
+| `db/190_line_understood.sql` | upload_log_line.understood (DB-Uploads) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `db/180_line_owner.sql` | calc_row.owner_email, quote_history.owner_email (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |

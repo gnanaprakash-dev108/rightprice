@@ -104,7 +104,7 @@ def _check(row, m, by_key, fams, today):
     key = str(row.get("key") or "").strip()
     family, count = str(row.get("family") or "").strip(), str(row.get("count") or "").strip()
     if not key and family and count:
-        c = blends.read_count(count)
+        c = blends.read_count(count, family)            # the family is the content: "60 L" on Linen is lea
         fam = next((f for f in fams if f.lower() == family.lower()), family)
         if c is not None:
             # the yarn of that family, count and kind if the master has it, however the count is spelt ('40s' is '40S'); else
@@ -139,7 +139,7 @@ def _check(row, m, by_key, fams, today):
     if old is None:
         if family not in fams:
             return None, f"'{family or '(blank)'}' is not a yarn family ({', '.join(fams)})"
-        c = blends.read_count(count)
+        c = blends.read_count(count, family)            # the family is the content: "60 L" on Linen is lea
         if c is None:
             return None, f"the count {count!r} does not read (write 40s, 2/40, 60 lea, 36 Nm or 75D)"
         ne = c["ne"]

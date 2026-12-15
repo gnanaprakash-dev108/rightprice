@@ -74,7 +74,7 @@ def match_key(composition, count, ne=None):
     """What makes two yarns the same (K16): the composition (case and spaces ignored), the count as the yarn master writes it,
     and the words after the count. None when the count cannot be read and no resultant count is given."""
     comp = re.sub(r"\s+", "", str(composition or "").lower())
-    c = blends.read_count(count)
+    c = blends.read_count(count, composition)      # the one count reader: '60 L' on a linen composition is 60 lea
     if c is not None:
         cnt = blends.norm_count(c).lower()
     elif ne is not None:
@@ -142,7 +142,7 @@ def plan(rows, yr, filename, source):
         if ne == "bad" or (ne is not None and ne <= 0):
             refused.append({"row": r["row"], "yarn": name, "why": "the resultant count in Ne is not a number above 0"})
             continue
-        c = blends.read_count(r["count"])
+        c = blends.read_count(r["count"], r["composition"])
         if c is None and ne is None:
             refused.append({"row": r["row"], "yarn": name, "why": f"the count {r['count']!r} cannot be read (write 40s, 2/40, 60 lea, 2/48 Nm or 75D), "
                                                                  "and no resultant count in Ne is given"})

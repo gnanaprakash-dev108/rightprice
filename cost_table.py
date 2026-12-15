@@ -139,6 +139,7 @@ def read_warp_mix(text):
     yarn reads by blends.read_count. Refused (ValueError, naming the field) when a yarn does not read, a share is missing,
     or the shares do not add to 100."""
     import blends
+    import counts
     t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
     if not t:
         return []
@@ -158,10 +159,15 @@ def read_warp_mix(text):
     for p in parts:
         m = re.search(r"(\d+(?:\.\d+)?)\s*%", p)
         yarn = (p[:m.start()] + p[m.end():]).strip() if m else p
-        c = blends.read_count(yarn) if yarn else None
-        if c is None:
+        got = counts.read_one(yarn) if yarn else None              # the one count reader (counts.py, D-8)
+        if got and got["held"] and "Count not fully read" not in got["held"]:
+            raise bad(f"'{p}': {got['held']}")
+        if not got or got["held"] or len(got["lines"]) != 1:
             raise bad(f"'{p}' does not read as a yarn count")
-        out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "single": c["ne"] * c["plies"], "plies": int(c["plies"])})
+        line = got["lines"][0]
+        c = blends.count_of(line)
+        out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "single": c["ne"] * c["plies"], "plies": int(c["plies"]),
+                    "line": line})
     if shares is not None:
         if any(x["share"] is not None for x in out) or len(shares) != len(out):
             raise bad(f"gives {len(shares)} shares in brackets for {len(out)} yarns")
@@ -174,6 +180,8 @@ def read_warp_mix(text):
     total = sum(x["share"] for x in out)
     if abs(total - 100) > 0.5:
         raise bad(f"shares add to {total:g}%, not 100%")
+    for x in out:                       # the reader's line carries its share of ends (0-1), as every path's lines do
+        x["line"] = dict(x["line"], share=round(x["share"] / total, 4))
     return out
 
 
