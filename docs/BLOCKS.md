@@ -1993,6 +1993,10 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `docs/specs/dec11.md` (GP's build prompt of 11-12 Dec 2026: Web Awesome and AG Grid, the rate sheets, Right cost per person, Purchases menu, Yarn prices, no shrinkage on the warp)
 - `docs/specs/dec11-questions.md` (the check round's questions for GP before the Dec 11 build, with the recommended answers)
 - `docs/specs/dec11-decisions.md` (the choices taken without asking for the Dec 11 build, shown to GP with the plan)
+- `docs/specs/dec15-research.md` (GP's research brief of 15 Dec 2026: inputs and costing paths checked against main and live, no build)
+- `docs/specs/dec15-findings.md` (the 15 Dec research's findings: R0-R7, each gap with its code reference, the live test cases, count-reader coverage)
+- `docs/specs/dec15-questions.md` (the 15 Dec research's questions for GP, each with a recommended option)
+- `docs/specs/dec15-decisions.md` (the defaults taken without asking in the 15 Dec research, and GP's 15 Dec answers it builds on)
 - `docs/PAGES.md` (GP's copy-ready list of the pages: each page's block, name, address and the logic blocks it uses)
 - `docs/blocks/` (one note per block: what changed and why, newest first)
 - `docs/HELD_BACK_SPLITS.md`
