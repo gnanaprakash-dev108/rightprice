@@ -3624,7 +3624,9 @@ def main():
                       rep["rateCols"] == ["Rate", "Choice", "Value", "Unit", "Rate table"] and "Warp and weft yarn" in rep["rates"] and "Warp and weft yarn dyeing" in rep["rates"]
                       and "Warp yarn" not in rep["rates"] and "Weft yarn" not in rep["rates"] and "Weaving" in rep["rates"], f"{rep['rateCols']} {rep['rates']}")
                 check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
-                      f"{count} pages")
+                      f"{count} pages; on each page the content's lowest block (pt from the top, its words): "
+                      + str([max(([round(b[3]), b[4][:60]] for b in p.get_text("blocks") if "printed" not in b[4] and "Page " not in b[4]),
+                                 default=None) for p in _pdf(pdf)]))
                 # both boxes ticked: "Paid for similar cloth" after the rates, the chart at the very end
                 page.evaluate("dispatchEvent(new Event('afterprint'))")
                 page.emulate_media(media="screen")
