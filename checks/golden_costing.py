@@ -82,6 +82,16 @@ CASES = [
     _c("G35-PD-jacquard-40s", "Piece Dyed", "Jacquard", "Cotton 40S", "Cotton 40S", 140, 90, 58),
     _c("G36-RFD-double-cloth", "RFD / Bleached", "Double Weave", "Cotton 40S", "Cotton 40S", 120, 100, 58),
     _c("G37-PD-corduroy-16s", "Piece Dyed", "Corduroy", "Cotton 16S", "Cotton 16S", 64, 160, 58),
+    # GP, 15 Dec 2026: several yarns on a side (each its share of the ends or picks, D-10), the stripe's weft toggle (Q6), cost on
+    # weight (Q9)
+    _c("G38-YD-warp-mix-50-50", "Yarn Dyed", "Dobby", "Cotton 40S", "Cotton 40S", 132, 84, 58, Pattern="Check",
+       **{"Warp yarn mix": "40s 50% + 2/80 50%"}),
+    _c("G39-YD-warp-mix-65-35", "Yarn Dyed", "Dobby", "Cotton 40S", "Cotton 40S", 132, 84, 58, Pattern="Check",
+       **{"Warp yarn mix": "40s 65% + 30s 35%"}),
+    _c("G40-PD-warp-mix-two-bands", "Piece Dyed", "Plain", "Cotton 12S", "Cotton 30S", 72, 60, 58, **{"Warp yarn mix": "12s 50% + 60s 50%"}),
+    _c("G41-YD-weft-mix", "Yarn Dyed", "Plain", "Cotton 40S", "Cotton 40S", 132, 84, 58, Pattern="Check", **{"Weft yarn mix": "40s 70% + 30s 30%"}),
+    _c("G42-YD-stripe-weft-dyed", "Yarn Dyed", "Twill-2/1", "Cotton 50S", "Cotton 50S", 148, 92, 58, Pattern="Stripe", **{"Weft (yarn dyed)": "Dyed"}),
+    _c("G43-PD-cost-on-weight", "Piece Dyed", "Plain", "Cotton 40S", "Cotton 40S", None, None, 58, **{"GSM on the spec sheet": 135}),
 ]
 
 

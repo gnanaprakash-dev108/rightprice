@@ -66,7 +66,7 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
    cost's Warp / Weft dyed % and Print ground, the mill cards' move; Class_Defaults' rows moved to the weave types, GP's
    decision of 14 Dec 2026; the Warp yarn mix input and no fibre dyeing add on Heat set or Double, GP's two answers of
    14 Dec 2026) built on branch rc14-tables, waiting on review and GP's
-   go. Made-up Qlty-1 Rs 199.34; on GP's rates Rs 203.89 live (version 17).
+   go. Made-up Qlty-1 Rs 198.48; on GP's rates Rs 203.89 live (version 17).
 0a. **IA v3 follow-up:** GP looks at the live site, answers the 68 questions, confirms Azure "Always on" and runs the
    iPhone notification test; then the changes GP picks, as one track.
 0c. **Look v2 (10 Dec 2026, live):** GP looks at the live site and says what to change next. The leftovers are small phone buttons, the rate card's "Last saved" line, Create cost checks' 13 px text, and a style file for Fab group.

@@ -3,7 +3,7 @@ rules/mill_card_routes.py) and Standard rates' default freight (rules/freight.py
 (TAGS.unit("millcards")) on the made-up purchases stage 2 loads (checks/fixtures/made_up.py), through its TestClient `c`.
 
 GP's F8 on made-up data: Mill A's card copied costs Qlty-1 as Standard; Weaving_Types "Satin, sateen, dobby up to 8 shafts",
-YD checks 45 to 48 paise on it gives 202.38 (Sizing and weaving 55.59, Process wastage 10.93, Overhead 10.09, Margin 13.24; GP's cost
+YD checks 45 to 48 paise on it gives 201.51 (Sizing and weaving 55.59, Process wastage 10.12, Overhead 10.09, Margin 13.18; GP's cost
 table, 14 Dec 2026) for Mill A only; no mill and Mill B
 stay on Standard; only the rows naming the mill move (Right cost, purchases, Home); Go back returns to Standard's figure. With no
 card (and with a card that changes nothing) every page's figures are the same as before."""
@@ -122,10 +122,10 @@ def run(c, check, server, ready_costs):
     on_a, on_b, on_none = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
     bk = {b["name"]: round(b["amount"], 2) for b in on_a["buckets"]}
     # GP's F8 figures, on the clean made-up base (check_server's isolation: every part before this one left Qlty-1 as it began)
-    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 202.38 and bk["Sizing and weaving"] == 55.59
-                                            and bk["Process wastage"] == 10.93 and bk["Overhead"] == 10.09 and bk["Margin"] == 13.24)
+    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 201.51 and bk["Sizing and weaving"] == 55.59
+                                            and bk["Process wastage"] == 10.12 and bk["Overhead"] == 10.09 and bk["Margin"] == 13.18)
     check(f"{k} F8 (2): Mill A's weaving, Qlty-1's line, YD checks {now:g} to {new:g}: Qlty-1 for Mill A costs as the rate master would "
-          "with that one figure (202.38 on the made-up rates: Sizing and weaving 55.59, Process wastage 10.93, Overhead 10.09, Margin 13.24)",
+          "with that one figure (201.51 on the made-up rates since GP's three wastage stages, 15 Dec 2026; 202.38 before: Sizing and weaving 55.59, Process wastage 10.12, Overhead 10.09, Margin 13.18)",
           abs(on_a["total_per_m"] - expect["total_per_m"]) < 0.005 and f8 and on_a["rates_card"] == "Mill A's card",
           f"{on_a['total_per_m']:.2f} vs {expect['total_per_m']:.2f}; {bk}")
     check(f"{k} F8 (3): no mill and Mill B stay on Standard rates (Rs {std_total})",

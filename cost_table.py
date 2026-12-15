@@ -126,23 +126,25 @@ def shades_on_table(sel):
 PIECE_SHADES = ["Light", "Medium", "Dark", "Extra dark"]
 
 
-# Warp yarn mix (GP, 14 Dec 2026, "Build a warp mix input now"): a warp of two or more yarns, each with its share. The yarn with
-# the largest share (the first listed on a tie) sets the warping and sizing band and ply by its own single count and ply; the
-# warp's yarn, price and count stay the typed warp yarn's. Blank or one yarn: the warp yarn sets them, as before.
+# Several yarns on a side (GP, 15 Dec 2026; replaces the 14 Dec "Warp mix" rule): a warp or weft of two or more yarns, each
+# with its share of the ends (warp) or picks (weft). Each yarn is costed as its own line: its own yarn row, count, price,
+# dyeing and (warp) sizing band (masters.resolve). Blank or one yarn: the side's yarn, as before.
 WARP_MIX = "Warp yarn mix"
+WEFT_MIX = "Weft yarn mix"
+MIX_FIELDS = {"Warp": WARP_MIX, "Weft": WEFT_MIX}
 _MIX_EXAMPLE = "write it as 30s 50% + 2/70 50%, or 40+2/80 (98/2)"
 
 
-def read_warp_mix(text):
+def read_yarn_mix(text, field=WARP_MIX):
     """'30C 50% + 2/70C 50%', '2/60 40% + 30s 40% + 30s 20%', '40+2/80 (98/2)' (mill_sheet's form: the bracket gives the shares
-    in order) -> [{'yarn', 'share', 'single' (the single count, Ne), 'plies'}], in the order written; [] when blank. Each
-    yarn reads by blends.read_count. Refused (ValueError, naming the field) when a yarn does not read, a share is missing,
-    or the shares do not add to 100."""
+    in order) -> [{'yarn', 'share', 'ne' (resultant), 'single' (the single count, Ne), 'plies'}], in the order written; [] when
+    blank. Each yarn reads by blends.read_count. Refused (ValueError, naming the field) when a yarn does not read, a share is
+    missing, or the shares do not add to 100."""
     import blends
     t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
     if not t:
         return []
-    bad = lambda why: ValueError(f"'{WARP_MIX}': {why}; {_MIX_EXAMPLE}")          # noqa: E731
+    bad = lambda why: ValueError(f"'{field}': {why}; {_MIX_EXAMPLE}")          # noqa: E731
     shares = None
     br = re.search(r"\(([^)]*)\)\s*$", t)
     if br:
@@ -161,7 +163,8 @@ def read_warp_mix(text):
         c = blends.read_count(yarn) if yarn else None
         if c is None:
             raise bad(f"'{p}' does not read as a yarn count")
-        out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "single": c["ne"] * c["plies"], "plies": int(c["plies"])})
+        out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "ne": float(c["ne"]), "single": c["ne"] * c["plies"],
+                    "plies": int(c["plies"]), "kind": c.get("kind") or "Spun"})
     if shares is not None:
         if any(x["share"] is not None for x in out) or len(shares) != len(out):
             raise bad(f"gives {len(shares)} shares in brackets for {len(out)} yarns")
@@ -177,10 +180,34 @@ def read_warp_mix(text):
     return out
 
 
-def warp_mix_lead(mix):
-    """The yarn of a warp mix (read_warp_mix) that sets the sizing band and ply: the largest share, the first listed on a tie.
-    None when the mix holds fewer than two yarns (the warp yarn sets them)."""
-    return max(mix, key=lambda x: x["share"]) if len(mix) >= 2 else None
+def read_warp_mix(text):
+    """The warp's mix (read_yarn_mix on 'Warp yarn mix'); kept for its readers (mill sheets, the checks)."""
+    return read_yarn_mix(text, WARP_MIX)
+
+
+# Wastage in three stages (GP, 15 Dec 2026): yarn wastage (Dye_Wastage, x (1 + %)); weaving wastage (Class_Defaults'
+# "Process wastage" figures, renamed, on the woven cloth only, x (1 + %)); final process wastage by route, cost / (1 - %) on
+# everything before it, the print charge inside that base. GP's figures, kept in their own small table.
+FINAL_SHEET = "Final_Wastage"
+FINAL_BASIS = "GP 15 Dec 2026"
+FINAL_ROUTE = {"Piece Dyed": "Dyeing", "Printed": "Printing", "RFD / Bleached": "RFD and bleached", "Yarn Dyed": "Yarn dyed"}
+FINAL_ROWS = [("Dyeing", 0.08, "Piece dyed"), ("Printing", 0.10, "Printed; the print charge is inside its base"),
+              ("RFD and bleached", 0.06, "RFD / bleached"), ("Yarn dyed", 0.0, "None on yarn dyed")]
+
+
+def final_wastage():
+    return pd.DataFrame([(p, w, FINAL_BASIS, n) for p, w, n in FINAL_ROWS], columns=["Process", "Final process wastage", "Basis", "Note"])
+
+
+def final_wastage_table(m):
+    """GP's final process wastage table put in the rate master read where missing, at GP's figures (15 Dec 2026). Like the
+    method settings (masters.method_settings): nothing written on a read and no new version; an admin's save of the rate
+    master keeps it. [] (nothing to say) either way."""
+    if FINAL_SHEET not in m:
+        m[FINAL_SHEET] = final_wastage()
+    return []
+
+
 PROCESSES = ["Single", "Heat set + dye", "Double"]
 GREIGE, YD_STRIPE, YD_CHECKS = "Greige", "YD stripe", "YD checks"
 NON_STRETCH, STRETCH = "Non-stretch", "Stretch 2-3% spandex"
@@ -218,11 +245,27 @@ def process_row(blend):
 
 
 def is_stripe(sel):
-    """A yarn-dyed fabric woven as a stripe (T4, D3): its Pattern a stripe, or "stripe" / "YDS" in its description."""
-    if str(sel.get("Pattern") or "").strip() in STRIPE_PATTERNS:
-        return True
+    """A yarn-dyed fabric woven as a stripe (T4, D3): its Pattern a stripe. Only the Pattern decides (GP, 15 Dec 2026, Q7); a
+    description that says otherwise is a remark asking back (stripe_disagrees)."""
+    return str(sel.get("Pattern") or "").strip() in STRIPE_PATTERNS
+
+
+_CHECK_WORDS = re.compile(r"\bchecks?\b|\bYDC\b|\bplaid\b|\btartan\b", re.I)
+
+
+def stripe_disagrees(sel):
+    """Words for a remark when the description says stripe and the Pattern does not, or the Pattern is a stripe and the
+    description says check (GP, 15 Dec 2026, Q7: only Pattern decides; the remark asks back). None when they agree."""
     d = str(sel.get("Description") or "")
-    return bool(_STRIPE_WORDS.search(d) or _YDS.search(d))
+    pattern = str(sel.get("Pattern") or "").strip() or "Solid"
+    says_stripe = bool(_STRIPE_WORDS.search(d) or _YDS.search(d))
+    if is_stripe(sel):
+        if _CHECK_WORDS.search(d) and not says_stripe:
+            return f"Description says check, Pattern says {pattern}: costed as a stripe (Pattern decides); ask back"
+        return None
+    if says_stripe:
+        return f"Description says stripe, Pattern says {pattern}: costed as {pattern} (Pattern decides); ask back"
+    return None
 
 
 _BOTTOM = re.compile(r"bottom|chino|trouser", re.I)

@@ -21,12 +21,13 @@ TABLES = {
     "Weaving_Types": "Weaving", "Warp_Sizing": "Warping and sizing", "Yarn_Dyeing": "Yarn dyeing",
     "Piece_Dye_Shades": "Piece dyeing", "Dye_Process": "Dyeing process by fibre", "Print_Methods": "Printing",
     "Finishing_Base": "Finishing", "Finishing_Rates": "Finish top-ups", "Dobby_Charges": "Corduroy and top beam",
-    "Weaving_Uplifts": "Pattern and loom lists", "Class_Defaults": "Overhead, margin, process wastage", "Weaves": "Weave list",
+    "Weaving_Uplifts": "Pattern and loom lists", "Class_Defaults": "Overhead, margin, weaving wastage", "Weaves": "Weave list",
     "Content_Groups": "Content groups", "Weft_Options": "Weft (yarn dyed)",
     "Quantity_Terms": "Rate card quantity", "Settings": "Calculation settings", "Mill_Tier": "Mill tiers",
     "Order_Slab": "Order size slabs", "Supplier_Benchmarks": "Supplier cost ratios",
     "Mill_Sheet_Terms": "Mill sheet terms (per end, per pick)",
     "Fibre_Factors": "Fibre factors (blends)",      # blends.py: yarn families, reference ratios, wastage and dyeing adds
+    "Final_Wastage": "Final process wastage",       # GP, 15 Dec 2026: by route, cost / (1 - %) (cost_table.FINAL_SHEET)
 }
 
 
@@ -76,6 +77,7 @@ NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_
                   "Class_Defaults": ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage",
                                      "Overhead", "Margin"],
                   "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"],
+                  "Final_Wastage": ["Final process wastage"],
                   "Fibre_Factors": ["Spun ratio to cotton", "Filament ratio to cotton", "Wastage add", "Core-spun premium Rs/kg",
                                     "Dyeing add Rs/kg"]}
 # a cell that may be left blank (GP, 12 Dec 2026, D14): a yarn with no price yet is a row of the yarn master with Rs/kg blank

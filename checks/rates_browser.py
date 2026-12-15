@@ -132,7 +132,7 @@ def run(data, check, cb):
             new_cost = page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
             fit = {"ratecard": page.evaluate(FIT, True)}
             check(f"{k} Mill rate card's Standard sheet: the 18 tables in GP's order of 14 Dec 2026 (the cost table) packed in 3 columns (part L), "
-                  "Class_Defaults as one card (Overhead, margin, process wastage); every figure a box, no chips, no Edit button, no Mill picker; "
+                  "Class_Defaults as one card (Overhead, margin, weaving wastage); every figure a box, no chips, no Edit button, no Mill picker; "
                   "the sheet tabs with Standard first and on, + Create new; no New cost button",
                   std == [list(x) for c in COLUMNS for x in c] and n_cols == 3 and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
                   and old == (0, 0) and create == 1 and new_cost == 0 and not page.errors, f"{std} {n_cols} {tabs} {on} {n_boxes} {old} {create} {new_cost} {page.errors[:3]}")
@@ -259,7 +259,7 @@ def run(data, check, cb):
             blank = page.inner_text(".pg .rs-msg").strip()
             page.click(".pg [data-act=undo]")
             check(f"{k} item 2: + Row on Class_Defaults with a blank figure is refused before saving, naming the card and the row",
-                  "Overhead, margin, process wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
+                  "Overhead, margin, weaving wastage: the new row" in blank and " has no " in blank and "Nothing was saved" in blank
                   and api("/api/rates/versions")["in_use"]["id"] == vb and not page.errors, f"{blank!r} {page.errors[:3]}")
             # a figure that is not a number by the one rule (review, serious 2): "1,45" (not real grouping), "0x10", "1e2" marked, Save
             # refused naming the card and the row, nothing saved

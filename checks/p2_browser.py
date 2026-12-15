@@ -186,7 +186,7 @@ def run(data, check, cb):
             plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
             check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
                   "rate_versions" not in plain and "Last saved" in plain, plain[:300])
-            # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its card Overhead, margin, process wastage); its hints behind the ⓘ by its heading
+            # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its card Overhead, margin, weaving wastage); its hints behind the ⓘ by its heading
             page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .rs-info").click()
             page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
             hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")

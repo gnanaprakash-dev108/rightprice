@@ -5,7 +5,7 @@
    mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
    one Save is one rate version (Standard: PUT /api/tables) or one card version (a mill: POST /api/mill-cards/<key>/save).
    GP's cost table (14 Dec 2026): the cards in GP's order; shares shown as %, weaving's Rs a pick shown in paise; Class_Defaults
-   is one card (Overhead, margin, process wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
+   is one card (Overhead, margin, weaving wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
    screen and kept (E5). #ratecard/<table or old chip> opens Standard scrolled to that table (E8); a mill's sheet is
    #ratecard/mill/<mill key>. Versions and Go back as before (E16). Screens only: no rate or rule changes here. */
 (function () {
@@ -32,7 +32,7 @@
       { sheet: "Finishing_Base", title: "Finishing", unit: "Rs/kg greige", cols: [["Weight", "Weight"], ["GSM", "GSM"], ["Without merc.", "Without merc."], ["With merc.", "With merc."]] },
       { sheet: "Finishing_Rates", title: "Finish top-ups", unit: "top-up Rs/kg · upcharge Rs/m", cols: [["Finish", "Finish"], ["Top-up Rs per kg", "Top-up"], ["Upcharge Rs per metre", "+ Rs/m"]] },
       { sheet: "Dobby_Charges", title: "Corduroy and top beam", unit: "Rs/m", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Class_Defaults", title: "Overhead, margin, process wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Wastage %"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
+      { sheet: "Class_Defaults", title: "Overhead, margin, weaving wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Weaving wastage %"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
       { sheet: "Weft_Options", title: "Weft options", unit: "Rs/m", cols: [["Weft (yarn dyed)", "Weft"], ["Rs per kg weft dyeing applies", "Dyeing at Rs/kg"], ["Rs per metre", "Rs/m"]] },
       { sheet: "Mill_Tier", title: "Mill tiers", cols: [["Mill tier", "Tier"], ["Overhead add (points)", "Overhead +pts"], ["Margin add (points)", "Margin +pts"]] },
       { sheet: "Quantity_Terms", title: "Order quantity", cols: [["Quantity band", "Quantity band"], ["Small-lot upcharge %", "Small-lot %"], ["Volume discount Rs per metre", "Discount Rs/m"]] },

@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 199.34 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 198.48 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -3609,14 +3609,14 @@ def main():
                       str({k: rep[k] for k in ("thead", "row", "group", "sec", "head", "layout", "cols", "nowrap", "num")}))
                 check("Print / PDF: the cost lines with their calculation and running total, each group named on its first line, the base after the direct costs, "
                       "then wastage, overhead and margin, and the should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; the yarn weight step by step, the warp in steps a-e with no '/ (1 - finishing shrinkage)' (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
-                      "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Process wastage") < names.index("Mill overhead")
+                      "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Weaving wastage") < names.index("Mill overhead")
                       < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == fig and "Piece dyeing" not in names
                       and "Extra charge" not in names and "Volume discount" not in names and any(x[2].startswith("84 picks x Rs ") and x[2].endswith("/pick") for x in rep["lines"])
                       and rep["groups"][:3] == ["Yarn", "Yarn dyeing", "Sizing and weaving"] and "Margin" in rep["groups"]
                       and rep["ph"] == ["Placeholder"] and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" not in rep["yarn"] and "x (1 + warp wastage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
                       f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
                 check("Print / PDF: the constants as 7 tiles, value and name only (GP, 9 Dec 2026; no Finishing shrinkage tile with PPI Finished, GP, 12 Dec 2026: no finishing shrinkage on the warp); the share strip above the cost lines, a segment and a legend entry a group",
-                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin"]
+                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Weaving wastage", "Overhead", "Margin"]
                       and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
                       and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
                       f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")

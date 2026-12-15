@@ -14,7 +14,7 @@
   function blankSel() { return { Content: "", Route: "" }; }
   function exampleSel() {
     const ex = state.meta.example;
-    return Object.assign(blankSel(), ex, { Content: contentOfYarn(ex["Warp yarn"]) || state.meta.contents[0], "Weft (yarn dyed)": state.meta.lists["Weft (yarn dyed)"][0] });
+    return Object.assign(blankSel(), ex, { Content: contentOfYarn(ex["Warp yarn"]) || state.meta.contents[0], "Weft (yarn dyed)": "" });
   }
   function selFromRow(row) {          // a bulk upload row opened in the cost view
     const s = Object.assign(blankSel(), Object.fromEntries(Object.entries(row).filter(([, v]) => !blank(v))));
@@ -157,7 +157,8 @@
       if (name === "Route") {                    // each route starts from its own defaults
         // choices made for another route are kept, out of sight, in case the buyer comes back to it
         const fill = (f, v) => { if (blank(sel[f])) sel[f] = v; };
-        if (value === "Yarn Dyed") { fill("Warp yarn dyeing", "Medium"); fill("Weft yarn dyeing", "Medium"); fill("Weft (yarn dyed)", L["Weft (yarn dyed)"][0]); }
+        // "Weft (yarn dyed)" stays blank (as the pattern: a check's weft dyed, a stripe's not) until picked (GP, 15 Dec 2026, Q6)
+        if (value === "Yarn Dyed") { fill("Warp yarn dyeing", "Medium"); fill("Weft yarn dyeing", "Medium"); }
         if (value === "Piece Dyed") fill("Piece shade", "Medium");
         // a printed fabric's pattern is its print: "Print" rather than "Solid", unless the buyer chose one themselves
         const PRINT = L.Pattern.includes("Print") ? "Print" : null;
@@ -214,7 +215,9 @@
       route: () => [chipset("Route", L.Route, "Route")],
       yarn: () => { const opts = yarnOptions(); return opts.length ? [pick("Warp yarn", null, { options: opts, blank: "Choose...", wide: true }), pick("Weft yarn", null, { options: opts, blank: "Choose...", wide: true }),
         // GP, 14 Dec 2026: a warp of two or more yarns; the largest share sets the warping and sizing band (the server reads it)
-        typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and shares. The largest share sets the sizing" }),
+        // GP, 15 Dec 2026: several yarns on a side, each its share of the ends (warp) or picks (weft), each costed as its own line
+        typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and their shares of the ends" }),
+        typed("Weft yarn mix", { text: true, wide: true, placeholder: "e.g. 40s 70% + 30s 30%", hint: "Optional: the weft's yarns and their shares of the picks" }),
         h("details", { class: "wide more", open: state.countOpen || !blank(sel["Warp count"]) || !blank(sel["Weft count"]) || null, ontoggle: e => { state.countOpen = e.target.open; } }, h("summary", {}, "Type a different count (optional)"),
           h("div", { class: "fields", style: "margin-top:10px" }, pick("Count system", "Count system", { wide: true, hint: "Ne for cotton, lea for linen, denier for filament" }),
             typed("Warp count", { hint: "Blank = the yarn's own" }), typed("Weft count", { hint: "Blank = the yarn's own" }),
@@ -223,9 +226,9 @@
         const f = [];
         if (fieldOn(sel, "Warp yarn dyeing")) f.push(pick("Warp yarn dyeing", "Yarn shade", { label: "Warp shade" }));
         if (fieldOn(sel, "Warp dyed %")) f.push(typed("Warp dyed %", { label: "Warp dyed %", hint: "Blank = 100" }));
-        if (fieldOn(sel, "Weft (yarn dyed)")) f.push(pick("Weft (yarn dyed)", "Weft (yarn dyed)", { label: "Weft: dyed or undyed" }));
+        if (fieldOn(sel, "Weft (yarn dyed)")) f.push(pick("Weft (yarn dyed)", "Weft (yarn dyed)", { label: "Weft: dyed or undyed", blank: "As the pattern" }));
         if (fieldOn(sel, "Weft yarn dyeing")) f.push(pick("Weft yarn dyeing", "Yarn shade", { label: "Weft shade" }));
-        if (fieldOn(sel, "Weft dyed %")) f.push(typed("Weft dyed %", { label: "Weft dyed %", hint: "Blank = 100; 0 for a stripe" }));
+        if (fieldOn(sel, "Weft dyed %")) f.push(typed("Weft dyed %", { label: "Weft dyed %", hint: "Blank = 100; 0 for a stripe unless the weft is Dyed" }));
         if (fieldOn(sel, "Print method")) f.push(pick("Print method", "Print method", sel.Route === "Printed" ? { hint: "Rs a metre on top of the ground's dyeing" }
           : { label: "Print over the cloth", blank: "No print", hint: "Leave at No print for none" }));
         if (fieldOn(sel, "Print ground")) f.push(pick("Print ground", "Print ground", { hint: "White: scouring / bleaching; Dyed: the piece shade" }));
@@ -542,7 +545,7 @@
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
   // the constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage;
   // a name the costing does not list is left out: 7 tiles, 8 when PPI is Greige (Finishing shrinkage; GP, 12 Dec 2026)
-  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Process wastage", "Overhead", "Margin", "Finishing shrinkage"];
+  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Weaving wastage", "Overhead", "Margin", "Finishing shrinkage"];
   // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
   const BLUE = [11, 102, 204], PALE = [212, 228, 246];
   const blue = (i, n) => { const t = n > 1 ? i / (n - 1) : 0; return `rgb(${BLUE.map((c, k) => Math.round(c + (PALE[k] - c) * t)).join(",")})`; };

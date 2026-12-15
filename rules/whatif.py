@@ -131,7 +131,7 @@ _now_memo = {"key": None, "m": None, "costings": collections.OrderedDict()}
 NOW_KEEP = 15000            # above the rows What-if has (a scan larger than the cap would never hit); ~5.4 KB each (_slim)
 _now_lock = threading.Lock()     # requests at once: a get, move, insert or drop never meets another's
 NOW_PARTS = ("inputs", "base", "total_per_m", "greige_kg", "process_wastage")
-NOW_LINES = ("Warp yarn", "Weft yarn", "Process wastage")      # the lines compute and yarn_claim.carry read by name
+NOW_LINES = ("Warp yarn", "Weft yarn", "Weaving wastage", "Final process wastage")      # the lines compute and yarn_claim.carry read by name
 
 
 def _slim(res):
@@ -141,7 +141,7 @@ def _slim(res):
     out = {k: res[k] for k in NOW_PARTS if k in res}
     out["inputs"] = {k: v for k, v in res["inputs"].items() if k not in ("labels", "sources")}
     out["buckets"] = [{"name": b["name"], "amount": b["amount"], "lines": [{"name": ln["name"], "amount": ln["amount"]} for ln in b["lines"]
-                                                                           if ln["name"] in NOW_LINES]} for b in res["buckets"]]
+                                                                           if ln["name"].split(": ")[0] in NOW_LINES]} for b in res["buckets"]]
     return out
 
 
@@ -241,8 +241,9 @@ def compute(p, rows, today, m=None):
                "yarn": round(yarn_now, 2), "carry": round(yc.carry(now), 4), "freight": fr, "quote": q, "metres": r.get("metres"),
                "added": r.get("added"), "warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "id": str(r.get("id") or ""),
                "duplicate": bool(r.get("duplicate_of")), "firm": calculator.sure(r),
-               "warp_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Warp yarn"),
-               "weft_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Weft yarn"),
+               # a side of several yarns has a line a yarn, "Warp yarn: <yarn>" (GP, 15 Dec 2026)
+               "warp_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"].split(": ")[0] == "Warp yarn"),
+               "weft_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"].split(": ")[0] == "Weft yarn"),
                "gap_after": None if q is None else round(q - after - fr, 2),
                "gap_after_pct": None if q is None else round((q - after - fr) / (after + fr) * 100, 1)}
         if claim_pct:

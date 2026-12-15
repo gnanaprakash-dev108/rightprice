@@ -217,7 +217,7 @@ GP asked for this: say it at once, kindly and in one line, when:
   finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
   shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
   Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.89/m on GP's
-  rates (version 17); Rs 199.34 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  rates (version 17); Rs 198.48 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
   wastage); live runs Overhead on Base + wastage, as GP set it.
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
   tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
