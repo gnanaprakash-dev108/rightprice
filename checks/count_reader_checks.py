@@ -25,7 +25,9 @@ def run(m):
     import cost_table
     import mill_sheet
     import pilot
-    from rules import yarn_list
+    import json
+
+    from rules import quote_job, yarn_list, yarn_prices
     r = counts.read
     lin, cot, cel, pcot, wool = "100% Linen", "100% Cotton", "97% Cotton 3% Elastane", "70% Cotton 30% Polyester", "100% Wool"
     g13 = r("36mel+30C (60/40)X24 Acrylic/Viscose (55/45)", "40% Cotton 35% Acrylic 25% Viscose")
@@ -46,6 +48,10 @@ def run(m):
     sel, problems, notes = mill_sheet.to_inputs(sheet, m)
     sel_h, problems_h, _ = mill_sheet.to_inputs(dict(sheet, Warp="30s+20s"), m)
     sel_p, problems_p, _ = mill_sheet.to_inputs(dict(sheet, Warp="40 xyz7"), m)
+    two = counts.read_one("30s+20s")["lines"]
+    long_u = quote_job.understood_json({"warp": "40s", "weft": "40s", "width_in": 58, "route": "Piece Dyed", "weave": "Plain",
+                                        "finish": "Normal", "pattern": "Solid",
+                                        "assumed": [f"Made-up remark {i} \"quoted\" " + "é" * 90 for i in range(60)]})
     weigh = [(ln, kg) for ln, kg in zip(solved["warp"] + solved["weft"], (0.0135, 0.0156, 0.02))]
     checks = [
         # GP's settled rules and the golden patterns (G01-G13 look-alikes)
@@ -119,6 +125,28 @@ def run(m):
          yarn_list.match_key("Linen", "60 L") == yarn_list.match_key("Linen", "60 Lea") and yarn_list.match_key("Cotton", "60 L") is None),
         ("blends.read_count names a side's lead yarn; a held count reads as None", blends.read_count("60 L") is None
          and round(blends.read_count("60 L", lin)["ne"], 2) == 21.43 and blends.read_count("30/1+26NML")["value"] == 30),
+        # the cold review of 15 Dec 2026
+        ("An explicit 's' is Ne: a later D or L is held, never denier ('40s D', '40s L' on linen); '30s/40D' keeps its core",
+         r("40s D x 40s")["held"][0].startswith("'s' (Ne) and 'D'") and r("40s L x 40s", lin)["held"]
+         and counts.read_one("30s/40D")["lines"][0]["core_denier"] == 40 and _ne(r("60S LEA x 60S LEA"), "warp") == 21.43),
+        ("'w/' (with) is not wool: 'Cotton w/ Lycra 2/40' reads 2/40; 'P/W' still wool",
+         not counts.has_wool("Cotton w/ Spandex") and counts.has_wool("P/W 70/30")
+         and yarn_prices.read_name("Cotton w/ Lycra 2/40")[1] == "2/40"),
+        ("'2/150D' keeps its ply: Ne = 5315 / 150 / 2, the yarn named 2/150D",
+         _ne(r("2/150D x 2/150D"), "warp") == round(5315 / 150 / 2, 2) and blends.norm_count(blends.read_count("2/150D")) == "2/150D"
+         and _ne(r("2/70D x 70D"), "warp") == round(5315 / 140, 2)),
+        ("A ply is a whole number: '1.5/40' does not read", r("1.5/40 x 40")["held"] == ["Count not fully read: '1.5/40'"]),
+        ("Ply in words ('2 ply', 'Dbl', 'TFO', 'D/F') is held with its reason",
+         all(any("Ply written in words" in h for h in r(t)["held"]) for t in ("40 (2 ply) x 40", "40s Dbl x 40s", "20s TFO x 20s", "D/F", "40s D/F x 40s"))),
+        ("A coverage '3/1' (a weave) is no ratio; '3/1 ends' and '- 2/1' are",
+         counts._ratio_of("3/1", two) is None and counts._ratio_of("3/1 ends", two) == [75.0, 25.0]
+         and [round(x) for x in counts._ratio_of("a - 2/1", two)] == [67, 33]),
+        ("read_one(NaN) is blank, '(40)' reads 40",
+         counts.read_one(float("nan"))["held"] == "No warp count given" and counts.read_one("(40)")["lines"][0]["ne"] == 40),
+        ("The 'understood' JSON stays valid under 4000 characters: the assumed list is shortened first",
+         len(long_u) <= 4000 and json.loads(long_u)["warp"] == "40s" and json.loads(long_u)["assumed"]),
+        ("Warp yarn mix reads with the fabric's content: '60 L' on linen is lea",
+         round(cost_table.read_warp_mix("60 L 50% + 40 Lea 50%", lin)[0]["single"], 2) == 21.43),
     ]
     ok = True
     for name_, good in checks:

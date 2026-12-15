@@ -50,6 +50,8 @@ NUM = r"\d+(?:\.\d+)?"
 KNIT = re.compile(r"knit|interlock|circular|jersey|rib\s*knit", re.I)
 NO_COUNT = re.compile(r"^\s*(pending|#n/a|n/a|na|nil|drop|tbc|tba|-|0|none)?\s*$", re.I)
 NOT_COUNT = re.compile(r"grams|\bgsm\b|\d\s*mm\b|->|change to|chagne", re.I)
+# ply written in words (a ply word, 'Dbl', 'TFO', 'D/F'): held for review, never read as a single yarn (the cold review, 15 Dec 2026)
+PLY_WORDS = re.compile(r"(?<![a-z])(?:ply|plied|dbl|double|doubled|tfo)(?![a-z])|(?<![a-z])d\s*/\s*f(?![a-z])", re.I)
 STRETCH_WORDS = {"sp", "spx", "spdx", "spndx", "spandex", "sdx", "spn", "ly", "lycra", "elastane", "elast", "stretch", "dsp"}
 
 # the words a count is written with, and the fibre each one names (None: a yarn type, not a fibre)
@@ -90,7 +92,7 @@ def has_linen(content):
 
 
 def has_wool(content):
-    return _has(content, r"wool|cashmere|(?<![a-z])pwl?(?![a-z])|(?<![a-z])w(?![a-z])")
+    return _has(content, r"wool|cashmere|(?<![a-z])pwl?(?![a-z])|(?<![a-z])w(?![a-z/])")         # 'P/W', never the 'w/' of 'Cotton w/ Spandex"
 
 
 def has_stretch(content):
@@ -125,8 +127,14 @@ def _bracket(b):
     return "words", t
 
 
+def _ply_held(raw):
+    m = PLY_WORDS.search(str(raw or ""))
+    if m:
+        raise Held(f"Ply written in words ('{m.group().strip()}'), held for review: '{raw}'", "Ply in words: held for review")
+
+
 def _line(text, count, system, ply, types, fibre=None, core=None):
-    value = count / ply if system in ("Ne", "Nm", "Lea") else count
+    value = count / ply if system in ("Ne", "Nm", "Lea") else count * ply      # 2/150D: two plies of 150 D = 300 D
     ne = engine.to_ne(value, SYSTEM_NAMES[system])
     return {"text": text, "yarn": None, "count": count, "system": system, "ply": ply, "ne": round(ne, 4), "types": types,
             "fibre": fibre, "share": None, "core_denier": core, "confidence": "read", "remark": None}
@@ -135,6 +143,8 @@ def _line(text, count, system, ply, types, fibre=None, core=None):
 def read_yarn(part, content=None):
     """One yarn as written ('2/40C', 'CM40', '60 L', '30s (70D)', '150D Poly') -> a line. Raises Held or NotRead."""
     raw = str(part or "").strip()
+    _ply_held(raw)
+    raw = re.sub(rf"^\(\s*({NUM}\s*s?)\s*\)$", r"\1", raw, flags=re.I) or raw      # '(40)' is 40, as the PLM writes it
     t = raw.replace("’", "").replace("”", "").replace("\\", "/")
     t = re.sub(r"'\s*s\b", "s", t, flags=re.I)
     t = re.sub(r"[^\x00-\x7f]", " ", t).strip(" ,;:'\"*")
@@ -180,8 +190,11 @@ def read_yarn(part, content=None):
             system = {"lea": "Lea", "nml": "Nm", "nm": "Nm", "ne": "Ne", "denier": "Denier", "den": "Denier", "dn": "Denier",
                       "d": "Denier"}[tok]
     # a second denier after '/' (N40D/30D, 50/40D, 30s/40D): the stretch core (D-9, D11), never the count
-    if system == "Denier" and sep == "/" and b is not None and float(b) <= STRETCH_FLAG_MAX and not re.search(r"d", rest[:cm.start("b")]):
+    if system == "Denier" and sep == "/" and b is not None and a > 4 and float(b) <= STRETCH_FLAG_MAX and not re.search(r"d", rest[:cm.start("b")]):
         core, system, b, sep = float(b), None, None, None
+    if (cm.group("s1") or cm.group("s2")) and system in ("Denier", "Lea") and sysm.group(1) != "lea":
+        raise Held(f"'s' (Ne) and '{sysm.group(1).upper()}' in one count, held for review: '{raw}'",
+                   "Two count systems: held for review")         # an explicit 's' is Ne: a later D or L never turns it
     mm = re.search(rf"/\s*[a-z]*\s*({NUM})\s*(?:d|dn|den)(?=$|[^a-z]|sp|ly)", after)
     if mm and float(mm.group(1)) <= STRETCH_FLAG_MAX:          # '30s/40D', '40STB/40DSP': the core after '/'
         core = float(mm.group(1))
@@ -216,6 +229,8 @@ def read_yarn(part, content=None):
     ply, n = 1, a
     if b is not None:
         b = float(b)
+        if (a <= 4 < b and a != int(a)) or (b <= 4 < a and b != int(b)):
+            raise NotRead(raw)              # '1.5/40': a ply is a whole number
         if a <= 4 and b > 4:
             ply, n = int(a), b
         elif b <= 4 and a > 4:
@@ -232,10 +247,8 @@ def read_yarn(part, content=None):
         if has_wool(content) and ply > 1 and not (set(words) & NON_WOOL):
             raise Held(f"GP pending: Ne or Nm for '{raw}' on wool", "GP pending: Ne or Nm")
         system = "Ne"                   # D13: no system written is Ne
-    if system == "Denier":
-        if n < MIN_DENIER:
-            raise NotRead(raw)
-        ply = 1
+    if system == "Denier" and n < MIN_DENIER:
+        raise NotRead(raw)
     elif system == "Ne" and n < 4 and ply == 1:
         raise NotRead(raw)
     line = _line(raw, n, system, ply, types, core=core)
@@ -327,7 +340,8 @@ def _ratio_of(cov, lines):
     if m and k == 2:
         v = [float(x) for x in m.groups()]
         return [x * 100 / sum(v) for x in v]
-    m = re.search(r"-\s*(\d)\s*/\s*(\d)\s*$", low) or re.search(r"(?<![\d/])(\d)\s*/\s*(\d)\s*$", low)
+    m = re.search(r"-\s*(\d)\s*/\s*(\d)\s*$", low) or \
+        (re.search(r"(?<![\d/.])(\d)\s*/\s*(\d)(?![\d/.])", low) if re.search(r"\b(?:ends?|picks?)\b", low) else None)  # a bare '3/1' is a weave
     if m and k == 2 and "%" not in low:
         v = [float(x) for x in m.groups()]
         return [x * 100 / sum(v) for x in v]
@@ -360,8 +374,13 @@ def _fmt(shares):
 def _side(text, content, cov, name):
     """One side's text -> {"lines", "held": reason or None, "remarks", "ask_ratio": bool}."""
     out = {"lines": [], "held": None, "remarks": [], "ask_ratio": False}
-    text = str(text or "").strip()
+    text = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
     t = text.strip("*").strip()
+    try:
+        _ply_held(t)
+    except Held as e:
+        out["held"] = e.reason
+        return out
     if NO_COUNT.match(t) or not re.search(r"\d", t):
         out["held"] = f"No {name} count given" if not t or NO_COUNT.match(t) else f"Count not fully read: '{text}'"
         return out
@@ -626,6 +645,9 @@ def read(text, content=None, coverage_warp=None, coverage_weft=None, *, epi=None
     if KNIT.search(s):
         res["knit"] = True
         res["held"].append("Knit: woven only, not costed (a knit module comes later)")
+        return res
+    if PLY_WORDS.search(s) and not re.search(r"\d", s):
+        res["held"].append(f"Ply written in words ('{PLY_WORDS.search(s).group().strip()}'), held for review: '{s}'")
         return res
     if NO_COUNT.match(s) or not re.search(r"\d", s):
         res["held"].append("No count given")

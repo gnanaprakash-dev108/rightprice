@@ -133,11 +133,11 @@ WARP_MIX = "Warp yarn mix"
 _MIX_EXAMPLE = "write it as 30s 50% + 2/70 50%, or 40+2/80 (98/2)"
 
 
-def read_warp_mix(text):
+def read_warp_mix(text, content=None):
     """'30C 50% + 2/70C 50%', '2/60 40% + 30s 40% + 30s 20%', '40+2/80 (98/2)' (mill_sheet's form: the bracket gives the shares
     in order) -> [{'yarn', 'share', 'single' (the single count, Ne), 'plies'}], in the order written; [] when blank. Each
     yarn reads by blends.read_count. Refused (ValueError, naming the field) when a yarn does not read, a share is missing,
-    or the shares do not add to 100."""
+    or the shares do not add to 100. content: the fabric's composition ('60 L' is lea on a linen content)."""
     import blends
     import counts
     t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
@@ -159,7 +159,7 @@ def read_warp_mix(text):
     for p in parts:
         m = re.search(r"(\d+(?:\.\d+)?)\s*%", p)
         yarn = (p[:m.start()] + p[m.end():]).strip() if m else p
-        got = counts.read_one(yarn) if yarn else None              # the one count reader (counts.py, D-8)
+        got = counts.read_one(yarn, content) if yarn else None              # the one count reader (counts.py, D-8)
         if got and got["held"] and "Count not fully read" not in got["held"]:
             raise bad(f"'{p}': {got['held']}")
         if not got or got["held"] or len(got["lines"]) != 1:

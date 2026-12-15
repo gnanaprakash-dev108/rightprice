@@ -321,6 +321,28 @@ def understood_as(r):
             "assumed": assumed}
 
 
+UNDERSTOOD_MAX = 4000          # the line's "understood" column holds valid JSON up to this many characters
+
+
+def understood_json(u, limit=UNDERSTOOD_MAX):
+    """understood_as's answer as JSON of at most `limit` characters, never cut mid-string: the assumed list is shortened
+    first (its last item cut short with '…' when long, else dropped, until it fits), then a long side's words."""
+    u = dict(u, assumed=list(u.get("assumed") or []))
+    dump = lambda: json.dumps(u, default=str)          # noqa: E731
+    while len(dump()) > limit and u["assumed"]:
+        over = len(dump()) - limit
+        last = str(u["assumed"][-1])
+        if len(last) > over + 40:       # '…' is 6 characters in the JSON (\u2026)
+            u["assumed"][-1] = last[:len(last) - over - 6] + "…"
+        else:
+            u["assumed"].pop()
+    for k in ("warp", "weft", "route", "weave", "finish", "pattern"):
+        over = len(dump()) - limit
+        if over > 0 and isinstance(u.get(k), str):
+            u[k] = u[k][:max(0, len(u[k]) - over - 6)] + "…"
+    return dump()
+
+
 def understood_words(u):
     """'Warp 40s (65%) + 2/80s (35%) · Weft 40s · 58 in · Yarn Dyed · Plain · Normal · Solid · Assumed: …' ('' for none)."""
     if isinstance(u, str):
@@ -396,7 +418,7 @@ def _cost(i):
         with st.tx(write=du.WRITE) as c:
             _mine_now(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
             du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"],
-                        understood=json.dumps(understood_as(row), default=str)[:4000])
+                        understood=understood_json(understood_as(row)))
         time.sleep(GIVE_WAY)
     _finish(i, data, sheet, kind)
 

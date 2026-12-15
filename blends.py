@@ -132,7 +132,7 @@ def read_count(text, content=None):
 def count_of(line, stretch=None):
     """A reader's line (counts.py) in read_count's form."""
     system = counts.SYSTEM_NAMES[line["system"]]
-    value = line["count"] / line["ply"] if line["system"] in ("Ne", "Nm", "Lea") else line["count"]
+    value = line["count"] / line["ply"] if line["system"] in ("Ne", "Nm", "Lea") else line["count"] * line["ply"]     # 2/150D: 300 D
     return {"value": round(value, 4), "system": system, "ne": engine.to_ne(value, system),
             "kind": "Filament" if line["system"] == "Denier" else "Spun", "ply": line["ply"] > 1, "plies": line["ply"],
             "stretch": counts.is_stretch(line) if stretch is None else stretch}
@@ -142,8 +142,8 @@ def norm_count(c):
     """A count as the yarn master writes it (the seed's format), from read_count: '40S', '2/40', '60 Lea', '36 Nm',
     '2/48 Nm', '75D'. One spelling for one count, so '40s' and '40S' are one yarn."""
     v = c["value"] * c["plies"]
-    if c["system"] == "Denier":
-        return f"{v:g}D"
+    if c["system"] == "Denier":         # a denier grows with its plies: 2/150D is 300 D
+        return f"{c['plies']}/{c['value'] / c['plies']:g}D" if c["plies"] > 1 else f"{c['value']:g}D"
     if c["system"] == "Lea (linen)":
         return f"{v:g} Lea"
     if c["system"] == "Metric count (Nm)":
