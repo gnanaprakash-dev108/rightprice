@@ -41,7 +41,7 @@ CHIPS = [
     ("yarn-dyeing", "Yarn dyeing", ["Yarn_Dyeing"]),
     ("dyeing-printing", "Dyeing and printing", ["Piece_Dye_Shades", "Dye_Process", "Print_Methods"]),
     ("finishing", "Finishing", ["Finishing_Base", "Finishing_Rates", "Settings"]),
-    ("wastage-overhead-margin", "Wastage, overhead and margin", ["Class_Defaults", "Mill_Tier"]),
+    ("wastage-overhead-margin", "Wastage, overhead and margin", ["Class_Defaults", "Final_Wastage", "Mill_Tier"]),
     ("order-quantity", "Order quantity", ["Quantity_Terms", "Order_Slab"]),
     ("mill-sheet-terms", "Mill sheet terms", ["Mill_Sheet_Terms"]),
 ]
@@ -51,7 +51,7 @@ KEYS = {"Warp_Crimp": ["Crimp line"], "Dye_Wastage": ["Dye type"], "Reed_Width":
         "Weaving_Types": ["Weave type"], "Warp_Sizing": ["Fabric", "Warp count"], "Yarn_Dyeing": ["Shade"],
         "Piece_Dye_Shades": ["Shade"], "Dye_Process": ["Fibres"], "Print_Methods": ["Print method"], "Finishing_Base": ["Weight"],
         "Finishing_Rates": ["Finish"], "Dobby_Charges": ["Type", "Value"], "Weft_Options": ["Weft (yarn dyed)"],
-        "Class_Defaults": ["Weave group", "Route"], "Mill_Tier": ["Mill tier"], "Quantity_Terms": ["Quantity band"],
+        "Class_Defaults": ["Weave group", "Route"], "Final_Wastage": ["Process"], "Mill_Tier": ["Mill tier"], "Quantity_Terms": ["Quantity band"],
         "Order_Slab": ["Order size"], "Mill_Sheet_Terms": ["Mill"], "Settings": ["Setting"]}
 TABLES = [t for t in KEYS if t != "Settings"]       # the Rate card tables (E2; the cost table, 14 Dec 2026)
 NOT_FIGURES = {"Basis", "Note"}                    # a row's words: never a figure of a card (its Basis is the figure's source)

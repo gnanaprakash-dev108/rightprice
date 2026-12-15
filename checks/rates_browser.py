@@ -19,7 +19,7 @@ ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
 # the cards in GP's order of 14 Dec 2026 (the cost table; [table, view]; the Rate card packs them in CSS columns, part L)
 COLUMNS = [[(t, t) for t in ("Warp_Crimp", "Dye_Wastage", "Reed_Width", "Weaving_Types", "Warp_Sizing", "Yarn_Dyeing", "Piece_Dye_Shades",
-                             "Dye_Process", "Print_Methods", "Finishing_Base", "Finishing_Rates", "Dobby_Charges", "Class_Defaults",
+                             "Dye_Process", "Print_Methods", "Finishing_Base", "Finishing_Rates", "Dobby_Charges", "Class_Defaults", "Final_Wastage",
                              "Weft_Options", "Mill_Tier", "Quantity_Terms", "Order_Slab", "Mill_Sheet_Terms")]]
 OFF_SCREEN = ["Weaving_Uplifts"]          # the Pattern and Loom type lists only: GP, 14 Dec 2026, its uplifts off the screen
 CALC = [[("Settings", "general"), ("Tool_unsure", "unsure")], [("Weaves", "Weaves")], [("Content_Groups", "Content_Groups")]]
@@ -131,7 +131,7 @@ def run(data, check, cb):
             create = page.locator(".pg .rs-create").count()
             new_cost = page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
             fit = {"ratecard": page.evaluate(FIT, True)}
-            check(f"{k} Mill rate card's Standard sheet: the 18 tables in GP's order of 14 Dec 2026 (the cost table) packed in 3 columns (part L), "
+            check(f"{k} Mill rate card's Standard sheet: the 19 tables in GP's order of 14 Dec 2026 (the cost table) packed in 3 columns (part L), "
                   "Class_Defaults as one card (Overhead, margin, weaving wastage); every figure a box, no chips, no Edit button, no Mill picker; "
                   "the sheet tabs with Standard first and on, + Create new; no New cost button",
                   std == [list(x) for c in COLUMNS for x in c] and n_cols == 3 and tabs and tabs[0] == "Standard" and on == "Standard" and n_boxes > 100
@@ -163,11 +163,11 @@ def run(data, check, cb):
             check(f"{k} check 17 at 1366 x 900: on the three sheets no cell or box is cut (a capped words column ends in … with the whole "
                   "text in the hover), no card scrolls sideways, no column wider than its widest cell or heading line plus padding and 8 px, "
                   "headings on two lines at most, each table's box no wider than the table; on the Rate card each table fills its card (C8: 24 px at most)", not any(fit.values()), str(fit)[:900])
-            # E9: the rate master's 27 sheets each shown once: 22 here, 4 on Market prices; Weaving_Uplifts off the screen (GP, 14 Dec 2026)
+            # E9: the rate master's 28 sheets each shown once: 23 here, 4 on Market prices; Weaving_Uplifts off the screen (GP, 14 Dec 2026)
             here = sorted({t for c in COLUMNS for t, _ in c} | {"Settings", "Weaves", "Content_Groups", "Supplier_Benchmarks"})
-            check(f"{k} E9: the rate master's 27 sheets each shown once: 18 on the Rate card, 4 on Calculation settings, 4 Market prices'; "
+            check(f"{k} E9: the rate master's 28 sheets each shown once: 19 on the Rate card (Final process wastage, GP 15 Dec 2026), 4 on Calculation settings, 4 Market prices'; "
                   "the pattern and loom uplifts off the screen",
-                  len(here) == 22 and set(here) | set(MARKET) | set(OFF_SCREEN) == set(meta["tables"]) and len(meta["tables"]) == 27,
+                  len(here) == 23 and set(here) | set(MARKET) | set(OFF_SCREEN) == set(meta["tables"]) and len(meta["tables"]) == 28,
                   f"{here} {sorted(set(meta['tables']) - set(here) - set(MARKET))}")
 
             # the ⓘ: the explanation behind it, opened by a click, closed by Escape

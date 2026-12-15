@@ -90,7 +90,7 @@ def run(c, check, server, ready_costs):
     lst = c.get("/api/mill-cards").json()
     check(f"{k} the Mill picker lists Standard first and Mill A with 0 rates differing; the supplier list offers the mills",
           lst["standard"]["key"] == "standard" and [x["key"] for x in lst["cards"]] == [key] and lst["cards"][0]["differ"] == 0
-          and any(s["key"] == key for s in lst["suppliers"]) and len(lst["chips"]) == 8 and len(lst["tables"]) == 18, str(lst["cards"]))
+          and any(s["key"] == key for s in lst["suppliers"]) and len(lst["chips"]) == 8 and len(lst["tables"]) == 19, str(lst["cards"]))
 
     # ---------------------------------------------------------------- F8 (2): Weaving_Types, Qlty-1's line, YD checks on Mill A's card
     import cost_table

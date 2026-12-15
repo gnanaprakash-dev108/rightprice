@@ -189,7 +189,7 @@ def read_warp_mix(text):
 # "Process wastage" figures, renamed, on the woven cloth only, x (1 + %)); final process wastage by route, cost / (1 - %) on
 # everything before it, the print charge inside that base. GP's figures, kept in their own small table.
 FINAL_SHEET = "Final_Wastage"
-FINAL_BASIS = "GP 15 Dec 2026"
+FINAL_BASIS = "Wastage method 15 Dec 2026"
 FINAL_ROUTE = {"Piece Dyed": "Dyeing", "Printed": "Printing", "RFD / Bleached": "RFD and bleached", "Yarn Dyed": "Yarn dyed"}
 FINAL_ROWS = [("Dyeing", 0.08, "Piece dyed"), ("Printing", 0.10, "Printed; the print charge is inside its base"),
               ("RFD and bleached", 0.06, "RFD / bleached"), ("Yarn dyed", 0.0, "None on yarn dyed")]
