@@ -245,3 +245,111 @@ Wording to correct, with the status kept:
 - **5.3:** the 90-pick tier checks mill sheets only (mill_sheet.pick_rate :294).
 - **1.1:** the code's K default 0.00059 is 0.1% under 0.0005905, not over.
 - **Starting figures:** the code's chambray (Rs 8) and top beam (Rs 12) differ from the row text (rate_card.py).
+
+## R8. GP's path finder (64 situations) after tracks 1-4
+
+Added 15 Dec 2026 at GP's ask, read only. It assumes the recommended answer to every question in dec15-questions.md.
+
+
+### 1. Counts
+
+- Today (page): Already there 19 · Partly 27 · Missing 18.
+- After tracks 1-4: **Handled 21 · Partly 25 (of which 14 'rates are GP's') · Not handled 18**.
+- Move up a level: 3 (1.3, 1.6, 3.8). Move down: 1 (5.2: the code shows it is Missing today already; no track adds it).
+- Same level but improved by a track: 26 (0.3, 1.5, 1.7, 1.11, 2.1, 2.2, 2.4, 2.5, 2.6, 3.1, 3.2, 3.4, 3.6, 3.7, 3.10, 4.3, 4.4, 4.11, 5.1, 5.3, 5.4, 6.1, 6.3, 6.4, 7.1, 8.4).
+
+### 2. All 64
+
+| ID | Situation | Today (page) | After T1-4 | Track | Reason |
+|---|---|---|---|---|---|
+| 0.1 | Grey or finished construction | Partly there | Partly | none | 'PPI is' stays one global setting (D-12, D15); no per-quote or per-mill grey route; basis not shown per costing. |
+| 0.2 | Full width vs cuttable width | Partly there | Partly | none | T2 reads width with its unit, but a 'cuttable' column is still read as the finished width (rules/calculator.py:541); no cuttable field. |
+| 0.3 | Price terms: ex-mill, freight, GST, credit | Already there | Handled | T2 | Ex-mill/C2FO/freight as today (rules/calculator.py:107-117); T2 adds 'TBC' = costed, no verdict. Credit days beyond C2FO still not modelled (low). |
+| 1.1 | One yarn in warp and weft | Already there | Handled | none | engine.compute as today; K_DEFAULT 0.00059 (engine.py:29). |
+| 1.2 | Different counts in warp and weft | Already there | Handled | none | Each side its own count and price, as today. |
+| 1.3 | Several yarns on one side ('+' with a ratio) | Partly there | Handled | T2+T3 | T2 reads '+' sides into yarn lines with share; T3 costs each line (own count, price, shade, sizing band) and adds a Weft yarn mix. '+' with no ratio: coverage notes, else composition, else held (Q4a). |
+| 1.4 | Ratio by ends or by weight | Missing | Not handled | none | GP settled share = share of ends/picks; a mill's weight ratio is not converted and there is no 'ratio basis' field. |
+| 1.5 | '+' that is one yarn: +40D, T400, 2/60+40D, 150D+40D | Already there | Handled | T1+T2 | Named core-spun rows as today; T2 core rule (+denier core at 70 D or finer or with a stretch word, never a bracket as the count: fixes 47 wrong reads); T1 turns their Rs 1 prices into 'no price yet'. |
+| 1.6 | '+ 20 Lycra' with no denier | Missing | Partly | T2 | Not costed silently as one yarn any more: '+' with no ratio is held or split from composition (Q4a, Q16a). No explicit 'ask the mill: core or alternate weft' flag. |
+| 1.7 | Fibre blend in one yarn (no '+') | Partly there | Partly (rates are GP's) | T2+T3+T4 | T2 reads blend yarns on every path; T3 costs linen on Create cost as linen (Q8a); T4 reports per content group. Fibre factors stay placeholders (blends.py:48-64) so blends stay unsure until GP sets them. |
+| 1.8 | Pick multiplier (e.g. 175×56×2) | Missing | Not handled | none | No pick-multiplier field or parse; T2 splits warp/weft at 'x', so '175x56x2' is not read as 112 picks. |
+| 1.9 | Density stripes, empty dents, mock leno | Missing | Not handled | none | No 'total ends' input; ends = EPI x width. |
+| 1.10 | Oxford, matt, basket (paired ends) | Partly there | Partly | none | Still the 'Oxford, twill up to 4' type and twill crimp; how specs count paired ends is unconfirmed. T2 weave aliases only map the name. |
+| 1.11 | Pick-and-pick or several weft colours | Partly there | Partly | T3 | T3 Weft yarn mix gives each weft yarn its own count, price and shade (Pick-on-Pick coverage feeds the share). No weft-colour factor on weaving (loom/pattern uplifts are outside every track). |
+| 2.1 | Other count systems (Nm, lea, denier, tex, worsted) | Already there | Handled | T2 | Count-system field and resultant Ne as today; T2 reads Ne/Nm/lea/denier on every text path, 'L' as lea on linen only, and holds a bare 2/xx on wool (Q5a). |
+| 2.2 | Ply yarn resultant count (2/80 → 40) | Already there | Handled | T2 | Resultant counts as today; T2 reads ply ('2/80', '2-50' as ply) on every path. |
+| 2.3 | Ply twist shortening | Missing | Not handled | none | No ply twist factor. |
+| 2.4 | Siro / Elli-twist written 2/xx | Already there | Handled | T2 | Weighed at resultant as today; T2 keeps 'siro' as a type token for the price key. The duplicate Siro rows are price data for GP. |
+| 2.5 | Slub yarn | Missing | Not handled | T2 | T2 keeps 'slub/ams/SL' as a type token for the price key, but the yarn is still weighed at the base count; no slub factor. |
+| 2.6 | Core-spun count convention and spandex draft | Partly there | Partly | T2 | T2's core-spun rules read base count and denier core the same way on every path. No per-mill convention record, no fabric spandex %. |
+| 2.7 | Dyed-yarn weight loss | Missing | Not handled | none | Not modelled. |
+| 2.8 | High-twist, crepe, voile | Missing | Not handled | none | Crepe/Voile are weaves only; no extra shrinkage or mill reed space input. |
+| 3.1 | Yarn price table | Partly there | Partly (rates are GP's) | T1+T2 | T1: Rs 1/kg is 'no price yet' whatever its basis (masters.py:186 is_rs1), so the linen case says Ask break-up instead of Rs 32; T2 reads '60 L' as lea on linen. The 16 rows still need real prices; duplicate rows and lost '+Ind'/'+Spx' add-ons are GP's data. |
+| 3.2 | Fine counts (60s, 80s, 2/80, 2/100) | Partly there | Partly (rates are GP's) | T2 | Fine-count rows exist; T2 keeps type tokens (compact, Ultima...) for the price key. Grade rows (ELS/Giza/compact) are yarn-list data GP adds. |
+| 3.3 | Ply yarn price | Already there | Handled | none | Direct ply quotes as today. |
+| 3.4 | Stretch yarn price | Partly there | Partly (rates are GP's) | T1+T4 | Rs 1 stretch rows become 'no price yet' (T1); elastane factor and core premium stay placeholders; T4 blends report only. |
+| 3.5 | Certified fibre (organic, BCI, Supima, GRS) | Partly there | Partly (rates are GP's) | none | Organic 40s/50s only; GP adds dated rows. T2's token list does not carry organic/BCI/Supima/GRS as type tokens (count.md rule 5). |
+| 3.6 | Yarn dyeing by shade | Already there | Handled | T3+T4 | Shade rates as today; T3 gives each yarn its own shade and lets coverage notes set dyed/undyed and share, so white grounds stop being dyed; T4 re-runs the yarn-dyed fit with coverage for GP's rate call. |
+| 3.7 | Already-coloured yarn: melange, grindle, indigo | Already there | Handled | T3 | 'Dyed yarn' flag as today (masters.py:689-704), applied per yarn line in T3 (melange part of a '+' side gets no dyeing). |
+| 3.8 | Stripe vs check: is the weft dyed? | Partly there | Handled | T3 | An explicit 'Dyed' weft dyes the weft, weaving stays at the stripe rate (Q6a; list gets a blank first value); only Pattern decides stripe (Q7a, ends cost_table.is_stripe:220 reading the description). |
+| 3.9 | Chambray (dyed warp, white weft) | Already there | Handled | none | 'Chambray, dyed weft' option as today (rate_card.py:50; seed figure Rs 8, page says Rs 10: live value). |
+| 3.10 | Dyeing add-ons for other fibres | Partly there | Partly (rates are GP's) | T4 | Dye route by fibre exists (cost_table.process_row:206); fibre add-ons are placeholders; T4 blends report only. |
+| 4.1 | Selvedge and catch-cord ends | Missing | Not handled | none | EPI x finished width only; no selvedge ends. |
+| 4.2 | Warp crimp | Partly there | Partly (rates are GP's) | none | Crimp table as today (cost_table.warp_crimp:248); no track calibrates crimp; GP's figures. |
+| 4.3 | Weft length per pick (reed space + fringe) | Partly there | Partly | T3 | Reed width table as today; T3 makes yarn wastage one % by route (x(1+%)). No fringe per pick by loom. |
+| 4.4 | Stretch fabrics | Partly there | Partly (rates are GP's) | T2+T4 | T2 reads core-spun stretch counts right; T4 blends report. Reed rows beyond 2-3% spandex and warp-stretch shrinkage are outside every track; cotton-stretch stays unsure until GP sets factors. |
+| 4.5 | Second warp beam (seersucker, piqué, bedford) | Partly there | Partly | none | Top beam stays a flat Rs/m (masters.py:819); second-beam yarn is outside every track. |
+| 4.6 | Extra weft or warp figures (clip spot, fil coupé) | Missing | Not handled | none | Only 'Extra charge (Rs/m)'; extra-weft fields are outside every track. |
+| 4.7 | Pile: corduroy, velveteen | Partly there | Partly (rates are GP's) | none | Corduroy type exists; pile-cutting rate blank and flagged (cost_table._dobby_charges:344); real rate is GP's. |
+| 4.8 | Double cloth | Partly there | Partly (rates are GP's) | none | Double cloth type exists at 1 paisa, Placeholder (cost_table.weaving_types:266); two-layer yarn not modelled; rate is GP's. |
+| 4.9 | Leno / gauze | Missing | Not handled | none | Gauze maps to plain; T2 weave aliases can name it but there is no leno costing. |
+| 4.10 | Jacquard / mixed weaves | Partly there | Partly | none | Jacquard crimp 7% and weaving Rs 0.55-0.80/pick as today; no refinement planned. |
+| 4.11 | Weight check against the spec (GSM) | Already there | Handled | T3 | GSM check as today; T3 adds the cost-by-weight path for GSM-only fabrics (marked, never Push). |
+| 5.1 | Weaving rate by weave and pattern | Already there | Handled | T4 | Weaving by type x greige/stripe/check as today (cost_table.weaving_types:266); T4 reports the per-pick/per-end slope by count band for GP's rate call. |
+| 5.2 | Loom type and pattern surcharges | Partly there | Not handled | none | Code says Missing today, not Partly: loom type is a list only (masters.py:538) and the uplift table is dropped (cost_table.py:435). Loom/pattern uplifts are outside every track. |
+| 5.3 | Fine counts and high picks | Missing | Not handled | T4 | T4 gives a report (weaving factor by count band and picks) only; no fineness factor is built and no rate changes. |
+| 5.4 | Sizing and warping | Already there | Handled | T3 | Sizing table as today (cost_table.warp_sizing:273); T3 bands sizing per yarn line, ending the cheaper-than-all-40s mix. |
+| 5.5 | Mill tier | Partly there | Partly (rates are GP's) | none | Mill tier is read (masters.py:876) but every tier is 0 points; figures are GP's. |
+| 5.6 | Set-ups per warp, beam and design | Partly there | Partly | none | Only order slabs and quantity bands; colourway set-ups outside every track. |
+| 5.7 | What a mill's per-pick rate includes | Partly there | Partly | none | Mill card terms check mill sheets as today; what each mill's rate includes is not recorded. |
+| 6.1 | Piece dyeing by shade and fibre | Already there | Handled | T3 | Piece-dye rates as today. Note: T3's final process wastage (Dyeing 8%, cost/(1-8%)) raises piece-dyed should-cost, so this best-fitting group's -1.4% median will move and must be re-checked. |
+| 6.2 | Finishing by weight band | Already there | Handled | none | Finishing by GSM band as today (cost_table.finishing_base:289). |
+| 6.3 | Finish upcharges | Partly there | Partly (rates are GP's) | T2 | T2 alias tables plus per-mill finish aliases stop unknown finishes falling silently to Normal (pilot.py:281); about 14 placeholder upcharges stay GP's rates. |
+| 6.4 | Printing | Partly there | Partly (rates are GP's) | T3+T4 | T3 adds final process wastage 10% with print inside the base; T4 reports per kg vs per m fit. Print rates and basis are GP's call. |
+| 6.5 | Grey-to-finished weight loss | Missing | Not handled | none | Finishing on greige kg; no weight-loss line (T3's final wastage is a cost uplift, not a weight basis). |
+| 7.1 | Process wastage, overhead and margin by class | Partly there | Partly (rates are GP's) | T1+T3+T4 | T3 splits wastage into yarn / weaving / final (Dyeing 8, Printing 10, RFD 6, YD none), which fills the route gap for wastage; overhead and margin for PD twill/dobby, RFD and prints still fall to the Default / Any placeholder (masters.py:828-832), now said in words (T1 notes, P9); T4 yarn-dyed fit. |
+| 7.2 | Seconds and value loss | Missing | Not handled | none | No separate seconds line (inside process wastage, as page). |
+| 7.3 | Reprocessing and tighter acceptance | Missing | Not handled | none | Not modelled. |
+| 8.1 | Order size | Already there | Handled | none | Order slabs and quantity bands as today (masters.py:877). |
+| 8.2 | Colourways | Missing | Not handled | none | Colourways not modelled. |
+| 8.3 | Development: lab dips, handlooms, strike-offs | Missing | Not handled | none | Development costs not modelled. |
+| 8.4 | Yarn price date | Already there | Handled | T1 | Dated rates by order month as today (rules/brain.py:450); T1 stops a Rs 1 row counting as priced. |
+| 8.5 | Fair range per fabric family | Already there | Handled | none | Range by route x weave group as today (rules/costing.py:73); no count-band or stripe/check split planned. |
+| 8.6 | Packing, testing, commission | Missing | Not handled | none | Inside overhead. |
+
+### 3. Gaps left (25 partly + 18 not handled), by what would close them
+
+**A. GP's rates only (logic built; 14 rows): fill the figures, no code.**
+1.7 blend fibre factors · 3.1 real prices for the 16 Rs 1 yarns (and fix duplicate rows, lost '+Ind'/'+Spx' add-ons) · 3.2 grade rows (ELS/Giza/compact) · 3.4 elastane price and core premium · 3.5 certified yarn rows · 3.10 fibre dyeing add-ons · 4.2 crimp figures · 4.4 cotton-stretch factors · 4.7 pile-cutting rate · 4.8 double-cloth rate · 5.5 mill tier points · 6.3 ~14 placeholder finish upcharges · 6.4 print rates and basis (after T4's report) · 7.1 overhead and margin for PD twill/dobby, RFD, prints (after T4).
+
+**B. Rates after a T4 report, but the factor itself is not built (code needed too).**
+5.3 fineness / high-picks factor on weaving (report only; no field to put the figure in).
+
+**C. Small new input or rule (outside tracks 1-4), each a short build.**
+0.2 cuttable vs full width (and stop reading 'cuttable' as F.W.) · 1.4 ratio by ends / by weight · 1.6 explicit "ask the mill: core or alternate weft" hold for '+ NN Lycra' · 1.8 pick multiplier (×2) · 1.9 total ends override · 4.1 selvedge ends · 2.3 ply twist factor · 2.5 slub factor · 4.3 fringe per pick · 2.6 per-mill core-spun convention and fabric spandex %.
+
+**D. Already listed as outside every track (needs GP to schedule).**
+0.1 per-quote / per-mill "PPI is" (D-12) · 1.11 and 5.2 loom-type / pattern / weft-colour uplifts · 4.4 stretch reed rows beyond 2-3% and warp-stretch shrinkage · 4.5 second-beam yarn · 4.6 extra-weft (clip, fil coupé) fields · 4.8 two-layer yarn.
+
+**E. Bigger new features (commercial / set-up).**
+5.6 set-ups per warp and design · 8.2 colourways · 8.3 development (lab dips, strike-offs) · 5.7 what each mill's per-pick rate includes.
+
+**F. Low priority, likely leave (page marks Low; mills rarely show them).**
+1.10 paired-end convention (confirm only) · 2.7 dyed-yarn weight loss · 2.8 crepe/voile shrinkage · 4.9 leno · 4.10 jacquard refinement · 6.5 grey-to-finished weight loss · 7.2 seconds · 7.3 reprocessing · 8.6 packing/testing/commission.
+
+### 4. Things to tell GP
+
+- **Only 3 situations move up a level** (1.3 several yarns, 3.8 stripe weft, 1.6 '+ Lycra'), but 26 more get more accurate inside their level; the biggest are 3.1 (Rs 1 linen), 3.6 (yarn-dyed with coverage), 1.5/2.1 (47 wrong core-spun reads end), 7.1 and 6.4 (wastage by route).
+- **5.2 is already Missing, not Partly:** loom and pattern uplifts have not been read since the 14 Dec cost table.
+- **T3 moves piece-dyed figures:** final process wastage Dyeing 8% as cost/(1-8%) lifts piece-dyed should-cost by up to about 8.7%, less a little because weaving wastage leaves the dyeing part. Piece-dyed plain is today the best fit (-1.4% median, 92% within ±10%), so re-run that fit before GP calls T3 done. Prints gain 10% the same way (they are paid 37% above today); yarn-dyed is unchanged by that stage.
+- **Covered by the tracks but not on the page:** width units, "TBC" costed with no verdict, knits skipped, "Understood as" on uploads, partly-read counts failing with a reason, GSM-only fabrics costed on weight, imports staying "not compared".

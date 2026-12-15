@@ -608,6 +608,8 @@ def resolve(sel, masters, on=None, dated=None):
         if rate is None:
             no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
             rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
+            if is_rs1(rate) and not str(row["Basis"]).startswith("Placeholder"):
+                basis = f"{RS1_BASIS}, {row['Basis']}"      # dec15 P3: a Rs 1 saved with a firm basis is still no price yet
             hit = scoped.get(key)
             # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
             # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
