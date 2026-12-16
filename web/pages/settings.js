@@ -6,7 +6,7 @@
    (Settings, Weaves, Supplier_Benchmarks) through PUT /api/tables as one rate version, then Tool unsure through
    POST /api/app-settings; if the second is refused: "Rates saved. Tool unsure not saved: <why>", its boxes kept.
    #settings/<table or old chip> opens the sheet scrolled to that card; #settings/checks opens the Create cost checks page
-   (web/pages/costchecks.js) as before. Finishing shrinkage is used only when PPI is Greige, never on the warp (GP, 12 Dec 2026). Screens only: no rate, setting or rule changes here. */
+   (web/pages/costchecks.js) as before. "PPI is" and Finishing shrinkage are no longer settings (GP, 16 Dec 2026). Screens only: no rate, setting or rule changes here. */
 (function () {
   "use strict";
   const { h, fill, getJSON, api, postJSON, toast, can, savedLine, dataTable, words } = RP.kit;
@@ -14,7 +14,9 @@
     trust_gap_purchases: "... with fewer than", above_min_pct: "Priced well above its Fab group", above_min_rs: "... and at least", outlier_far: "A price paid looks implausible" };
   // the app's own switches in Settings: not settings of the costing (an admin finds them under Details, as before)
   const SWITCHES = ["Blend yarn placeholders added", "Fibre yarn placeholders added"];
-  const CHOICES = { "Weft method": ["Corrected", "Old"], "Order size slabs with rate card quantity": ["Replaced", "Added"], "PPI is": ["Finished", "Greige"], "Overhead on": ["Base", "Base + wastage"] };
+  const CHOICES = { "Weft method": ["Corrected", "Old"], "Order size slabs with rate card quantity": ["Replaced", "Added"], "Overhead on": ["Base", "Base + wastage"] };
+  // dropped (GP, 16 Dec 2026, "Drop the setting, keep today"): a Settings table that still holds them keeps the rows, not shown, never read
+  const RETIRED = ["PPI is", "Finishing shrinkage"];
   // Content groups' headings, short on the sheet (the rate master keeps its own)
   const CG_HEAD = { "Blend spellings in master data": "Spellings", "...of which with stretch": "With stretch", "PLM fabric codes": "PLM codes",
     "Fabric codes in purchase orders": "Order codes" };
@@ -51,7 +53,7 @@
 
     // General: the Setting's words with its note behind an ⓘ; the Value a box or a drop-down
     const noteOf = Object.fromEntries(T.Settings.rows.map(r => [r[0], r[2]]));
-    const general = s.view("Settings", { title: "General", id: "general", cols: [["Setting", "Setting"], ["Value", "Value"]], filter: r => !SWITCHES.includes(r.cells[0].orig),
+    const general = s.view("Settings", { title: "General", id: "general", cols: [["Setting", "Setting"], ["Value", "Value"]], filter: r => !SWITCHES.includes(r.cells[0].orig) && !RETIRED.includes(r.cells[0].orig),
       extra: T.Settings.rows.some(r => SWITCHES.includes(r[0])) && can("do:edit_rates") ? h("details", { class: "howfold rs-admin" }, h("summary", {}, "Details for an admin"),
         h("p", {}, "Switches the app keeps for itself in this table (not settings of the costing):"),
         dataTable({ columns: T.Settings.columns, rows: T.Settings.rows.filter(r => SWITCHES.includes(r[0])) }, { label: "Switches the app keeps" })) : null });
@@ -130,7 +132,7 @@
       } });
 
     const page = [h("div", { class: "rs-line" }, RPRates.bar(h("span", { class: "st-lead" }, saved, h("span", { class: "st-one" }, "One set for every mill")),
-        ["The costing's own settings (finishing shrinkage, reed space, the yarn weight constant, how PPI and overhead are read), the supplier cost ratios, the weave list and the content groups.",
+        ["The costing's own settings (reed space, the yarn weight constant, how overhead is read), the supplier cost ratios, the weave list and the content groups.",
           "Should-cost is ex-mill; a price paid (with freight, without GST) is set against it plus the freight of its lane (Rates and settings › Freight charges). The arithmetic is that of the first costing workbook, corrected."]), acts.node),
       acts.line,
       h("div", { class: "rs-sheet st-sheet" },

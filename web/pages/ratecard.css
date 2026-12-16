@@ -22,8 +22,6 @@
 .pg .rc-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--rp-text2); }
 .pg .rc-remove { min-height: 36px; }
 .pg .rc-saved { margin: 0 0 12px; }
-.pg .rc-shrink { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--rp-line); }
-.pg .rc-shrink .rs-cardhead { display: none; }
 
 /* + Create new: the mill from the supplier list, Copy from (in the shell's layer, outside .pg) */
 .rc-adddlg { width: min(440px, calc(100vw - 32px)); }

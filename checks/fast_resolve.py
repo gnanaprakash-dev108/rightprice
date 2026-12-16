@@ -150,7 +150,8 @@ def _variations(m, n):
 def whatif_kept(m, verbose=True):
     """What-if's kept costings (rules/whatif.py kept_costed): What-if worked out twice with them, each time the same as with
     every row costed again (whatif.costed, nothing kept), and still so after the dated rates move (a new version, a new
-    rate), after a mill's card moves (a new card version), and on a Standard whose "PPI is" setting is Greige under the card.
+    rate), after a mill's card moves (a new card version), and on a Standard that still holds a "PPI is" Greige row under the
+    card (a row of the dropped setting: ignored, GP 16 Dec 2026, so no answer moves).
     Offline: the store's versions, the dated rates, today's scope prices and the cards are stood in for here."""
     import json
     import data_dated
@@ -165,9 +166,9 @@ def whatif_kept(m, verbose=True):
     def card(cid, factor):
         from rules import mill_cards as mc
         rows = {}
-        for sheet in ("Weaving_Types", "Class_Defaults", "Finishing_Rates", "Settings"):
+        for sheet in ("Weaving_Types", "Class_Defaults", "Finishing_Rates"):          # a card holds no setting (GP, 16 Dec 2026)
             df = mc._rows_of(sheet, m[sheet])
-            cols = [c for c in mc.figure_columns(sheet, df) if mc._num_col(m[sheet], c)] or (["Value"] if sheet == "Settings" else [])
+            cols = [c for c in mc.figure_columns(sheet, df) if mc._num_col(m[sheet], c)]
             got = {}
             for _, r in df.iterrows():
                 vals = {}
@@ -224,10 +225,13 @@ def whatif_kept(m, verbose=True):
         mg = dict(m)
         st = m["Settings"].copy()
         st["Value"] = st["Value"].astype(object)
-        st.loc[st["Setting"] == masters.PPI_SETTING, "Value"] = "Greige"
+        if (st["Setting"] == "PPI is").any():
+            st.loc[st["Setting"] == "PPI is", "Value"] = "Greige"
+        else:
+            st = __import__("pandas").concat([st, __import__("pandas").DataFrame([{"Setting": "PPI is", "Value": "Greige"}])], ignore_index=True)
         mg["Settings"] = st
-        results.append(both(mg, 'on Standard with "PPI is" Greige, under the card'))
-        greige = results[-1][2] != results[-2][2]
+        results.append(both(mg, 'on Standard still holding "PPI is" Greige (dropped, ignored), under the card'))
+        greige = results[-1][2] == results[-2][2]
     finally:
         data_dated.version, data_dated.table, yarn_data.today_digest = keep["dv"], keep["dt"], keep["yd"]
         mill_cards.cards, calculator.sure, whatif.kept_costed = keep["cards"], keep["sure"], keep["kc"]
@@ -238,7 +242,7 @@ def whatif_kept(m, verbose=True):
         for good, label, _ in results:
             print(f"  What-if's kept costings ({len(rows)} rows, a % move and a Rs a kilo move with the switch off), {label}: the same as "
                   f"every row costed again: {'OK' if good else 'MISMATCH'}")
-        print(f"  ...and the answers did move with the dated rates ({moved_dated}), the card ({moved_card}) and Greige PPI ({greige}): "
+        print(f"  ...and the answers did move with the dated rates ({moved_dated}), the card ({moved_card}), and not with a stored Greige PPI ({greige}): "
               f"{'OK' if moved_dated and moved_card and greige else 'MISMATCH'}")
     return ok
 
@@ -281,7 +285,7 @@ def run(verbose=True):
         m2["Weaving_Types"] = wr
         st = m2["Settings"].copy()
         st["Value"] = st["Value"].astype(object)
-        st.loc[st["Setting"] == "Finishing shrinkage", "Value"] = 0.08
+        st.loc[st["Setting"] == "Yarn weight constant K", "Value"] = 0.0006          # a Settings figure the costing reads
         m2["Settings"] = st
         after_fast = masters.cost(dict(masters.EXAMPLE_ROW), m2)
         masters.FAST = False
@@ -291,7 +295,7 @@ def run(verbose=True):
     bad = [(jobs[i][0], jobs[i][2].get("Fabric code"), jobs[i][3], slow[i][:160], (first[i] if first[i] != slow[i] else again[i])[:160])
            for i in range(len(jobs)) if not (slow[i] == first[i] == again[i])]
     errors = sum(1 for a in slow if not a.startswith("{"))
-    followed = repr(after_fast) == repr(after_slow) and after_fast["total_per_m"] > before and after_fast["inputs"]["shrinkage"] == 0.08
+    followed = repr(after_fast) == repr(after_slow) and after_fast["total_per_m"] > before and after_fast["inputs"]["k"] == 0.0006
     ok = not bad and followed
     ok &= whatif_kept(m, verbose)
     if verbose:

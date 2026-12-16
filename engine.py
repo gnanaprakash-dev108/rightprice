@@ -17,8 +17,9 @@ its own count, rate, dyeing and (warp) sizing; each is its own cost line. The fl
 sizing_rate ...) are the lines' kg-weighted totals, so every reader of them keeps working; when a reader moves a flat key
 (a what-if, a mill's figure), the lines move with it by the same rupees, so the lines always add up to the flat figure.
   price                = base + wastage + overhead + order size overhead + margin + extra
-There is no shrinkage line. Finishing shrinkage is used only by the setting "PPI is" = Greige (the PPI typed is the
-loom's): the weft kg and weaving are divided by (1 - shrinkage). The old weft method (weft_method 'Old') puts the weft crimp in place of the
+There is no shrinkage line and no finishing shrinkage anywhere: the setting "PPI is" (Finished / Greige) and the finishing
+shrinkage it used were dropped (GP, 16 Dec 2026, "Drop the setting, keep today"): the PPI is always picks x reed space with
+no shrinkage, as live costed it (its setting was Finished). The old weft method (weft_method 'Old') puts the weft crimp in place of the
 weft wastage, as before.
 
 The order size slab's overhead points are on the conversion lines only (base less the yarn lines; GP, 3 Dec 2026).
@@ -77,21 +78,10 @@ def _n(d, key, default=0.0):
         return float(default)
 
 
-PPI_IS = ("Finished", "Greige")              # setting "PPI is": the first is the default (CLAUDE.md section 12)
 OVERHEAD_ON = ("Base", "Base + wastage")     # setting "Overhead on": the first is the default
 # the cost groups, in their order (there is no "Losses" group since 8 Dec 2026: the shrinkage is inside the warp kg)
 BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Process wastage", "Overhead", "Margin",
            UPCHARGE_BUCKET]
-
-
-def ppi_greige(v):
-    """Setting "PPI is": True for Greige, False for Finished (blank: Finished). Anything else is refused."""
-    t = str(v if v is not None else "").strip().lower()
-    if t in ("", "nan", "finished"):
-        return False
-    if t == "greige":
-        return True
-    raise ValueError(f"Setting 'PPI is' must be Finished or Greige, not '{v}'")
 
 
 def overhead_with_wastage(v):
@@ -148,9 +138,9 @@ def compute(inp):
     inp keys (all numeric): epi, ppi, width_in, reed_in, warp_ne, weft_ne,
     warp_rate, weft_rate, warp_dye, weft_dye, warp_crimp, warp_wastage,
     weft_wastage, weaving_rate, sizing_rate, finishing_rate, piece_dye_rate,
-    extra_per_m, shrinkage, process_wastage, overhead, margin, k.
+    extra_per_m, process_wastage, overhead, margin, k. (A 'shrinkage' or 'ppi_is' sent is not read: GP, 16 Dec 2026.)
     Optional: weft_crimp + weft_method='Old' puts the weft crimp in place of the weft wastage.
-    Optional settings: ppi_is ('Finished', the default, or 'Greige'), overhead_on ('Base', the default, or 'Base + wastage').
+    Optional setting: overhead_on ('Base', the default, or 'Base + wastage').
     Optional rate card items, all zero unless given: print_per_m, dobby_shaft_per_m,
     top_beam_per_m, weft_dye_per_m, finish_upcharge_per_m (Rs per metre),
     small_lot_pct (share of the conversion price), volume_discount_per_m (Rs per metre).
@@ -169,16 +159,12 @@ def compute(inp):
     wfw, wfc = _n(inp, "weft_wastage"), _n(inp, "weft_crimp")
     old = str(inp.get("weft_method", "Corrected")).startswith("Old")
     weft_allow = wfc if old else wfw
-    shrink, pw = _n(inp, "shrinkage"), _n(inp, "process_wastage")
+    pw = _n(inp, "process_wastage")
     oh, margin = _n(inp, "overhead"), _n(inp, "margin")
-    if shrink >= 1:
-        raise ValueError("Shrinkage must be below 100%")
-    greige_ppi = ppi_greige(inp.get("ppi_is"))
     oh_on_pw = overhead_with_wastage(inp.get("overhead_on"))
-    keep = 1 - shrink                       # finished metres per greige metre
 
-    # Yarn per finished metre. EPI and PPI are finished counts. The warp kg is not divided by (1 - shrinkage): its
-    # wastage holds that loss (GP, 12 Dec 2026). The weft is, only when the PPI typed is the greige one (CLAUDE.md 12).
+    # Yarn per finished metre. EPI and PPI are finished counts; no finishing shrinkage (GP, 12 and 16 Dec 2026): the
+    # yarn wastage holds that loss.
     ends = epi * width
     w_k = ends * k
     w_ne = w_k / warp_ne
@@ -188,7 +174,7 @@ def compute(inp):
     f_k = picks * k
     f_ne = f_k / weft_ne
     weft_kg_finished = f_ne * (1 + weft_allow)
-    weft_kg = weft_kg_finished / keep if greige_ppi else weft_kg_finished
+    weft_kg = weft_kg_finished
     greige_kg = warp_kg + weft_kg
     allow_name = "weft crimp" if old else "weft wastage"
     yarn_steps = {
@@ -205,9 +191,6 @@ def compute(inp):
             {"step": "c", "label": "/ weft Ne", "calc": f"{_g(f_k, 6)} / {_g(weft_ne)}", "result": f_ne},
             {"step": "d", "label": f"x (1 + {allow_name})", "calc": f"{_g(f_ne, 6)} x {_g(1 + weft_allow)}",
              "result": weft_kg_finished}]}
-    if greige_ppi:
-        yarn_steps["weft"].append({"step": "e", "label": "/ (1 - finishing shrinkage): the PPI is the greige one",
-                                   "calc": f"{_g(weft_kg_finished, 6)} / {_g(keep)}", "result": weft_kg})
 
     warp_rate, weft_rate = _n(inp, "warp_rate"), _n(inp, "weft_rate")
     warp_dye, weft_dye = _n(inp, "warp_dye"), _n(inp, "weft_dye")
@@ -223,7 +206,7 @@ def compute(inp):
     warp_dyeing = warp_kg * warp_dye
     weft_dyeing = weft_kg * weft_dye
     sizing = warp_kg * sizing_rate
-    picks_paid = ppi / keep if greige_ppi else ppi
+    picks_paid = ppi
     weaving = picks_paid * weaving_rate
     finishing = greige_kg * fin_rate
     piece_dyeing = greige_kg * pd_rate
@@ -269,9 +252,9 @@ def compute(inp):
         return str(labels.get(key) or default)
 
     # Fabric weight: yarn that stays in the cloth (no wastage), per finished metre: the warp as it is, the weft on the
-    # greige length when the PPI is the greige one (the same rule as the yarn).
+    # finished length.
     fab_warp = epi * width * k * (1 + wc) / warp_ne
-    fab_weft = ppi * reed * k / weft_ne / (keep if greige_ppi else 1)
+    fab_weft = ppi * reed * k / weft_ne
     finished_kg = fab_warp + fab_weft
     gsm = finished_kg * 1000 / (width * 0.0254)
 
@@ -280,8 +263,7 @@ def compute(inp):
 
     oh_words = f"{_rs(oh_on)} (base + wastage)" if oh_on_pw else f"base {_rs(oh_on)}"
     margin_words = "base + wastage + overhead" + (" + order size overhead" if lot_oh_cost else "")
-    weave_calc = (f"{_g(ppi)} picks / {_g(keep)} = {_g(picks_paid)} picks x Rs {_g(weaving_rate)}/pick" if greige_ppi
-                  else f"{_g(ppi)} picks x Rs {_g(weaving_rate)}/pick")
+    weave_calc = f"{_g(ppi)} picks x Rs {_g(weaving_rate)}/pick"
     g_calc = f"({_g(warp_kg)} + {_g(weft_kg)}) = {_g(greige_kg)} kg"
 
     def per_m(v):
@@ -343,10 +325,7 @@ def compute(inp):
                   const("Margin", "margin", margin, "share")]
     if lot_oh:
         constants.append(const("Order size overhead (on conversion)", "small_lot_oh", lot_oh, "share"))
-    if greige_ppi:  # used only when PPI is Greige (GP, 12 Dec 2026: not on the warp)
-        constants.append(const("Finishing shrinkage", "shrinkage", shrink, "share", "Settings (used only when PPI is Greige)"))
-    constants += [const("PPI is", "ppi_is", PPI_IS[1] if greige_ppi else PPI_IS[0], "", "Settings"),
-                  const("Overhead on", "overhead_on", OVERHEAD_ON[1] if oh_on_pw else OVERHEAD_ON[0], "", "Settings")]
+    constants += [const("Overhead on", "overhead_on", OVERHEAD_ON[1] if oh_on_pw else OVERHEAD_ON[0], "", "Settings")]
     if "reed_space_factor" in sources:
         constants.append(const("Reed space factor", "reed_space_factor", reed / width, ""))
 

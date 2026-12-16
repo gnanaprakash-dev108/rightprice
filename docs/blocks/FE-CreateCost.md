@@ -6,6 +6,20 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
+
+New cost: the "Construction is" (Finished / Grey) row is gone; the print's constants are always 7 tiles. S1 (in E1) is set by EPI and PPI.
+
+## Elements and three columns (16 Dec 2026, branch claude/newcost-elements; GP's plan of 16 Dec; not merged)
+
+E1 to E24 in place of S1 to S64 wherever a person reads them (E-chips, the break-up's E column, the path maths, the pop-ups);
+the Path map tab's chip "E1–E24", its 24 in order with "Edit for this fabric" and Admin's "Use for all fabrics" (asked
+first, then Calculation settings), the ones not in this fabric folded. Under the head and the tabs, three columns: Elements
+25% · Inputs 25% · Right price 50%; the strip and its legend gone. An element clicked goes to its input (or pop-up, rate,
+setting; Coming soon when not built) and lights it in the other columns. The six steps all open; a step's name goes to it,
+its caret folds it. A phone: Right price, then Inputs, then Elements folded, the Save bar at the bottom; "See the cost" gone.
+Checked: check_browser 2-create ("New cost: three columns...", "the Elements column and the Path map...").
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 Save on a line opened from Right cost: the toast says "Saved: should-cost Rs X → Rs Y" (the server's before and after).

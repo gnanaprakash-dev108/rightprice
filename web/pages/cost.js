@@ -1,8 +1,8 @@
-/* New cost on GP's path finder (S1 to S64): the path strip; the inputs in six stages (construction, yarns per side,
-   colour, weave, finish, price terms), each field showing the situations it decides; the key figures, the path maths,
-   and the cost break-up (S, line, maths, Rs/m, remarks); the Count breakup and Dyed coverage breakup pop-ups; the Path
-   map tab with all 64, each with Change / Set. Nothing is costed here: every figure, and which situations a costing
-   triggers (situations.py), comes from /api/cost and /api/meta.
+/* New cost on GP's 24 elements (E1 to E24, GP 16 Dec 2026; the path finder's 64 situations stay inside situations.py): the
+   inputs in six stages (construction, yarns per side, colour, weave, finish, price terms), each field showing the elements it
+   decides; the key figures, the path maths, and the cost break-up (E, line, maths, Rs/m, remarks); the Count breakup and
+   Dyed coverage breakup pop-ups; the Path map tab with the 24, each with "Edit for this fabric". Nothing is costed here:
+   every figure, and which elements a costing follows (situations.py), comes from /api/cost and /api/meta.
    What the other tabs of the popup need from it (the stages, the stance words, opening a fabric) is RP.cost. */
 (function () {
   "use strict";
@@ -105,10 +105,10 @@
     return out;
   }
   /* GP, 15 Dec 2026 ("New cost is where a person meets the system"; the mock-up GP approved, answers of 16 Dec): the inputs in
-     the path finder's six stages, each field with the situations (S-numbers) it sets; the cost on the right with its key
-     figures, the path's maths and the cost break-up (S · Line · Maths · Rs/m · Remarks); a Path map tab of all 64 situations;
-     the Count breakup and Dyed coverage breakup pop-ups. The map of the 64 is the server's (situations.py, /api/meta), and so
-     is which of them a costing follows (/api/cost "situations", each line's "s"): nothing here decides a situation. */
+     the path finder's six stages, each field with the elements (E-numbers, GP 16 Dec 2026) it sets; the cost with its key
+     figures, the path's maths and the cost break-up (E · Line · Maths · Rs/m · Remarks); a Path map tab of the 24 elements;
+     the Count breakup and Dyed coverage breakup pop-ups. The map of the 24 is the server's (situations.py, /api/meta), and so
+     is which of them a costing follows (/api/cost "elements", each line's "e"): nothing here decides an element. */
   const STAGES = [
     { id: "cons", n: 1, title: "Construction", need: "Type EPI, PPI and the finished width",
       done: s => s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)", "GSM on the spec sheet"]).length,
@@ -125,7 +125,7 @@
   ];
   const STEPS = STAGES;                   // RP.cost's name for them (the popup's other tabs)
   const ready = sel => STAGES.every(st => st.done(sel));
-  // the stage each field is set in (a situation's Change opens it)
+  // the stage each field is set in (an element's "Edit for this fabric" opens it)
   const FIELD_STAGE = { cons: ["EPI", "PPI", "Finished width (in)", "Reed space (in)", "GSM on the spec sheet"],
     yarn: ["Content", "Warp yarn", "Weft yarn", "Warp yarn mix", "Weft yarn mix", "Count system", "Warp count", "Weft count"],
     colour: ["Route", "Pattern", "Warp yarn dyeing", "Warp dyed %", "Weft (yarn dyed)", "Weft yarn dyeing", "Weft dyed %", "Print method", "Print ground", "Piece shade"],
@@ -133,37 +133,46 @@
     terms: ["Fabric code", "Supplier", "Description", "Quoted price (Rs/m)", "Order quantity (m)", "Order size", "Rate card quantity", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"] };
   const stageOfField = f => Object.keys(FIELD_STAGE).find(k => FIELD_STAGE[k].includes(f));
 
-  // ---------------------------------------------------------------- the 64 situations (the server's map)
+  // ---------------------------------------------------------------- the 24 elements (the server's map, GP 16 Dec 2026)
   const SIT = () => (state.meta && state.meta.situations) || { stages: [], list: [] };
-  const sitOf = n => SIT().list[n - 1];
-  const applies = () => state.applies || {};
+  const EL = () => SIT().elements || { stages: [], list: [] };
+  const elOf = n => EL().list[n - 1];
+  const applies = () => state.applies || {};          // this costing's elements: {"E7": {text, assumed}}
+  // an S-number (a remark or line saved before the elements) or an E-number, as its element's number
+  const eNum = s => { const t = String(s || ""); if (/^E\d+$/.test(t)) return Number(t.slice(1)); const x = /^S(\d+)$/.test(t) && SIT().list[Number(t.slice(1)) - 1]; return x && x.element ? Number(x.element.slice(1)) : null; };
   // "chiplink": a tag in a line of words, not a 44 px button on a phone (look D2); a click only lights it up
-  const chipClass = n => { const a = applies()["S" + n]; return "s-chip chiplink" + (a ? (a.assumed ? " as" : " on") : ""); };
-  const chipTitle = n => { const x = sitOf(n), a = applies()["S" + n]; return x ? `S${n} ${x.name}${a && a.text ? ": " + a.text : ""}` : "S" + n; };
+  const chipClass = n => { const a = applies()["E" + n]; return "e-chip chiplink" + (a ? (a.assumed ? " as" : " on") : ""); };
+  const chipTitle = n => { const x = elOf(n), a = applies()["E" + n]; return x ? `E${n} ${x.name}${a && a.text ? ": " + a.text : ""}` : "E" + n; };
   // one chip: hover names it; a click lights it up everywhere on the page (the mock-up's "hot")
-  const chip = n => h("button", { type: "button", class: chipClass(n), "data-s": String(n), title: chipTitle(n), "aria-label": chipTitle(n),
-    onclick: e => { e.stopPropagation(); lightChip(n); } }, "S" + n);
-  const sNum = s => Number(String(s).replace(/^S/, ""));
-  function lightChip(n) {
-    const was = document.querySelector(`.pg .s-chip.hot[data-s="${n}"]`);
-    document.querySelectorAll(".pg .s-chip.hot").forEach(x => x.classList.remove("hot"));
-    if (!was) document.querySelectorAll(`.pg .s-chip[data-s="${n}"]`).forEach(x => x.classList.add("hot"));
+  const chip = n => h("button", { type: "button", class: chipClass(n), "data-e": String(n), title: chipTitle(n), "aria-label": chipTitle(n),
+    onclick: e => { e.stopPropagation(); lightChip(n); } }, "E" + n);
+  function lightChip(n, keep) {
+    const was = document.querySelector(`.pg .e-chip.hot[data-e="${n}"], .pg .nc-el.hot[data-e="${n}"]`);
+    document.querySelectorAll(".pg .hot[data-e], .pg .field.hot").forEach(x => x.classList.remove("hot"));
+    if (!was || keep) document.querySelectorAll(`.pg .e-chip[data-e="${n}"], .pg .nc-el[data-e="${n}"]`).forEach(x => { x.classList.add("hot"); const f = x.closest(".field"); if (f) f.classList.add("hot"); });
   }
-  // repaint every chip once a costing says which situations it follows (no rebuild of the fields)
+  // repaint every chip once a costing says which elements it follows (no rebuild of the fields)
   function paintChips(root) {
-    (root || document).querySelectorAll(".pg .s-chip[data-s]").forEach(c => { const n = Number(c.dataset.s); c.className = chipClass(n) + (c.classList.contains("hot") ? " hot" : ""); c.title = chipTitle(n); c.setAttribute("aria-label", chipTitle(n)); });
+    (root || document).querySelectorAll(".pg .e-chip[data-e]").forEach(c => { const n = Number(c.dataset.e); c.className = chipClass(n) + (c.classList.contains("hot") ? " hot" : ""); c.title = chipTitle(n); c.setAttribute("aria-label", chipTitle(n)); });
   }
-  // the chips a field carries: the situations it sets that this costing follows
-  const fieldChips = name => SIT().list.filter(x => x.fields.includes(name) && applies()["S" + x.s]).slice(0, 3).map(x => chip(x.s));
+  // the chips a field carries: the elements it sets that this costing follows
+  const fieldChips = name => EL().list.filter(x => x.fields.includes(name) && applies()["E" + x.e]).slice(0, 3).map(x => chip(x.e));
 
-  // the path map strip: the six stages, every S-chip, "k of n" that this fabric follows
-  function pathStrip() {
+  /* The Elements column (GP, 16 Dec 2026: Elements 25% · Inputs 25% · Right price 50%): E1 to E24 by the six stages, each written
+     out; green when it applies to this fabric, amber when on an assumption, grey when not in this fabric. A click goes to its
+     input (or its pop-up, rate or setting; Coming soon when not built) and lights it up in the other columns. */
+  function elementsList(act) {
     const a = applies();
-    return h("div", { class: "nc-pmap", role: "list", "aria-label": "Path map" }, SIT().stages.map(st => {
-      const k = st.ids.filter(i => a["S" + i]).length;
-      return h("div", { class: "nc-pst", role: "listitem" }, h("div", { class: "nc-ph" }, h("b", {}, String(st.n)), st.name, h("small", {}, `${k} of ${st.ids.length}`)),
-        h("div", { class: "nc-chips" }, st.ids.slice().sort((p, q) => p - q).map(chip)));
-    }));
+    return EL().stages.map(st => {
+      const k = st.ids.filter(i => a["E" + i]).length;
+      return h("div", { class: "nc-elst", role: "group", "aria-label": st.name }, h("h3", {}, h("b", {}, String(st.n)), st.name, state.applies ? h("small", {}, `${k} of ${st.ids.length}`) : null),
+        h("ul", {}, st.ids.map(n => {
+          const x = elOf(n), got = a["E" + n], cls = got ? (got.assumed ? "as" : "on") : "off";
+          const said = got ? (got.assumed ? "on an assumption" : "applies") : "not in this fabric";
+          return h("li", {}, h("button", { type: "button", class: "nc-el " + cls, "data-e": String(n), title: `${said}${got && got.text ? ": " + got.text : ""}`,
+            "aria-label": `E${n} ${x.name}: ${said}`, onclick: () => act(x) }, h("i", { class: "nc-dot", "aria-hidden": "true" }), h("b", {}, "E" + n), h("span", {}, x.name)));
+        })));
+    });
   }
 
   RP.page("cost", { title: "Create cost", popup: true }, async (arg, ctx) => {
@@ -176,10 +185,11 @@
     const mergedFrom = sel.Weave && (M.weave_merged || {})[sel.Weave] ? sel.Weave : null;
     if (mergedFrom) { sel.Weave = M.weave_merged[mergedFrom]; state.reopened = null; }
     const flow = h("div", { class: "flow" }), out = h("div", { class: "cost-out", "aria-live": "polite" });
-    // on a phone the cost is below the stages: once there is one, a button says so and goes to it (web/phone.css shows it)
-    const see = h("div", { class: "seecost", hidden: true }, h("button", { type: "button", onclick: () => out.scrollIntoView({ behavior: "smooth", block: "start" }) }, "See the cost ↓"));
-    if (window.IntersectionObserver) new IntersectionObserver(es => { for (const e of es) see.classList.toggle("near", e.isIntersecting); }).observe(out);
-    const stripBox = h("div", { class: "nc-strip" }, pathStrip());
+    // the Elements column: open beside the others; on a phone folded at the foot of the page (GP, 16 Dec 2026)
+    const elsBody = h("div", { class: "nc-els-body" });
+    const drawEls = () => { elsBody.replaceChildren(...elementsList(x => { elAction(x); requestAnimationFrame(() => lightChip(x.e, true)); })); };
+    const phone = () => matchMedia("(max-width: 699.98px)").matches;
+    const elsBox = h("details", { class: "nc-els", open: !phone() || null }, h("summary", {}, h("span", { class: "nc-col-h" }, "Elements"), h("span", { class: "nc-col-n" }, "E1–E24")), elsBody);
     const guideBox = h("div", { class: "nc-guide", role: "tabpanel", "aria-label": "Path map" });
     const similarBox = h("div", { class: "nc-similar", role: "tabpanel", "aria-label": "Paid for similar" }, h("p", { class: "sub" }, "Cost the fabric first: what was paid for similar cloth follows its construction."));
     const headTitle = h("span", { class: "nc-fab" }, "New fabric");
@@ -188,7 +198,7 @@
     const saveBar = h("div", { class: "nc-savebar", hidden: true }, h("div", {}, h("div", { class: "lbl" }, "Should-cost"), barFig), barTag,
       can("do:upload") ? h("button", { type: "button", class: "btn primary", onclick: e => saveLine(e.currentTarget) }, "Save") : null);
     if (state.listId) saveBtn.dataset.saved = state.listId;
-    // Save (GP, 16 Dec 2026, Q1 b): the costing, with every situation as changed here, saved on its Right cost line (a new
+    // Save (GP, 16 Dec 2026, Q1 b): the costing, with every element as changed here, saved on its Right cost line (a new
     // line the first time, that line after)
     async function saveLine(b) {
       b.disabled = true;
@@ -204,14 +214,14 @@
     let timer, last = 0;
     const recalc = () => {
       clearTimeout(timer);
-      if (!ready(sel)) { ++last; see.hidden = true; saveBar.hidden = true; state.res = null; state.applies = null; repaintAfterCost(); return out.replaceChildren(waiting(sel)); }
+      if (!ready(sel)) { ++last; saveBar.hidden = true; state.res = null; state.applies = null; repaintAfterCost(); return out.replaceChildren(waiting(sel)); }
       timer = setTimeout(async () => {
         const mine = ++last;
         try {
           const res = await (await postJSON("/api/cost", costBody(sel))).json();
           if (mine !== last) return;
-          state.res = res; state.applies = res.situations || {};
-          out.replaceChildren(...costView(res, sel)); see.hidden = false;
+          state.res = res; state.applies = res.elements || {};
+          out.replaceChildren(...costView(res, sel));
           similarBox.replaceChildren(printed.similar || h("p", { class: "sub" }, "Nothing to show for this fabric."));
           barFig.textContent = `${rs(res.total_per_m)} / m`; const v = verdictOf(res); barTag.className = "tag " + v[0]; barTag.textContent = v[1]; saveBar.hidden = false;
           repaintAfterCost();
@@ -219,9 +229,10 @@
         catch (e) { if (mine === last) { const old = out.querySelector(".cannot"); if (old) old.remove(); out.prepend(h("div", { class: "notice err cannot", role: "alert", style: "margin-top:0" }, h("b", {}, "Cannot cost this as typed: "), e.message + (out.children.length ? " The figures below are from before this change." : ""))); } }
       }, 160);
     };
-    // what follows a new costing: the strip, the chips, the yarn lists, the Path map and Paid for similar
+    // what follows a new costing: the Elements column, the chips, the yarn lists, the Path map and Paid for similar
     function repaintAfterCost() {
-      stripBox.replaceChildren(pathStrip()); paintChips(flow);
+      const hot = document.querySelector(".pg .nc-el.hot");
+      drawEls(); paintChips(flow); if (hot) lightChip(Number(hot.dataset.e), true);
       flow.querySelectorAll("[data-live]").forEach(el => el.replaceWith(liveBits[el.dataset.live]()));
       if (state.ncTab === "map") drawGuide();
       headTitle.textContent = [[sel["Fabric code"], sel.Description].filter(v => !blank(v)).join(" — "), sel.Supplier].filter(v => !blank(v)).join(" · ") || "New fabric";
@@ -262,9 +273,10 @@
     const wrap = (name, label, input, hint, wide) => h("div", { class: "field" + (wide ? " wide" : "") }, h("label", { for: idOf(name) }, label || name, h("span", { class: "nc-fchips", "data-field": name }, fieldChips(name))), input, hint ? h("span", { class: "hint" }, hint) : null);
     const pick = (name, list, o = {}) => {
       const opts = (o.options || L[list]).map(v => typeof v === "string" ? { value: v, text: v } : v);
-      if (blank(sel[name]) && !o.blank) sel[name] = opts[0].value;
+      // a choice not made shows the list's first, which is the costing's own default (masters.resolve); it is not written into
+      // the choices just by being drawn (every stage is open since 16 Dec 2026), so a fabric opened and saved unchanged keeps its choices
       const input = h("select", { id: idOf(name) }, o.blank ? h("option", { value: "" }, o.blank) : null, opts.map(v => h("option", { value: v.value, disabled: v.disabled || null }, v.text)));
-      input.value = sel[name] ?? "";
+      input.value = blank(sel[name]) && !o.blank ? opts[0].value : sel[name] ?? "";
       input.addEventListener("change", () => set(name, input.value));
       return wrap(name, o.label, input, o.hint, o.wide);
     };
@@ -315,15 +327,12 @@
       const link = kind === "dyed"
         ? h("button", { type: "button", class: "lnk", onclick: () => openDyed() }, "Dyed coverage breakup")
         : h("button", { type: "button", class: "lnk", onclick: () => openCount() }, "Count breakup");
-      return [h("span", { class: "lbl" }, kind === "dyed" ? "Each yarn's shade" : "Warp and weft yarns", h("span", { class: "nc-fchips" }, (kind === "dyed" ? [28, 30] : [6, 7, 16]).filter(n => applies()["S" + n]).map(chip))),
+      return [h("span", { class: "lbl" }, kind === "dyed" ? "Each yarn's shade" : "Warp and weft yarns", h("span", { class: "nc-fchips" }, (kind === "dyed" ? [12, 13] : [5, 6, 7]).filter(n => applies()["E" + n]).map(chip))),
         h("div", { class: "nc-yl" }, rows), h("div", { class: "nc-links" }, link)];
     }
 
     const bodies = {
       cons: () => [
-        // S1 (D-12): "PPI is" stays one setting for every fabric, shown here; Admin changes it on Calculation settings
-        segOf("Construction is", ["Finished", "Grey (loom-state)"], (applies().S1 && /Greige/.test(applies().S1.text)) ? "Grey (loom-state)" : "Finished", [chip(1)],
-          () => toast(isAdmin() ? "PPI is is the rule for every fabric: change it on Rates and settings › Calculation settings" : "PPI is is the rule for every fabric, set by Admin on Calculation settings")),
         typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
         typed("GSM on the spec sheet", { label: "GSM on the spec sheet (g/m²)", hint: "Optional: set beside the worked-out weight" }),
         segOf("Width is", ["Full", "Cuttable"], "Full", [], soon("A cuttable width"))],
@@ -371,66 +380,72 @@
         typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" })],
     };
 
-    /* One stage is open at a time. A stage folds to a line that says what was chosen; clicking it opens it again. Every
-       stage can be opened at any time (the mock-up's six stages); the cost waits until the ones that need a choice have it. */
+    /* The six stages, each open (GP, 16 Dec 2026: the Inputs column, every step open by default). A stage's name goes to it
+       (opened if folded); its caret folds it to a line that says what was chosen. The cost waits until the stages that need
+       a choice have it. */
+    const folded = () => (state.ncFolded = state.ncFolded || []);
+    const goStage = id => { state.ncFolded = folded().filter(x => x !== id); paint(); const el = flow.querySelector(`[data-step="${id}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } };
     const paint = (focusName) => {
-      if (state.openStep && !STAGES.some(st => st.id === state.openStep)) state.openStep = null;
-      if (state.openStep === undefined) state.openStep = (STAGES.find(st => !st.done(sel)) || {}).id || null;
       flow.replaceChildren(...STAGES.map((st, i) => {
-        const open = state.openStep === st.id, done = st.done(sel);
-        const ids = (SIT().stages[i] || { ids: [] }).ids, k = ids.filter(n => applies()["S" + n]).length;
+        const open = !folded().includes(st.id), done = st.done(sel);
+        const ids = (EL().stages[i] || { ids: [] }).ids, k = ids.filter(n => applies()["E" + n]).length;
         const sum = !open ? st.sum(sel) : "";
         const head = [h("span", { class: "step-n", "aria-hidden": "true" }, done && st.need ? "✓" : String(st.n)), h("h2", {}, st.title),
-          state.applies ? h("span", { class: "nc-k" }, `${k} of ${ids.length}`) : null, sum ? h("span", { class: "step-sum" }, sum) : null, h("span", { class: "step-caret", html: svg('<path d="m6 9 6 6 6-6"/>', 14) })];
-        const next = STAGES[i + 1];
+          state.applies ? h("span", { class: "nc-k" }, `${k} of ${ids.length}`) : null, sum ? h("span", { class: "step-sum" }, sum) : null];
+        const fold = h("button", { type: "button", class: "step-caret", "aria-expanded": String(open), "aria-label": `${open ? "Fold" : "Open"} stage ${st.n}: ${st.title}`,
+          html: svg('<path d="m6 9 6 6 6-6"/>', 14), onclick: () => { state.ncFolded = open ? folded().concat(st.id) : folded().filter(x => x !== st.id); paint(); } });
         return h("section", { class: "step" + (done ? " done" : "") + (open ? " open" : ""), "aria-label": `Stage ${st.n}: ${st.title}` },
-          h("button", { type: "button", class: "step-head", "aria-expanded": String(open), "data-step": st.id, onclick: () => { state.openStep = open ? null : st.id; paint(); } }, head),
-          open ? h("div", { class: "fields" }, bodies[st.id](), next ? h("div", { class: "wide" }, h("button", { type: "button", class: "btn small", onclick: () => { state.openStep = next.id; paint(); const el = flow.querySelector(`[data-step="${next.id}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } } }, "Next: " + next.title)) : null) : null);
+          h("div", { class: "step-row" }, h("button", { type: "button", class: "step-head", "data-step": st.id, onclick: () => goStage(st.id) }, head), fold),
+          open ? h("div", { class: "fields" }, bodies[st.id]()) : null);
       }));
       if (focusName) { const el = flow.querySelector(`[data-v="${CSS.escape(String(sel[focusName] ?? ""))}"]`) || $("#" + idOf(focusName), flow); if (el) el.focus({ preventScroll: true }); }
     };
-    // a situation's Change: the Inputs tab, its stage open, the field in focus
+    // an element's "Edit for this fabric": the Inputs tab, its stage open, the field in focus
     const goToField = f => {
       const st = stageOfField(f); if (!st) return false;
-      showTab("cost"); state.openStep = st; paint();
+      showTab("cost"); state.ncFolded = folded().filter(x => x !== st); paint();
       const el = document.getElementById(idOf(f)) || flow.querySelector(`[data-step="${st}"]`);
       if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
       return true;
     };
     state.setChoice = (name, value) => { set(name, value); };
-    if (state.openStep === null && !ready(sel)) state.openStep = undefined;
-    paint(); recalc();
+    paint(); recalc(); drawEls();
 
-    // --- the pop-ups: Count breakup (S6, S7, S16) and Dyed coverage breakup (S28, S30); each writes its choices to the costing
+    // --- the pop-ups: Count breakup (E5, E6, E7) and Dyed coverage breakup (E12, E13); each writes its choices to the costing
     const apply = changes => { Object.assign(sel, changes); state.reopened = null; paint(); recalc(); };
     const openCount = () => countBreakup(sel, state.res, apply);
     const openDyed = () => dyedBreakup(sel, state.res, apply);
     state.ncPop = { count: openCount, dyed: openDyed, ratio: openCount };
 
-    // --- the Path map tab: all 64, by stage, this fabric's reading of each, with Change (one it follows) or Set
-    function sitAction(x) {
+    /* --- an element clicked (the Path map's "Edit for this fabric", the Elements column): its field in Inputs, else its
+       pop-up, its rate (read-only) or its setting; an element not built yet says Coming soon (GP: never a badge) */
+    function elAction(x) {
       if (x.fields.length && goToField(x.fields.find(f => stageOfField(f) && (fieldOn(sel, f) || !ROUTE_ONLY.includes(f))) || x.fields[0])) return;
-      if (x.popup && state.res) return (x.popup === "count" ? openCount : openDyed)();
-      if (x.rate) return rateCard(x.rate, (state.res && state.res.rates_used || []).find(u => u.table === x.rate));
-      if (x.setting) return settingCard(x);
-      toast(`S${x.s} ${x.name}: coming soon`);
+      if (x.popups.length && state.res) return (x.popups[0] === "count" ? openCount : openDyed)();
+      if (x.rates.length) return rateCard(x.rates[0], (state.res && state.res.rates_used || []).find(u => x.rates.includes(u.table)));
+      if (x.settings.length) return settingCard(x);
+      toast(`E${x.e} ${x.name}: coming soon`);
     }
+    /* --- the Path map tab (GP, 16 Dec 2026): the 24 elements in page order, in plain words, this fabric's reading of each, with
+       "Edit for this fabric" and, for Admin where a setting backs it, "Use for all fabrics"; the ones not in this fabric folded */
     function drawGuide() {
-      const a = applies();
-      guideBox.replaceChildren(h("div", { class: "nc-gcols" }, SIT().stages.map(st => h("div", { class: "card nc-gst" },
-        h("h3", {}, h("b", {}, String(st.n)), st.name, h("small", {}, `${st.ids.filter(i => a["S" + i]).length} of ${st.ids.length} apply`)),
-        h("table", { class: "nc-gt" }, h("tbody", {}, st.ids.slice().sort((p, q) => p - q).map(n => {
-          const x = sitOf(n), on = a["S" + n];
-          return h("tr", { class: on ? "" : "off", "data-s": String(n) }, h("td", { class: "c" }, chip(n)),
-            h("td", {}, x.name, on && on.text ? h("div", { class: "rd" + (on.assumed ? " nc-as" : "") }, on.text + (on.assumed ? " (assumed)" : "")) : null),
-            h("td", { class: "c" }, h("button", { type: "button", class: "lnk", onclick: () => sitAction(x) }, on ? "Change" : "Set"),
-              x.setting && isAdmin() ? h("button", { type: "button", class: "lnk nc-rule", onclick: () => settingCard(x) }, "Make it the rule") : null));
-        })))))));
+      const a = applies(), all = EL().list, on = all.filter(x => a["E" + x.e]), off = all.filter(x => !a["E" + x.e]);
+      const row = x => {
+        const got = a["E" + x.e];
+        return h("tr", { class: got ? "" : "off", "data-e": String(x.e) }, h("td", { class: "c" }, chip(x.e)),
+          h("td", {}, x.name, got && got.text ? h("div", { class: "rd" + (got.assumed ? " nc-as" : "") }, got.text + (got.assumed ? " (assumed)" : "")) : null),
+          h("td", { class: "c" }, h("button", { type: "button", class: "lnk", onclick: () => elAction(x) }, "Edit for this fabric"),
+            x.settings.length && isAdmin() ? h("button", { type: "button", class: "lnk nc-rule", onclick: () => useForAll(x) }, "Use for all fabrics") : null));
+      };
+      const table = xs => h("table", { class: "nc-gt" }, h("tbody", {}, xs.map(row)));
+      guideBox.replaceChildren(h("div", { class: "card nc-gst" },
+        h("h3", {}, "In this fabric", h("small", {}, `${on.length} of ${all.length}`)), on.length ? table(on) : h("p", { class: "sub", style: "margin:12px 16px" }, "Cost the fabric first."),
+        off.length ? h("details", { class: "nc-off" }, h("summary", {}, `Not in this fabric (${off.length})`), table(off)) : null));
     }
 
     // --- the tabs: Inputs and cost · Path map · Paid for similar
     const tabBtn = (id, label, extra) => h("button", { type: "button", role: "tab", class: "nc-tab", "data-tab": id, "aria-selected": String(state.ncTab === id), onclick: () => showTab(id) }, label, extra || null);
-    const tabRow = h("div", { class: "nc-tabs", role: "tablist", "aria-label": "New cost" }, tabBtn("cost", "Inputs and cost"), tabBtn("map", "Path map", h("span", { class: "nc-cnt" }, "S1–S64")), tabBtn("similar", "Paid for similar"));
+    const tabRow = h("div", { class: "nc-tabs", role: "tablist", "aria-label": "New cost" }, tabBtn("cost", "Inputs and cost"), tabBtn("map", "Path map", h("span", { class: "nc-cnt" }, "E1–E24")), tabBtn("similar", "Paid for similar"));
     function showTab(id) {
       state.ncTab = id;
       tabRow.querySelectorAll(".nc-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
@@ -448,22 +463,29 @@
       h("label", { class: "pr-with pr-with-chart" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printChart; c.addEventListener("change", () => { printChart = c.checked; }); return c; })(), " with chart"),
       h("label", { class: "pr-with pr-with-paid" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printPaid; c.addEventListener("change", () => { printPaid = c.checked; }); return c; })(), " with paid for similar"),
       saveBtn);
-    const legend = h("div", { class: "nc-legend" }, h("span", { class: "s-chip on" }, "S6"), " applies to this fabric ", h("span", { class: "s-chip as" }, "S30"), " on an assumption ",
-      h("span", { class: "s-chip" }, "S9"), " not in this fabric (hover for its name)");
+    // the Elements column's key, one line (GP: no explanation paragraphs)
+    const legend = h("div", { class: "nc-legend" }, h("span", {}, h("i", { class: "nc-dot on" }), "applies"), h("span", {}, h("i", { class: "nc-dot as" }), "assumed"),
+      h("span", {}, h("i", { class: "nc-dot off" }), "not in this fabric"));
+    elsBody.before(legend);
     const actions = h("div", { class: "row-actions", style: "margin:0" },
       h("button", { class: "btn small", type: "button", onclick: () => { open(null, null); ctx.reload(); } }, "New fabric"),
-      h("button", { class: "btn small", type: "button", onclick: () => { state.sel = exampleSel(); state.listId = null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null; ctx.reload(); } }, "Load the example"));
-    // the two panes take exactly the height left in the popup, so the page itself does not scroll
-    const split = h("div", { class: "cost-split", role: "tabpanel", "aria-label": "Inputs and cost" }, h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, actions), flow, see), h("div", { class: "pane pane-out" }, out));
+      h("button", { class: "btn small", type: "button", onclick: () => { state.sel = exampleSel(); state.listId = null; state.rowNotes = null; state.sim = null; state.reopened = null; state.ncFolded = null; ctx.reload(); } }, "Load the example"));
+    /* GP, 16 Dec 2026: three columns under the head and the tabs, Elements 25% · Inputs 25% · Right price 50%, each scrolling on
+       its own in exactly the height left in the popup, so the page itself does not scroll. A phone: one long page, Right price
+       first, then Inputs, then Elements folded (cost.css orders them), the Save bar at the bottom. */
+    const split = h("div", { class: "cost-split", role: "tabpanel", "aria-label": "Inputs and cost" },
+      h("div", { class: "pane pane-els", role: "navigation", "aria-label": "Elements" }, elsBox),
+      h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, h("span", { class: "nc-col-h" }, "Inputs"), actions), flow),
+      h("div", { class: "pane pane-out" }, h("div", { class: "nc-col-h nc-out-h" }, "Right price"), out));
     const fit = () => {
       if (!split.isConnected) return removeEventListener("resize", fit);
       const box = ctx.root, top = split.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
       split.style.height = box.clientWidth > 1000 ? Math.max(420, box.clientHeight - top - 14) + "px" : "";
     };
     addEventListener("resize", fit); requestAnimationFrame(() => showTab(state.ncTab)); setTimeout(fit, 300);
-    return [head, tabRow, stripBox, legend, split, guideBox, similarBox, saveBar];
+    return [head, tabRow, split, guideBox, similarBox, saveBar];
   });
-  const INFO = "Fill each stage; the cost updates as you type. Every cost line names the situation (S-number) it follows, and every assumption is a remark you can change. Save keeps the costing, with what you changed, on its Right cost line.";
+  const INFO = "Fill each stage; the cost updates as you type. Every cost line names the element (E-number) it follows, and every assumption is a remark you can change. Save keeps the costing, with what you changed, on its Right cost line.";
 
   /* The negotiation brief: what to say about one quote. Where the tool is unsure of this kind of fabric it
      gives no target and says to ask for the break-up instead. Every figure is compared as printed, so the
@@ -575,7 +597,8 @@
   const VERDICT = { push: ["down", "Push"], fair: ["flat", "Fair"], below: ["up", "Below"], ask: ["warn", "Ask break-up"] };
   const verdictOf = res => !res.brief ? (res.quote === null || res.quote === undefined ? ["flat", "No quote"] : ["flat", "Not compared"])
     : res.brief.implausible ? ["warn", "Check quote"] : VERDICT[res.brief.stance] || ["flat", res.brief.stance];
-  const sChips = list => (list || []).map(s => sNum(s)).filter(n => n >= 1 && n <= 64).map(chip);
+  // a line's elements: its "e", else its S-numbers read as elements (a line costed before the elements)
+  const eChips = l => [...new Set((l.e && l.e.length ? l.e : l.s || []).map(eNum).filter(n => n >= 1 && n <= 24))].sort((p, q) => p - q).map(chip);
 
   /* The path's maths (the mock-up's strip): Yarn + Dyeing + Weaving = Woven cloth, × (1 + weaving wastage), + Finish,
      ÷ (1 − final process wastage), + overhead, + margin (+ upcharges) = Should-cost. Every figure is the engine's: the strip
@@ -589,15 +612,15 @@
     const ww = line("Weaving wastage").amount, fw = line("Final process wastage").amount;
     const woven = Y + D + W, cloth = woven + ww + F + fw, oh = bucket("Overhead").amount, mg = bucket("Margin").amount;
     const up = res.total_per_m - cloth - oh - mg;
-    const sp = n => applies()["S" + n] ? chip(n) : null;
+    const sp = n => applies()["E" + n] ? chip(n) : null;
     const step = (t, v, chips, cls) => h("div", { class: "nc-pstep" + (cls ? " " + cls : "") }, h("span", { class: "t" }, t), h("span", { class: "v num" }, fmt(v)), h("span", { class: "o" }, chips.filter(Boolean)));
     const op = t => h("span", { class: "nc-pop" }, t);
     const p = v => `${fmt(v * 100, v * 100 % 1 ? 1 : 0)}%`;
     return h("div", { class: "nc-path", role: "group", "aria-label": "Path maths" },
-      step("Yarn", Y, [sp(6), sp(23)]), op("+"), step("Dyeing", D, [sp(28), sp(30)]), op("+"), step("Weaving", W, [sp(44), sp(47)]), op("="),
-      step("Woven cloth", woven, []), op(`× (1 + ${p(cst("Weaving wastage"))})`), op("+"), step("Finish", F, [sp(52), sp(51)]), op(`÷ (1 − ${p(cst("Final process wastage"))})`), op("="),
-      step("With wastage", cloth, [sp(56)]), op(`+ ${p(cst("Overhead"))}`), step("Overhead", oh, [sp(56), sp(59)]), op(`+ ${p(cst("Margin"))}`), step("Margin", mg, [sp(56)]),
-      Math.abs(up) >= 0.005 ? [op("+"), step("Upcharges", up, [sp(54), sp(53)])] : null, op("="), step("Should-cost", res.total_per_m, [sp(3)], "tot"));
+      step("Yarn", Y, [sp(7), sp(11)]), op("+"), step("Dyeing", D, [sp(12), sp(13)]), op("+"), step("Weaving", W, [sp(16)]), op("="),
+      step("Woven cloth", woven, []), op(`× (1 + ${p(cst("Weaving wastage"))})`), op("+"), step("Finish", F, [sp(20), sp(14)]), op(`÷ (1 − ${p(cst("Final process wastage"))})`), op("="),
+      step("With wastage", cloth, [sp(21)]), op(`+ ${p(cst("Overhead"))}`), step("Overhead", oh, [sp(21), sp(22)]), op(`+ ${p(cst("Margin"))}`), step("Margin", mg, [sp(21)]),
+      Math.abs(up) >= 0.005 ? [op("+"), step("Upcharges", up, [sp(15), sp(20)])] : null, op("="), step("Should-cost", res.total_per_m, [sp(24)], "tot"));
   }
 
   // the links a remark offers (GP, 15 Dec 2026): the pop-up that changes what was assumed
@@ -616,13 +639,14 @@
     return h("td", { class: "mx" }, top, under ? h("small", {}, under) : null);
   }
   /* The cost break-up (the mock-up's table): one row a line, grouped as the engine groups them, each group's subtotal;
-     columns S · Line · Maths · Rs/m · Remarks. A remark sits on the first line that follows its situation; the others above. */
+     columns E · Line · Maths · Rs/m · Remarks. A remark sits on the first line that follows its element; the others above. */
   function breakup(res) {
     const shown = l => Math.abs(l.amount) >= 0.005;
     const lines = res.buckets.flatMap(b => b.lines.filter(shown));
     const at = new Map(), general = [];
     for (const r of res.remarks || []) {
-      const l = r.situation && lines.find(x => (x.s || []).includes(r.situation));
+      const e = eNum(r.element || r.situation);         // a remark saved with an S-number shows as its element
+      const l = e && lines.find(x => eChips(x).some(c => Number(c.dataset.e) === e));
       if (l) { if (!at.has(l)) at.set(l, []); at.get(l).push(r); } else general.push(r);
     }
     const rows = [];
@@ -633,17 +657,17 @@
       for (const l of ls) {
         const [name, label] = l.name.split(": ");
         const rem = at.get(l) || [];
-        rows.push(h("tr", { class: rem.length ? "hl" : null }, h("td", { class: "sn", "data-l": "S" }, sChips(l.s)),
+        rows.push(h("tr", { class: rem.length ? "hl" : null }, h("td", { class: "sn", "data-l": "E" }, eChips(l)),
           h("td", { class: "nm" }, name, label ? h("small", {}, label) : null), mathsCell(l, res), h("td", { class: "n amt num" }, fmt(l.amount)),
           h("td", { class: "rmk" }, h("div", { class: "nc-rm" }, rem.map(remarkNode)))));
       }
       if (ls.length > 1) rows.push(h("tr", { class: "sub" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, b.name), h("td", { class: "n num" }, fmt(b.amount)), h("td", { class: "empty" })));
     }
-    rows.push(h("tr", { class: "tot" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, "Should-cost, ex-mill ", applies().S3 ? chip(3) : null), h("td", { class: "n num" }, rs(res.total_per_m)), h("td", { class: "empty" })));
+    rows.push(h("tr", { class: "tot" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, "Should-cost, ex-mill ", applies().E24 ? chip(24) : null), h("td", { class: "n num" }, rs(res.total_per_m)), h("td", { class: "empty" })));
     return h("div", { class: "card nc-break" },
       h("div", { class: "nc-ct-head" }, h("h2", {}, "Cost break-up"), h("span", { class: "nc-sp" }, "Rs per metre · " + (res.rates_card || "Standard rates"))),
       general.length ? h("div", { class: "nc-rm nc-general" }, general.map(remarkNode)) : null,
-      h("div", { class: "nc-ct-wrap" }, h("table", { class: "nc-ct" }, h("thead", {}, h("tr", {}, h("th", {}, "S"), h("th", {}, "Line"), h("th", {}, "Maths"), h("th", { class: "n" }, "Rs/m"), h("th", {}, "Remarks"))), h("tbody", {}, rows))));
+      h("div", { class: "nc-ct-wrap" }, h("table", { class: "nc-ct" }, h("thead", {}, h("tr", {}, h("th", {}, "E"), h("th", {}, "Line"), h("th", {}, "Maths"), h("th", { class: "n" }, "Rs/m"), h("th", {}, "Remarks"))), h("tbody", {}, rows))));
   }
 
   const CHARTS = [["bars", "Bars"], ["waterfall", "Waterfall"], ["pie", "Pie"], ["treemap", "Treemap"], ["line", "Line"]];
@@ -720,7 +744,7 @@
      the line's own where Count / Dyed breakup set one, else the side's shade on its dyed share (the costing's dyed %). */
   function sideLines(res, sel) {
     const out = {}; let i = 0;
-    const assumed = (applies().S28 || {}).assumed || (applies().S30 || {}).assumed;
+    const sits = (state.res && state.res.situations) || {}, assumed = (sits.S28 || {}).assumed || (sits.S30 || {}).assumed;      // the situations inside E12 and E13
     for (const side of ["Warp", "Weft"]) {
       const got = res[side.toLowerCase() + "_lines"] || [], given = linesOf(sel, side) || [];
       const sideShade = sel.Route === "Yarn Dyed" ? (sel[side + " yarn dyeing"] || "Medium") : "Undyed";
@@ -746,7 +770,7 @@
   const neOf = r => { const c = Number(r.count), f = COUNT_TO_NE[r.system]; return c > 0 && f ? f(c) / (Number(r.ply) || 1) : null; };
   const understood = r => { const ne = neOf(r); if (!ne) return "Type a count"; const sys = r.system.replace(/.*\((\w+)\)$/, "$1"); return (Number(r.ply) > 1 ? `${r.ply}-ply ${fmt(Number(r.count), 0)} ${sys} = ` : `${fmt(Number(r.count), Number(r.count) % 1 ? 1 : 0)} ${sys}${sys === "Ne" ? " single" : " = "}`) + (sys === "Ne" && !(Number(r.ply) > 1) ? "" : `${fmt(ne, ne % 1 ? 2 : 0)} Ne resultant`); };
 
-  /* Count breakup (S6, S7, S16; GP, 15 Dec 2026): each yarn of the warp and the weft, its count, system, ply, fibre and share
+  /* Count breakup (E5, E6, E7; GP, 15 Dec 2026): each yarn of the warp and the weft, its count, system, ply, fibre and share
      of the ends (warp) or picks (weft); a side of two or more yarns is saved as that side's yarn lines; a side of one yarn as
      its count. Shares add to 100% on each side. */
   function countBreakup(sel, res, apply) {
@@ -790,7 +814,7 @@
         ...(check ? [h("div", { class: "nc-check" + (/agrees/.test(check.text) ? "" : " warn") }, h("b", {}, "Reverse check "), check.text)] : []));
     };
     draw();
-    return popup("Count breakup", [6, 7, 16].map(chip), "Each yarn of the warp and the weft: its count, system and share.", body, () => {
+    return popup("Count breakup", [5, 6, 7].map(chip), "Each yarn of the warp and the weft: its count, system and share.", body, () => {
       for (const side of ["Warp", "Weft"]) {
         const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0);
         if (Math.abs(tot - 100) > 0.5) { toast(`${side}: the shares add to ${fmt(tot, 1)}%, not 100%`, false); return false; }
@@ -818,7 +842,7 @@
     }, "nc-dlg-count");
   }
 
-  /* Dyed coverage breakup (S28, S30; GP, 15 Dec 2026 and 16 Dec, Q5 a): each warp and weft yarn with its shade and its share
+  /* Dyed coverage breakup (E12, E13; GP, 15 Dec 2026 and 16 Dec, Q5 a): each warp and weft yarn with its shade and its share
      of that side's ends or picks; warp and weft toggles for a yarn-dyed stripe or check. A side of one yarn may be split into
      a shade and undyed (the side's shade and dyed %). A side of several yarns writes each line's "shade" (the yarn lines), and
      until the costing reads a line's shade (shade per yarn, another track), the side's shade and dyed % on the dyed yarns'
@@ -854,7 +878,7 @@
         sideBox("Warp"), sideBox("Weft"));
     };
     draw();
-    return popup("Dyed coverage breakup", [28, 30].map(chip), "Each warp and weft yarn with its shade and share. Shade rates from the rate card.", body, () => {
+    return popup("Dyed coverage breakup", [12, 13].map(chip), "Each warp and weft yarn with its shade and share. Shade rates from the rate card.", body, () => {
       const ch = {};
       for (const side of ["Warp", "Weft"]) {
         const rs_ = rows[side];
@@ -900,14 +924,20 @@
     close.addEventListener("click", () => s.remove());
     return s;
   }
-  // a situation that is a rule for every fabric (a Calculation setting): what it is now; Admin changes it there (Q1 b)
+  // an element backed by a Calculation setting (a rule for every fabric): what it is now; Admin changes it there (Q1 b)
   function settingCard(x) {
-    const a = applies()["S" + x.s];
+    const a = applies()["E" + x.e], what = x.settings.join(", ");
     const close = h("button", { type: "button", class: "btn" }, "Close");
-    const go = can("do:edit_rates") ? h("a", { class: "btn primary", href: "#settings", target: "_blank", rel: "noopener" }, "Make it the rule") : null;
-    const s = window.dialog(`S${x.s} ${x.name}`, h("p", {}, `${x.setting}${a ? ": " + a.text : ""}. The rule for every fabric, on Rates and settings › Calculation settings` + (go ? "." : "; Admin changes it there.")), [go, close].filter(Boolean));
+    const go = can("do:edit_rates") ? h("button", { type: "button", class: "btn primary", onclick: () => { s.remove(); useForAll(x); } }, "Use for all fabrics") : null;
+    const s = window.dialog(`E${x.e} ${x.name}`, h("p", {}, `${what}${a ? ": " + a.text : ""}. The rule for every fabric, on Rates and settings › Calculation settings` + (go ? "." : "; Admin changes it there.")), [go, close].filter(Boolean));
     close.addEventListener("click", () => s.remove());
     return s;
+  }
+  // "Use for all fabrics" (Admin, GP 16 Dec 2026): asked first, as it moves every fabric's should-cost; then Calculation settings
+  async function useForAll(x) {
+    const what = x.settings.join(", ");
+    const yes = typeof window.confirmBox === "function" ? await window.confirmBox("Use for all fabrics?", `${what} is one rule for every fabric: changing it moves the should-cost of every fabric. It is changed on Rates and settings › Calculation settings.`, "Open Calculation settings") : true;
+    if (yes) window.open("#settings", "_blank", "noopener");
   }
 
   /* "Paid for similar cloth" (read only): the Fab groups of this construction (the same content, route, weave, counts,
@@ -977,8 +1007,8 @@
     h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
   // the constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage;
-  // a name the costing does not list is left out: 7 tiles, 8 when PPI is Greige (Finishing shrinkage; GP, 12 Dec 2026)
-  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Weaving wastage", "Overhead", "Margin", "Finishing shrinkage"];
+  // a name the costing does not list is left out: 7 tiles (no Finishing shrinkage since "PPI is" was dropped, GP 16 Dec 2026)
+  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Weaving wastage", "Overhead", "Margin"];
   // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
   const BLUE = [11, 102, 204], PALE = [212, 228, 246];
   const blue = (i, n) => { const t = n > 1 ? i / (n - 1) : 0; return `rgb(${BLUE.map((c, k) => Math.round(c + (PALE[k] - c) * t)).join(",")})`; };
@@ -1320,7 +1350,7 @@
   /* A fabric opened in Create cost from elsewhere (Right cost, a list row): its choices and the list row it came from.
      With no choices, a new fabric. */
   function open(choices, listId) {
-    state.sel = choices ? selFromRow(choices) : blankSel(); state.listId = listId || null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null;
+    state.sel = choices ? selFromRow(choices) : blankSel(); state.listId = listId || null; state.rowNotes = null; state.sim = null; state.reopened = null; state.ncFolded = null;
     state.ncTab = "cost"; state.res = null; state.applies = null;
   }
 

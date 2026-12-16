@@ -1250,8 +1250,8 @@ def package_d(browser, p, app, check):
           and invalid == ["true", "true", "true"] and "Put these right first" in waiting and back == before and "Rs " in back and not page.errors,
           f"{msgs} {invalid} {waiting[:200]!r} {before!r} {back!r} {page.errors[:3]}")
     page.click("[data-step=terms]"); page.wait_for_timeout(300)
-    qty = page.inner_text(".step.open")
-    labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => [...l.childNodes].filter(n => !(n.classList && n.classList.contains('nc-fchips'))).map(n => n.textContent).join(''))")          # a label's words, without its S-chips (16 Dec 2026)
+    qty = page.inner_text(".step.open:has([data-step=terms])")          # every stage is open (GP, 16 Dec 2026): the price terms' own
+    labels = page.evaluate("[...document.querySelectorAll('.step.open:has([data-step=terms]) label')].map(l => [...l.childNodes].filter(n => !(n.classList && n.classList.contains('nc-fchips'))).map(n => n.textContent).join(''))")          # a label's words, without its S-chips (16 Dec 2026)
     sizes = page.evaluate("[...document.querySelectorAll('#f-order-size option')].map(o => o.textContent)")
     page.click("[data-step=weave]"); page.wait_for_timeout(300)
     weaves = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
@@ -3667,29 +3667,45 @@ def main():
                       and any((r["inputs"] or {}).get("Fabric code") == "Qlty-1" for r in rows))
                 page.context.close()
 
-                # New cost on GP's path finder (GP, 15 and 16 Dec 2026): the strip and the Path map list all 64 situations, each cost line
-                # names the situations it follows, a rate in the Maths opens read-only, and the Count breakup and Dyed coverage breakup
+                # New cost on GP's 24 elements (GP, 15 and 16 Dec 2026): the Elements column and the Path map list E1 to E24, each cost line
+                # names the elements it follows, a rate in the Maths opens read-only, and the Count breakup and Dyed coverage breakup
                 # pop-ups write back and recost (a second warp yarn of another count changes the figure; the example's figure is not changed by opening them)
                 page = tab()
                 open_at(page, "dashboard?new=cost", ".popup .pgbox > .pg")
                 page.click(".popup button:has-text('Load the example')")
-                page.wait_for_selector(".popup .nc-break .s-chip")
-                strip = page.locator(".popup .nc-pmap .s-chip").count()
-                lit_ = page.locator(".popup .nc-pmap .s-chip.on, .popup .nc-pmap .s-chip.as").count()
-                line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.s-chip')).map(tr => tr.textContent)")
+                page.wait_for_selector(".popup .nc-break .e-chip")
+                strip = page.locator(".popup .nc-els .nc-el").count()
+                lit_ = page.locator(".popup .nc-els .nc-el.on, .popup .nc-els .nc-el.as").count()
+                # the layout (GP, 16 Dec 2026): Elements 25% · Inputs 25% · Right price 50% under the head and the tabs; the six steps all open
+                cols = page.evaluate("() => ['.pane-els', '.pane-in', '.pane-out'].map(c => document.querySelector('.popup ' + c).getBoundingClientRect()).map(r => [Math.round(r.left), Math.round(r.width)])")
+                opened = page.locator(".popup .step.open").count()
+                page.click(".popup .nc-el[data-e='5']")
+                page.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-warp-yarn'")
+                hot = page.evaluate("() => [document.querySelectorAll('.popup .e-chip.hot[data-e=\"5\"]').length, !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')]")
+                page.click(".popup .nc-el[data-e='3']")
+                soon = page.inner_text("#toast")
+                laid = (cols[0][0] < cols[1][0] < cols[2][0] and abs(cols[0][1] - cols[1][1]) <= 2 and abs(cols[2][1] - 2 * cols[0][1]) <= 40 and opened == 6
+                        and hot[0] >= 1 and hot[1] and "coming soon" in soon)
+                check("New cost: three columns, Elements · Inputs · Right price at 25 / 25 / 50, the six steps open; an element clicked goes to its "
+                      "input and lights it in the other columns; one not built says Coming soon when clicked", laid, f"{cols} open {opened} hot {hot} {soon!r}")
+                line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.e-chip')).map(tr => tr.textContent)")
+                tab_chip = page.inner_text(".popup .nc-tab[data-tab=map] .nc-cnt")
                 page.click(".popup .nc-tab:has-text('Path map')")
-                page.wait_for_selector(".popup .nc-guide .s-chip")
-                guide = page.locator(".popup .nc-guide .s-chip").count()
-                acts = page.locator(".popup .nc-guide button:has-text('Change'), .popup .nc-guide button:has-text('Set')").count()
+                page.wait_for_selector(".popup .nc-guide .e-chip")
+                guide = page.locator(".popup .nc-guide .e-chip").count()
+                acts = page.locator(".popup .nc-guide button:text-is('Edit for this fabric')").count()
+                old_words = page.locator(".popup .nc-guide button:text-is('Change'), .popup .nc-guide button:text-is('Set'), .popup .nc-guide :text('Make it the rule')").count()
+                folded = page.inner_text(".popup .nc-guide details.nc-off > summary")
                 badge = page.locator(".popup .nc-guide :text-is('Coming soon')").count()
                 page.click(".popup .nc-tab:has-text('Inputs and cost')")
                 page.locator(".popup .nc-ct button.linkish:has-text('Rs ')").first.click()
                 rate_dlg = rp_ui.wait_shown(page, "wa-dialog[open], dialog[open]")
                 page.keyboard.press("Escape"); page.wait_for_timeout(400)
-                check("New cost: the path strip and the Path map list all 64 situations (S1 to S64), each with Change or Set and no Coming soon badge; "
-                      "the cost lines name their situations; a rate in the Maths opens the rate read-only",
-                      strip == 64 and guide >= 64 and lit_ >= 10 and acts >= 30 and badge == 0 and any("Warp yarn" in t for t in line_s) and len(line_s) >= 6 and rate_dlg,
-                      f"strip {strip} lit {lit_} guide {guide} actions {acts} badges {badge} lines {len(line_s)} rate pop-up {rate_dlg}")
+                check("New cost: the Elements column and the Path map list the 24 elements (E1 to E24), each with Edit for this fabric, the ones not "
+                      "in this fabric folded, no Coming soon badge; the cost lines name their elements; a rate in the Maths opens the rate read-only",
+                      strip == 24 and guide == 24 and tab_chip == "E1–E24" and lit_ >= 6 and acts == 24 and old_words == 0 and folded.startswith("Not in this fabric (")
+                      and badge == 0 and any("Warp yarn" in t for t in line_s) and len(line_s) >= 6 and rate_dlg,
+                      f"strip {strip} lit {lit_} guide {guide} chip {tab_chip!r} actions {acts} old words {old_words} folded {folded!r} badges {badge} lines {len(line_s)} rate pop-up {rate_dlg}")
                 big0 = page.inner_text(".popup .hero .big")
                 page.click(".popup .step-head[data-step=yarn]")
                 page.click(".popup button:has-text('Count breakup')")

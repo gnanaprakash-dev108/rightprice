@@ -138,7 +138,7 @@ def run(c, check):
     vc, vr, _ = table("Weaves")
     s2 = copy.deepcopy(sr)
     have = {r[0] for r in sr}
-    for name, val in ((masters.PPI_SETTING, "Finished"), (masters.OVERHEAD_SETTING, "Base")):
+    for name, val in ((masters.OVERHEAD_SETTING, "Base"),):
         if name not in have:
             s2.append([name, val, "Check"])
     tol = next(i for i, r in enumerate(s2) if r[0] == "Blend yarn count tolerance")      # blends only: Qlty-1 is cotton

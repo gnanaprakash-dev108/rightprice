@@ -41,12 +41,11 @@ GP_QLTY1 = dict(epi=132, ppi=84, width_in=58, reed_in=67, warp_ne=40, weft_ne=40
 
 
 def gp_method_checks():
-    """GP's method (CLAUDE.md section 12): Qlty-1 step by step, then each of the two settings."""
+    """GP's method (CLAUDE.md section 12): Qlty-1 step by step, then its setting ("PPI is" dropped, GP 16 Dec 2026)."""
     r = engine.compute(GP_QLTY1)
     line = lambda res, n: next(l for b in res["buckets"] for l in b["lines"] if l["name"] == n)
-    greige = engine.compute(dict(GP_QLTY1, ppi_is="Greige"))
+    greige = engine.compute(dict(GP_QLTY1, ppi_is="Greige", shrinkage=.2))          # a stored Greige and a shrinkage: not read
     on_pw = engine.compute(dict(GP_QLTY1, overhead_on="Base + wastage"))
-    s = 0.96
     checks = [
         # GP, 12 Dec 2026: no finishing shrinkage on the warp: step 2 is step 1 (was 0.1272 = 0.1221 / (1 - 4%)), and every figure after it moves (was 43.89, 19.08, 3.82,
         # 8.48, 154.98, 4.65, 6.20, 11.61, 177.43)
@@ -80,20 +79,16 @@ def gp_method_checks():
          and r["yarn_steps"]["warp"][-1]["result"] == r["warp_kg"] == r["warp_kg_finished"]
          and not any("shrinkage" in x["label"] for x in r["yarn_steps"]["warp"])
          and [x["step"] for x in r["yarn_steps"]["weft"]] == list("abcd") and r["yarn_steps"]["weft"][-1]["result"] == r["weft_kg"], True, 0),
-        ("Finishing shrinkage is a constant only when PPI is Greige (GP, 12 Dec 2026: no finishing shrinkage on the warp)",
-         "Finishing shrinkage" not in [c["name"] for c in r["constants"]]
-         and "Finishing shrinkage" in [c["name"] for c in greige["constants"]], True, 0),
+        ("No Finishing shrinkage and no PPI is among the constants (GP, 16 Dec 2026: the setting dropped)",
+         not {"Finishing shrinkage", "PPI is"} & {c["name"] for c in r["constants"] + greige["constants"]}, True, 0),
         ("GSM on the same rule: neither warp nor weft / (1 - s) (GP, 12 Dec 2026: no finishing shrinkage on the warp; the warp was)",
          r["gsm"], (132 * 58 * 0.00059 * 1.05 / 40 + 84 * 67 * 0.00059 / 40) * 1000 / (58 * 0.0254), 1e-9),
-        ("PPI is Greige GSM: the weft / (1 - s), the warp not",
-         greige["gsm"], (132 * 58 * 0.00059 * 1.05 / 40 + 84 * 67 * 0.00059 / 40 / s) * 1000 / (58 * 0.0254), 1e-9),
-        ("PPI is Greige: weft kg and weaving / (1 - s) too", greige["weft_kg"] - r["weft_kg"] / s + line(greige, "Weaving")["amount"] - 37.8 / s,
-         0, 1e-9),
-        ("PPI is Greige: Qlty-1 177.84 (178.11 before GP's three wastage stages, 15 Dec 2026)", greige["total_per_m"], 177.84, 0.01),
+        ("A stored PPI is Greige and a shrinkage are ignored (GP, 16 Dec 2026, \"Drop the setting, keep today\"): GSM, weft kg, weaving and Qlty-1 "
+         "173.88 as on Finished", abs(greige["gsm"] - r["gsm"]) + abs(greige["weft_kg"] - r["weft_kg"]) + abs(line(greige, "Weaving")["amount"] - 37.8)
+         + abs(greige["total_per_m"] - r["total_per_m"]), 0, 1e-9),
         ("Overhead on Base + wastage: 4% x (base + wastage)", on_pw["overhead"], (152.103344085 + 4.31493704775) * 0.04, 1e-6),
         ("Overhead on Base + wastage: Qlty-1 174.06 (174.34 before GP's three wastage stages, 15 Dec 2026)", on_pw["total_per_m"], 174.06, 0.01),
-        ("A setting not on its list is refused", _refused(lambda: engine.compute(dict(GP_QLTY1, ppi_is="Loom")))
-         and _refused(lambda: engine.compute(dict(GP_QLTY1, overhead_on="Margin"))), True, 0),
+        ("A setting not on its list is refused", _refused(lambda: engine.compute(dict(GP_QLTY1, overhead_on="Margin"))), True, 0),
     ]
     ok = True
     for name, got, want, tol in checks:
