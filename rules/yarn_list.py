@@ -143,6 +143,10 @@ def plan(rows, yr, filename, source):
             refused.append({"row": r["row"], "yarn": name, "why": "the resultant count in Ne is not a number above 0"})
             continue
         c = blends.read_count(r["count"], r["composition"])
+        if c is not None and c.get("assumed"):          # the yarn list is master data: no count read on an assumption (16 Dec 2026)
+            refused.append({"row": r["row"], "yarn": name, "why": f"the count {r['count']!r} reads only on an assumption ({c['remark']}): "
+                                                                 "write it plainly (40s, 2/40, 60 lea, 2/48 Nm or 75D)"})
+            continue
         if c is None and ne is None:
             refused.append({"row": r["row"], "yarn": name, "why": f"the count {r['count']!r} cannot be read (write 40s, 2/40, 60 lea, 2/48 Nm or 75D), "
                                                                  "and no resultant count in Ne is given"})

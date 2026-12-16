@@ -11,26 +11,39 @@ read(text, content, coverage_warp, coverage_weft) -> {"warp": [line ...], "weft"
      written (one ply), "system": "Ne" | "Nm" | "Lea" | "Denier", "ply": plies, "ne": the resultant Ne, "types": the words
      beside the count, kept as written (CM, CPT, mel, PV, LY ...), "fibre": "Cotton", "Linen" ... or None when nothing says,
      "share": the share of ends (warp) or picks (weft), 0-1, or None, "core_denier": a core-spun stretch core in denier or
-     None, "confidence": "read" | "assumed" | "held", "remark": what was assumed or why it is held, or None}
-It never guesses silently: what it assumes is said in the line's remark and in "remarks"; what it cannot settle is "held"
-(the fabric is not costed, and says why).
+     None, "confidence": "read" | "assumed" | "held", "remark": what was assumed or why it is held, or None, "link": the
+     pop-up that changes an assumption ("count_breakup" | "count_ratio") or None}
+It never guesses silently: what it assumes is said in the line's remark and in "remarks". A count it is unsure of is costed on
+its best reading, "assumed" (GP, 16 Dec 2026: "Cost on best reading + remark"); only a line with no count read (no count, not a
+count, a count not fully read, a knit), a reading two parts disagree on (a dash that could be denier over filaments, FFT on a
+content with no linen) and GP's pending answer (a lone M on a content with no linen, GP_PENDING) are "held" (the fabric is not
+costed, and says why).
 
 GP's rules (dec15-research.md "Settled"): x, X, * and × separate warp from weft; '+' separates yarns; a ratio in brackets
 after a '+' group is the share of ends or picks; no '+' means one yarn (a bracket is then the fibre blend); spandex written
 '+40D' or '40 D' is one core-spun yarn; '2/40' is two-ply, resultant Ne 20; no system written is Ne (D13).
 The proposed rules of dec15-findings.md R4 and GP's answers:
-  - 'L' after a number is lea only on a linen or flax content (else held); 'LY' stays Lycra; '/NE' is Ne;
+  - 'L' after a number is lea only on a linen or flax content (else read as Ne, assumed: "'L' on a content with no linen");
+    'LY' stays Lycra; '/NE' is Ne;
   - a core-spun denier in brackets or after '/' is never the count (D-9); a '+<denier>' part is the core of the yarn before
     it only on a stretch content and only at 70 D or finer or with a stretch word; otherwise it is a yarn of its own, said
     (Q16);
   - Q2 one count (no separator) = the same yarn both sides, "One count for both sides (assumed)";
   - Q4 '+' with no ratio: the ratio from the coverage note, else from the composition when only one answer fits (needs EPI
-    and PPI), else held, "Ask ratio"; reverse_check compares the fibres' weight shares with the blend afterwards;
-  - Q5 a bare 2/xx on a wool content with no system: held, "GP pending: Ne or Nm";
+    and PPI), else an equal split of the ends or picks, assumed, "Ask ratio" (GP, 16 Dec 2026); a bracket ratio that does
+    not fit: its figures scaled to 100 when there is one a yarn, else an equal split, "Ask ratio"; reverse_check compares
+    the fibres' weight shares with the blend afterwards;
+  - Q5 a count on a wool content with no system: Nm (GP, 16 Dec 2026: Ne = Nm x 0.5905);
   - Q10 a count ratio and a coverage ratio that differ: the count's ratio wins, the remark names both;
-  - Q12 FFT, a lone M, ML on linen: held, "GP pending";
-  - Q14 a count only partly read fails: "Count not fully read: '<text>'";
-  - Q15 a dash between two full counts: held for review;
+  - Q12 (GP, 16 Dec 2026, "Number is the count, letters the grade"): on a linen or flax content FFT (fine flax tow), M (medium)
+    and ML (medium-long) are linen grades: the number is the count, lea when no system is written ('36 FFT' = 36 Lea, assumed,
+    "FFT is a linen grade (fine flax tow): costed on 36 Lea"); the grade stays in the line's types (grade(line)), so the grade's
+    own yarn on Yarn prices is priced, else the plain lea yarn of the count, said (masters.grade_yarn, blends.resolve_sides);
+    off linen a lone M stays held, "GP pending" (GP_PENDING["M"]), 'ML' stays melange as written, FFT is held for review;
+  - Q14 a count only partly read fails: "Count not fully read: '<text>'" (no count read: not costed);
+  - Q15 a dash between two full counts: costed on the first count, assumed (GP, 16 Dec 2026);
+  - ply in words ('Dbl', 'TFO', 'D/F', '2 ply'): the count with the plies the word names (2 unless a number says), assumed;
+  - 's' and a later D or L in one count: Ne (the 's'), assumed;
   - Q17 knits: skipped (woven only);
   - D-16 a 1:1 stored as an Excel time (0.042361, 1:01) reads 1:1.
 """
@@ -38,7 +51,7 @@ import re
 
 import engine
 
-RULE = "one count reader, GP 15 Dec 2026"        # in pilot.inputs_context: a change works every purchase costing out again
+RULE = "one count reader, GP 15 Dec 2026; unsure counts costed, GP 16 Dec 2026"        # in pilot.inputs_context: a change works every purchase costing out again
 SYSTEM_NAMES = {"Ne": "English count (Ne)", "Nm": "Metric count (Nm)", "Lea": "Lea (linen)", "Denier": "Denier"}
 UNIT = {"Ne": "s", "Nm": " Nm", "Lea": " Lea", "Denier": "D"}
 MIN_DENIER = 10              # D11: a denier reads from 10 D up; every other system Ne 2 to 200
@@ -50,8 +63,10 @@ NUM = r"\d+(?:\.\d+)?"
 KNIT = re.compile(r"knit|interlock|circular|jersey|rib\s*knit", re.I)
 NO_COUNT = re.compile(r"^\s*(pending|#n/a|n/a|na|nil|drop|tbc|tba|-|0|none)?\s*$", re.I)
 NOT_COUNT = re.compile(r"grams|\bgsm\b|\d\s*mm\b|->|change to|chagne", re.I)
-# ply written in words (a ply word, 'Dbl', 'TFO', 'D/F'): held for review, never read as a single yarn (the cold review, 15 Dec 2026)
+# ply written in words (a ply word, 'Dbl', 'TFO', 'D/F'): never read as a single yarn (the cold review, 15 Dec 2026); read as
+# the count with the plies the word names, assumed (GP, 16 Dec 2026): '2 ply' / '3 ply' its number, every other word two
 PLY_WORDS = re.compile(r"(?<![a-z])(?:ply|plied|dbl|double|doubled|tfo)(?![a-z])|(?<![a-z])d\s*/\s*f(?![a-z])", re.I)
+PLY_NUMBER = re.compile(r"(?<![\d./])([2-6])\s*-?\s*(?=(?:ply|plied)(?![a-z]))", re.I)
 STRETCH_WORDS = {"sp", "spx", "spdx", "spndx", "spandex", "sdx", "spn", "ly", "lycra", "elastane", "elast", "stretch", "dsp"}
 
 # the words a count is written with, and the fibre each one names (None: a yarn type, not a fibre)
@@ -66,7 +81,16 @@ FIBRE_WORDS = {
 }
 SYSTEM_WORDS = {"s", "ne", "nm", "nml", "lea", "d", "dn", "den", "denier", "f"}
 NON_WOOL = {"pv", "pvl", "pvly", "poly", "polyester", "tencel", "ten", "tnc", "vis", "viscose", "v", "n", "nylon"}
-PENDING = {"fft": "GP pending: what FFT means", "m": "GP pending: 'M' is melange, modal or mercerised"}
+# GP, 16 Dec 2026 (Q12, "Number is the count, letters the grade"): on a linen or flax content FFT, M and ML are linen grades, not
+# counts; the number beside one is the count, lea when no system is written ('36 FFT' = 36 Lea); the grade stays in the line's
+# types, so a yarn of that grade on Yarn prices is priced (masters.grade_yarn), else the plain lea yarn of the count, said
+LINEN_GRADES = {"fft": "fine flax tow", "m": "medium", "ml": "medium-long"}
+PENDING = {"m": "GP pending: a lone 'M' on a content with no linen is melange, modal or mercerised"}
+# GP's pending answers (CLAUDE.md "GP pending answers"): a lone M on a content with no linen stays held until GP answers (Q12's
+# answer covers linen only; Q5 answered: wool is Nm); every other unsure count is costed on its best reading (GP, 16 Dec 2026).
+# The one switch for each:
+GP_PENDING = {"M": True}         # a lone M on a content with no linen (golden-set row Q17); 'ML' there stays melange, as written
+LINK_BREAKUP, LINK_RATIO = "count_breakup", "count_ratio"     # the pop-up that changes an assumption (masters.resolve's remarks)
 
 
 # ------------------------------------------------------------------ the content
@@ -101,7 +125,8 @@ def has_stretch(content):
 
 # ------------------------------------------------------------------ one yarn
 class Held(Exception):
-    """A yarn the reader will not settle: (reason for the fabric, short remark for the line)."""
+    """A yarn the reader will not settle (GP's pending answers only, GP_PENDING): (reason for the fabric, short remark for
+    the line)."""
 
     def __init__(self, reason, remark=None):
         super().__init__(reason)
@@ -127,25 +152,63 @@ def _bracket(b):
     return "words", t
 
 
-def _ply_held(raw):
+def _ply_words(raw):
+    """(the text without its ply words, the plies they name or None, the word as written). '40s Dbl' -> ('40s', 2, 'Dbl');
+    '40 (3 ply)' -> ('40', 3, '3 ply')."""
+    raw = str(raw or "")
+    m = PLY_WORDS.search(raw)
+    if not m:
+        return raw, None, None
+    n = PLY_NUMBER.search(raw[:m.end()])
+    start = n.start() if n and n.end() == m.start() else m.start()
+    plies = int(n.group(1)) if n and n.end() == m.start() else 2
+    word = raw[start:m.end()].strip()
+    rest = (raw[:start] + " " + raw[m.end():])
+    rest = PLY_WORDS.sub(" ", rest)                     # a second ply word ('2 ply doubled') says the same
+    rest = re.sub(r"\(\s*\)", " ", rest)
+    rest = re.sub(r"\s+", " ", rest).strip(" -,;")
+    return rest, plies, word
+
+
+def _ply_no_number(raw):
+    """The reason for a count written as a ply word with no number ('D/F'): no count read, not costed."""
     m = PLY_WORDS.search(str(raw or ""))
-    if m:
-        raise Held(f"Ply written in words ('{m.group().strip()}'), held for review: '{raw}'", "Ply in words: held for review")
+    if m and not re.search(r"\d", str(raw)):
+        return f"Ply written in words ('{m.group().strip()}') with no count: '{raw}'"
+    return None
+
+
+def assume(line, remark, link=LINK_BREAKUP):
+    """A line costed on its best reading (GP, 16 Dec 2026): "assumed", its remark says what was assumed, with the pop-up
+    that changes it."""
+    if line.get("confidence") != "held":
+        line["confidence"] = "assumed"
+    old = line.get("remark")
+    line["remark"] = remark if not old or old == remark else f"{old}; {remark}"
+    if line.get("link") is None or link == LINK_RATIO:
+        line["link"] = link
+    return line
 
 
 def _line(text, count, system, ply, types, fibre=None, core=None):
     value = count / ply if system in ("Ne", "Nm", "Lea") else count * ply      # 2/150D: two plies of 150 D = 300 D
     ne = engine.to_ne(value, SYSTEM_NAMES[system])
     return {"text": text, "yarn": None, "count": count, "system": system, "ply": ply, "ne": round(ne, 4), "types": types,
-            "fibre": fibre, "share": None, "core_denier": core, "confidence": "read", "remark": None}
+            "fibre": fibre, "share": None, "core_denier": core, "confidence": "read", "remark": None, "link": None}
 
 
 def read_yarn(part, content=None):
-    """One yarn as written ('2/40C', 'CM40', '60 L', '30s (70D)', '150D Poly') -> a line. Raises Held or NotRead."""
+    """One yarn as written ('2/40C', 'CM40', '60 L', '30s (70D)', '150D Poly') -> a line. Raises Held (GP pending) or NotRead.
+    What it assumes (GP, 16 Dec 2026) is the line's remark, "assumed"."""
     raw = str(part or "").strip()
-    _ply_held(raw)
-    raw = re.sub(rf"^\(\s*({NUM}\s*s?)\s*\)$", r"\1", raw, flags=re.I) or raw      # '(40)' is 40, as the PLM writes it
-    t = raw.replace("’", "").replace("”", "").replace("\\", "/")
+    said = []                       # what was assumed, said in the line's remark
+    raw_t, word_plies, ply_word = _ply_words(raw)
+    if ply_word and not re.search(r"\d", raw_t):
+        raise NotRead(raw)
+    raw_t = re.sub(rf"^\(\s*({NUM}\s*s?)\s*\)$", r"\1", raw_t, flags=re.I) or raw_t      # '(40)' is 40, as the PLM writes it
+    if not ply_word:
+        raw = raw_t
+    t = raw_t.replace("’", "").replace("”", "").replace("\\", "/")
     t = re.sub(r"'\s*s\b", "s", t, flags=re.I)
     t = re.sub(r"[^\x00-\x7f]", " ", t).strip(" ,;:'\"*")
     if not t:
@@ -183,9 +246,10 @@ def read_yarn(part, content=None):
     if sysm:
         tok, after, after_kept = sysm.group(1), after[sysm.end():], after_kept[sysm.end():]
         if tok == "l":
-            if not has_linen(content):
-                raise Held(f"'L' after a count on a content with no linen: '{raw}'", "GP pending: 'L' on a content with no linen")
-            system = "Lea"
+            if has_linen(content):
+                system = "Lea"
+            else:                       # GP, 16 Dec 2026: the likeliest system, Ne (D13), said
+                said.append("l")
         else:
             system = {"lea": "Lea", "nml": "Nm", "nm": "Nm", "ne": "Ne", "denier": "Denier", "den": "Denier", "dn": "Denier",
                       "d": "Denier"}[tok]
@@ -193,8 +257,8 @@ def read_yarn(part, content=None):
     if system == "Denier" and sep == "/" and b is not None and a > 4 and float(b) <= STRETCH_FLAG_MAX and not re.search(r"d", rest[:cm.start("b")]):
         core, system, b, sep = float(b), None, None, None
     if (cm.group("s1") or cm.group("s2")) and system in ("Denier", "Lea") and sysm.group(1) != "lea":
-        raise Held(f"'s' (Ne) and '{sysm.group(1).upper()}' in one count, held for review: '{raw}'",
-                   "Two count systems: held for review")         # an explicit 's' is Ne: a later D or L never turns it
+        said.append(f"Two count systems ('s' and '{sysm.group(1).upper()}')")
+        system = None                   # an explicit 's' is Ne: a later D or L never turns it (assumed, GP 16 Dec 2026)
     mm = re.search(rf"/\s*[a-z]*\s*({NUM})\s*(?:d|dn|den)(?=$|[^a-z]|sp|ly)", after)
     if mm and float(mm.group(1)) <= STRETCH_FLAG_MAX:          # '30s/40D', '40STB/40DSP': the core after '/'
         core = float(mm.group(1))
@@ -217,13 +281,18 @@ def read_yarn(part, content=None):
         system = "Ne"
     kept = re.findall(r"[A-Za-z]+", pre_kept + " " + after_kept)
     words = [w.lower() for w in kept]
-    for w in words:
-        if w in PENDING:
+    grade = None
+    for w, w_kept in zip(words, kept):
+        if w in LINEN_GRADES and has_linen(content):
+            grade = grade or w_kept.upper()         # Q12 (GP, 16 Dec 2026): a linen grade, never a count
+            continue
+        if w == "m" and GP_PENDING["M"]:
             raise Held(f"{PENDING[w]}: '{raw}'", "GP pending")
-        if w == "ml" and has_linen(content):
-            raise Held(f"GP pending: 'ML' on linen: '{raw}'", "GP pending")
-        if w == "l" and not has_linen(content):
-            raise Held(f"'L' in a count on a content with no linen: '{raw}'", "GP pending: 'L' on a content with no linen")
+        if w == "fft":                  # a linen grade on a content with no linen: the two disagree, held as before
+            raise Held(f"'FFT' (a linen grade, fine flax tow) on a content with no linen, held for review: '{raw}'",
+                       "FFT on a content with no linen: held for review")
+        if w == "l" and not has_linen(content) and "l" not in said:
+            said.append("l")
     if re.search(r"\d", after.split("+")[0]):
         raise NotRead(raw)              # a number left over that no rule reads
     ply, n = 1, a
@@ -235,18 +304,25 @@ def read_yarn(part, content=None):
             ply, n = int(a), b
         elif b <= 4 and a > 4:
             ply, n = int(b), a
-        elif sep == "-":
-            raise Held(f"Dash between two counts, held for review: '{raw}'", "Dash between two counts: held for review")
         elif system == "Denier" or (system is None and a >= 20 and b % 12 == 0 and a != b and not words):
+            if sep == "-":                  # '150-72' or '40-60': denier over filaments or two counts, no best reading (cold review,
+                raise Held(f"Dash between two counts, held for review: '{raw}'", "Dash between two counts: held for review")    # 16 Dec)
             ply, n, system = 1, a, "Denier"       # 150/72, 100/144: denier over filaments
+        elif sep == "-":
+            ply, n = 1, a               # GP, 16 Dec 2026: the first count, said (a range or a choice, the first written)
+            said.append("dash")
         else:
             raise NotRead(raw)
     types = [w for w in kept if w.lower() not in SYSTEM_WORDS or w.lower() in ("f",) and False]
     types += words_in
+    if system is None and grade:
+        system = "Lea"                  # Q12 (GP, 16 Dec 2026): the number beside a linen grade is the count in lea, said below
+        said.append("grade")
     if system is None:
-        if has_wool(content) and ply > 1 and not (set(words) & NON_WOOL):
-            raise Held(f"GP pending: Ne or Nm for '{raw}' on wool", "GP pending: Ne or Nm")
-        system = "Ne"                   # D13: no system written is Ne
+        if has_wool(content) and not (set(words) & NON_WOOL):
+            system = "Nm"               # GP, 16 Dec 2026 (Q5): a wool count is Nm (Ne = Nm x 0.5905), every one with no system written
+        else:
+            system = "Ne"               # D13: no system written is Ne
     if system == "Denier" and n < MIN_DENIER:
         raise NotRead(raw)
     elif system == "Ne" and n < 4 and ply == 1:
@@ -257,6 +333,25 @@ def read_yarn(part, content=None):
     if alias is not None and abs(engine.to_ne(alias, "Lea") - line["ne"]) / line["ne"] > 0.05:
         raise NotRead(raw)
     line["fibre"] = _fibre_of(line, kept, words_in)
+    if grade and "Linen" not in str(line["fibre"] or "").split("/"):
+        line["fibre"] = "/".join(x for x in ("Linen", line["fibre"]) if x)      # a linen grade is a linen yarn
+    if ply_word:
+        if line["ply"] == 1:
+            line = dict(_line(raw, n, system, word_plies, types, core=core), fibre=line["fibre"])
+            said.append(f"Ply in words ('{ply_word}') read as {name(line)}")
+        else:
+            said.append(f"Ply in words ('{ply_word}') beside {name(line)} as written: not counted twice")
+    for s in said:
+        if s == "l":
+            assume(line, f"'L' on a content with no linen: '{raw}' read as {name(line)} (Ne); ask if it is lea")
+        elif s == "dash":
+            assume(line, f"Dash between two counts ('{raw}'): costed on the first, {name(line)}")
+        elif s == "grade":
+            assume(line, f"{grade} is a linen grade ({LINEN_GRADES[grade.lower()]}): costed on {name(line)}")
+        elif s.startswith("Two count systems"):
+            assume(line, f"{s}: '{raw}' read as {name(line)}, the 's' (Ne)")
+        else:
+            assume(line, s)
     return line
 
 
@@ -371,15 +466,27 @@ def _fmt(shares):
     return "/".join(f"{x:g}" for x in shares)
 
 
+def _ask_ratio(out, lines, shares, remark):
+    """A side costed on shares it was not given (GP, 16 Dec 2026): each line its share, "assumed", "Ask ratio" with the count
+    ratio pop-up; said for the fabric (out: a side's or read()'s answer, its "remarks")."""
+    out["remarks"].append(remark)
+    for ln, x in zip(lines, shares):
+        ln["share"] = round(x / sum(shares), 4)
+        assume(ln, remark, LINK_RATIO)
+
+
+def equal_split(lines):
+    """Ask ratio's best reading (GP, 16 Dec 2026): an equal share of the ends or picks for each yarn, in %."""
+    return [100.0 / len(lines)] * len(lines)
+
+
 def _side(text, content, cov, name):
     """One side's text -> {"lines", "held": reason or None, "remarks", "ask_ratio": bool}."""
     out = {"lines": [], "held": None, "remarks": [], "ask_ratio": False}
     text = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
     t = text.strip("*").strip()
-    try:
-        _ply_held(t)
-    except Held as e:
-        out["held"] = e.reason
+    if _ply_no_number(t):
+        out["held"] = _ply_no_number(t)
         return out
     if NO_COUNT.match(t) or not re.search(r"\d", t):
         out["held"] = f"No {name} count given" if not t or NO_COUNT.match(t) else f"Count not fully read: '{text}'"
@@ -423,7 +530,9 @@ def _side(text, content, cov, name):
                 ln.update(confidence="held", remark="Count not fully read")
             return out
         if core is not None:
-            ln["remark"] = out["remarks"][-1]
+            ln["remark"] = "; ".join(x for x in (out["remarks"][-1], ln["remark"]) if x)
+        if ln["confidence"] == "assumed":
+            out["remarks"].append(ln["remark"])         # what the reader assumed, said for the fabric too (GP, 16 Dec 2026)
         out["lines"].append(ln)
     lines = out["lines"]
     if len(lines) == 1:
@@ -433,16 +542,19 @@ def _side(text, content, cov, name):
     from_cov = _ratio_of(cov, lines)
     if ratio is not None:
         if len(ratio) != len(lines) or not 98 <= sum(ratio) <= 102:
-            out["held"] = f"The ratio ({_fmt(ratio)}) does not fit the {len(lines)} yarns of '{text}'"
-            for ln in lines:
-                ln.update(confidence="held", remark="Ask ratio")
+            # GP, 16 Dec 2026: costed on the best reading, "Ask ratio": one figure a yarn scaled to 100, else an equal split
+            fits = len(ratio) == len(lines) and sum(ratio) > 0
+            got = [x * 100.0 / sum(ratio) for x in ratio] if fits else [100.0 / len(lines)] * len(lines)
+            how = (f"the ratio ({_fmt(ratio)}) read as {_fmt([round(x, 1) for x in got])} of the {unit}" if fits else
+                   f"the ratio ({_fmt(ratio)}) does not fit the {len(lines)} yarns: an equal split, {_fmt([round(x, 1) for x in got])} of the {unit}")
+            _ask_ratio(out, lines, got, f"{name.capitalize()} '{text}': Ask ratio ({how}, assumed)")
             return out
         if from_cov is not None and any(abs(x - y) > 1 for x, y in zip(ratio, from_cov)):
             r = (f"{name.capitalize()} ratio {_fmt(ratio)} from the count used; the coverage note '{cov}' gives "
                  f"{_fmt([round(x, 1) for x in from_cov])} (Q10: the count's ratio wins)")
             out["remarks"].append(r)
             for ln in lines:
-                ln["remark"] = r
+                ln["remark"] = "; ".join(x for x in (ln["remark"], r) if x)
         for ln, s in zip(lines, ratio):
             ln["share"] = round(s / sum(ratio), 4)
         return out
@@ -450,7 +562,7 @@ def _side(text, content, cov, name):
         r = f"{name.capitalize()} shares of {unit} {_fmt([round(x, 1) for x in from_cov])} from the coverage note '{cov}'"
         out["remarks"].append(r)
         for ln, s in zip(lines, from_cov):
-            ln.update(share=round(s / sum(from_cov), 4), remark=r)
+            ln.update(share=round(s / sum(from_cov), 4), remark="; ".join(x for x in (ln["remark"], r) if x))
         return out
     out["ask_ratio"] = True
     return out
@@ -604,8 +716,8 @@ def _finish(res, sides, content, epi, ppi, one_count=False):
     if not res["held"]:
         res["remarks"] += _fill_fibres({k: v["lines"] for k, v in sides.items()}, fibres)
     open_sides = [k for k, v in sides.items() if v["ask_ratio"]]
-    if open_sides and not res["held"]:
-        got = _solve({k: v["lines"] for k, v in sides.items()}, open_sides, fibres, epi, ppi)
+    if open_sides:
+        got = None if res["held"] else _solve({k: v["lines"] for k, v in sides.items()}, open_sides, fibres, epi, ppi)
         for name in open_sides:
             lines = res[name]
             unit = "ends" if name == "warp" else "picks"
@@ -615,12 +727,13 @@ def _finish(res, sides, content, epi, ppi, one_count=False):
                      "(assumed; the only split that fits it)")
                 res["remarks"].append(r)
                 for ln, x in zip(lines, sh):
-                    ln.update(share=x, confidence="assumed", remark=r)
-            else:
-                for ln in lines:
-                    ln.update(confidence="held", remark="Ask ratio")
+                    ln["share"] = x
+                    assume(ln, r, LINK_RATIO)
+            else:                       # GP, 16 Dec 2026: an equal split, costed, "Ask ratio"
                 text = " + ".join(ln["text"] for ln in lines)
-                res["held"].append(f"Ask ratio: the {name} '{text}' gives no share of {unit} for each yarn")
+                sh = equal_split(lines)
+                _ask_ratio(res, lines, sh, f"{name.capitalize()} '{text}': Ask ratio (no share of {unit} given: an equal split, "
+                                           f"{_fmt([round(x, 1) for x in sh])}, assumed)")
     res["held"] = list(dict.fromkeys(res["held"]))
     res["remarks"] = list(dict.fromkeys(res["remarks"]))
     if one_count:
@@ -629,7 +742,8 @@ def _finish(res, sides, content, epi, ppi, one_count=False):
         for ln in res["warp"] + res["weft"]:
             if ln["confidence"] == "read":
                 ln["confidence"] = "assumed"
-            ln["remark"] = "; ".join(x for x in (r, ln["remark"]) if x and x != r) if ln["remark"] else r
+            ln["remark"] = f"{r}; {ln['remark']}" if ln["remark"] and ln["remark"] != r else r
+            ln["link"] = ln.get("link") or LINK_BREAKUP
     return res
 
 
@@ -646,8 +760,8 @@ def read(text, content=None, coverage_warp=None, coverage_weft=None, *, epi=None
         res["knit"] = True
         res["held"].append("Knit: woven only, not costed (a knit module comes later)")
         return res
-    if PLY_WORDS.search(s) and not re.search(r"\d", s):
-        res["held"].append(f"Ply written in words ('{PLY_WORDS.search(s).group().strip()}'), held for review: '{s}'")
+    if _ply_no_number(s):
+        res["held"].append(_ply_no_number(s))
         return res
     if NO_COUNT.match(s) or not re.search(r"\d", s):
         res["held"].append("No count given")
@@ -671,11 +785,18 @@ def read(text, content=None, coverage_warp=None, coverage_weft=None, *, epi=None
         try:
             ya = read_yarn(a, content)
             read_yarn(b, content)
-            if not (ya["ply"] == 1 and ya["count"] <= 4):
-                res["held"].append(f"Dash between two counts, held for review: '{s}'")
-                return res
         except (Held, NotRead):
-            pass
+            ya = None
+        if ya is not None and not (ya["ply"] == 1 and ya["count"] <= 4):
+            # GP, 16 Dec 2026: costed on the first count, both sides, said ("Dash between two counts")
+            one, twin = _side(a, content, coverage_warp, "warp"), _side(a, content, coverage_weft, "weft")
+            if not one["held"] and not twin["held"]:
+                got = _finish(res, {"warp": one, "weft": twin}, content, epi, ppi, one_count=True)
+                r = f"Dash between two counts ('{s}'): costed on the first, {' + '.join(name(ln) for ln in got['warp'])}"
+                got["remarks"].insert(0, r)
+                for ln in got["warp"] + got["weft"]:
+                    assume(ln, r)
+                return got
     if best is None:
         one = _side(s, content, coverage_warp, "warp")
         if not one["held"]:
@@ -715,6 +836,31 @@ def name(line):
     if line["system"] == "Ne" and line["ply"] > 1:
         base = f"{line['ply']}/{c}s"
     return base + (f" ({line['core_denier']:g}D core)" if line.get("core_denier") else "")
+
+
+def grade(line):
+    """The linen grade a line carries (Q12, GP 16 Dec 2026: 'FFT', 'M' or 'ML', as the reader keeps it in the line's types), or
+    None: only on a linen line ('ML' on cotton stays melange)."""
+    if "Linen" not in str((line or {}).get("fibre") or "").split("/"):
+        return None
+    return next((str(w).upper() for w in line.get("types") or [] if str(w).lower() in LINEN_GRADES), None)
+
+
+def grade_in(text):
+    """The linen grade word in a yarn's name ('Linen 36 Lea FFT' -> 'FFT'), or None."""
+    m = re.search(r"(?<![a-z])(fft|ml|m)(?![a-z])", str(text or "").lower())
+    return m.group(1).upper() if m else None
+
+
+def grade_names(line):
+    """(the names a yarn of a linen line's grade is found by, the names of the plain yarn of its count): '36 FFT' ->
+    (['36 FFT', '36 Lea FFT', 'Linen 36 Lea FFT'], ['36 Lea', 'Linen 36 Lea']). ([], []) for a line with no grade."""
+    g = grade(line)
+    if g is None or line.get("count") is None:
+        return [], []
+    n = name(line)
+    graded = [str(line.get("text") or "").strip(), f"{line['count']:g} {g}", f"{n} {g}", f"Linen {n} {g}"]
+    return [x for x in dict.fromkeys(graded) if x], [n, f"Linen {n}"]
 
 
 def several_remark(side, lines):
