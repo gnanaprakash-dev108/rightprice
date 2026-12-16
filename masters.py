@@ -149,20 +149,16 @@ def save(masters, reason="Rate master saved", who="", backup=None, backup_if_abs
     return store.get().write_rates(workbook(masters), reason=reason, who=who, backup=backup, backup_if_absent=backup_if_absent)
 
 
-PPI_SETTING, OVERHEAD_SETTING = "PPI is", "Overhead on"      # GP's two method settings (CLAUDE.md section 12)
+OVERHEAD_SETTING = "Overhead on"      # GP's method setting (CLAUDE.md section 12)
+# GP, 16 Dec 2026 ("Drop the setting, keep today"): "PPI is" and the Finishing shrinkage it used are no longer settings. A
+# Settings table (or a mill's card) that still holds them keeps the rows; they are not shown (web/pages/settings.js) and never read.
 METHOD_SETTINGS = [
-    (PPI_SETTING, engine.PPI_IS[0], "Finished = EPI and PPI are counts of the finished fabric; finishing shrinkage is not used. "
-                                    "Greige = the PPI is the loom's: the weft kg and weaving are divided by (1 - finishing shrinkage)"),
     (OVERHEAD_SETTING, engine.OVERHEAD_ON[0], "Base = mill overhead is a share of the base (yarn, dyeing, sizing, weaving, "
                                               "finishing). Base + wastage = a share of the base and the process wastage"),
 ]
-# the PPI is Note as it was written before 12 Dec 2026 (no finishing shrinkage on the warp): shown with the new words in the
-# table read (method_settings), nothing written on a read; an admin's next Save of Settings keeps the new words
-OLD_PPI_NOTE = ("Finished = EPI and PPI are counts of the finished fabric: finishing shrinkage divides the warp kg only. "
-                "Greige = the PPI is the loom's: the weft kg and weaving are divided by it too")
 CLASS_ITEM = "Overhead, margin, weaving wastage"       # Class_Defaults' figures as a costing names them (GP, 15 Dec 2026)
 # the rate master table each rate of a costing comes from (rates_used 'table'), by its item
-ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Reed_Width", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
+ITEM_TABLE = {"Reed space": "Reed_Width", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
               "Warp yarn dyeing": "Yarn_Dyeing", "Weft yarn dyeing": "Yarn_Dyeing", "Weft dyeing, flat charge": "Weft_Options",
               "Weaving": "Weaving_Types", "Sizing": "Warp_Sizing", "Piece dyeing": "Piece_Dye_Shades", "Printing ground": "Piece_Dye_Shades",
               "Bleaching": "Piece_Dye_Shades", "Dyeing process": "Dye_Process", "Print method": "Print_Methods",
@@ -395,16 +391,9 @@ def no_price(row, key):
 
 
 def method_settings(m):
-    """GP's two method settings (PPI is, Overhead on) in the Settings table read, at their defaults, where they are missing.
-    Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save.
-    A PPI is Note word for word the old one (OLD_PPI_NOTE) reads with the new words, the same way: no version, no write."""
+    """GP's method setting (Overhead on) in the Settings table read, at its default, where it is missing. Its default is the
+    method itself, so adding it changes no figure; it is saved only with an admin's own save."""
     st = m["Settings"]
-    if "Note" in st.columns:
-        old = (st["Setting"].astype(str) == PPI_SETTING) & (st["Note"].astype(str) == OLD_PPI_NOTE)
-        if old.any():
-            st = st.copy()
-            st.loc[old, "Note"] = METHOD_SETTINGS[0][2]
-            m["Settings"] = st
     have = set(st["Setting"].astype(str))
     new = [{"Setting": n, "Value": v, "Note": note} for n, v, note in METHOD_SETTINGS if n not in have]
     if not new:
@@ -843,20 +832,14 @@ def resolve(sel, masters, on=None, dated=None):
         if disagree:
             remark(disagree, situation_of("3.8"))
     inp = {"k": float(setting(masters, "Yarn weight constant K", engine.K_DEFAULT)),
-           "shrinkage": float(setting(masters, "Finishing shrinkage", 0.04)),
            "weft_method": str(setting(masters, "Weft method", "Corrected")),
-           # GP's method (CLAUDE.md section 12): two settings, each refused when it is not one of its choices
-           "ppi_is": setting(masters, PPI_SETTING, engine.PPI_IS[0]),
+           # GP's method (CLAUDE.md section 12): its setting, refused when it is not one of its choices ("PPI is" dropped, 16 Dec 2026)
            "overhead_on": setting(masters, OVERHEAD_SETTING, engine.OVERHEAD_ON[0])}
-    inp["ppi_is"] = engine.PPI_IS[1] if engine.ppi_greige(inp["ppi_is"]) else engine.PPI_IS[0]
     inp["overhead_on"] = engine.OVERHEAD_ON[1] if engine.overhead_with_wastage(inp["overhead_on"]) else engine.OVERHEAD_ON[0]
     # where each constant of the costing came from: the table and its row (engine.compute's 'constants')
-    sources = {"k": "Settings: Yarn weight constant K", "shrinkage": "Settings: Finishing shrinkage (used only when PPI is Greige)",
-               "ppi_is": f"Settings: {PPI_SETTING}", "overhead_on": f"Settings: {OVERHEAD_SETTING}"}
+    sources = {"k": "Settings: Yarn weight constant K", "overhead_on": f"Settings: {OVERHEAD_SETTING}"}
     # each rate's table, row and column, for a mill cost sheet's drafts (costsheet.py): {input key: (table, {column: row key}, column)}
     lookups = {}
-    if engine.ppi_greige(inp["ppi_is"]):    # not on the warp (GP, 12 Dec 2026): only the Greige PPI uses it
-        note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
 
     # cost on weight (GP, 15 Dec 2026, Q9): a GSM and a width but no EPI or PPI: costed on the weight (GSM x width), marked
     # only a costing Create cost marked (mark_on_weight): a bulk upload or calculator line with no EPI or PPI stays "PPI missing"
@@ -1016,8 +999,7 @@ def resolve(sel, masters, on=None, dated=None):
         kg_m = spec_gsm * inp["width_in"] * 0.0254 / 1000
         k_ = inp["k"]
         inp["epi"] = 0.5 * kg_m * inp["warp_ne"] / (inp["width_in"] * k_ * (1 + inp["warp_crimp"]))
-        ppi_finished = 0.5 * kg_m * inp["weft_ne"] / (inp["reed_in"] * k_)
-        inp["ppi"] = ppi_finished * (1 - inp["shrinkage"]) if engine.ppi_greige(inp["ppi_is"]) else ppi_finished
+        inp["ppi"] = 0.5 * kg_m * inp["weft_ne"] / (inp["reed_in"] * k_)
         inp["costed_on_weight"] = True
         note("Cost on weight", f"GSM {spec_gsm:g} x {inp['width_in']:g} in = {kg_m * 1000:.1f} g a metre, warp and weft half each: "
              f"EPI {inp['epi']:.1f}, PPI {inp['ppi']:.1f} worked out", round(kg_m, 4), "kg/m", "Costed on weight: no EPI or PPI given")
@@ -1147,7 +1129,7 @@ def resolve(sel, masters, on=None, dated=None):
     # Content (GP, 15 Dec 2026: each yarn its own content; Q8: a linen yarn sets linen content): with no Blend given, the fabric's
     # content is its yarns' by weight; it picks the dyeing process and the fibre factors as a Blend would. All cotton: as before.
     fab_w = {"warp": inp["epi"] * inp["width_in"] * inp["k"] * (1 + inp["warp_crimp"]),
-             "weft": inp["ppi"] * inp["reed_in"] * inp["k"] / ((1 - inp["shrinkage"]) if engine.ppi_greige(inp["ppi_is"]) else 1)}
+             "weft": inp["ppi"] * inp["reed_in"] * inp["k"]}
     weights = {}
     for s_, lines_s in sides.items():
         for x in lines_s:

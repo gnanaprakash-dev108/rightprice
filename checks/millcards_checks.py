@@ -293,35 +293,29 @@ def run(c, check, server, ready_costs):
     check(f"{k} a purchase mill's card copied from Standard changes no figure: Right cost, Home's money row, the Supplier list and the "
           "Calculator read as before", added.status_code == 200 and not _same(before, copied), str(_same(before, copied)))
     shr = c.get(f"/api/mill-cards/{pk}", params={"chip": "finishing"}).json()
-    st = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Settings")
-    val = float(st["standard"][0][st["columns"].index("Value")]) if st.get("standard") else 0.045
-    sh = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
+    # GP, 16 Dec 2026 ("Drop the setting, keep today"): a mill's card holds no setting; the Finishing shrinkage it held went with
+    # "PPI is". The Finishing chip has no Settings table, a Settings row sent is refused, and a Standard still holding "PPI is"
+    # Greige (a row of the dropped setting) costs as on Finished
+    sh = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": "Finishing shrinkage", "Value": 0.07}]}},
                                                               "source": "the mill's finishing figures (made up)"})
-    # GP, 12 Dec 2026: no finishing shrinkage on the warp. With PPI is Finished (the default) a card's Finishing shrinkage moves
-    # nothing; "only that mill's codes move" is shown below with the card's Finishing rates instead
     from rules import common as _common
-    ex_std = masters.cost(ex, _common.get_masters())["total_per_m"]
-    ex_card = masters.cost(ex, mill_cards.masters_for_key(pk))["total_per_m"]
-    ds = ready_costs(c)
-    still = [r["code"] for r in ds["rows"] if r.get("source") == "Purchase orders" and _key(r) in before["rows"]
-             and r.get("should") is not None and before["rows"][_key(r)][0] is not None and abs(r["should"] - before["rows"][_key(r)][0]) > 0.005]
-    check(f"{k} Finishing shrinkage on {pm.split(None, 1)[-1]}'s card (answer 35) moves nothing while PPI is Finished (GP, 12 Dec 2026: no "
-          "finishing shrinkage on the warp): Create cost on the card and every purchase's should-cost as before",
-          sh.status_code == 200 and abs(ex_card - ex_std) < 1e-9 and not still, f"{sh.status_code} {ex_card} {ex_std} {still[:5]}")
-    # the cold review (12 Dec 2026): with PPI is Greige the card's Finishing shrinkage still moves the weft (and the weaving picks), never the warp
     import pandas as _pd
+    ex_std = masters.cost(ex, _common.get_masters())["total_per_m"]
     g_std = dict(_common.get_masters())
     sets = g_std["Settings"].copy()
-    if (sets["Setting"] == masters.PPI_SETTING).any():
-        sets.loc[sets["Setting"] == masters.PPI_SETTING, "Value"] = "Greige"
-    else:
-        sets = _pd.concat([sets, _pd.DataFrame([{"Setting": masters.PPI_SETTING, "Value": "Greige"}])], ignore_index=True)
+    sets["Value"] = sets["Value"].astype(object)
+    for name_, val_ in (("PPI is", "Greige"), ("Finishing shrinkage", 0.2)):
+        if (sets["Setting"] == name_).any():
+            sets.loc[sets["Setting"] == name_, "Value"] = val_
+        else:
+            sets = _pd.concat([sets, _pd.DataFrame([{"Setting": name_, "Value": val_}])], ignore_index=True)
     g_std["Settings"] = sets
     g0, g1 = masters.cost(ex, g_std), masters.cost(ex, mill_cards.masters_for_key(pk, g_std))
-    check(f"{k} with PPI is Greige, the card's Finishing shrinkage (+3 points) still moves the weft: its kg up, the warp's the same, "
-          "the should-cost up", g1["weft_kg"] > g0["weft_kg"] + 1e-6 and abs(g1["warp_kg"] - g0["warp_kg"]) < 1e-12
-          and g1["total_per_m"] > g0["total_per_m"], f"weft {g0['weft_kg']:.5f} -> {g1['weft_kg']:.5f}, warp {g0['warp_kg']:.5f} -> {g1['warp_kg']:.5f}, "
-          f"{g0['total_per_m']:.2f} -> {g1['total_per_m']:.2f}")
+    check(f"{k} a mill's card holds no setting (GP, 16 Dec 2026: \"PPI is\" and its Finishing shrinkage dropped): no Settings on the "
+          "Finishing chip, a Finishing shrinkage sent is refused, a stored Greige PPI and shrinkage move nothing",
+          not any(t["table"] == "Settings" for ch in shr["chips"] for t in ch["tables"]) and sh.status_code == 400
+          and abs(g0["total_per_m"] - ex_std) < 1e-9 and abs(g1["total_per_m"] - masters.cost(ex, mill_cards.masters_for_key(pk))["total_per_m"]) < 1e-9,
+          f"{sh.status_code} {sh.text[:120]} {g0['total_per_m']:.2f} {ex_std:.2f}")
     fin = next(t for t in shr["chips"][0]["tables"] if t["table"] == "Finishing_Base")          # by GSM band (GP's cost table, 14 Dec 2026)
     fcols = [x for x in fin["figures"] if x in ("Without merc.", "With merc.")]
     frows = [dict({kc: r["standard"][fin["columns"].index(kc)] for kc in fin["keys"]},
