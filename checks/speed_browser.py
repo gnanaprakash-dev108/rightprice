@@ -127,22 +127,37 @@ def boot_net(browser, app, check, cb, script="pages/common.js", said="the shared
     ctx.add_init_script(cb.INIT)
     page = ctx.new_page()
     page.set_default_timeout(60000)
-    page.route(f"**/{script}*", lambda r: r.abort())
+    asked = []
+    page.route(f"**/{script}*", lambda r: (asked.append(1), r.abort()))
     page.goto(f"{app.base}/?at={time.time()}#dashboard")
-    shown = cb.until(page, "() => !!document.querySelector('#main > .bootfail')", timeout=20000)
+    shown = cb.until(page, "() => !!document.querySelector('#main > .bootfail')", timeout=40000)
     line = page.evaluate("""() => { const b = document.querySelector('#main > .bootfail'); if (!b) return null;
         const btn = b.querySelector('button'), cs = getComputedStyle(b), bs = btn && getComputedStyle(btn);
         return { text: b.innerText.replace(/\\s+/g, ' ').trim(), buttons: b.querySelectorAll('button').length, boot: !!document.querySelector('#main .boot'),
                  size: cs.fontSize, radius: bs && bs.borderRadius, bg: bs && bs.backgroundColor, oneLine: (r => Math.abs(r(b.firstElementChild) - r(btn)) < 4)(e => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }) }; }""")
-    good = bool(shown and line and line["text"] == "RightPrice did not finish loading. Reload" and line["buttons"] == 1 and not line["boot"]
+    good = bool(shown and len(asked) == 2 and line and line["text"] == "RightPrice did not finish loading. Reload" and line["buttons"] == 1 and not line["boot"]
                 and line["size"] == "14px" and line["radius"] == "8px" and line["bg"] == "rgb(43, 185, 189)" and line["oneLine"])
     page.unroute(f"**/{script}*")
     if shown:
         page.click("#main > .bootfail button")
     opened = cb.until(page, cb.DRAWN, arg=".pgbox > .pg", timeout=60000) and page.evaluate("() => !!(window.RP && RP.kit) && !document.querySelector('.bootfail')")
-    check(f"Speed: when {said} does not come, the loading screen becomes one line, \"RightPrice did not finish loading.\" "
-          "with Reload (body 14 px, the aqua button, radius 8), never the loading screen for ever; Reload then opens the app",
-          good and opened, f"{line} opened {opened}")
+    check(f"Speed: when {said} does not come, the page reloads once by itself (GP, 16 Dec 2026) and, failing again, the loading screen "
+          "becomes one line, \"RightPrice did not finish loading.\" with Reload (body 14 px, the aqua button, radius 8), never the loading "
+          "screen for ever; Reload then opens the app",
+          good and opened, f"{line} asked {len(asked)} opened {opened}")
+    ctx.close()
+    # cut off once only (as Chromium now and then aborts a script): the one reload by itself opens the app, no line shown
+    ctx = browser.new_context(viewport=cb.DESK, service_workers="block")
+    ctx.add_init_script(cb.INIT)
+    page = ctx.new_page()
+    page.set_default_timeout(60000)
+    once = []
+    page.route(f"**/{script}*", lambda r: (once.append(1), r.abort()) if not once else r.continue_())
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+    opened = cb.until(page, cb.DRAWN, arg=".pgbox > .pg", timeout=60000) and page.evaluate(
+        "() => !!(window.RP && RP.kit) && !document.querySelector('.bootfail') && !sessionStorage.getItem('rp-boot-retry')")
+    check(f"Speed: when {said} is cut off once only, the page reloads once by itself and opens, with no line shown and nothing kept "
+          "for the next start", opened and len(once) == 1, f"opened {opened} cut {len(once)}")
     ctx.close()
 
 

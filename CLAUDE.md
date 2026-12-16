@@ -155,6 +155,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Each page has its own style file; number helpers live once (GP, 7 Dec 2026):** a page's look is in its own CSS file
   in its own block, never a style file shared by several pages. How figures are written (lakh/crore, short rupees, the
   "firm" check, paisa rounding) is one copy in FE-Kit for every page, never kept inside one area's file.
+- **A start that did not finish reloads once by itself (GP, 16 Dec 2026; replaces 13 Dec "no automatic retry"):** when a
+  script of the start is cut off, the page reloads once on its own; only if it fails again does "RightPrice did not finish
+  loading." with Reload show.
 
 ## 6. Reporting
 
