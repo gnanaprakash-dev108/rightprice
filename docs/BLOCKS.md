@@ -281,10 +281,11 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 ### FE-CreateCost
 
-**Purpose:** New cost > New cost (`?new=cost`, in the popup), on GP's path finder (16 Dec 2026): the path strip of S1 to
-S64, the inputs in six stages with each field's situations, the key figures and the path maths, the cost break-up (S,
-line, maths, Rs/m, remarks), the Count breakup and Dyed coverage breakup pop-ups, the Path map tab with Change / Set,
-"Paid for similar cloth", Print and Save.
+**Purpose:** New cost > New cost (`?new=cost`, in the popup), on GP's 24 elements (E1 to E24, 16 Dec 2026): under the
+head and the tabs three columns, Elements 25% (E1 to E24 by the six steps, green / amber / grey) · Inputs 25% (the six
+steps open, each field with its E-chips) · Right price 50% (the key figures, the path maths, the cost break-up: E, line,
+maths, Rs/m, remarks); the Count breakup and Dyed coverage breakup pop-ups, the Path map tab with "Edit for this fabric"
+(and Admin's "Use for all fabrics"), "Paid for similar cloth", Print and Save. A phone: Right price, Inputs, Elements folded.
 
 **Files:**
 - `web/pages/cost.js`
@@ -297,7 +298,7 @@ line, maths, Rs/m, remarks), the Count breakup and Dyed coverage breakup pop-ups
 
 **Depends on:** FE-Kit, FE-Shell (the popup), BE-Engine, BE-RightCost (the fabric list), BE-FabGroups, BE-Settings (Create cost checks' limits and weave merges, read through `/api/meta`).
 
-**Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "New cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "New cost's situations through the server", "Brief:"), package_d_checks.
+**Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "New cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "New cost's situations through the server", "New cost's elements through the server", "Brief:"), package_d_checks.
 
 **Check tags:** check_server: brief, rightcost, package_d, p2, same_line, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
 
@@ -1173,7 +1174,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 - `engine.py`
 - `blends.py` (fibres and blends, 3 Dec 2026: a composition read into a blend, each fibre priced by its yarn family, the fibre factors; called by `masters.resolve`)
 - `counts.py` (the one count reader, GP 15 Dec 2026, D-8: a count as written read into yarn lines per side, with what was assumed and what is held; used by the PLM / purchase-order costing, the Calculator's mill sheets, the yarn list import, the Warp yarn mix and `blends.read_count`; GP's reverse check of fibre weight shares)
-- `situations.py` (GP's path finder, R8, 15-16 Dec 2026: the one map of the 64 costing situations S1 to S64 in six stages, what changes each, which ones a costing follows with its reading, and each cost line's situations and rates; names only, no figure)
+- `situations.py` (GP's path finder, R8, 15-16 Dec 2026: the one map of the 64 costing situations S1 to S64 in six stages, what changes each, which ones a costing follows with its reading, and each cost line's situations and rates; GP's 24 elements E1 to E24 over them, 16 Dec 2026; names only, no figure)
 - `rules/costing.py`
 
 **Requests:** serves `GET /api/meta`, `POST /api/cost`, `POST /api/cost-sheet`.
@@ -1914,7 +1915,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/fast_resolve.py` (track 3, 10 Dec 2026: the lookups masters.resolve keeps give every costing exactly as worked out each time: the golden set, the made-up fabrics and 400 made-up variations on Standard, a mill's card, a what-if copy and dated rates; run by check_engine.py)
 - `checks/cost_table_checks.py` (GP's cost table, 14 Dec 2026: one check per rule (crimp line, wastage, reed width, weaving, sizing, yarn dyeing with the dyed share, piece dyeing, printing, finishing, corduroy, dobby above 8 shafts) and a mill card's move, on the made-up master; run by check_engine.py)
 - `checks/count_reader_checks.py` (the one count reader, 15 Dec 2026: every golden-set pattern and every hold on made-up look-alikes, GP's answers Q2, Q4, Q5, Q10, Q12, Q14-Q17, and each path on it; run by check_engine.py)
-- `checks/situations_checks.py` (GP's path finder, 16 Dec 2026: the map of S1 to S64, which situations a costing follows and each cost line's own, no figure moved; run by check_engine.py)
+- `checks/situations_checks.py` (GP's path finder, 16 Dec 2026: the map of S1 to S64 and the 24 elements over them, which a costing follows and each cost line's own, no figure moved; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
