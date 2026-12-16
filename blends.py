@@ -126,7 +126,9 @@ def read_count(text, content=None):
     got = counts.read_one(t, content)
     if got["held"] or not got["lines"]:
         return None
-    return count_of(counts.lead(got["lines"]), stretch=any(counts.is_stretch(x) for x in got["lines"]))
+    unsure = [x.get("remark") or "assumed" for x in got["lines"] if x.get("confidence") != "read"]
+    return dict(count_of(counts.lead(got["lines"]), stretch=any(counts.is_stretch(x) for x in got["lines"])),
+                **({"assumed": True, "remark": "; ".join(unsure)} if unsure else {}))     # an assumed reading says so (cold review)
 
 
 def count_of(line, stretch=None):

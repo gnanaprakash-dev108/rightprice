@@ -56,7 +56,7 @@ def run(m):
     asm = lambda res, side="warp": all(ln["confidence"] == "assumed" for ln in res[side])       # noqa: E731
     ratio_bad, ratio_scaled = r("30s+20s+10s (60/40) x 40", cot), r("30s+20s (2:1) x 40", cot)
     ply3, ply_twice = r("40 (3 ply) x 40"), r("2/40 TFO x 40")
-    l_cot, dash_one = r("50 L x 50 L", cot), r("40-60 x 40", cot)
+    l_cot, dash_one = r("50 L x 50 L", cot), r("40-50 x 40", cot)
     try:
         import masters
         masters_cost = masters.cost(plus_po, m) if plus_po else None
@@ -114,9 +114,15 @@ def run(m):
         ("Q5 (GP pending, still held): a bare 2/xx on wool with no system is held, 'GP pending: Ne or Nm'; '2/48 Nm' reads",
          any("GP pending: Ne or Nm" in h for h in r("2/52 x 2/52", wool)["held"]) and not r("2/52 Nm x 2/52 Nm", wool)["held"]
          and counts.GP_PENDING == {"Q5": True, "Q12": True}),
+        ("Q5 still held with a ply word: '40 Dbl' on wool (2-ply, no system) waits for GP like a bare 2/40",
+         bool(r("40 Dbl x 40 Dbl", "100% Wool")["held"])),
+        ("The yarn list import refuses a count read only on an assumption ('40 Dbl'), and takes '2/40' as before",
+         (blends.read_count("40 Dbl", cot) or {}).get("assumed") is True and not (blends.read_count("2/40", cot) or {}).get("assumed")),
         ("Q12 (GP pending, still held): FFT, a lone M and ML on linen are held, 'GP pending'",
          all(r(t, c)["held"] and r(t, c)["warp"][0]["remark"] == "GP pending" for t, c in (("36 FFT x 36", cot), ("36 M x 36", cot), ("36 ML x 36 ML", lin)))),
-        ("Q15: a dash between two full counts is costed on the first (assumed, said); a dash as ply ('2-44 PV') reads two-ply",
+        ("Q15: a dash between two full counts is costed on the first (assumed, said); a dash as ply ('2-44 PV') reads two-ply; "
+         "a dash that could be denier over filaments ('150-72', '40-60') stays held",
+         bool(r("150-72 x 40", cot)["held"]) and bool(r("40-60 x 40", cot)["held"]) and
          not r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose")["held"]
          and _w(r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose"))["weft"].startswith("2/36s")
          and any("Dash between two counts" in x and "costed on the first" in x for x in r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose")["remarks"])

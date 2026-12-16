@@ -288,17 +288,19 @@ def read_yarn(part, content=None):
             ply, n = int(a), b
         elif b <= 4 and a > 4:
             ply, n = int(b), a
+        elif system == "Denier" or (system is None and a >= 20 and b % 12 == 0 and a != b and not words):
+            if sep == "-":                  # '150-72' or '40-60': denier over filaments or two counts, no best reading (cold review,
+                raise Held(f"Dash between two counts, held for review: '{raw}'", "Dash between two counts: held for review")    # 16 Dec)
+            ply, n, system = 1, a, "Denier"       # 150/72, 100/144: denier over filaments
         elif sep == "-":
             ply, n = 1, a               # GP, 16 Dec 2026: the first count, said (a range or a choice, the first written)
             said.append("dash")
-        elif system == "Denier" or (system is None and a >= 20 and b % 12 == 0 and a != b and not words):
-            ply, n, system = 1, a, "Denier"       # 150/72, 100/144: denier over filaments
         else:
             raise NotRead(raw)
     types = [w for w in kept if w.lower() not in SYSTEM_WORDS or w.lower() in ("f",) and False]
     types += words_in
     if system is None:
-        if has_wool(content) and ply > 1 and not (set(words) & NON_WOOL) and GP_PENDING["Q5"]:
+        if has_wool(content) and max(ply, word_plies if ply_word else 1) > 1 and not (set(words) & NON_WOOL) and GP_PENDING["Q5"]:
             raise Held(f"GP pending: Ne or Nm for '{raw}' on wool", "GP pending: Ne or Nm")
         system = "Ne"                   # D13: no system written is Ne
     if system == "Denier" and n < MIN_DENIER:
