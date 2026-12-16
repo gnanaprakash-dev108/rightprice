@@ -155,6 +155,8 @@ CHECK_TAGS = {
     "delete_forever": ["BE-Access", "BE-Server"],
     # GP, 16 Dec 2026 (Stage 1, checks/same_line_checks.py): a line saved from New cost is that same line, on its own choices
     "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
+    # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may
+    "check_inputs": ["BE-RightCost", "FE-Fabric-Page", "FE-RightCost-List"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -1194,6 +1196,9 @@ def main():
         if TAGS.unit("same_line"):          # GP, 16 Dec 2026 (Stage 1): New cost's Save updates that same line
             __import__("checks.same_line_checks", fromlist=["*"]).run(c, check, _ready_costs)
             lap = _lap("same_line_checks", lap)
+        if TAGS.unit("check_inputs"):       # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line
+            __import__("checks.check_inputs_checks", fromlist=["*"]).run(c, check, _ready_costs)
+            lap = _lap("check_inputs_checks", lap)
         if TAGS.unit("delete_forever"):     # GP, 15-16 Dec 2026: Admin may delete anything forever (checks/delete_forever_checks.py)
             __import__("checks.delete_forever_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("delete_forever_checks", lap)

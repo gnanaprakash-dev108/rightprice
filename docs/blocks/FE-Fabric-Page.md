@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Check the inputs (16 Dec 2026, branch claude/check-inputs; GP's "Stage 2"; not merged)
+
+GP: "when the mill quote is more than 10% off, I want to edit the inputs and save, then and there review and close it." A
+Right cost line's page has Check the inputs (on the Item tab and in the head's actions): a panel on the Item tab with EPI,
+PPI, finished width, reed space, warp and weft yarn (with the Ne the costing reads), weave, route, finish and the quote; the
+mill sheet's own figure beside ours where the line came from one. A change recosts at once (POST /api/cost) and shows the
+should-cost, verdict and gap before and after; Save updates this same line (POST /api/list/add with _id, its Log naming the
+change "in Check the inputs"); Close with Input corrected, Mill is high or Agreed (Open again undoes it). Read only for
+anyone but the line's owner and Admin. The head shows "Check first" on a line to check. Checked: check_browser section
+check-inputs.
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 The Log tab also lists each choice changed in New cost ("EPI 162 → 150 (who, in New cost)"), and asks the server again

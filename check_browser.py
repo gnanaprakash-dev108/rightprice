@@ -1569,9 +1569,9 @@ def look14_de(browser, p, app, check):
     page.context.close()
     labels = [k for k, _ in (first or {}).get("strip", [])]
     check("Look review E: a fabric's page on an iPhone 13 shows the mill's quote, should-cost and the gap under the verdict on its first screen, the same words "
-          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in New cost; 44 px rows) and Remarks works",
+          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in New cost, Check the inputs; 44 px rows) and Remarks works",
           bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
-          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in New cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
+          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in New cost", "Check the inputs"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
           f"{first} {items} remarks {remarks} {errs}")
     # E, a fabric whose gap is against should-cost + freight: the strip shows that row too, as the Item tab, so its figures add
     # up. The freight is made up in the browser only (the made-up data sets no freight): Rs 3.50 a metre on this row
@@ -1596,8 +1596,8 @@ def look14_de(browser, p, app, check):
     desk_e = page.evaluate("""() => [!!(e => e && e.getClientRects().length)(document.querySelector('.dmoney')),
         [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
     page.context.close()
-    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its four icon buttons (no Actions menu)",
-          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in New cost"]], str(desk_e))
+    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its five icon buttons, Check the inputs the fifth (no Actions menu)",
+          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in New cost", "Check the inputs"]], str(desk_e))
     # D3: the avatar's letters, on a computer and a phone
     got = {}
     for device in (None, "iPhone 13"):
@@ -2373,12 +2373,13 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
+            "check-inputs": 40,     # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line (checks/check_inputs_browser.py)
             "g-rc": 7,              # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
             "speed": 75}            # track 5: the pages' own looks, the worker's cap and fonts, the start's Reload line (checks/speed_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
+DEALT_LAST = ("check-inputs", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
 # A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
 # the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
 WITH = {"2-supplier": "2-calc"}
@@ -2407,7 +2408,7 @@ WITH = {"2-supplier": "2-calc"}
 SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own app
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
-          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
+          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market", "check-inputs"),          # market (IA v3 part D) and check-inputs (16 Dec 2026) start their own apps
           ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc", "ordergroups"),          # ordergroups (Dec 11 J9-J13) starts its own app        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable", "plines"))          # localtable and plines start their own apps
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
@@ -2494,6 +2495,7 @@ CHECK_TAGS = {
                   "FE-Purchases-FabGroups", "BE-FabGroups", "BE-Server"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
+    "check-inputs": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "BE-RightCost"],
     "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
@@ -2545,6 +2547,7 @@ import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost'
 import ordergroups_browser  # noqa: E402     Dec 11 J9-J13: Order › Order group
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
+import check_inputs_browser  # noqa: E402     GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line
 import rcviews_browser  # noqa: E402     IA v3 part G: Right cost's Costing view, its ⋮ menus and the phone's cards
 import all_uploads_browser  # noqa: E402     IA v3 part H: New cost > Bulk upload and the Uploads page
 import market_browser  # noqa: E402     IA v3 part D: Market prices
@@ -4981,6 +4984,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             fabgroups_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- check-inputs: GP, 16 Dec 2026, Stage 2 (checks/check_inputs_browser.py)
+        if run_section("check-inputs"):
+            if app:
+                app.stop()          # an app of its own, with users and roles on (a Buyer who owns the lines, a Viewer who sees everyone's)
+                app = None
+            check_inputs_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- g-rc: IA v3 part G, Right cost (checks/rcviews_browser.py)
         if run_section("g-rc"):
             if app:

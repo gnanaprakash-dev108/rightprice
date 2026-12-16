@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Check first and the To check view (16 Dec 2026, branch claude/check-inputs; GP's "Stage 2"; not merged)
+
+A line whose quote is more than 10% above or below should-cost, and not closed, shows a small "Check first" tag in its
+Verdict cell (and on the phone's card and the desktop card); a built-in view "To check" (never pruned) and a filter "Check
+the inputs" show them alone, "Showing X of Y records" as before. The ticked rows' actions get "Check the inputs" (tick one).
+The marks are the server's (GET /api/check-inputs), asked once per reading of the list and again after a close. Checked:
+check_browser section check-inputs.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 The template columns gain Warp dyed %, Weft dyed % and Print ground.

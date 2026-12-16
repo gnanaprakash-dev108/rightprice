@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Check the inputs (16 Dec 2026, branch claude/check-inputs; GP's "Stage 2"; not merged)
+
+`rules/check_inputs.py` (a part's Router): GET /api/check-inputs (the viewer's lines more than 10% off should-cost by the
+list's Gap %, and not closed; the closes), GET /api/check-inputs/line (may change, closed, the mill sheet's own figures),
+POST /api/check-inputs/close (a reason of three, or none to open it again; the line's owner or Admin, 403 otherwise). A close
+is an entry of the change record (entity list_check), shown on the line's Log tab (rules/items.py) and deleted with the line
+by Delete forever. `/api/list/add` takes `_via: "Check the inputs"` so the Log names where a change was made. No rate or
+costing changed. Checked: check_server part check_inputs (checks/check_inputs_checks.py).
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 Two faults on made-up data: a line saved again from New cost got a new Id (`_list_add` built a fresh row and

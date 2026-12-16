@@ -89,8 +89,8 @@ def _lines(ids):
     with st.tx(write="items") as c:
         c.run(f"DELETE FROM item_status_change WHERE key IN {store._in(len(keys))}", keys)
         c.run(f"DELETE FROM item_status WHERE key IN {store._in(len(keys))}", keys)
-    with st.tx(write="audit") as c:         # its Log tab's entries of choices changed in New cost (rules/fabric_list.py)
-        c.run(f"DELETE FROM audit_log WHERE entity = 'list_line' AND entity_id IN {store._in(len(found))}", found)
+    with st.tx(write="audit") as c:         # its Log tab's entries: choices changed (rules/fabric_list.py), closes (rules/check_inputs.py)
+        c.run(f"DELETE FROM audit_log WHERE entity IN ('list_line', 'list_check') AND entity_id IN {store._in(len(found))}", found)
     return len(found), f"{_n(len(found), 'Right cost line', 'Right cost lines')} deleted forever."
 
 

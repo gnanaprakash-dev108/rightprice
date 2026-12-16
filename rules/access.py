@@ -350,6 +350,7 @@ PAGE_USES = {
     "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
     "page:rightcost": ["GET /api/costs", "GET /api/costs/status", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
                        "GET /api/item-status", "GET /api/item-status/log",
+                       "GET /api/check-inputs", "GET /api/check-inputs/line",       # Check the inputs (rules/check_inputs.py, GP 16 Dec 2026)
                        "POST /api/costs/download", "GET /api/purchases/history",
                        # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
                        "GET /api/calculator", "GET /api/calculator/template",
