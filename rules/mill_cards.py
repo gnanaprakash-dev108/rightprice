@@ -1,7 +1,7 @@
 """A rate card per mill (IA v3 part F, GP 9 Dec 2026): the one rule of which rates a costing uses.
 
-"Standard rates" is the rate master in use, unchanged. A mill may have a card of its own: the 14 Rate card tables (E2) and,
-from Calculation settings, Finishing shrinkage only (F3; every other setting stays one for all mills). A card holds only the
+"Standard rates" is the rate master in use, unchanged. A mill may have a card of its own: the Rate card tables (E2); every
+setting stays one for all mills (the Finishing shrinkage a card held, F3, was dropped with "PPI is", GP 16 Dec 2026). A card holds only the
 figures changed on it (GP's answer 24): every other figure, and any row Standard adds later, follows Standard; "N rates
 differ" counts the figures that differ from Standard now. A figure changed on a card carries its own source (answer 25),
 shown as that row's Basis (so a placeholder source still makes the tool unsure). Rows are Standard's: a card changes
@@ -31,16 +31,16 @@ from rules import common, mills
 
 STANDARD = masters_mod.STANDARD_RATES
 STANDARD_KEY = "standard"
-SHRINK = "Finishing shrinkage"          # the one Calculation setting a card holds (F3); used only when PPI is Greige (GP, 12 Dec 2026)
 AUDIT = "mill_card"
 
-# the Rate card's chips in costing order (E2), each table once; Finishing also holds the card's Finishing shrinkage (answer 35)
+# the Rate card's chips in costing order (E2), each table once. A card holds no setting since GP, 16 Dec 2026 (the Finishing
+# shrinkage it held, answer 35, went with "PPI is": a card's stored row is kept, never shown or read)
 CHIPS = [
     ("crimp-wastage", "Warp crimp, wastage and reed width", ["Warp_Crimp", "Dye_Wastage", "Reed_Width"]),
     ("weaving", "Weaving and sizing", ["Weaving_Types", "Warp_Sizing", "Dobby_Charges", "Weft_Options"]),
     ("yarn-dyeing", "Yarn dyeing", ["Yarn_Dyeing"]),
     ("dyeing-printing", "Dyeing and printing", ["Piece_Dye_Shades", "Dye_Process", "Print_Methods"]),
-    ("finishing", "Finishing", ["Finishing_Base", "Finishing_Rates", "Settings"]),
+    ("finishing", "Finishing", ["Finishing_Base", "Finishing_Rates"]),
     ("wastage-overhead-margin", "Wastage, overhead and margin", ["Class_Defaults", "Final_Wastage", "Mill_Tier"]),
     ("order-quantity", "Order quantity", ["Quantity_Terms", "Order_Slab"]),
     ("mill-sheet-terms", "Mill sheet terms", ["Mill_Sheet_Terms"]),
@@ -52,8 +52,8 @@ KEYS = {"Warp_Crimp": ["Crimp line"], "Dye_Wastage": ["Dye type"], "Reed_Width":
         "Piece_Dye_Shades": ["Shade"], "Dye_Process": ["Fibres"], "Print_Methods": ["Print method"], "Finishing_Base": ["Weight"],
         "Finishing_Rates": ["Finish"], "Dobby_Charges": ["Type", "Value"], "Weft_Options": ["Weft (yarn dyed)"],
         "Class_Defaults": ["Weave group", "Route"], "Final_Wastage": ["Process"], "Mill_Tier": ["Mill tier"], "Quantity_Terms": ["Quantity band"],
-        "Order_Slab": ["Order size"], "Mill_Sheet_Terms": ["Mill"], "Settings": ["Setting"]}
-TABLES = [t for t in KEYS if t != "Settings"]       # the Rate card tables (E2; the cost table, 14 Dec 2026)
+        "Order_Slab": ["Order size"], "Mill_Sheet_Terms": ["Mill"]}
+TABLES = list(KEYS)       # the Rate card tables (E2; the cost table, 14 Dec 2026)
 NOT_FIGURES = {"Basis", "Note"}                    # a row's words: never a figure of a card (its Basis is the figure's source)
 ROLES_OFF = "Turn on user roles to go back to an earlier version of a mill's card: until then anyone could. Nothing was changed."
 
@@ -160,14 +160,12 @@ def row_key(sheet, row):
 
 
 def _rows_of(sheet, df):
-    """Standard's rows a card may change: every row (Settings: Finishing shrinkage only)."""
-    return df[df["Setting"].astype(str).str.strip() == SHRINK] if sheet == "Settings" else df
+    """Standard's rows a card may change: every row."""
+    return df
 
 
 def figure_columns(sheet, df):
-    """The columns of a table a card may change: every column but the row's key and its words (Settings: Value only)."""
-    if sheet == "Settings":
-        return ["Value"]
+    """The columns of a table a card may change: every column but the row's key and its words."""
     return [c for c in df.columns if c not in KEYS[sheet] and c not in NOT_FIGURES]
 
 
@@ -210,7 +208,7 @@ def apply(m, figures, key=None, label=None):
                     continue
                 if _num_col(df, col) and not pd.api.types.is_float_dtype(df[col]) and isinstance(v, float) and not float(v).is_integer():
                     df[col] = df[col].astype(float)
-                if sheet == "Settings" or not _num_col(df, col):
+                if not _num_col(df, col):
                     df[col] = df[col].astype(object)
                 df.at[i, col] = v
             if ov.get("basis") and "Basis" in df.columns:
@@ -309,7 +307,7 @@ def list_cards():
     m = common.get_masters()
     have = sorted(cards().values(), key=lambda c: c["mill_name"].lower())
     return {"standard": {"key": STANDARD_KEY, "label": STANDARD, "note": "every other mill"},
-            "cards": [_summary(c, m) for c in have], "chips": _chips(), "tables": TABLES, "setting": SHRINK,
+            "cards": [_summary(c, m) for c in have], "chips": _chips(), "tables": TABLES,
             "rule": "A mill's card holds only the figures changed on it; every other figure, and any new row, follows Standard rates."}
 
 
@@ -319,8 +317,6 @@ def _table_view(sheet, std, card_df, ov_rows):
     card_df = _rows_of(sheet, card_df).reset_index(drop=True)
     figs = figure_columns(sheet, std)
     cols = [str(c) for c in std.columns]
-    if sheet == "Settings":
-        cols = ["Setting", "Value", "Basis", "Note"]
     rows, n = [], 0
     for i, r in std.iterrows():
         k = row_key(sheet, r)
@@ -338,12 +334,12 @@ def _table_view(sheet, std, card_df, ov_rows):
                     diff = None
             cells[col] = {"standard": a, "card": b, "same": same, "diff": diff}
         ov = ov_rows.get(k)
-        std_basis = str(r["Basis"]) if "Basis" in std.columns else "Settings"
+        std_basis = str(r["Basis"]) if "Basis" in std.columns else ""
         rows.append({"key": json.loads(k), "cells": cells, "changed": any(not x["same"] for x in cells.values()),
                      "standard_basis": std_basis, "basis": (ov or {}).get("basis") or std_basis,
                      "standard": [common.clean(r[c]) if c in std.columns else (std_basis if c == "Basis" else None) for c in cols],
                      "card": [common.clean(cr[c]) if c in card_df.columns else ((ov or {}).get("basis") or std_basis if c == "Basis" else None) for c in cols]})
-    return {"table": sheet, "label": "Finishing shrinkage" if sheet == "Settings" else _label(sheet), "columns": cols, "keys": KEYS[sheet],
+    return {"table": sheet, "label": _label(sheet), "columns": cols, "keys": KEYS[sheet],
             "figures": figs, "rows": rows, "differ": n}
 
 
@@ -439,7 +435,7 @@ def _seen_or_409(cur, in_use_id):
 def copied_figures(figures, src_name, m=None):
     """A card's figures to copy onto a new card (D3, GP 11 Dec 2026): only those that differ from Standard now (a figure
     Standard has since come to equal, or a row Standard no longer has, is left out: the card rule), each copied row's
-    source "Copied from <mill>". Finishing shrinkage too."""
+    source "Copied from <mill>"."""
     m = m if m is not None else common.get_masters()
     out = {}
     for sheet, rows in (figures or {}).items():
@@ -463,7 +459,7 @@ def add(payload, who=""):
     """+ Create new (F2; D3, GP 11 Dec 2026): the mill, chosen from the supplier list, gets a card. copy_from empty (or
     "standard"): copied from Standard rates that day, holding no figure of its own yet, so every costing for it stays the
     same until a figure is changed on it. copy_from a mill with a card: that card's figures that differ from Standard,
-    its Finishing shrinkage too, as the new card's first version, each row's source "Copied from <mill>"."""
+    as the new card's first version, each row's source "Copied from <mill>"."""
     from foundation import audit
     payload = payload or {}
     mill = str(payload.get("mill") or "").strip()
@@ -523,17 +519,13 @@ def _value(sheet, std, col, v, n):
     n = n if isinstance(n, str) else f"row {n}"
     if v is None or str(v).strip() == "":
         raise common.Refused(400, f"{_label(sheet)}: '{col}' is blank in {n}: a mill's card changes figures, it leaves none out")
-    numeric = (sheet == "Settings") or _num_col(std, col)
+    numeric = _num_col(std, col)
     if not numeric:
         return str(v).strip()
     x = rates.typed_number(v)          # the one rule for a typed figure (commas only as real Indian or Western grouping)
     if x is None:
         raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in {n}")
     x = float(x)
-    if sheet == "Settings":
-        if not 0 <= x < 0.5:
-            raise common.Refused(400, "Finishing shrinkage is a share of the length: 0 or more and under 0.5 (0.045 is 4.5%)")
-        return x
     if col in rates.NOT_BELOW_ZERO.get(sheet, ()) and x < 0:
         raise common.Refused(400, f"{_label(sheet)}: '{col}' cannot be below zero ({n})")
     if col in rates.ABOVE_ZERO.get(sheet, ()) and x <= 0:
@@ -633,7 +625,7 @@ def save_chip(key, chip, payload, who=""):
     return dict(view(mk, chip), saved=True, version=vid)
 
 
-SAVE_TABLES = TABLES + ["Settings"]        # the sheet's Save (D2): every card table, and Finishing shrinkage
+SAVE_TABLES = TABLES        # the sheet's Save (D2): every card table (no setting since GP, 16 Dec 2026)
 
 
 def _row_words(k):
@@ -646,7 +638,7 @@ STD_MOVED = "Standard rates were saved meanwhile: reload the sheet, then enter y
 def save(key, payload, who=""):
     """The mill's sheet saved (D2, GP 11 Dec 2026; POST /api/mill-cards/{key}/save): every changed table in one card
     version, all or none. payload: {tables: {sheet: rows}, source, in_use_id, check}; rows: [{column: value}] or {columns,
-    rows}. Settings: the Finishing shrinkage row only. Each row is Standard's row by its key; a figure equal to Standard's
+    rows}. Each row is Standard's row by its key; a figure equal to Standard's
     is not kept (the row follows Standard); a figure changed from what the card held needs the source, written as the
     row's Basis (a Basis typed on the row, other than Standard's and the card's, is its own source); a row not changed
     keeps its source. A Placeholder row so changed is no longer one (GP's answer 2a): the answer lists those rows
@@ -695,8 +687,6 @@ def save(key, payload, who=""):
                 k = row_key(sheet, row)
                 r = at.get(k)
                 if r is None:
-                    if sheet == "Settings":
-                        raise common.Refused(400, f"A mill's card holds one setting, {SHRINK}: '{_row_words(k)}' stays one for every mill")
                     raise common.Refused(400, f"{_label(sheet)}: '{_row_words(k)}' is not a row of Standard rates. A mill's card "
                                               "changes Standard's figures; a new row is added to Standard rates.")
                 name = f"row {n} ({_row_words(k)})"

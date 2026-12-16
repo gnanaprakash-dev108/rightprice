@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
+
+`engine.compute` reads no `ppi_is` and no `shrinkage`: the PPI is always picks x reed space, no finishing shrinkage on the weft, the weaving picks or the GSM; no "PPI is" or "Finishing shrinkage" constant. `rules/costing.py`: the brief's weaving picks the same. No should-cost on Finished moves (Qlty-1 Rs 198.48 on made-up rates; the golden set unchanged). Checked: check_engine.py (a stored Greige and a shrinkage are ignored).
+
 ## The 24 elements (16 Dec 2026, branch claude/newcost-elements; GP's plan of 16 Dec; not merged)
 
 GP, 16 Dec 2026: a person reads 24 elements, E1 to E24 in New cost's page order, in place of the 64 situations. `situations.py`

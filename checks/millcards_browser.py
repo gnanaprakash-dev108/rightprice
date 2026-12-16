@@ -3,7 +3,7 @@ Freight charges' one Save (part F; check and safeguard items 3 and 4), in a brow
 "millcards" with one line: + Create new (the supplier list searched, a mill with a card not pickable, Copy from), a made-up
 mill's sheet from Standard at "0 differ", one figure changed there (aqua, "Std <figure>" under it, "1 differ", one card
 version holding that figure only with the source as Basis, Qlty-1 for that mill 201.51), the leaving question on another
-sheet tab, the mill's Finishing shrinkage on its Finishing card (GP's answer 35), a second made-up mill copied from the first
+sheet tab, no Finishing shrinkage on its Finishing card (dropped, GP 16 Dec 2026), a second made-up mill copied from the first
 ("Copied from Mill A"), a Buyer seeing the sheets as text, Remove card; then Freight charges: two lanes, a factory location
 and the Default changed in one Save. That Save is sent to the server as a check (everything checked, nothing written: a
 freight rate, even a later-dated one, changes the comparisons of the purchases the sections after this one read, and none
@@ -141,11 +141,11 @@ def run(data, check, cb):
                   and changed == [("Weaving_Types", ["Satin, sateen, dobby up to 8 shafts"], "Mill A's letter (made up)")] and after == [[f"{new:g}", f"Std {std_:g}"]]
                   and line.startswith("Mill A · 1 rate differs from Standard") and f8 and abs(t_b - t0) < 0.005 and abs(t_n - t0) < 0.005 and not page.errors,
                   f"{shaded} {asked!r} {kept} {v1} {vs['count']} {changed} {after} {line!r} {t0} {t_a} {t_b} {t_n} {page.errors[:3]}")
-            # the Finishing card holds the mill's Finishing shrinkage (GP's answer 35); no + Row or × on a mill's sheet
+            # a mill's card holds no setting (GP, 16 Dec 2026: the Finishing shrinkage of answer 35 went with "PPI is"); no + Row or × on a mill's sheet
             fin = page.inner_text(".pg .rs-table[data-table='Finishing_Base']")
             no_rows = page.locator(".pg .rc-mill .rs-add, .pg .rc-mill .rs-del").count()
-            check(f"{k} Mill A's Finishing card holds the mill's Finishing shrinkage as a box; a mill's sheet has no + Row and no ×",
-                  "Finishing shrinkage" in fin and page.locator(".pg .rc-shrink input.rs-in").count() == 1 and no_rows == 0 and not page.errors,
+            check(f"{k} Mill A's Finishing card holds no Finishing shrinkage (dropped, GP 16 Dec 2026); a mill's sheet has no + Row and no ×",
+                  "Finishing shrinkage" not in page.inner_text(".pg .rc-mill") and no_rows == 0 and not page.errors,
                   f"{fin[-200:]!r} {no_rows} {page.errors[:3]}")
 
             # ------------------------------------------------------------ Mill B copied from Mill A

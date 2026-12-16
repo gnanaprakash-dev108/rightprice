@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
+
+New cost: the "Construction is" (Finished / Grey) row is gone; the print's constants are always 7 tiles. S1 (in E1) is set by EPI and PPI.
+
 ## Elements and three columns (16 Dec 2026, branch claude/newcost-elements; GP's plan of 16 Dec; not merged)
 
 E1 to E24 in place of S1 to S64 wherever a person reads them (E-chips, the break-up's E column, the path maths, the pop-ups);

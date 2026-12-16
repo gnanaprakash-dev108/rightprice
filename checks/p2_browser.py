@@ -220,8 +220,11 @@ def run(data, check, cb):
             page.goto(f"{app.base}/?at={time.time()}#settings")
             page.locator(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .rs-info").click()
             page.wait_for_selector(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")
-            check("P2 Calculation settings: by Settings (its ⓘ) what shrinkage does (used only when PPI is Greige, not the warp: GP, 12 Dec 2026: no finishing shrinkage on the warp) and the two method settings",
-                  (lambda t: "Used only when PPI is says Greige" in t and "Not the warp: its wastage holds the loss" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints")) and not page.errors, page.errors[:3])
+            general_ = page.inner_text(".pg .rs-table[data-sheet='Settings']")
+            check("P2 Calculation settings: by Settings (its ⓘ) the method setting Overhead on; \"PPI is\" and Finishing shrinkage are no longer "
+                  "settings (GP, 16 Dec 2026: dropped): neither in the sheet nor in its ⓘ",
+                  (lambda t: "Overhead on" in t and "PPI is" not in t and "Greige" not in t and "shrinkage" not in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints"))
+                  and "PPI is" not in general_ and "Finishing shrinkage" not in general_ and not page.errors, page.errors[:3])
             page.context.close()
 
             # ------------------------------------------------------------ an iPhone 13

@@ -333,9 +333,6 @@
 
     const bodies = {
       cons: () => [
-        // E1 (D-12): "PPI is" stays one setting for every fabric, shown here; Admin changes it on Calculation settings
-        segOf("Construction is", ["Finished", "Grey (loom-state)"], (applies().E1 && /Greige/.test(applies().E1.text)) ? "Grey (loom-state)" : "Finished", [chip(1)],
-          () => toast(isAdmin() ? "PPI is is the rule for every fabric: change it on Rates and settings › Calculation settings" : "PPI is is the rule for every fabric, set by Admin on Calculation settings")),
         typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
         typed("GSM on the spec sheet", { label: "GSM on the spec sheet (g/m²)", hint: "Optional: set beside the worked-out weight" }),
         segOf("Width is", ["Full", "Cuttable"], "Full", [], soon("A cuttable width"))],
@@ -1010,8 +1007,8 @@
     h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
   // the constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage;
-  // a name the costing does not list is left out: 7 tiles, 8 when PPI is Greige (Finishing shrinkage; GP, 12 Dec 2026)
-  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Weaving wastage", "Overhead", "Margin", "Finishing shrinkage"];
+  // a name the costing does not list is left out: 7 tiles (no Finishing shrinkage since "PPI is" was dropped, GP 16 Dec 2026)
+  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Weaving wastage", "Overhead", "Margin"];
   // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
   const BLUE = [11, 102, 204], PALE = [212, 228, 246];
   const blue = (i, n) => { const t = n > 1 ? i / (n - 1) : 0; return `rgb(${BLUE.map((c, k) => Math.round(c + (PALE[k] - c) * t)).join(",")})`; };

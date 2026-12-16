@@ -128,6 +128,12 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **New cost is where a person meets the system (GP, 15 Dec 2026):** every one of the 64 costing situations (S1-S64, the path
   finder's order) can be changed there and saved back; the page shows the path's maths and a path map, and each cost line
   names the situation it follows (S-number).
+- **Elements E1-E24 (GP, 16 Dec 2026):** a person reads 24 elements, E1 to E24 in New cost's page order (Construction E1-E4,
+  Yarns per side E5-E11, Colour E12-E15, Weave E16-E19, Finish E20, Price terms E21-E24), never the 64 S-numbers; the 64
+  stay inside situations.py, each in one element. An element not built says Coming soon only when clicked. The Path map
+  lists the 24 with "Edit for this fabric" (and Admin's "Use for all fabrics", asked first); ones not in the fabric folded.
+- **New cost in three columns (GP, 16 Dec 2026):** the header and the tabs as they are; below them Elements 25% · Inputs 25%
+  · Right price 50%. Phone: Right price, then Inputs, then Elements folded, the Save bar at the bottom.
 - **Woven only (GP, 15 Dec 2026):** knits are left out of this module; a knit module comes later, apart.
 - **Printing stays Rs a metre (GP, 15 Dec 2026):** a mill's Rs/kg print rate is turned into a per-metre row on the rate card by GP.
 - **Rates from Claude's research (GP, 15 Dec 2026):** where a rate is filled from research, its cell is coloured and marked ⚠
@@ -229,13 +235,16 @@ GP asked for this: say it at once, kindly and in one line, when:
 ## 12. Costing method (GP, 8 Dec 2026)
 
 - **EPI and PPI are finished counts. No finishing shrinkage on the warp (GP, 12 Dec 2026):** the warp kg is EPI x
-  finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
-  shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
+  finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. No finishing
+  shrinkage anywhere: the PPI is always picks x reed width.
   Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.47/m on GP's
-  rates (version 22); Rs 198.48 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  rates (version 22); Rs 198.48 on the made-up rates. One setting stays: "Overhead on" (Base, default / Base +
   wastage); live runs Overhead on Base + wastage, as GP set it.
+- **"PPI is" dropped (GP, 16 Dec 2026, "Drop the setting, keep today"):** no "PPI is" (Finished / Greige) setting and no
+  finishing shrinkage figure, on Calculation settings, mill rate cards, New cost or the costing; every costing is as live's
+  Finished. A Greige or shrinkage value still stored is kept but ignored.
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
-  tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
+  tiles, value and name only (7); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
   share strip always above the cost lines; "with chart" and "with paid for similar" tick boxes for those two sections.
 - **Refining phase:** no method versions and no before/after files. A recalculated figure simply updates everywhere;
   a download gives the latest. GP will build a download centre later.

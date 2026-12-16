@@ -630,7 +630,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-RateCard
 
-**Purpose:** Rates and settings > Mill rate card > Rate card (`#ratecard`; Dec 11 part E, 12 Dec 2026): the 14 rate tables on one sheet, packed in CSS columns (3 at 1366 px, 2 at about 1100 px, 1 on a phone; each table fills its card: part L, 14 Dec 2026) (Class_Defaults as three cards), every figure a box for do:edit_rates, one Save, Versions and Go back; sheet tabs Standard and each mill with a card ("N differ"), + Create new (the supplier list, Copy from). A mill's sheet (`#ratecard/mill/<key>`): the same sheet, differing figures shaded aqua with "Std <figure>", its Finishing shrinkage on the Finishing card, Remove card. `#ratecard/<table or old chip>`, `#rates/<table>` and `#settings/<rate card table>` open Standard scrolled to that table.
+**Purpose:** Rates and settings > Mill rate card > Rate card (`#ratecard`; Dec 11 part E, 12 Dec 2026): the 14 rate tables on one sheet, packed in CSS columns (3 at 1366 px, 2 at about 1100 px, 1 on a phone; each table fills its card: part L, 14 Dec 2026) (Class_Defaults as three cards), every figure a box for do:edit_rates, one Save, Versions and Go back; sheet tabs Standard and each mill with a card ("N differ"), + Create new (the supplier list, Copy from). A mill's sheet (`#ratecard/mill/<key>`): the same sheet, differing figures shaded aqua with "Std <figure>" (no setting on a card since GP, 16 Dec 2026), Remove card. `#ratecard/<table or old chip>`, `#rates/<table>` and `#settings/<rate card table>` open Standard scrolled to that table.
 
 **Files:**
 - `web/pages/ratecard.js`

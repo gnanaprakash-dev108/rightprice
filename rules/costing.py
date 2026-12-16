@@ -43,9 +43,8 @@ def sanity(inp, res):
 def yarn_carry(i, keep=True):
     """How a rupee on the yarn lines reaches the price: with overhead and margin the same in rupees (keep, the default
     since 3 Dec 2026, iFactory's switch; What-if's rules/yarn_claim.carry) through process wastage only, 1 + process
-    wastage; else a full re-cost, wastage, overhead and margin charged on it too (engine.markup x (1 + margin)). Finishing
-    shrinkage is not in it: since 12 Dec 2026 it is not on the warp at all (the warp wastage holds that loss), only on the
-    weft and weaving when PPI is Greige, and then already inside the weft kg.
+    wastage; else a full re-cost, wastage, overhead and margin charged on it too (engine.markup x (1 + margin)). There is no
+    finishing shrinkage in it (not on the warp since 12 Dec 2026; the setting "PPI is" dropped, GP 16 Dec 2026).
     The small-lot upcharge is on conversion only (GP, 3 Dec 2026), never on a yarn move."""
     if keep:
         return engine.woven_carry(i)        # its weaving wastage and the final process wastage on it (GP, 15 Dec 2026)
@@ -200,8 +199,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     yarn_cost = res["warp_kg"] * i["warp_rate"] + res["weft_kg"] * i["weft_rate"]
     f = 1 + gap / (yarn_cost * mult) if yarn_cost else None
     mult = mult * lot * (1 + i.get("small_lot_oh", 0.0) / before)   # a conversion line's (weaving)
-    # the picks weaving is paid on: the PPI, divided by (1 - shrinkage) when the setting says the PPI is the greige one
-    picks = i["ppi"] / (1 - i["shrinkage"]) if engine.ppi_greige(i.get("ppi_is")) else i["ppi"]
+    picks = i["ppi"]          # the picks weaving is paid on (no finishing shrinkage: GP, 16 Dec 2026)
     cost_before_margin = (res["total_per_m"] + i.get("volume_discount_per_m", 0.0)) / (1 + i["margin"])      # close enough: upcharges are small
     grp = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
     route = str((sel or {}).get("Route") or "").strip() or None          # the costing's route (the weaving line names the weave type since 14 Dec 2026)

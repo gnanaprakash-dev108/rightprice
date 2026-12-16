@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
+
+`web/pages/common.js` HINTS: the ⓘ of Settings no longer explains "PPI is" and "Finishing shrinkage".
+
 ## AG Grid's sortable headings plain (13 Dec 2026, GP's yes)
 
 web/pages/grid.css: a sortable heading in AG Grid's tables (`.rpag .rpg-sh`) is a plain button, as in the plain table; it was the browser's grey box on every RP.grid table drawn by AG Grid. Look only.

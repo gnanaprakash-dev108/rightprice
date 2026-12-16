@@ -1,8 +1,8 @@
 /* Rates and settings > Mill rate card > Rate card (Dec 11 part E, GP, 11-12 Dec 2026; pictures 03-07). One sheet: every
    table of the Rate card in its own small card, packed in CSS columns, 3 at 1366 px (E2; L, GP 14 Dec 2026), with a sheet tab per mill above it: Standard
    first, then each mill with a card (A to Z, "N differ"), then "+ Create new" (E17). A mill's sheet is the same sheet: a
-   figure that differs from Standard is shaded aqua with "Std <figure>" under it (E18); its Finishing card also holds the
-   mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
+   figure that differs from Standard is shaded aqua with "Std <figure>" under it (E18); a mill's card holds no setting
+   (its Finishing shrinkage, E19, was dropped with "PPI is": GP, 16 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
    one Save is one rate version (Standard: PUT /api/tables) or one card version (a mill: POST /api/mill-cards/<key>/save).
    GP's cost table (14 Dec 2026): the cards in GP's order; shares shown as %, weaving's Rs a pick shown in paise; Class_Defaults
    is one card (Overhead, margin, weaving wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
@@ -47,7 +47,7 @@
   const KEYS = { Warp_Crimp: ["Crimp line"], Dye_Wastage: ["Dye type"], Reed_Width: ["Fabric", "Finished (in)"], Weaving_Types: ["Weave type"],
     Warp_Sizing: ["Fabric", "Warp count"], Yarn_Dyeing: ["Shade"], Piece_Dye_Shades: ["Shade"], Dye_Process: ["Fibres"], Print_Methods: ["Print method"],
     Finishing_Base: ["Weight"], Finishing_Rates: ["Finish"], Dobby_Charges: ["Type", "Value"], Weft_Options: ["Weft (yarn dyed)"],
-    Class_Defaults: ["Weave group", "Route"], Final_Wastage: ["Process"], Mill_Tier: ["Mill tier"], Quantity_Terms: ["Quantity band"], Order_Slab: ["Order size"], Mill_Sheet_Terms: ["Mill"], Settings: ["Setting"] };
+    Class_Defaults: ["Weave group", "Route"], Final_Wastage: ["Process"], Mill_Tier: ["Mill tier"], Quantity_Terms: ["Quantity band"], Order_Slab: ["Order size"], Mill_Sheet_Terms: ["Mill"] };
   // the figures shown x100: shares as %, weaving's Rs a pick as paise
   const pctOf = k => k === "Weaving_Types" ? PAISE : ["Class_Defaults", "Final_Wastage", "Warp_Crimp", "Dye_Wastage"].includes(k) ? PCT : [];
   // an old address (an IA v3 chip, or a table the cost table replaced) names the first table it held now
@@ -138,17 +138,6 @@
     return h("div", { class: "rc-cols" }, cards);
   }
 
-  // a mill's Finishing card: the mill's own Finishing shrinkage under the finishes (E19)
-  function shrinkLine(s, t) {
-    if (!t) return null;
-    const r = t.rows[0];
-    const fake = { title: "Finishing shrinkage", cols: [["Setting", "Setting"], ["Value", "Finishing shrinkage"]] };
-    const sec = s.view("Settings", Object.assign(fake, { id: "shrink", dataSheet: "", hints: false }));
-    sec.classList.remove("card");
-    sec.classList.add("rc-shrink");
-    return r ? sec : null;
-  }
-
   // ------------------------------------------------------------------ Standard
   async function standard(want, cards, ctx) {
     const mayEdit = can("do:edit_rates") && RP.state.meta.editable.includes("Weaving_Types");
@@ -201,8 +190,7 @@
     for (const c of d.chips) for (const t of c.tables) {
       figsOf[t.table] = t.figures;
       s.table(t.table, { label: t.label, columns: t.columns, rows: t.rows.map(r => r.card), std: t.rows.map(r => r.standard), keys: t.keys,
-        pct: pctOf(t.table), choices: CHOICES[t.table] || {}, basis: i => t.rows[i].basis,
-        numeric: t.table === "Settings" ? ["Value"] : [] });
+        pct: pctOf(t.table), choices: CHOICES[t.table] || {}, basis: i => t.rows[i].basis, numeric: [] });
     }
     const acts = RPRates.actions({ sheet: s, label: `${name}'s sheet`,
       source: () => s.changedTables().length > 0,
@@ -249,10 +237,9 @@
       try { await RP.kit.deleteForever("mill_card", [key]); RPRates.guard(null); location.hash = "#ratecard"; }
       catch (e) { refused(e); }
     };
-    const shrink = s.tables.Settings ? shrinkLine(s, s.tables.Settings) : null;
     let lineInfo = RPRates.info(`${name}'s card`, CARD_INFO);
     const lead = h("p", { class: "rc-line" }, `${name} · ${differWords(d.differ)} from Standard`, lineInfo);
-    const body = cardsOf(s, key, shrink ? { Finishing_Base: shrink } : null);
+    const body = cardsOf(s, key, null);
     return { node: [h("div", { class: "rs-line" }, h("div", { class: "rs-bar" }, h("div", { class: "rs-lead" }, lead)), acts.node), acts.line, vers,
       h("div", { class: "rs-sheet rc-sheet rc-mill", "data-mill": key }, body)] };
   }

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
+
+`masters.py`: "PPI is" is no longer a method setting (only "Overhead on" is added at its default); the costing reads neither "PPI is" nor "Finishing shrinkage"; a Settings table that still holds them keeps the rows (nothing deleted), never read. `rules/mill_cards.py`: a mill's card holds no setting (its Finishing shrinkage, answer 35, is gone from the Finishing chip; a Settings row sent is refused; a card's stored row is ignored). Checked: checks/millcards_checks.py, checks/fast_resolve.py, checks/sheets_save_checks.py.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 New `cost_table.py`: the cost table's tables (Warp_Crimp, Dye_Wastage, Reed_Width, Weaving_Types in Rs a pick, Warp_Sizing,

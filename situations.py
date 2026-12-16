@@ -29,7 +29,7 @@ DYE = ["Warp yarn dyeing", "Weft yarn dyeing", "Warp dyed %", "Weft dyed %"]
 
 # (path id, name, stage, status, {fields, popup, rate, setting})
 _ROWS = [
-    ("0.1", "Grey or finished construction", 1, "partly", {"setting": "PPI is"}),
+    ("0.1", "Grey or finished construction", 1, "partly", {"fields": ["EPI", "PPI"]}),      # always finished: "PPI is" dropped (GP, 16 Dec 2026)
     ("0.2", "Full width vs cuttable width", 1, "partly", {"fields": ["Finished width (in)"]}),
     ("0.3", "Price terms: ex-mill, freight, GST, credit", 6, "handled", {"fields": ["Quoted price (Rs/m)"]}),
     ("1.1", "One yarn in warp and weft", 2, "handled", {"fields": YARNS}),
@@ -242,8 +242,7 @@ def of_costing(sel, res):
     inp = res.get("inputs") or {}
     wl, fl = res.get("warp_lines") or [], res.get("weft_lines") or []
     nw, nf = max(1, len(wl)), max(1, len(fl))
-    ppi_is = (_const(res, "PPI is") or {}).get("value") or "Finished"
-    on("0.1", f"{ppi_is}: the setting PPI is, for every fabric")
+    on("0.1", "Finished: EPI and PPI are the finished fabric's")
     width = _f(sel.get("Finished width (in)")) or _f(inp.get("width_in"))
     if width:
         on("0.2", f"Full width {_g(width)} in")

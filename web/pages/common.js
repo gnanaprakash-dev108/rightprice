@@ -485,8 +485,7 @@ window.RP = (function () {
       ["Process wastage", "Weaving wastage: on the woven cloth (yarn, yarn dyeing, sizing, weaving) only; finishing and dyeing take the final process wastage by route."],
       ["Overhead", "On the base, beside the wastages (not on top of them), unless Overhead on (Calculation settings) is Base + wastage."],
       ["Margin", "On the base, the wastages and overhead."]],
-    Settings: [["Finishing shrinkage", "Used only when PPI is says Greige: the weft's weight and the weaving picks are divided by (1 − shrinkage). Not the warp: its wastage holds the loss (GP, 12 Dec 2026)."],
-      ["PPI is", "Finished (the default): the PPI typed is the finished fabric's. Greige: the loom's, so the weft's weight and weaving are divided by (1 − shrinkage)."],
+    Settings: [
       ["Overhead on", "Base (the default): overhead is a share of the base. Base + wastage: of the base and the wastages (weaving and final process)."], ["Reed space factor", "Reed space = finished width × this, where the reed space is left blank."],
       ["Yarn weight constant K", "Kilos of yarn for one end a metre long at count 1: the warp's weight is this × ends an inch × width in inches ÷ count."]],
     Order_Slab: [["Overhead add (points)", "Added to the overhead on the conversion lines only (dyeing, sizing, weaving, finishing), never on the yarn."]],
