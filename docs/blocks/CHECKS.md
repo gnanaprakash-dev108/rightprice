@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. check_browser.py, checks/rcviews_browser.py, checks/desk_browser.py and checks/negotiate_browser.py read the new words (Not sure, Sure, Push on sure verdicts first, Similar fabrics, Process, the desk's Upload group search, Counter offers, step by step, Highest you should pay). New checks: the fabric page's one line under its verdict (2-fabric); New cost's Today's rates, Show maths with its named factors, and Dyed coverage breakup opening a stripe's weft unticked with the warp's dye rate shown (2-create). No check dropped or loosened. Checked: the browser checks of these blocks.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 New `checks/cost_table_checks.py` (run by check_engine.py): one check per rule and a mill card's move, on the made-up master.

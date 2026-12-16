@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The Item tab: Process, Weave type, "How sure is the figure" (Sure / Not sure), "Similar fabrics" (group F0019) for the Fab group row, "Quote above (or below) should-cost + freight, Rs on the order", "Today's rates" for the server's "Today's rates: the rate master in use", the quote alert "Mill's figures don't add up", Upload group, a quote history's upload "Added from New cost"; Check the inputs' Route box labelled Process. The Negotiation tab: "Counter offers, step by step", its walk-away step "Highest you should pay" (the server's words shown with the same word). New: one line of what to do under the verdict in the head (Push, Fair, Below, Ask break-up, Check quote, Not costed; .fp-todo in rightcost-item.css). Checked: the browser checks of these blocks.
+
 ## Check the inputs (16 Dec 2026, branch claude/check-inputs; GP's "Stage 2"; not merged)
 
 GP: "when the mill quote is more than 10% off, I want to edit the inputs and save, then and there review and close it." A

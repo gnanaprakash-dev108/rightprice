@@ -80,7 +80,7 @@ function cellFor(r, c, cls, pinStyle, pend) {
   if (c.type === "band" && r.band === "Working it out") return h("td", { class: cls(c), style: st });        // said once, above the list
   if (c.type === "band" && (r.replaced_words || r.duplicate_of)) return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: (r.replaced_words || "Same order as " + r.duplicate_of) + ": in no total (part P1: each mill's latest quote of a code counts)" }, h("i", { style: { background: "#B9BEC7" } }), h("span", { class: "pt" }, r.replaced_words || "Duplicate of " + r.duplicate_of)));
   if (c.type === "band") return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null }, h("i", { style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, r.band)));
-  if (c.type === "trust") return h("td", { class: cls(c), style: st }, trustBadge(r, true));
+  if (c.type === "trust") return h("td", { class: cls(c), style: st }, trustBadge(r, true, false, true));          // Right cost's words: Sure / Not sure (Stage 4)
   if (c.type === "status") return h("td", { class: cls(c), style: st }, pend ? tipOn(h("button", { type: "button", class: "discard", onclick: () => { delete state.pending[k]; render(); } }, "✕"), "Discard the unsaved change") : "");
   if (c.type === "edit-dd" || c.type === "edit-text") {
     const changed = pend && pend[c.id] !== undefined;

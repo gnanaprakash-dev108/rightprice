@@ -6,7 +6,7 @@
      read when dropped (POST /api/uploads/quotes/read: its layout and lines, nothing costed or kept). A layout RightPrice does
      not know shows today's "which column is which" form (calcColumnsForm, FE-RightCost-Shared; GP's answer 42), and the
      check starts once the columns are chosen. Each row keeps its own Supplier (answer 49: the server's rule);
-   - Check the file (POST /api/uploads/quotes) starts the batch and says "Each line is costed in the background: see
+   - Add to Right cost (POST /api/uploads/quotes; "Check the file" until Stage 4, GP 16 Dec 2026: it adds the lines that pass) starts the batch and says "Each line is costed in the background: see
      Uploads." The pop-up may be closed while the check runs: the result is on Uploads. Left open it shows the same count
      as the Uploads page (GET /api/uploads/{batch}).
    - dec11 part I (GP, 12 Dec 2026; picture 10): no Import. When the check ends the lines that pass are already added to the
@@ -20,6 +20,9 @@
   const { h, fill, fmt, getJSON, api, toast, can, download } = RP.kit;
   const n0 = v => fmt(v || 0, 0);
   const EVERY = 1500;
+  // Stage 4, plain words (GP, 16 Dec 2026): a line's reason says Process where the server says Route ("Route missing" reads
+  // "Process missing: pick one"); the server's words (the failed rows' file, the assistant's answers) stay as they are
+  const plainReason = s => String(s || "").replace(/\bRoute missing\b/g, "Process missing: pick one").replace(/\bRoute '/g, "Process '");
   const UP = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 3 4.5 11.5H9V20h6v-8.5h4.5z"/></svg>';
 
   RP.page("bulk", { title: "Bulk upload", popup: true }, async (arg, ctx) => {
@@ -51,7 +54,7 @@
     const tplName = h("input", { type: "text", maxlength: "80", placeholder: "Blank: the mill's name + layout", "aria-label": "Template name" });
     const cols = h("div", { class: "bulk-cols" });
     const out = h("div", { class: "bulk-out", "aria-live": "polite" });
-    const check = h("button", { type: "button", class: "btn primary bulk-check", onclick: () => startCheck() }, "Check the file");
+    const check = h("button", { type: "button", class: "btn primary bulk-check", onclick: () => startCheck() }, "Add to Right cost");
     const seeUploads = batch => h("a", { href: "#all-uploads" + (batch ? "/" + encodeURIComponent(batch) : ""), onclick: e => { e.preventDefault(); leave(batch); } }, "see Uploads");
     const note = h("p", { class: "bulk-note" }, "Each line is costed in the background: ", seeUploads(null), ".");
 
@@ -106,7 +109,7 @@
         if (my !== S.readSeq || !alive()) return;
         S.read = d;
         if (d.needs_columns) {
-          fill(readLine, h("span", { class: "bulk-quiet" }, "Which column is which? Choose below, then check the file."));
+          fill(readLine, h("span", { class: "bulk-quiet" }, "Which column is which? Choose below, then add to Right cost."));
           fill(cols, h("div", { class: "bulk-colcard" }, calcColumnsForm(d, tplName, mapping => { S.mapping = mapping; S.remap = false; startCheck(); })));
         } else {
           const kind = d.kind === "RightPrice template" ? "The RightPrice template" : "A mill's price sheet";
@@ -156,7 +159,7 @@
           h("table", { class: "bulk-ftable", "aria-label": res ? "The lines not added" : "The rows that failed" },
             h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, res ? "Not added because" : "Why"), h("th", { class: "bulk-und" }, "Understood as"))),
             h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, String(x.n)),          // the line's place in the file, 1..N, as the Uploads panel numbers it
-              h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, res ? x.reason || x.status_words : x.status_words),
+              h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, plainReason(res ? x.reason || x.status_words : x.status_words)),
               h("td", { class: "bulk-und" }, h("div", { class: "bulk-und-t", title: x.understood || "" }, x.understood || "—")))))),      // "Understood as" (Q14)
           d.failed_more || d.failed_rows_url ? h("div", { class: "bulk-facts" },
             d.failed_more ? h("a", { class: "bulk-more", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: go(null, d.batch) }, `and ${n0(d.failed_more)} more on Uploads`) : null,

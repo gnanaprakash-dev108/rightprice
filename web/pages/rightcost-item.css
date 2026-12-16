@@ -94,3 +94,6 @@ wa-select.fp-ql::part(form-control-label), wa-input.fp-ql::part(form-control-lab
   .chk-acts > * { flex: 1 1 auto; }
   .chk-sp { display: none; }
 }
+/* Stage 4 (GP, 16 Dec 2026, the buyer walk-through): one line of what to do under the verdict on the fabric's page */
+.fp-todo { margin: 6px 0 0; font-size: 14px; color: var(--text2); }
+@media (max-width: 699.98px), (max-height: 499.98px) { .fp-todo { font-size: 15px; } }

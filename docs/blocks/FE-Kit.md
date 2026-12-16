@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. web/pages/rightcost-table.js: the trust cell (Right cost's only) asks trustBadge for the plain words (Sure / Not sure). Checked: the browser checks of these blocks.
+
 ## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
 
 `web/pages/common.js` HINTS: the ⓘ of Settings no longer explains "PPI is" and "Finishing shrinkage".

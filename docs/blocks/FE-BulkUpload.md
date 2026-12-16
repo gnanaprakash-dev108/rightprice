@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The button "Check the file" reads "Add to Right cost" (it adds the lines that pass); a line's reason "Route missing" reads "Process missing: pick one" (and "Route '...'" reads "Process '...'"), display only: the failed rows' file and the assistant keep the server's words. Checked: the browser checks of these blocks.
+
 ## Part I: the lines that pass are added when the check ends (12 Dec 2026, dec11-t4-screens; GP's answers D1, D2; picture 10)
 
 No Import for a new batch. Left open, the pop-up shows the live count, then picture 10's result: "U-0007 · Done · 9 lines ·

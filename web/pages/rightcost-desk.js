@@ -44,7 +44,7 @@ function deskNotes(r) {
   if (r.not_reliable.length) out.push(`Not reliable (data conflict), no should-cost shown: ${r.not_reliable.join(", ")}`);
   if ((r.blend_unsure || []).length) out.push(`Blend: fibre rates not confirmed yet, no should-cost shown: ${r.blend_unsure.join(", ")}`);
   if (r.freight_not_set.length) out.push(`Freight not set: the difference includes freight (${r.freight_not_set.join(", ")})`);
-  if (r.unsure.length) out.push(`Tool unsure: ${r.unsure.join(", ")}`);
+  if (r.unsure.length) out.push(`Not sure: ${r.unsure.join(", ")}`);          // Stage 4's words (GP, 16 Dec 2026)
   if (!r.live) out.push(`Uploads cleared: the figures as last seen${r.seen_at ? " on " + RP.kit.day(r.seen_at) : ""}`);
   return out;
 }
@@ -80,15 +80,15 @@ function deskGrid() {
       { label: "Download Excel", run: () => { const at = (L.el && L.el.querySelector('button[aria-label="More"]')) || document.body; calcDownloadMenu(at); } }, "-"],
     sort: { field: "gap", dir: "desc" },          // GP, 7 Dec 2026: the biggest Gap Rs/m first, a blank gap last; a sort the reader chose wins
     exportShown: { url: "/api/lists/rightcost/download", method: "POST", name: "Negotiation desk" },          // the method named for check_server's reading of the calls
-    search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk", like: "Search: Items group, mill, code or remarks contains",
-      exact: "Exact search: the Items group or a fabric code matches exactly", exactWord: "Exact Items group or code" },
+    search: { placeholder: "Search Upload group, mill, code, remarks", label: "Search the Negotiation desk", like: "Search: Upload group, mill, code or remarks contains",
+      exact: "Exact search: the Upload group or a fabric code matches exactly", exactWord: "Exact Upload group or code" },
     filters: [
       { id: "status", label: "Status", options: [["Open", "Open"], ["Negotiation completed", "Negotiation completed"], ["Agreed", "Agreed"]], test: (r, v) => r.status === v },          // the status itself, not "Agreed at Rs …" shown
       { id: "step", label: "Step", options: () => ((DESK.data && DESK.data.steps) || []).map(x => [x, x]) },
       { id: "mill", label: "Mill" },          // its values and counts from the rows
       { id: "above", label: "Against the range", options: [["above", "Above the range"], ["not", "Not above"]], test: (r, v) => deskAbove(r) === (v === "above") }],
     columns: [
-      { id: "items_group", header: "Items group", pin: true, width: 170, cell: r => [h("b", {}, r.items_group), r.group_name ? h("div", { class: "muted desk-gname" }, r.group_name) : null] },
+      { id: "items_group", header: "Upload group", pin: true, width: 170, cell: r => [h("b", {}, r.items_group), r.group_name ? h("div", { class: "muted desk-gname" }, r.group_name) : null] },
       { id: "mill", header: "Mill", width: 150 },
       { id: "codes", header: "Fabric codes", width: 280, tdClass: "wrap", value: r => r.codes_text, cell: r => { const n = deskNotes(r); return [r.codes_text, lad(r), n.length ? h("div", { class: "calc-why" }, n.join(". ")) : null]; } },
       { id: "quote", header: "Quote Rs/m", num: true, width: 100, cell: r => deskFig(r.quote) },
@@ -112,7 +112,7 @@ function deskGrid() {
 function deskBody() {
   if (!DESK.data) { if (!DESK.error) deskLoad(); return h("div", { class: "empty" }, DESK.error || "Loading…"); }
   const rows = DESK.data.rows;
-  if (!rows.length) return RP.kit.emptyState({ icon: "inbox", title: "Nothing on the desk yet", line: "Each Items group and mill an upload brings gets a row here, kept for good." });
+  if (!rows.length) return RP.kit.emptyState({ icon: "inbox", title: "Nothing on the desk yet", line: "Each Upload group and mill an upload brings gets a row here, kept for good." });
   const c = DESK.data.counts;
   const head = h("p", { class: "sub desk-sum" }, `${n0(rows.length)} ${rows.length === 1 ? "row" : "rows"}: ${n0(c.Open)} open, ${n0(c["Negotiation completed"])} negotiation completed, ${n0(c.Agreed)} agreed. ` +
     "The quote is delivered, before GST; it is set against should-cost + freight. Only an admin marks a row Agreed; it then moves to Purchases › Plan purchases.");
@@ -190,6 +190,6 @@ function negoDeskLadders(r) {
   if (!NEGO.ladders) return null;
   const xs = (r.codes || []).map(c => NEGO.ladders[c.key]).filter(x => x && !x.none);
   if (!xs.length) return null;
-  return h("div", { class: "ng-dl" }, xs.map(x => h("div", {}, h("b", {}, x.code), ` open ${n2(x.opening)} · aim ${n2(x.aim)} · walk-away ${n2(x.walk_away)}`)));
+  return h("div", { class: "ng-dl" }, xs.map(x => h("div", {}, h("b", {}, x.code), ` open ${n2(x.opening)} · aim ${n2(x.aim)} · highest you should pay ${n2(x.walk_away)}`)));
 }
 const negoMeetingLink = r => h("a", { class: "btn small", href: "#meeting/" + encodeURIComponent(r.mill_key) }, "Meeting sheet");

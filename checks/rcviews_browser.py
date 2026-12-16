@@ -193,10 +193,10 @@ def phone(page, app, check):
         return { n: cards.length, side: document.documentElement.scrollWidth - innerWidth, out: cards.filter(c => c.getBoundingClientRect().right > innerWidth + 0.5).length,
           key: document.querySelectorAll('.rc-key .rc-keyi').length, keys: document.querySelectorAll('.rc-key').length,
           q: q ? [q.querySelector('.rc-sh').textContent, q.querySelectorAll('.rc-bar i').length, !!q.querySelector('.pill')] : null,
-          unsure: cards.filter(c => /Ask break-up/.test(c.textContent)).every(c => /Tool unsure: /.test(c.textContent)) }; }""")
+          unsure: cards.filter(c => /Ask break-up/.test(c.textContent)).every(c => /Not sure: /.test(c.textContent))          /* Stage 4's words for Tool unsure */ }; }""")
     n = sum(1 for r in app.costs() if r["source"] == "Fabric list")
     check("Right cost at 390 x 844 (part G12, GP's answer 11): one card per fabric with no sideways scroll; the colour key of the 8 groups once above "
-          f"the cards; Qlty-1's card with should-cost {SHOULD:.2f}, its verdict and the bar of its cost groups; \"Tool unsure: why\" on every unsure card",
+          f"the cards; Qlty-1's card with should-cost {SHOULD:.2f}, its verdict and the bar of its cost groups; \"Not sure: why\" (Stage 4's words) on every unsure card",
           got["n"] == n and got["side"] <= 0 and not got["out"] and got["key"] == 8 and got["keys"] == 1 and got["q"] and got["q"][0] == f"{SHOULD:.2f}"
           and got["q"][1] >= 5 and got["q"][2] and got["unsure"] and not page.errors, f"{got} of {n} {page.errors[:3]}")
     page.locator(".rc-card").first.tap()

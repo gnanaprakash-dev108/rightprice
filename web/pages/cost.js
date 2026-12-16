@@ -626,6 +626,8 @@
   // the links a remark offers (GP, 15 Dec 2026): the pop-up that changes what was assumed
   const LINK_WORDS = { count_breakup: ["Count breakup", "count"], count_ratio: ["count ratio", "ratio"], dyed_breakup: ["Dyed coverage breakup", "dyed"] };
   const remarkNode = r => h("span", { class: "nc-r as" }, h("span", {}, r.text), LINK_WORDS[r.link] ? h("button", { type: "button", class: "lnk linkish", onclick: () => state.ncPop && state.ncPop[LINK_WORDS[r.link][1]]() }, LINK_WORDS[r.link][0]) : null);
+  // a step of the yarn's weight (engine.py yarn_steps' labels) in words: which factor it multiplies by
+  const stepWord = label => /^x K\b/.test(label) ? "yarn constant" : /crimp/i.test(label) ? "crimp" : /wastage/i.test(label) ? "wastage" : "";
   // a rate inside the Maths column opens that rate, read-only (GP, 16 Dec 2026, Q2 a)
   function mathsCell(l, res) {
     const u = (l.rates || []).map(i => (res.rates_used || [])[i]).find(Boolean);
@@ -634,8 +636,13 @@
     const top = m ? [calc.slice(0, m.index), h("button", { type: "button", class: "lnk linkish nc-rate", title: "Open this rate, read-only", onclick: () => rateCard(u.table, u) }, m[0]), calc.slice(m.index + m[0].length)] : calc;
     let under = null;
     const side = /^(Warp|Weft) yarn$/.exec(l.name);
-    if (side && res.yarn_steps && res.yarn_steps[side[1].toLowerCase()]) under = res.yarn_steps[side[1].toLowerCase()].map(s => s.calc).join(" → ");
-    else if (l.basis && RP.kit.plainBasis(l.basis) !== calc) under = RP.kit.plainBasis(l.basis);
+    if (side && res.yarn_steps && res.yarn_steps[side[1].toLowerCase()]) {
+      // Stage 4 (GP, 16 Dec 2026): the yarn's chain behind "Show maths" (the first line stays), each factor named where the
+      // engine's step says which it is ("x 0.00059 yarn constant", "x 1.05 crimp", "x 1.03 wastage"); the figures are the engine's
+      const chain = res.yarn_steps[side[1].toLowerCase()].map(s => s.calc + (stepWord(s.label) ? " " + stepWord(s.label) : "")).join(" → ");
+      return h("td", { class: "mx" }, top, h("details", { class: "nc-mxmore" }, h("summary", {}, "Show maths"), h("small", {}, chain)));
+    }
+    if (l.basis && RP.kit.plainBasis(l.basis) !== calc) under = RP.kit.plainBasis(l.basis);
     return h("td", { class: "mx" }, top, under ? h("small", {}, under) : null);
   }
   /* The cost break-up (the mock-up's table): one row a line, grouped as the engine groups them, each group's subtotal;
@@ -665,7 +672,7 @@
     }
     rows.push(h("tr", { class: "tot" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, "Should-cost, ex-mill ", applies().E24 ? chip(24) : null), h("td", { class: "n num" }, rs(res.total_per_m)), h("td", { class: "empty" })));
     return h("div", { class: "card nc-break" },
-      h("div", { class: "nc-ct-head" }, h("h2", {}, "Cost break-up"), h("span", { class: "nc-sp" }, "Rs per metre · " + (res.rates_card || "Standard rates"))),
+      h("div", { class: "nc-ct-head" }, h("h2", {}, "Cost break-up"), h("span", { class: "nc-sp" }, "Rs per metre · " + ratesWords(res.rates_card))),
       general.length ? h("div", { class: "nc-rm nc-general" }, general.map(remarkNode)) : null,
       h("div", { class: "nc-ct-wrap" }, h("table", { class: "nc-ct" }, h("thead", {}, h("tr", {}, h("th", {}, "E"), h("th", {}, "Line"), h("th", {}, "Maths"), h("th", { class: "n" }, "Rs/m"), h("th", {}, "Remarks"))), h("tbody", {}, rows))));
   }
@@ -685,7 +692,7 @@
       h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
         gc ? h("span", { class: "gsmspec" + (gc.warn ? " warn" : "") }, `spec sheet ${fmt(gc.spec, 0)} g/m² (worked out ${pctSigned(gc.gap_pct, 1)})`) : null),
       gc && gc.warn ? h("div", { class: "notice warn gsmwarn", role: "note", style: "margin:8px 0 0" }, gc.words) : null,      // part P2 (gap study row 12)
-      res.rates_of ? h("div", { class: "facts rates-of" }, h("span", {}, res.rates_of.text + (res.rates_of.notes && res.rates_of.notes.length ? ". " + res.rates_of.notes.join("; ") : ""))) : null,      // stage 5: which rates
+      res.rates_of ? h("div", { class: "facts rates-of" }, h("span", {}, plainRatesOf(res.rates_of.text) + (res.rates_of.notes && res.rates_of.notes.length ? ". " + res.rates_of.notes.join("; ") : ""))) : null,      // stage 5: which rates
       pathMaths(res), h("div", { class: "notice info hero-moved", hidden: true, style: "margin:10px 0 0" }));
 
     const box = h("div"), note = h("div", { class: "sub", style: "margin:2px 0 0" });
@@ -851,7 +858,16 @@
     if (!res) return toast("Cost the fabric first", false);
     if (sel.Route !== "Yarn Dyed") return toast("Dyed coverage is for a yarn-dyed fabric: choose Yarn dyed in Colour", false);
     const sides = sideLines(res, sel);
-    const on = { Warp: sides.Warp.some(x => x.shade !== "Undyed"), Weft: sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed" };
+    // Stage 4 (the buyer walk-through, GP 16 Dec 2026): it opens on what is costed: a side the costing gives no yarn dyeing
+    // (its "<side> yarn dyeing" lines at Rs 0, e.g. a stripe's weft) opens unticked, Undyed
+    const dyeLines = side => res.buckets.flatMap(b => b.lines).filter(l => l.name === side + " yarn dyeing" || l.name.startsWith(side + " yarn dyeing:"));
+    const costedOn = side => { const ls = dyeLines(side); return ls.length ? ls.some(l => Math.abs(l.amount) >= 0.005) : null; };
+    // a shade the person chose for a side keeps it ticked, whatever the line came to (a missing dye rate never turns it Undyed)
+    const chosen = side => { const v = sel[side === "Warp" ? "Warp yarn dyeing" : "Weft (yarn dyed)"]; return !blank(v) && v !== "Undyed"; };
+    const on = { Warp: chosen("Warp") || (costedOn("Warp") ?? sides.Warp.some(x => x.shade !== "Undyed")),
+      Weft: chosen("Weft") || (costedOn("Weft") ?? (sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed")) };
+    // the dye rate the costing used for a side's shade (its rates used), shown in place of "after you press Apply and recost"
+    const dyeRate = (side, shade) => { const u = (res.rates_used || []).find(x => x.Item === side + " yarn dyeing" && String(x.Choice) === shade && /^Rs\/kg/.test(String(x.Unit || ""))); return u ? Number(u.Value) : null; };
     const rows = {};
     for (const side of ["Warp", "Weft"]) {
       rows[side] = sides[side].map(x => ({ letter: x.letter, label: x.label, yarn: x.yarn, ne: x.ne, ply: x.ply, kg: x.kg, dye: x.dye, assumed: x.assumed, parts: [{ shade: x.shade, share: x.share * 100 }] }));
@@ -869,7 +885,7 @@
           h("td", { "data-l": "Shade", class: "full" }, on[side] ? shadeRow(r, part) : "Undyed"),
           h("td", { "data-l": "Share %", class: "n" }, rows[side].length === 1 ? (() => { const i = h("input", { type: "number", min: "0", max: "100", step: "any", value: fmt(part.share, part.share % 1 ? 1 : 0).replace(/,/g, ""), class: r.assumed ? "nc-as" : null, "aria-label": "Share %" }); i.addEventListener("change", () => { part.share = Number(i.value) || 0; if (r.parts.length === 2) r.parts[1 - k].share = Math.max(0, 100 - part.share); draw(); }); return i; })()
             : h("span", { class: "num" + (r.assumed ? " nc-as" : "") }, fmt(part.share, part.share % 1 ? 1 : 0))),
-          h("td", { "data-l": "Dye Rs/kg", class: "n num" }, !on[side] || part.shade === "Undyed" ? "0" : r.dye ? fmt(r.dye, 0) : "on recost"))));
+          h("td", { "data-l": "Dye Rs/kg", class: "n num" }, !on[side] || part.shade === "Undyed" ? "0" : r.dye ? fmt(r.dye, 0) : dyeRate(side, part.shade) !== null ? fmt(dyeRate(side, part.shade), 0) : "after you press Apply and recost"))));
         return h("div", { class: "nc-side" }, h("h3", {}, side, h("span", { class: "nc-sp" }, on[side] ? `dyed ${fmt(dyed, 0)}% of ${side === "Warp" ? "ends" : "picks"}` : "not dyed")),
           h("table", { class: "nc-dt" }, h("thead", {}, h("tr", {}, ["Yarn", "Shade", "Share %", "Dye Rs/kg"].map((t, i) => h("th", { class: i > 1 ? "n" : null }, t)))), h("tbody", {}, lines)),
           on[side] && rows[side].length === 1 && rows[side][0].parts.length === 1 ? h("button", { type: "button", class: "lnk nc-add", onclick: () => { const r = rows[side][0]; r.parts = [{ shade: r.parts[0].shade === "Undyed" ? "Medium" : r.parts[0].shade, share: 60 }, { shade: "Undyed", share: 40 }]; draw(); } }, "+ Split this yarn into shades (e.g. 60% medium, 40% undyed)") : null);
@@ -910,12 +926,23 @@
     }, "nc-dlg-dyed");
   }
 
+  /* Stage 4, plain words (GP, 16 Dec 2026): the rates a costing is on read "Today's rates" (the server's "Standard rates" and
+     "Today's rates: the rate master in use"); a mill's card keeps its name. A rate table's name as the rate card titles it
+     (web/pages/ratecard.js), never its sheet name (Warp_Crimp). The server's words and keys stay as they are. */
+  const ratesWords = card => !card || card === "Standard rates" ? "Today's rates" : card;
+  const plainRatesOf = t => String(t || "").replace(/^Today's rates: the rate master in use\b/, "Today's rates").replace(/ \(the rate master in use\)/g, "");
+  const TABLE_WORDS = { Yarn_Rates: "Yarn prices", Warp_Crimp: "Warp crimp", Dye_Wastage: "Yarn and process wastage", Reed_Width: "Reed width",
+    Weaving_Types: "Weaving", Warp_Sizing: "Warping and sizing", Yarn_Dyeing: "Yarn dyeing", Piece_Dye_Shades: "Piece dyeing", Dye_Process: "Dyeing process by fibre",
+    Print_Methods: "Printing", Finishing_Base: "Finishing", Finishing_Rates: "Finish top-ups", Dobby_Charges: "Corduroy and top beam",
+    Class_Defaults: "Overhead, margin, weaving wastage", Final_Wastage: "Final process wastage", Weft_Options: "Weft options", Mill_Tier: "Mill tiers",
+    Quantity_Terms: "Order quantity", Order_Slab: "Order size slab", Mill_Sheet_Terms: "Mill sheet terms" };
+  const tableWords = t => TABLE_WORDS[t] || String(t || "").replace(/_/g, " ").replace(/^(.)(.*)$/, (_, a, b) => a + b.toLowerCase());
   // a rate opened from the Maths column or the Path map: that rate, read-only (GP, 16 Dec 2026, Q2 a), and the rate card at its table
   const RATE_PAGE = { Yarn_Rates: ["yarn", "page:prices", "Yarn prices"] };
   function rateCard(table, u) {
     const [page, need, name] = RATE_PAGE[table] || ["ratecard/" + table, "page:rates", "the rate card"];
     const ph = u && (u.placeholder || /^Placeholder/i.test(String(u.Basis || "")));
-    const rows = u ? [["Rate table", u.table || table], ["Item", u.Item], ["Choice", String(u.Choice ?? "")], ["Figure", `${num(u.Value)}${blank(u.Unit) ? "" : " " + u.Unit}`], ["Basis", String(u.Basis ?? "")]] : [["Rate table", table]];
+    const rows = u ? [["Rate table", tableWords(u.table || table)], ["Item", u.Item], ["Choice", String(u.Choice ?? "")], ["Figure", `${num(u.Value)}${blank(u.Unit) ? "" : " " + u.Unit}`], ["Basis", String(u.Basis ?? "")]] : [["Rate table", table]];
     const body = h("div", { class: "nc-ratecard" }, h("table", { class: "nc-dt" }, h("tbody", {}, rows.map(([k, val]) => h("tr", {}, h("th", {}, k), h("td", {}, val))))),
       ph ? h("p", { class: "notice warn", style: "margin:8px 0 0" }, "⚠ A placeholder: no data behind this rate yet.") : null);
     const close = h("button", { type: "button", class: "btn" }, "Close");
@@ -1116,7 +1143,7 @@
     const rates = prSection("pr-rates", "Rates used and where each came from",
       prTable("pr-rates-t", [["Rate", 26], ["Choice", 23], ["Value", 23], ["Unit", 13], ["Rate table", 15]],
         h("tbody", {}, rateRows.map(u => h("tr", { class: u.ph ? "pr-is-ph" : null }, h("td", {}, u.Item, u.ph ? h("span", { class: "pr-ph" }, "Placeholder") : null), td(String(u.Choice ?? "")),
-          td(num(u.Value), "v"), td(String(u.Unit ?? ""), "nw c"), td(u.table || "", "nw c"))))));
+          td(num(u.Value), "v"), td(String(u.Unit ?? ""), "nw c"), td(tableWords(u.table), "nw c"))))));
 
     // 7. what was paid for similar cloth, as the screen shows it, only with "with paid for similar" ticked (left out while
     //    it is still being read, or not there)

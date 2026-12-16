@@ -31,12 +31,12 @@
   const whoText = (by, name) => name || by || "someone";
   const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });          // RP.table POSTs it; the method named for check_server's reading of the calls
   const search = (placeholder, label, what) => ({ placeholder, label, like: "Search: contains the words", exact: `Exact search: the ${what} is one of those typed`, exactWord: `Exact ${what}` });
-  const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, x]);
+  const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, plainUpload(x)]);          // shown as Stage 4 words (the value kept)
   const uplActs = u => h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
     can("do:clear_uploads") ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null);
   const uplCard = u => h("div", { class: "upl" },
-    h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
-    h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
+    h("div", { class: "upl-top" }, h("b", {}, u.filename || plainUpload(u.label)), h("span", { class: "muted" }, ` ${plainUpload(u.kind)}`)),
+    h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "line" : "lines"} added` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
       "by "].filter(Boolean).join(" · "), who(u.uploaded_by, u.uploaded_by_name), `, ${when(u.uploaded_at)}`),
     h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
   const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", exactWhole: true, key: u => u.id, title: u => u.filename || u.label,
@@ -44,9 +44,9 @@
     search: search("Search a file, mill or person", "Search the uploads", "file"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(u => u.mill) }, { id: "kind", label: "Kind", options: sorted_(u => u.kind) }],
     columns: [
-      { id: "file", header: "File", pin: true, width: 220, value: u => u.filename || u.label, cell: u => h("b", {}, u.filename || u.label) },
-      { id: "kind", header: "Kind", width: 130 }, { id: "mill", header: "Mill", width: 160 }, { id: "plant", header: "Plant", width: 110 },
-      { id: "rows_now", header: "Rows now", num: true, width: 90, cell: u => fmt(u.rows_now, 0) },
+      { id: "file", header: "File", pin: true, width: 220, value: u => u.filename || u.label, cell: u => h("b", {}, u.filename || plainUpload(u.label)) },
+      { id: "kind", header: "Kind", width: 130, cell: u => plainUpload(u.kind) }, { id: "mill", header: "Mill", width: 160 }, { id: "plant", header: "Plant", width: 110 },
+      { id: "rows_now", header: "Lines added", num: true, width: 90, cell: u => fmt(u.rows_now, 0) },
       { id: "rows_total", header: "Rows in the file", num: true, width: 110, cell: u => u.rows_total ? fmt(u.rows_total, 0) : "" },
       { id: "terms_words", header: "Terms", width: 320, wrap: true, tdClass: "upl-terms" },
       { id: "uploaded_by", header: "Uploaded by", width: 130, value: u => whoText(u.uploaded_by, u.uploaded_by_name), cell: u => who(u.uploaded_by, u.uploaded_by_name) },

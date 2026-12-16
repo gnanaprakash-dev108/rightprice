@@ -191,7 +191,7 @@ def run(page, app, look, phone, check, mill_a):
 
         def exact(text):
             page.fill(f"{T} input.search", text)
-            page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
+            page.click(f"{T} .rctool button[aria-label='Exact search: the Upload group or a fabric code matches exactly']")
             page.wait_for_timeout(500)
             return [sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].map(t => t.querySelector('td[data-col=items_group] b').textContent
                 + ' | ' + t.querySelector('td[data-col=mill]').textContent.trim())""")), page.inner_text(f"{T} .chips")]
@@ -209,7 +209,7 @@ def run(page, app, look, phone, check, mill_a):
         # the cold review (7 Dec 2026): rows ticked, the selection bar's "Search for exactly these" searches their Items groups
         # (the code column, what the exact search reads), not the rows' inner ids, and finds those rows
         page.fill(f"{T} input.search", "")
-        page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
+        page.click(f"{T} .rctool button[aria-label='Exact search: the Upload group or a fabric code matches exactly']")
         page.wait_for_function(f"""() => document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)").length === {n}""")
         ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(tbody tr, .ag-row)")].slice(0, 2).map(t => t.querySelector('td[data-col=items_group] b').textContent)""")
         for i in (1, 2):

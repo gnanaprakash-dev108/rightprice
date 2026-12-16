@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The tile "Mill's sums off" reads "Mill's figures don't add up". Checked: the browser checks of these blocks.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - "Rows in the pack" is the select's own label (out of sight; "Rows:" is seen), so a screen reader reads it. checks/rcviews_browser.py (g-rc) reads it.

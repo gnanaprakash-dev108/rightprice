@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The what-if table's Items group heading reads Upload group. Checked: the browser checks of these blocks.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - Its pickers and text boxes are named by their own label (out of sight); its switch by the words inside it (out of sight; the words beside it are seen).

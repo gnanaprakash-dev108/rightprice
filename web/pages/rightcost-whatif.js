@@ -84,7 +84,7 @@ function calcWhatif() {
     calcTile("Fabrics tested", n0(rows.length), "costed rows with a should-cost (not-reliable rows left out)"),
     calcTile("Justified rise", avg === null ? "" : calcSign(avg) + "/m", "on average, " + (res.keep ? "overhead and margin the same in rupees" : "a full re-cost")),
     calcTile("Quotes still above after", `${n0(still.length)} of ${n0(rows.filter(r => r.quote !== null).length)}`, "against should-cost + freight after the move")) : null;
-  const heads = ["Fabric code", "Mill", "Items group", "Yarn kg/m", "Now Rs/m", "New should-cost Rs/m", "Justified rise Rs/m", "Freight Rs/m", "Latest quote Rs/m", "Quote against after Rs/m", "%"]
+  const heads = ["Fabric code", "Mill", "Upload group", "Yarn kg/m", "Now Rs/m", "New should-cost Rs/m", "Justified rise Rs/m", "Freight Rs/m", "Latest quote Rs/m", "Quote against after Rs/m", "%"]
     .concat(hasClaim ? [`Mill asks (${res.claim_pct}%) Rs/m`, "Extra asked Rs/m", "Extra on the order Rs"] : []);
   const cell = r => [r.yarn_kg.toFixed(4), n2(r.now), n2(r.after), h("span", { class: r.change > 0.004 ? "calc-up" : r.change < -0.004 ? "calc-down" : "" }, `${calcSign(r.change)}` + (r.justified_pct === null ? "" : ` (${pc(r.justified_pct)})`)),
     n2(r.freight), r.quote === null ? "" : n2(r.quote), r.gap_after === null ? "" : n2(r.gap_after), r.gap_after_pct === null ? "" : pc(r.gap_after_pct)]

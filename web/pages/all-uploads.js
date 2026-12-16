@@ -61,6 +61,9 @@
   // ---------------------------------------------------------------- the cells
   const ICON_WORDS = { queued: "Queued", working: "In Progress", waiting: "Waiting for Import", done: "Done", warn: "Some lines failed, or the file did" };
   const icon = r => r.icon ? h("span", { class: "upl-ic upl-ic-" + r.icon, role: "img", "aria-label": ICON_WORDS[r.icon] || r.status_words, title: ICON_WORDS[r.icon] || r.status_words }, r.icon === "queued" ? "…" : r.icon === "warn" ? "!" : "") : "";
+  // Stage 4, plain words (GP, 16 Dec 2026): a line's reason says Process where the server says Route ("Route missing" reads
+  // "Process missing: pick one"), as on New cost > Bulk upload; the server's words stay as they are
+  const plainReason = s => String(s || "").replace(/\bRoute missing\b/g, "Process missing: pick one").replace(/\bRoute '/g, "Process '");
   const statusCell = r => h("span", { class: "upl-st upl-st-" + r.status }, r.status_words);
   const pctOf = (done, total) => total ? Math.max(0, Math.min(100, Math.round(100 * (done || 0) / total))) : 0;
   const records = r => h("span", { class: "upl-rec" }, h("span", {}, r.records_shown),
@@ -221,7 +224,7 @@
       : d.status === "completed" && d.object === "Right cost quotes" && d.importable === 0 && !d.result ? h("p", { class: "upl-state upl-quiet" }, "Nothing to import.") : null;
     const bar = total ? h("div", { class: "upl-bar upl-bar-big", role: "progressbar", "aria-label": "Lines done", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done || 0) }, h("i", { style: `width:${pctOf(done, total)}%` })) : null;
     const rows = P.lines.map(x => h("tr", { "data-n": String(x.n) }, h("td", { class: "n" }, String(x.n)), h("td", {}, x.fabric || ""),
-      h("td", { class: "n" }, x.should === null || x.should === undefined ? "—" : fmt(x.should, 2)), h("td", { class: lineClass(x.status) }, x.status_words),
+      h("td", { class: "n" }, x.should === null || x.should === undefined ? "—" : fmt(x.should, 2)), h("td", { class: lineClass(x.status) }, plainReason(x.status_words)),
       h("td", { class: "upl-und", title: x.understood || "" }, x.understood || "—")));      // "Understood as" (GP, 15 Dec 2026: Q14)
     const left = (d.lines_count || 0) - P.lines.length;
     const table = P.lines.length ? h("div", { class: "upl-lines" }, h("table", { class: "upl-table" },
