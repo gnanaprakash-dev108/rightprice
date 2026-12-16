@@ -18,6 +18,13 @@ def run(m):
         {"yarn": "Cotton 30S", "count": "30", "system": "English count (Ne)", "ply": 1, "ne": 30, "fibre": "Cotton", "share": 33.3}])})
     r2 = masters.cost(two, m)
     two_on = situations.of_costing(two, r2)
+    # a mix of a 2-ply yarn written back as yarn lines (as New cost's Count and Dyed coverage breakups do) keeps its ply: the
+    # sizing band and the cost stay (the cold review of 16 Dec 2026: a lost ply moved 2/80 to a single 40s band)
+    mix = dict(masters.EXAMPLE_ROW, **{"Warp yarn mix": "40s 50% + 2/80 50%"})
+    rm = masters.cost(mix, m)
+    back = dict(masters.EXAMPLE_ROW, **{"Warp yarn lines": json.dumps([
+        {"yarn": x["yarn"], "ne": x["ne"], "ply": x.get("plies") or 1, "share": round(x["share"] * 100, 2)} for x in rm["warp_lines"]])})
+    rb = masters.cost(back, m)
     checks = [
         ("64 situations, S1 to S64 in the path finder's order (0.1 is S1, 1.1 is S4, 8.6 is S64), each in one of the six stages once",
          ids == [f"S{n}" for n in range(1, 65)] and sorted(staged) == list(range(1, 65)) and len(cat["stages"]) == 6
@@ -29,6 +36,8 @@ def run(m):
         ("A cost line points at the rates it uses (indices into rates_used)",
          all(0 <= i < len(q1["rates_used"]) for v in q1_lines.values() for i in v["rates"]) and q1_lines["Warp yarn"]["rates"]),
         ("A warp of two yarns follows several yarns a side (S6), not one count (S4)", "S6" in two_on and "S4" not in two_on and len(r2["warp_lines"]) == 2),
+        ("A warp mix with a 2-ply yarn, written back as yarn lines with each line's plies, costs the same (the ply is kept)",
+         [x.get("plies") for x in rm["warp_lines"]] == [1, 2] and abs(rb["total_per_m"] - rm["total_per_m"]) < 0.005),
         ("Reading the situations moves no figure", abs(masters.cost(masters.EXAMPLE_ROW, m)["total_per_m"] - q1["total_per_m"]) < 1e-9),
     ]
     ok = True

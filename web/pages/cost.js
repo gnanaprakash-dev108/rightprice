@@ -711,6 +711,8 @@
     if (s) return { count: Number(s[1]), ply: 1 };
     return { count: ne ? Number(fmt(ne, 2).replace(/,/g, "")) : "", ply: 1 };
   }
+  // the ply the costing used (its line's plies) wins over a guess from the yarn's name: a lost ply moves the sizing band
+  const plyKept = (rk, x) => x.ply && rk.ply !== x.ply && x.ne ? { count: Number(fmt(x.ne * x.ply, 2).replace(/,/g, "")), ply: x.ply } : rk;
   const linesOf = (sel, side) => { try { const v = sel[side + " yarn lines"]; const got = typeof v === "string" ? JSON.parse(v) : v; return Array.isArray(got) && got.length ? got : null; } catch (e) { return null; } };
   /* {Warp: [...], Weft: [...]}: each yarn with its letter, label, share (a fraction), Ne, kg, dye Rs/kg and shade. The shade is
      the line's own where Count / Dyed breakup set one, else the side's shade on its dyed share (the costing's dyed %). */
@@ -721,7 +723,7 @@
       const got = res[side.toLowerCase() + "_lines"] || [], given = linesOf(sel, side) || [];
       const sideShade = sel.Route === "Yarn Dyed" ? (sel[side + " yarn dyeing"] || "Medium") : "Undyed";
       const lines = got.length ? got : [{ label: sel[side + " yarn"], share: 1, ne: null }];
-      out[side] = lines.map((x, k) => ({ letter: LETTERS[i++] || "?", label: x.label || x.yarn, yarn: x.yarn || x.label, share: x.share ?? 1, ne: x.ne, kg: x.kg, dye: x.dye,
+      out[side] = lines.map((x, k) => ({ letter: LETTERS[i++] || "?", label: x.label || x.yarn, yarn: x.yarn || x.label, share: x.share ?? 1, ne: x.ne, ply: x.plies, kg: x.kg, dye: x.dye,
         shade: (given[k] && given[k].shade) || (x.dye === 0 ? "Undyed" : sideShade), assumed: !!assumed && !(given[k] && given[k].shade) }));
     }
     return out;
@@ -756,7 +758,7 @@
         const sysTyped = !given && sides[side].length === 1 && !blank(sel[side + " count"]);
         const r = given ? { yarn: x.yarn || "", count: x.count ?? readKey(x.yarn, x.ne).count, system: SYSTEMS.find(s => s.includes(`(${x.system})`) || s === x.system) || "English count (Ne)", ply: x.ply || 1, fibre: x.fibre || fibreOf(x.yarn), share: x.share, shade: x.shade }
           : Object.assign({ yarn: x.yarn, system: sysTyped ? sel["Count system"] || "English count (Ne)" : "English count (Ne)", fibre: fibreOf(x.yarn), share: Math.round(x.share * 1000) / 10 },
-            sysTyped ? { count: sel[side + " count"], ply: 1 } : readKey(x.yarn, x.ne));
+            sysTyped ? { count: sel[side + " count"], ply: 1 } : plyKept(readKey(x.yarn, x.ne), x));
         r.letter = sides[side][k] ? sides[side][k].letter : LETTERS[k]; return r;
       });
     }
@@ -764,7 +766,7 @@
     const ratio = h("input", { type: "text", class: "nc-ratio", placeholder: "1 : 1", "aria-label": "Warp count ratio" });
     const draw = () => {
       const sideBox = side => {
-        const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0), okSum = Math.abs(tot - 100) < 0.51;
+        const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0), okSum = Math.abs(tot - 100) <= 0.5;
         const cell = (l, el, cls) => h("td", { "data-l": l, class: cls || null }, el);
         const inp = (r, k, attrs) => { const i = h("input", Object.assign({ value: r[k] ?? "", "aria-label": k }, attrs || {})); i.addEventListener("change", () => { r[k] = attrs && attrs.type === "number" ? (i.value === "" ? "" : Number(i.value)) : i.value; draw(); }); return i; };
         const selIn = (r, k, list) => { const s_ = h("select", { "aria-label": k }, list.map(v => h("option", { value: v }, v))); s_.value = r[k] ?? list[0]; s_.addEventListener("change", () => { r[k] = list === yarnKeys ? s_.value : s_.value; if (k === "yarn") Object.assign(r, readKey(s_.value, (state.meta.yarns.find(y => y.key === s_.value) || {}).ne), { system: "English count (Ne)", fibre: fibreOf(s_.value) }); draw(); }); return s_; };
@@ -789,7 +791,7 @@
     return popup("Count breakup", [6, 7, 16].map(chip), "Each yarn of the warp and the weft: its count, system and share.", body, () => {
       for (const side of ["Warp", "Weft"]) {
         const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0);
-        if (Math.abs(tot - 100) > 0.51) { toast(`${side}: the shares add to ${fmt(tot, 1)}%, not 100%`, false); return false; }
+        if (Math.abs(tot - 100) > 0.5) { toast(`${side}: the shares add to ${fmt(tot, 1)}%, not 100%`, false); return false; }
         if (rows[side].some(r => !neOf(r))) { toast(`${side}: type every yarn's count`, false); return false; }
       }
       const ch = {};
@@ -826,7 +828,7 @@
     const on = { Warp: sides.Warp.some(x => x.shade !== "Undyed"), Weft: sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed" };
     const rows = {};
     for (const side of ["Warp", "Weft"]) {
-      rows[side] = sides[side].map(x => ({ letter: x.letter, label: x.label, yarn: x.yarn, ne: x.ne, kg: x.kg, dye: x.dye, assumed: x.assumed, parts: [{ shade: x.shade, share: x.share * 100 }] }));
+      rows[side] = sides[side].map(x => ({ letter: x.letter, label: x.label, yarn: x.yarn, ne: x.ne, ply: x.ply, kg: x.kg, dye: x.dye, assumed: x.assumed, parts: [{ shade: x.shade, share: x.share * 100 }] }));
       // a side of one yarn on a dyed share below 100: that share in the shade, the rest undyed
       const p = Number(sel[side + " dyed %"]);
       if (rows[side].length === 1 && !blank(sel[side + " dyed %"]) && p > 0 && p < 100) rows[side][0].parts = [{ shade: sel[side + " yarn dyeing"] || "Medium", share: p }, { shade: "Undyed", share: 100 - p }];
@@ -870,7 +872,7 @@
         // several yarns: each line's own shade, and the side's shade and dyed % on the dyed yarns' weight until a line's shade is read
         const dyedShades = [...new Set(rs_.map(r => r.parts[0].shade).filter(s => s !== "Undyed"))];
         if (dyedShades.length > 1) { toast(`${side}: two dyed shades on one side wait for shade per yarn: coming soon`, false); return false; }
-        const given = linesOf(sel, side) || rs_.map(r => ({ yarn: r.yarn, ne: r.ne ? Number(Number(r.ne).toFixed(4)) : undefined, share: Number((r.parts[0].share).toFixed(2)) }));
+        const given = linesOf(sel, side) || rs_.map(r => ({ yarn: r.yarn, ne: r.ne ? Number(Number(r.ne).toFixed(4)) : undefined, ply: r.ply || 1, share: Number((r.parts[0].share).toFixed(2)) }));
         ch[side + " yarn lines"] = JSON.stringify(given.map((g, k) => Object.assign({}, g, { shade: rs_[k] ? rs_[k].parts[0].shade : g.shade })));
         ch[side + " yarn mix"] = "";
         const kgAll = rs_.reduce((a, r) => a + (r.kg || 0), 0), kgDyed = rs_.filter(r => r.parts[0].shade !== "Undyed").reduce((a, r) => a + (r.kg || 0), 0);

@@ -1018,6 +1018,7 @@ def resolve(sel, masters, on=None, dated=None):
     for s_ in ("warp", "weft"):
         if len(sides[s_]) > 1:
             inp[f"{s_}_lines"] = [{"share": x["share"], "ne": x["ne"], "rate": x["rate"], "dye": x["dye"], "label": x["label"], "yarn": x["key"],
+                                   "plies": x["plies"],
                                    **({"sizing": x["sizing"], "sizing_band": x["sizing_lookup"][1]["Warp count"], "sizing_ply": x["sizing_lookup"][2]}
                                       if s_ == "warp" else {})} for x in sides[s_]]
 
