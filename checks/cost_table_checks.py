@@ -260,6 +260,8 @@ def _shade_per_yarn(ct, m, cost):
     dye = lambda r: tuple(round(x["dye"], 6) for x in r["inputs"]["warp_lines"])          # noqa: E731
     typed = mix("40s 50% Dark + 2/80 50% Light", **{"Warp dyed %": 30})
     stripe = mix("40s 50% Dark + 2/80 50% Undyed", Pattern="Stripe")
+    single = mix("40s Dark")
+    lower = mix(None, **{"Warp yarn lines": json.dumps([{"ne": 40, "share": .5, "shade": "heavy dark"}, {"ne": 40, "share": .5, "shade": "undyed"}])})
     return [("Shade per yarn: '40s 50% Dark + 2/80 50% Undyed' dyes the 40s Dark and the 2/80 not, each on its own kg",
              dye(both), (float(ydt["Dark"]), 0.0)),
             ("Shade per yarn: a yarn that names none takes the side's shade (Medium); nothing named costs as before",
@@ -272,6 +274,9 @@ def _shade_per_yarn(ct, m, cost):
             ("Shade per yarn: a typed dyed % is not used when every yarn names its shade, and the remark says so",
              (dye(typed), any("dyed % 30 is not used" in x["text"] for x in typed["remarks"])),
              ((float(ydt["Dark"]), float(ydt["Light"])), True)),
+            ("Shade per yarn: one yarn that names its shade is dyed in it; a yarn line's shade reads in any case, old words as new",
+             (round(single["inputs"]["warp_dye"], 6), dye(lower)), (float(ydt["Dark"]), (float(ydt["Extra dark"]), 0.0))),
+            ("Shade per yarn: a mill sheet's mix reads no shade words", (ct.read_warp_mix("30s 50% Dark + 2/80 50%")[0]["shade"], ct.read_warp_mix("30s 50% Dark + 2/80 50%")[0]["yarn"]), (None, "30s  Dark")),
             ("Shade per yarn: a stripe whose warp yarns name their shades assumes only the weft undyed",
              tuple(x["text"] for x in stripe["remarks"] if "stripe" in x["text"]), ("Assumed the weft not dyed: a stripe",))]
 

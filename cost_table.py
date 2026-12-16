@@ -140,7 +140,7 @@ YARN_SHADES = ["Undyed", "Light", "Medium", "Dark", "Extra dark", SCOUR]
 def _shade_of(part, shades):
     """A mix part's shade word, at its end or its start ('2/80 50% Dark', 'Dark 2/80 50%'): (the part without it, the shade as
     Yarn_Dyeing names it, or None). An old word (Heavy dark, Bleaching) reads as its new name; case does not matter."""
-    names = {str(x).strip().lower(): str(x).strip() for x in (shades or YARN_SHADES)}
+    names = {str(x).strip().lower(): str(x).strip() for x in (YARN_SHADES if shades is None else shades)}
     names.update({o.lower(): n for o, n in SHADE_RENAMES.items() if n.lower() in names})
     for w in sorted(names, key=len, reverse=True):
         m = re.fullmatch(rf"(?is)\s*{re.escape(w)}\s+(.+?)\s*|\s*(.+?)\s+{re.escape(w)}\s*", part)
@@ -206,7 +206,7 @@ def read_yarn_mix(text, field=WARP_MIX, content=None, shades=None):
 
 def read_warp_mix(text, content=None):
     """The warp's mix (read_yarn_mix on 'Warp yarn mix'); kept for its readers (mill sheets, the checks)."""
-    return read_yarn_mix(text, WARP_MIX, content)
+    return read_yarn_mix(text, WARP_MIX, content, shades=[])      # a mill sheet's words are not read as shades
 
 
 # Wastage in three stages (GP, 15 Dec 2026): yarn wastage (Dye_Wastage, x (1 + %)); weaving wastage (Class_Defaults'

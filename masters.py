@@ -561,9 +561,12 @@ def _yarn_lines_given(sel, side, shades=None):
             types = " ".join(str(t) for t in (g.get("types") or [])) if isinstance(g.get("types"), (list, tuple)) else str(g.get("types") or "")
             kind = "Filament" if ("filament" in types.lower() or str(g.get("system") or "").lower().startswith("denier")) else "Spun"
             shade = None if _blank(g.get("shade")) else str(g["shade"]).strip()
-            shade = cost_table.SHADE_RENAMES.get(shade, shade)
-            if shade is not None and shades is not None and shade not in shades:
-                raise ValueError(f"'{side} yarn lines': shade '{shade}' is not on the list")
+            if shade is not None:       # as the mix text reads it: any case, an old word as its new name
+                known = {str(x).lower(): str(x) for x in (shades if shades is not None else cost_table.YARN_SHADES)}
+                known.update({o.lower(): n for o, n in cost_table.SHADE_RENAMES.items() if n.lower() in known})
+                if shade.lower() not in known:
+                    raise ValueError(f"'{side} yarn lines': shade '{shade}' is not on the list")
+                shade = known[shade.lower()]
             out.append({"yarn": g.get("yarn") or g.get("text"), "share": _share(g.get("share")), "ne": ne, "plies": plies, "kind": kind,
                         "fibre": g.get("fibre"), "remark": g.get("remark"), "situation": g.get("situation"), "link": g.get("link"),
                         "shade": shade})
@@ -850,6 +853,8 @@ def resolve(sel, masters, on=None, dated=None):
                 "label": key or f"{side} yarn", "content": _row_content(row) if row is not None else (blend or {"Cotton": 100.0})}]
         given = _yarn_lines_given(sel, side, L["Yarn shade"])
         if given is None or len(given) < 2:
+            if given and given[0].get("shade"):        # one yarn that names its shade: dyed in it, as in a mix
+                one[0]["shade"] = given[0]["shade"]
             for g in given or []:
                 if g.get("remark"):
                     remark(g["remark"], g.get("situation"), g.get("link") or "count_breakup")
@@ -957,7 +962,9 @@ def resolve(sel, masters, on=None, dated=None):
                                             and not (side == "weft" and weft_typed and not weft_dyed_typed))
         if not 0 <= p <= 100:
             raise ValueError(f"'{Side} dyed %' is a share from 0 to 100")
-        if own and p_typed is not None and not rest:
+        weft_off = side == "weft" and yd and str(_loc(masters["Weft_Options"], "Weft (yarn dyed)", weft_opt,
+                                                         "Rs per kg weft dyeing applies")).strip().lower() != "yes"
+        if own and p_typed is not None and not rest and not weft_off:
             remark(f"{Side} dyed % {p_typed:g} is not used: each of the {side}'s yarns names its own shade", situation_of("3.6"),
                    "dyed_breakup")
         rate_shade = float(_loc(ydt, "Shade", shade, "Rs per kg yarn"))
