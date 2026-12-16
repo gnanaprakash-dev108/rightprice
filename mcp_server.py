@@ -99,6 +99,8 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # the addresses that need an action permission (do:...) and have no tool of their own here, and why. check_server.py
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
+    # GP, 15-16 Dec 2026: an Admin deletes forever with one click on the screens; no tool until GP asks for one (a question for GP)
+    "POST /api/delete-forever": "Delete forever (Admin's alone, GP 15-16 Dec 2026) is a click on the screens; no assistant tool deletes for good",
     # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
     # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
     "POST /api/yarn-prices/{month}": "one Save of a month's yarn prices, typed in the table on the screen (Market prices > Yarn prices)",

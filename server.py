@@ -534,6 +534,7 @@ import foundation.parts; foundation.parts.include(app, "rules.mill_card_routes")
 import foundation.parts; foundation.parts.include(app, "rules.connector_routes")  # noqa: E402,E702  BE-Connect: Claude's own sign-in, the Claude connections page
 import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
 import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
+import foundation.parts; foundation.parts.include(app, "rules.delete_forever")  # noqa: E402,E702  Admin may delete anything forever (GP, 15-16 Dec 2026)
 
 
 @app.exception_handler(store.StoreUnavailable)

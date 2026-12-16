@@ -101,6 +101,10 @@
     rowClass: r => "upl-r upl-r-" + r.id + (P.batch === r.batch ? " upl-open" : ""),
     card: r => ({ code: r.batch, side: r.status_words, icon: "upload", lines: [h("span", { class: "upl-cfile" }, r.filename)],
       figs: [["Records", r.records_shown], ["Summary", r.summary_shown || "—"], ["Imported On", r.imported_on_shown || "—"], ["Object", r.object]] }),
+    // an admin's Delete forever (GP, 15-16 Dec 2026): the ticked batches, one click; what they brought in stays
+    more: L => [L.selection.size && can("do:delete_forever") && RP.kit.mayDeleteForever() ? { label: `Delete the ${L.selection.size} ticked forever`, run: async () => {
+      try { await RP.kit.deleteForever("upload", [...L.selection.values()].map(r => r.id)); L.selection.clear(); if (P.batch) closePanel(); L.reload(); }
+      catch (e) { toast(e.message, false); } } } : null],
     onLoad: L => { dropOwner(L); watchRows(L); },
     empty: () => "No upload yet. Every file brought in from now on is listed here.",
   }));

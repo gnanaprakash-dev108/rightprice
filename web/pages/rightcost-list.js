@@ -236,6 +236,9 @@ function renderSelbar() {
         !can("do:draft") ? null : { label: "Draft a message to the mill on the ticked rows", run: () => draftDialog({ type: "rows", keys: picked.map(keyOf) }, [...new Set(picked.map(r => r.supplier).filter(Boolean))][0] || "the mill", (picked.find(r => r.mill) || {}).mill) },
         !can("do:mark_seen") ? null : { label: "Mark quote alerts seen (for everyone)", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Yes").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has a quote alert to look at", false); markSeen(ids); } },
         !can("do:mark_seen") ? null : { label: "Bring back quote alerts marked seen", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Seen").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has an alert marked seen", false); markSeen(ids, true); } },
+        // an admin's Delete forever (GP, 15-16 Dec 2026): the ticked Right cost lines, one click; a purchase-order row goes with its purchase file
+        !RP.kit.mayDeleteForever() ? null : "-",
+        !RP.kit.mayDeleteForever() ? null : { label: "Delete forever", run: () => deleteLines(picked) },
       ].filter(Boolean);
   const narrow = phone() || innerWidth < 900;
   fill(bar,
@@ -248,6 +251,18 @@ function renderSelbar() {
     h("span", { class: "spacer" }),
     n ? [narrow ? null : [h("button", { type: "button", class: "btn", onclick: () => bulkEdit(picked) }, "Edit"), h("button", { type: "button", class: "btn", onclick: () => share(picked) }, "Share")],
       ib("dots", "Actions on the selected rows", e => menu(e.currentTarget, narrow ? actions() : actions().slice(3), { right: true }))] : null);
+}
+// an admin's Delete forever of the ticked Right cost lines (rules/delete_forever.py): the lines themselves, their steps, status
+// and quote history; a purchase-order row is not a line (it goes with its purchase file), so it is left as it is and said
+async function deleteLines(picked) {
+  const ids = picked.filter(r => r.source === "Fabric list" && r.id).map(r => String(r.id));
+  if (!ids.length) return toast("None of the ticked rows is a Right cost line: a purchase-order row goes with its purchase file", false);
+  try {
+    await RP.kit.deleteForever("line", ids);
+    const left = picked.length - ids.length;
+    if (left) toast(`${left} purchase-order ${left === 1 ? "row was" : "rows were"} left: ${left === 1 ? "it goes" : "they go"} with ${left === 1 ? "its" : "their"} purchase file`);
+    state.selection.clear(); await load(); render();
+  } catch (e) { toast(e.message, false); }
 }
 // ------------------------------------------------------------------ status and remarks: kept on the server (rules/items.py)
 // Each fabric's status and remarks, everyone's the same, with who changed them and when. Until 30 Nov 2026 they were
