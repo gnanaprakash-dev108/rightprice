@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The 24 elements (16 Dec 2026, branch claude/newcost-elements; GP's plan of 16 Dec; not merged)
+
+GP, 16 Dec 2026: a person reads 24 elements, E1 to E24 in New cost's page order, in place of the 64 situations. `situations.py`
+keeps the 64 as the inner detail and holds the one map from them to the elements (`ELEMENTS`, `element_of`); an element's
+fields, pop-ups, rates and settings are its situations' together; built when all are handled, not built when none, else partly.
+/api/meta serves the elements; /api/cost says which elements a costing follows (`elements`), each line's (`e`) and each
+remark's (`element`); an old S-number reads as its element. No figure moves (Qlty-1 Rs 198.48 on made-up rates). Checked:
+checks/situations_checks.py (check_engine.py), check_server's "New cost's elements through the server".
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 `ARITHMETIC` moved (every kept costing is worked out again); `engine.compute`'s arithmetic unchanged. The "Dobby shafts"

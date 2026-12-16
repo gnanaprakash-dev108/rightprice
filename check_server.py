@@ -338,6 +338,13 @@ def main():
             check("New cost's situations through the server: 64 in /api/meta; Qlty-1 follows S23 and S56; its Warp yarn line names S23",
                   len(meta["situations"]["list"]) == 64 and len(meta["situations"]["stages"]) == 6 and {"S23", "S56"} <= set(r["situations"])
                   and "S23" in (lines_s.get("Warp yarn") or []) and all(isinstance(v, list) for v in lines_s.values()), str(sorted(r.get("situations") or {})))
+            # GP, 16 Dec 2026: what a person reads are the 24 elements; each line names its elements, each remark its element
+            lines_e = {ln["name"]: ln.get("e") for b in r["buckets"] for ln in b["lines"]}
+            check("New cost's elements through the server: 24 in /api/meta in six stages; Qlty-1 follows E11 and E21; its Warp yarn line names E11",
+                  len(meta["situations"]["elements"]["list"]) == 24 and len(meta["situations"]["elements"]["stages"]) == 6
+                  and {"E11", "E21"} <= set(r["elements"]) and "E11" in (lines_e.get("Warp yarn") or [])
+                  and all(x.get("element") == (__import__("situations").element_of(x["situation"]) if x.get("situation") else None) for x in r["remarks"]),
+                  str(sorted(r.get("elements") or {})))
             # the faster deploy (4 Dec 2026): every answer names the build (the file BUILD the deploy writes), the token-free 401
             # of /mcp/health too, so the deploy's check can tell the new instance from the old; no file, no header
             kept_build = server.BUILD_ID

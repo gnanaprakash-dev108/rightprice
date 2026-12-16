@@ -1,5 +1,5 @@
 """GP's path finder (R8, 15 Dec 2026): the one map of the 64 costing situations (situations.py) and which of them a costing
-follows. Names only: no figure moves (Qlty-1 on the made-up master is checked in check_engine.py). Run by check_engine.py."""
+follows; GP's 24 elements (16 Dec 2026), E1 to E24 in page order, each covering its situations. Names only: no figure moves (Qlty-1 on the made-up master is checked in check_engine.py). Run by check_engine.py."""
 import json
 
 import masters
@@ -13,6 +13,8 @@ def run(m):
     q1 = masters.cost(masters.EXAMPLE_ROW, m)
     q1_on = situations.of_costing(masters.EXAMPLE_ROW, q1)
     q1_lines = situations.for_lines(q1, q1_on)
+    els = cat["elements"]
+    q1_el = situations.elements_of(q1_on)
     two = dict(masters.EXAMPLE_ROW, **{"Warp yarn lines": json.dumps([
         {"yarn": "Cotton 40S", "count": "40", "system": "English count (Ne)", "ply": 1, "ne": 40, "fibre": "Cotton", "share": 66.7},
         {"yarn": "Cotton 30S", "count": "30", "system": "English count (Ne)", "ply": 1, "ne": 30, "fibre": "Cotton", "share": 33.3}])})
@@ -38,6 +40,19 @@ def run(m):
         ("A warp of two yarns follows several yarns a side (S6), not one count (S4)", "S6" in two_on and "S4" not in two_on and len(r2["warp_lines"]) == 2),
         ("A warp mix with a 2-ply yarn, written back as yarn lines with each line's plies, costs the same (the ply is kept)",
          [x.get("plies") for x in rm["warp_lines"]] == [1, 2] and abs(rb["total_per_m"] - rm["total_per_m"]) < 0.005),
+        ("24 elements, E1 to E24 in page order over the six stages; each of the 64 situations in exactly one (S1 in E1, S23 in E11, "
+         "S64 in E23, S3 in E24)",
+         [x["e"] for x in els["list"]] == list(range(1, 25)) and [i for st in els["stages"] for i in st["ids"]] == list(range(1, 25))
+         and sorted(int(s[1:]) for x in els["list"] for s in x["situations"]) == list(range(1, 65))
+         and [situations.element_of(s) for s in ("S1", "S23", "S64", "S3")] == ["E1", "E11", "E23", "E24"]),
+        ("An element's status: built when all its situations are handled, not built when none, else partly; an element not "
+         "built cannot be changed (Coming soon when clicked)",
+         els["list"][4]["status"] == "built" and els["list"][2]["status"] == "not" and els["list"][10]["status"] == "partly"
+         and not els["list"][2]["can_change"] and els["list"][10]["rates"] == ["Yarn_Rates"]),
+        ("Qlty-1's elements: one count a side (E5), its yarn price (E11), yarn dyeing (E12) and the overhead (E21); its Warp yarn "
+         "line names E11; a remark's S-number reads as its element",
+         all(e in q1_el for e in ("E5", "E11", "E12", "E21")) and "E11" in situations.elements_list(q1_lines["Warp yarn"]["s"])
+         and situations.element_of("S7") == "E7" and situations.element_of("E7") == "E7" and situations.element_of("S99") is None),
         ("Reading the situations moves no figure", abs(masters.cost(masters.EXAMPLE_ROW, m)["total_per_m"] - q1["total_per_m"]) < 1e-9),
     ]
     ok = True

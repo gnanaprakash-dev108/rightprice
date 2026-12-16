@@ -373,7 +373,7 @@ def meta():
         "tables": rates.TABLES,
         "small_lot_bands": m["Quantity_Terms"][m["Quantity_Terms"]["Small-lot upcharge %"] > 0]["Quantity band"].tolist(),
         "placeholders": placeholder_count(m),
-        "situations": situations.catalogue(),       # GP's path finder, S1 to S64 (situations.py): New cost's path map
+        "situations": situations.catalogue(),       # GP's path finder, S1 to S64, and its 24 elements E1 to E24 (situations.py): New cost's map
         **_choices_for_meta(),          # UI package D: weave merges, weaves not offered, Create cost's limits (rules/choices.py)
     }
 
@@ -424,9 +424,13 @@ def cost(sel: dict):
     applies = situations.of_costing(sel, dict(res, rates_of=out["rates_of"]))
     by_line = situations.for_lines(res, applies)
     out["situations"] = applies
+    # GP, 16 Dec 2026: what a person reads are the 24 elements (E1 to E24); each situation maps to one (situations.py)
+    out["elements"] = situations.elements_of(applies)
     for b in out["buckets"]:
         for ln in b["lines"]:
             ln.update(by_line.get(ln["name"]) or {"s": [], "rates": []})
+            ln["e"] = situations.elements_list(ln["s"])
+    out["remarks"] = [dict(r, element=situations.element_of(r.get("situation"))) if isinstance(r, dict) else r for r in out.get("remarks") or []]
     out["warp_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("warp_lines") or []]
     out["weft_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("weft_lines") or []]
     return out

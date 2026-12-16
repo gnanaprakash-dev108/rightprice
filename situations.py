@@ -99,6 +99,87 @@ SITUATIONS = [dict(s=i + 1, path=p, name=n, stage=st, status=stat, fields=list(o
 BY_PATH = {x["path"]: x for x in SITUATIONS}
 assert len(SITUATIONS) == 64 and len(BY_PATH) == 64
 
+# GP, 16 Dec 2026: the 24 elements a person reads (E1 to E24, in New cost's page order), each the situations it covers. The 64
+# stay the inner detail above; this is the one map from them to the elements (a remark or line saved with an S-number is
+# shown as its element by element_of).
+_ELEMENTS = [  # (name, stage, S-numbers)
+    ("Ends, picks and width", 1, [1, 2]),
+    ("Weft length and warp take-up: reed width, crimp, selvedge", 1, [33, 34, 35]),
+    ("Unusual density: density stripes, empty dents", 1, [11, 12]),
+    ("Weight check against the spec GSM", 1, [43]),
+    ("Warp and weft yarn and count", 2, [4, 5, 15]),
+    ("Ply and twisted yarns: 2/80, siro", 2, [16, 17, 18]),
+    ("Several yarns on a side: mix, ratio", 2, [6, 7, 14]),
+    ("Stretch: core-spun, Lycra", 2, [8, 9, 20, 36]),
+    ("Fibre content and blends", 2, [10]),
+    ("Special yarns: slub, crepe, high twist", 2, [19, 22]),
+    ("Yarn price", 2, [23, 24, 25, 26, 27]),
+    ("Yarn dyeing by shade and dyed share", 3, [21, 28, 29, 32]),
+    ("Stripe, check or chambray: is the weft dyed?", 3, [30, 31]),
+    ("Piece dyeing", 3, [51]),
+    ("Printing", 3, [54]),
+    ("Weave, weaving and sizing", 4, [13, 42, 44, 47]),
+    ("Loom and pattern extras: loom type, high picks", 4, [45, 46]),
+    ("Special weaves: top beam, corduroy, double cloth, leno", 4, [37, 38, 39, 40, 41]),
+    ("Mill tier and set-ups", 4, [48, 49, 50]),
+    ("Finishing, finish extras, weight lost in finishing", 5, [52, 53, 55]),
+    ("Wastage, overhead and margin", 6, [56, 57, 58]),
+    ("Order size and colourways", 6, [59, 60]),
+    ("Development and extras: lab dips, packing, testing", 6, [61, 64]),
+    ("Quote basis: ex-mill, yarn price month, fair range", 6, [3, 62, 63]),
+]
+E_OF_S = {s: i + 1 for i, (_, _, ss) in enumerate(_ELEMENTS) for s in ss}
+assert len(_ELEMENTS) == 24 and sorted(E_OF_S) == list(range(1, 65))
+assert [st for _, st, _ in _ELEMENTS] == sorted(st for _, st, _ in _ELEMENTS)        # page order: the stages in turn
+
+
+def _union(xs):
+    return list(dict.fromkeys(v for x in xs for v in x))
+
+
+def _status(ss):
+    st = {SITUATIONS[s - 1]["status"] for s in ss}
+    return "built" if st == {"handled"} else "not" if st == {"not"} else "partly"
+
+
+ELEMENTS = []
+for _i, (_name, _stage, _ss) in enumerate(_ELEMENTS):
+    _sits = [SITUATIONS[s - 1] for s in _ss]
+    ELEMENTS.append(dict(e=_i + 1, name=_name, stage=_stage, situations=[f"S{s}" for s in _ss], status=_status(_ss),
+                         fields=_union(x["fields"] for x in _sits), popups=_union([x["popup"]] for x in _sits if x["popup"]),
+                         rates=_union([x["rate"]] for x in _sits if x["rate"]),
+                         settings=_union([x["setting"]] for x in _sits if x["setting"])))
+
+
+def element_of(s):
+    """'S6' (or 6) -> 'E7'; an 'E7' stays as it is; None when neither."""
+    t = str(s or "").strip().upper()
+    if t.startswith("E") and t[1:].isdigit() and 1 <= int(t[1:]) <= 24:
+        return t
+    n = int(t[1:]) if t.startswith("S") and t[1:].isdigit() else int(t) if t.isdigit() else None
+    e = E_OF_S.get(n)
+    return f"E{e}" if e else None
+
+
+def elements_of(applies):
+    """of_costing's answer by element: {'E7': {'text': the readings joined, 'assumed': any assumed, 'situations': [...]}}."""
+    out = {}
+    for s, v in (applies or {}).items():
+        e = element_of(s)
+        if not e:
+            continue
+        x = out.setdefault(e, {"text": "", "assumed": False, "situations": []})
+        if v.get("text") and v["text"] not in x["text"].split("; "):
+            x["text"] = f"{x['text']}; {v['text']}" if x["text"] else v["text"]
+        x["assumed"] = x["assumed"] or bool(v.get("assumed"))
+        x["situations"].append(s)
+    return dict(sorted(out.items(), key=lambda kv: int(kv[0][1:])))
+
+
+def elements_list(ss):
+    """A line's S-numbers as its elements, in order, each once."""
+    return sorted(dict.fromkeys(e for e in (element_of(s) for s in ss or []) if e), key=lambda e: int(e[1:]))
+
 
 def situation_of(path_id):
     """'1.3' -> 'S6' (the path finder's order); None when not one of the 64."""
@@ -107,9 +188,13 @@ def situation_of(path_id):
 
 
 def catalogue():
-    """The map New cost draws (/api/meta): the stages and the 64, each with what changes it."""
+    """The map New cost draws (/api/meta): the stages and the 64, each with what changes it; and the 24 elements a person
+    reads (GP, 16 Dec 2026), each the union of its situations' fields, pop-ups, rates and settings."""
     return {"stages": [{"n": n, "name": name, "ids": [x["s"] for x in SITUATIONS if x["stage"] == n]} for n, name in STAGES],
-            "list": [dict(x, can_change=bool(x["fields"] or x["popup"] or x["rate"] or x["setting"])) for x in SITUATIONS]}
+            "list": [dict(x, can_change=bool(x["fields"] or x["popup"] or x["rate"] or x["setting"]), element=element_of(x["s"]))
+                     for x in SITUATIONS],
+            "elements": {"stages": [{"n": n, "name": name, "ids": [x["e"] for x in ELEMENTS if x["stage"] == n]} for n, name in STAGES],
+                         "list": [dict(x, can_change=bool(x["fields"] or x["popups"] or x["rates"] or x["settings"])) for x in ELEMENTS]}}
 
 
 # ------------------------------------------------------------------ which situations one costing follows
