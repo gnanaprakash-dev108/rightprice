@@ -88,7 +88,7 @@ def _list_add(sel, m, replace, who):
 OWN = "Own choices"
 LOG_ENTITY = "list_line"                # its entries in the change record (foundation/audit.py), by the line's Id
 CHANGED = ("Fabric code", "Description", "Supplier", "Quoted Rs/m", "Should-cost Rs/m", "Should-cost Rs/kg", "Gap Rs/m", "Gap %",
-           "Inputs", "Result", "Problems", "Notes")
+           "Inputs", "Result", "Problems")             # a mill sheet's import Notes stay (cold review)
 
 
 def _shown(v):
@@ -124,7 +124,8 @@ def _list_update(line_id, old, sel, m, who):
     after_sel = json.loads(row["Inputs"])
     changes = input_changes(before_sel, after_sel)
     fields = {k: row[k] for k in CHANGED}
-    fields[OWN] = "Yes"
+    if changes:                                     # a save with no change moves no figure (cold review)
+        fields[OWN] = "Yes"
     words = [f"{k} {_shown(a)} → {_shown(b)}" for k, a, b in changes]
     from rules import calculator
     with store.get().tx(write="list") as c:
