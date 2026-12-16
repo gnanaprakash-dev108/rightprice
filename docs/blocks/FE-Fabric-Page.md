@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## "Open in New cost" (16 Dec 2026, branch claude/project-thread-xn4h4t)
 
-- GP (16 Dec 2026): the fabric page's "Open in Create cost" icon is renamed "Open in New cost" and opens the fabric in New cost (the S1-S64 page). On the fabric page only: the icon and its phone Actions menu item, the Costing and Negotiation tabs' buttons ("Open in New cost", "Full brief in New cost") and the notes that named Create cost. Other pages' words are unchanged.
+- GP (16 Dec 2026): the fabric page's "Open in Create cost" icon is renamed "Open in New cost" and opens the fabric in New cost (the S1-S64 page). On the fabric page only: the icon and its phone Actions menu item, the Costing and Negotiation tabs' buttons ("Open in New cost", "Full brief in New cost") and the notes that named Create cost. The list's quick view (drawn from this file) and other pages keep their words' words are unchanged.
 - Checked: check_browser.py with RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page, all OK (the icon opens the popup on its New cost tab at the row's should-cost; the four actions on a computer and a phone).
 
 ## The phone's money strip with freight (13 Dec 2026, branch look14-de, fix after the cold review)

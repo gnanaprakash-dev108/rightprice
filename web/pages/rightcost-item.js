@@ -181,7 +181,7 @@ function costingTab(r, when) {
     r.freight_line && when !== "today" ? h("div", { class: "bk freight" }, h("span", { title: r.freight_line.text }, r.freight_line.text), h("span"), h("span", { style: "text-align:right" }, "+" + n2(r.freight_line.amount)), h("span")) : null,
     r.freight_line && when !== "today" ? h("div", { class: "bk tot" }, h("span", {}, "Should-cost delivered (with freight)"), h("span"), h("span", { style: "text-align:right" }, n2(r.should + r.freight_line.amount)), h("span")) : null,
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
-    h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. New cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
+    h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. New cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and New cost give the same should-cost."),
     when !== "today" && r.rates ? h("p", { class: "rates-note d-note" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
     fpButton("Open in New cost", () => openCostPopup(r), { primary: true }),
     costLines(r));
@@ -224,7 +224,7 @@ function quotesCard(r) {
   const box = h("section", { class: "brief qside", "aria-label": "Every mill's quote" }, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Working it out…"));
   fetch("/api/costs/quotes?key=" + encodeURIComponent(keyOf(r))).then(async x => { const d = await x.json().catch(() => null); if (!x.ok) throw new Error((d && d.detail) || x.statusText); return d; }).then(d => {
     const qs = d.quotes || [];
-    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Quote uploads or Create cost's Add to list."));
+    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Quote uploads or New cost's Add to list."));
     const gapTxt = q => q.gap === null || q.gap === undefined ? "" : `Rs ${n2(Math.abs(q.gap))} ${q.gap >= 0 ? "above" : "below"} (${pc(q.gap_pct)})`;
     // part P1 (4 Dec 2026): the quotes that count first, the ones set aside (unsure, stale) apart under their own heading; the
     // server's summary says how many of each; "Lowest" only among two or more that count, never on a higher price
