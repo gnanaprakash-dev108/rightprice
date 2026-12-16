@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+Two faults on made-up data: a line saved again from New cost got a new Id (`_list_add` built a fresh row and
+`replace_list_row`, now gone, removed the old one), so its status, remarks, tracker steps, log and page address were lost; and a line of
+a code the brain holds kept showing the purchase's should-cost whatever its own choices said. Now `rules/fabric_list.py`
+`_list_update` changes the line in place (`store.update_list_row`): its Id, owner, upload, Items group, status, remarks,
+tracker, mill columns and day added stay; each choice changed is one entry in the change record (entity `list_line`), shown on
+the fabric page's Log tab by `rules/items.py item_log` ("EPI 162 → 150", who, when). The save answers the should-cost before
+and after (the list's figures) for New cost's toast. A line so changed is marked "Own choices". Checked: check_server part
+same_line (`checks/same_line_checks.py`), RIGHTPRICE_CHECK_BLOCKS=FE-CreateCost, all OK.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 A print method's own line no longer hides the Normal print. `mill_sheet.py`: shafts and top beam read for the two dobby weave

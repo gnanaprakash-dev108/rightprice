@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+`rules/delete_forever.py`: deleting a Right cost line forever also deletes its Log's entries of choices changed in New
+cost (change record entity `list_line`).
+
 ## Admin may delete anything forever (16 Dec 2026, branch claude/admin-delete-forever; GP's cards of 15-16 Dec 2026; not merged)
 
 New `rules/delete_forever.py`: one address, `POST /api/delete-forever {kind, ids}`, for every kind GP named (Right cost

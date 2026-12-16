@@ -1290,8 +1290,8 @@ def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
     """Add one fabric to the fabric list, as Cost a fabric's "Add to list" does: `choices` as for cost_fabric (with
     "Fabric code", "Supplier", "Quoted price (Rs/m)" and "Order quantity (m)" for a quote). THIS ADDS ROWS TO THE PERSON'S
     OWN RIGHT COST (with the fixed key: rows only admins see); the person must confirm the fabric, the
-    mill and the price first. replaces_key: a fabric-list row's key, one of the person's own lines, to put this in its place
-    (its mill columns stay), as editing a row on the screen does. The fabric must cost, or nothing is added
+    mill and the price first. replaces_key: a fabric-list row's key, one of the person's own lines, to update in place (the same
+    key; its mill columns, status, remarks and steps stay; each choice changed goes in its Log), as saving it in New cost does. The fabric must cost, or nothing is added
     (the costing's own refusal says why). Recorded as "AI assistant" on the database."""
     s = _s()
     words = _check_choices(choices, values=False)        # a misspelt field would be kept on the row and never costed

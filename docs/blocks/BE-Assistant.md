@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+`add_fabric_to_list` with `replaces_key` now updates that line in place (the same key; status, remarks, steps and mill columns
+stay; each choice changed goes in its Log), as New cost's Save does; its words say so. Checked: check_server part assistant.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 `mcp_server.py`: the two-key tables as rates.py; the example names Weaving_Types.

@@ -6,7 +6,8 @@ purge are, since then anyone could). How: one click deletes, no word to type, an
 "no deletion log"): what is deleted is gone, from every table that held it. Scope (GP's option C, 16 Dec 2026):
 
   line           Right cost lines (the fabric list's rows, anyone's): the row (removed or not), its upload's row, its quote
-                 history, its tracker steps, its status and remarks, its alert mark and the mill's own break-up of it.
+                 history, its tracker steps, its status and remarks, its Log's choices changed in New cost, its alert mark
+                 and the mill's own break-up of it.
                  A purchase-order row of Right cost is not a line: it goes with its purchase file.
   mill_card      a mill's card on the mill rate card, with every version of it: the mill uses Standard rates again.
   upload         a batch of the Uploads page (U-0001 ...), with its lines and its file. What it brought in stays (Right cost
@@ -88,6 +89,8 @@ def _lines(ids):
     with st.tx(write="items") as c:
         c.run(f"DELETE FROM item_status_change WHERE key IN {store._in(len(keys))}", keys)
         c.run(f"DELETE FROM item_status WHERE key IN {store._in(len(keys))}", keys)
+    with st.tx(write="audit") as c:         # its Log tab's entries of choices changed in New cost (rules/fabric_list.py)
+        c.run(f"DELETE FROM audit_log WHERE entity = 'list_line' AND entity_id IN {store._in(len(found))}", found)
     return len(found), f"{_n(len(found), 'Right cost line', 'Right cost lines')} deleted forever."
 
 

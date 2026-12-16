@@ -194,7 +194,9 @@
       b.disabled = true;
       try {
         const r = await (await postJSON("/api/list/add", Object.assign({}, payload(sel), state.listId ? { _id: state.listId } : {}))).json();
-        toast(state.listId ? "Row updated in the list" : "Added to Right cost"); state.listId = r.id; saveBtn.dataset.saved = r.id; RP.shell.listChanged(); state.list = null;
+        // GP, 16 Dec 2026 (Stage 1): an update is that same line; the toast gives its should-cost before and after
+        const was = r.updated && r.before != null && r.after != null ? `Saved: should-cost ${rs(r.before)} → ${rs(r.after)}` : null;
+        toast(was || (state.listId ? "Row updated in the list" : "Added to Right cost")); state.listId = r.id; saveBtn.dataset.saved = r.id; RP.shell.listChanged(); state.list = null;
       } catch (err) { toast("Not saved: " + err.message, false); }
       b.disabled = false;
     }
