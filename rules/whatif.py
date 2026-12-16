@@ -190,6 +190,22 @@ def moved_costing(now, ch, moves, today, conv_pct=0.0):
         if d and rate + d <= 0:
             raise common.Refused(400, f"That move takes {key or 'a yarn'} (Rs {rate:,.2f} a kilo) to zero or below: make the move smaller")
         i[side] = rate + d
+    # a side of several yarns (GP, 15 Dec 2026) is costed on its lines' own rates: each yarn moves by its own rule, as the
+    # list's moved rates (fabric_list.moved_masters) move every yarn of the costing
+    for lk in ("warp_lines", "weft_lines"):
+        if i.get(lk):
+            moved_lines = []
+            for ln in i[lk]:
+                rate = float(ln.get("rate") or 0.0)
+                d = rs_delta(ln.get("yarn"), rate, moves, today)
+                if d and rate + d <= 0:
+                    raise common.Refused(400, f"That move takes {ln.get('yarn') or 'a yarn'} (Rs {rate:,.2f} a kilo) to zero or below: make the move smaller")
+                moved_lines.append(dict(ln, rate=rate + d))
+            i[lk] = moved_lines
+            # the side's flat rate is the lines' kg-weighted one (engine._split keeps the lines adding up to it): moved with them
+            w = [float(x.get("share") or 0.0) / float(x.get("ne") or 1.0) for x in moved_lines]
+            if sum(w) > 0:
+                i[lk.replace("_lines", "_rate")] = sum(wi * x["rate"] for wi, x in zip(w, moved_lines)) / sum(w)
     if conv_pct:
         for k in CONV_RATES:
             if k in i:

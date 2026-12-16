@@ -150,6 +150,10 @@ def _run(c, check, server):
     check(f"{k} H12: each costed line equals Create cost for the same fabric (Qlty-1, Create cost's figure now)",
           all(abs((lines[n]["should"] or 0) - qlty) < 0.011 for n in lines if lines[n]["status"] == "costed") and abs(lines[1]["should"] - qlty) < 0.011
           and lines[1]["line"] == 2, f"line 1 {lines[1]['should']} Create cost {qlty}")
+    u1 = str(lines[1].get("understood") or "")
+    check(f"{k} GP's Q14 (15 Dec 2026): each line shows what it was understood as: each side's yarn, the width in inches, the route, "
+          "weave, finish and pattern as mapped", u1.startswith("Warp ") and " · Weft " in u1 and " in · " in u1
+          and str(__import__("masters").EXAMPLE_ROW["Weave"]) in u1, u1)
     shown_ = b.get("imported_on_shown") or ""
     check(f"{k} times come back in UTC and in India time, 12-hour ('09 Dec 26 10:22 PM')",
           str(b.get("imported_on") or "").endswith("+00:00") and shown_[-2:] in ("AM", "PM") and len(shown_.split()) == 5, shown_)
@@ -205,9 +209,11 @@ def _run(c, check, server):
     got_x = pd.read_excel(io.BytesIO(dl.content)) if dl.status_code == 200 else pd.DataFrame()
     sent_cols = list(pd.read_excel(io.BytesIO(data)).columns)
     again_x = c.post("/api/uploads/quotes/read", files={"file": ("MU fixed.xlsx", dl.content)}).json() if dl.status_code == 200 else {}
-    check(f"{k} Download the failed rows: an Excel in the file's own template (its columns, in order) with a Reason column in plain words (I7), "
-          "the 2 failed rows only; dropped on Bulk upload again it reads as the RightPrice template (the Reason column set aside)",
-          dl.status_code == 200 and "failed rows" in dl.headers.get("content-disposition", "") and list(got_x.columns) == sent_cols + ["Reason"]
+    check(f"{k} Download the failed rows: an Excel in the file's own template (its columns, in order) with an Understood as column (GP's "
+          "Q14, 15 Dec 2026) and a Reason column in plain words (I7), the 2 failed rows only; dropped on Bulk upload again it reads as the "
+          "RightPrice template (both columns set aside)",
+          dl.status_code == 200 and "failed rows" in dl.headers.get("content-disposition", "") and list(got_x.columns) == sent_cols + ["Understood as", "Reason"]
+          and "Warp " in str(got_x["Understood as"].iloc[0]) and " in" in str(got_x["Understood as"].iloc[0])
           and len(got_x) == 2 and got_x["Fabric code"].iloc[0] == "MUUP002" and pd.isna(got_x["Fabric code"].iloc[1])
           and got_x["Reason"].iloc[0] == "PPI missing" and got_x["Reason"].iloc[1] == "Fabric code missing"
           and again_x.get("kind") == "RightPrice template" and again_x.get("lines") == 2,

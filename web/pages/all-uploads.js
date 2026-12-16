@@ -217,10 +217,11 @@
       : d.status === "completed" && d.object === "Right cost quotes" && d.importable === 0 && !d.result ? h("p", { class: "upl-state upl-quiet" }, "Nothing to import.") : null;
     const bar = total ? h("div", { class: "upl-bar upl-bar-big", role: "progressbar", "aria-label": "Lines done", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done || 0) }, h("i", { style: `width:${pctOf(done, total)}%` })) : null;
     const rows = P.lines.map(x => h("tr", { "data-n": String(x.n) }, h("td", { class: "n" }, String(x.n)), h("td", {}, x.fabric || ""),
-      h("td", { class: "n" }, x.should === null || x.should === undefined ? "—" : fmt(x.should, 2)), h("td", { class: lineClass(x.status) }, x.status_words)));
+      h("td", { class: "n" }, x.should === null || x.should === undefined ? "—" : fmt(x.should, 2)), h("td", { class: lineClass(x.status) }, x.status_words),
+      h("td", { class: "upl-und", title: x.understood || "" }, x.understood || "—")));      // "Understood as" (GP, 15 Dec 2026: Q14)
     const left = (d.lines_count || 0) - P.lines.length;
     const table = P.lines.length ? h("div", { class: "upl-lines" }, h("table", { class: "upl-table" },
-      h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", {}, "Status"))), h("tbody", {}, rows)),
+      h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", {}, "Status"), h("th", { class: "upl-und" }, "Understood as"))), h("tbody", {}, rows)),
       left > 0 ? h("button", { type: "button", class: "btn line upl-more", onclick: () => loadPanel(false, true) }, `Show the next ${n0(Math.min(LINES(), left))}`) : null) : null;
     const may = can("do:upload");
     const dl = d.failed_rows_url ? h("button", { type: "button", class: "btn line upl-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null;

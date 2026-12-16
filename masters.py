@@ -572,7 +572,7 @@ def _yarn_lines_given(sel, side):
             for x in out:
                 x["share"] = x["share"] / scale
         return out
-    mix = cost_table.read_yarn_mix(sel.get(cost_table.MIX_FIELDS[side]), cost_table.MIX_FIELDS[side])
+    mix = cost_table.read_yarn_mix(sel.get(cost_table.MIX_FIELDS[side]), cost_table.MIX_FIELDS[side], sel.get("Blend"))
     if not mix:
         return None
     return [{"yarn": x["yarn"], "share": x["share"] / 100.0, "ne": x["ne"], "plies": x["plies"], "kind": x["kind"], "fibre": None,

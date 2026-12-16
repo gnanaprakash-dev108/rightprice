@@ -395,6 +395,8 @@ def main():
     ok &= fast_resolve.run()
     import cost_table_checks    # GP's cost table (14 Dec 2026): one check per rule, and the mill cards' move (checks/cost_table_checks.py)
     ok &= cost_table_checks.run()
+    import count_reader_checks  # the one count reader (GP, 15 Dec 2026): every golden pattern and hold, and each path on it
+    ok &= count_reader_checks.run(m)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

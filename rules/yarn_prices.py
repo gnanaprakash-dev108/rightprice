@@ -599,7 +599,7 @@ def read_name(name):
     when no count reads."""
     words = str(name or "").split()
     for i in range(len(words) - 1, 0, -1):
-        c = blends.read_count(" ".join(words[i:]))
+        c = blends.read_count(" ".join(words[i:]), " ".join(words[:i]))     # "Linen 60 L": 60 lea
         if c is not None:
             return " ".join(words[:i]), " ".join(words[i:]), c
     return None
