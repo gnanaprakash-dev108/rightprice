@@ -15,7 +15,7 @@ read(text, content, coverage_warp, coverage_weft) -> {"warp": [line ...], "weft"
      pop-up that changes an assumption ("count_breakup" | "count_ratio") or None}
 It never guesses silently: what it assumes is said in the line's remark and in "remarks". A count it is unsure of is costed on
 its best reading, "assumed" (GP, 16 Dec 2026: "Cost on best reading + remark"); only a line with no count read (no count, not a
-count, a count not fully read, a knit) and GP's pending answers (Q5, Q12) are "held" (the fabric is not costed, and says why).
+count, a count not fully read, a knit) and GP's pending answer (Q12) are "held" (the fabric is not costed, and says why).
 
 GP's rules (dec15-research.md "Settled"): x, X, * and × separate warp from weft; '+' separates yarns; a ratio in brackets
 after a '+' group is the share of ends or picks; no '+' means one yarn (a bracket is then the fibre blend); spandex written
@@ -31,7 +31,7 @@ The proposed rules of dec15-findings.md R4 and GP's answers:
     and PPI), else an equal split of the ends or picks, assumed, "Ask ratio" (GP, 16 Dec 2026); a bracket ratio that does
     not fit: its figures scaled to 100 when there is one a yarn, else an equal split, "Ask ratio"; reverse_check compares
     the fibres' weight shares with the blend afterwards;
-  - Q5 a bare 2/xx on a wool content with no system: held, "GP pending: Ne or Nm" (GP_PENDING: still held, 16 Dec 2026);
+  - Q5 a count on a wool content with no system: Nm (GP, 16 Dec 2026: Ne = Nm x 0.5905);
   - Q10 a count ratio and a coverage ratio that differ: the count's ratio wins, the remark names both;
   - Q12 FFT, a lone M, ML on linen: held, "GP pending" (GP_PENDING: still held, 16 Dec 2026);
   - Q14 a count only partly read fails: "Count not fully read: '<text>'" (no count read: not costed);
@@ -76,9 +76,9 @@ FIBRE_WORDS = {
 SYSTEM_WORDS = {"s", "ne", "nm", "nml", "lea", "d", "dn", "den", "denier", "f"}
 NON_WOOL = {"pv", "pvl", "pvly", "poly", "polyester", "tencel", "ten", "tnc", "vis", "viscose", "v", "n", "nylon"}
 PENDING = {"fft": "GP pending: what FFT means", "m": "GP pending: 'M' is melange, modal or mercerised"}
-# GP's pending answers (CLAUDE.md "GP pending answers"): Q5 (a bare 2/xx on wool) and Q12 (FFT, a lone M, ML on linen) stay held
+# GP's pending answers (CLAUDE.md "GP pending answers"): Q12 (FFT, a lone M, ML on linen) stays held (Q5 answered: wool is Nm)
 # until GP answers; every other unsure count is costed on its best reading (GP, 16 Dec 2026). The one switch for each:
-GP_PENDING = {"Q5": True, "Q12": True}
+GP_PENDING = {"Q12": True}       # Q5 answered 16 Dec 2026: wool is Nm
 LINK_BREAKUP, LINK_RATIO = "count_breakup", "count_ratio"     # the pop-up that changes an assumption (masters.resolve's remarks)
 
 
@@ -300,9 +300,10 @@ def read_yarn(part, content=None):
     types = [w for w in kept if w.lower() not in SYSTEM_WORDS or w.lower() in ("f",) and False]
     types += words_in
     if system is None:
-        if has_wool(content) and max(ply, word_plies if ply_word else 1) > 1 and not (set(words) & NON_WOOL) and GP_PENDING["Q5"]:
-            raise Held(f"GP pending: Ne or Nm for '{raw}' on wool", "GP pending: Ne or Nm")
-        system = "Ne"                   # D13: no system written is Ne
+        if has_wool(content) and not (set(words) & NON_WOOL):
+            system = "Nm"               # GP, 16 Dec 2026 (Q5): a wool count is Nm (Ne = Nm x 0.5905), every one with no system written
+        else:
+            system = "Ne"               # D13: no system written is Ne
     if system == "Denier" and n < MIN_DENIER:
         raise NotRead(raw)
     elif system == "Ne" and n < 4 and ply == 1:

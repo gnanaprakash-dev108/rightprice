@@ -111,11 +111,13 @@ def run(m):
         ("Q2: one count with no separator is the same yarn both sides, 'One count for both sides (assumed)'",
          _ne(one, "warp") == _ne(one, "weft") == 25 and one["remarks"][0] == "One count for both sides (assumed)"
          and one["warp"][0]["confidence"] == "assumed"),
-        ("Q5 (GP pending, still held): a bare 2/xx on wool with no system is held, 'GP pending: Ne or Nm'; '2/48 Nm' reads",
-         any("GP pending: Ne or Nm" in h for h in r("2/52 x 2/52", wool)["held"]) and not r("2/52 Nm x 2/52 Nm", wool)["held"]
-         and counts.GP_PENDING == {"Q5": True, "Q12": True}),
-        ("Q5 still held with a ply word: '40 Dbl' on wool (2-ply, no system) waits for GP like a bare 2/40",
-         bool(r("40 Dbl x 40 Dbl", "100% Wool")["held"])),
+        ("Q5 (GP, 16 Dec 2026): a wool count with no system is Nm ('2/52' on wool = 2/52 Nm, Ne 26/1.6934); '2/52 Nm' the same; "
+         "a PV yarn on a wool blend stays Ne; Q12 alone is still pending",
+         not r("2/52 x 2/52", wool)["held"] and abs(_ne(r("2/52 x 2/52", wool), "warp") - 26 / 1.6934) < 0.01
+         and abs(_ne(r("2/52 Nm x 2/52 Nm", wool), "warp") - 26 / 1.6934) < 0.01 and abs(_ne(r("48 x 48", wool), "warp") - 48 * 0.5905) < 0.01
+         and counts.GP_PENDING == {"Q12": True}),
+        ("A ply word on wool ('40 Dbl') is costed as 2/40 Nm, said",
+         not r("40 Dbl x 40 Dbl", wool)["held"] and abs(_ne(r("40 Dbl x 40 Dbl", wool), "warp") - 20 / 1.6934) < 0.01),
         ("The yarn list import refuses a count read only on an assumption ('40 Dbl'), and takes '2/40' as before",
          (blends.read_count("40 Dbl", cot) or {}).get("assumed") is True and not (blends.read_count("2/40", cot) or {}).get("assumed")),
         ("Q12 (GP pending, still held): FFT, a lone M and ML on linen are held, 'GP pending'",
@@ -157,8 +159,8 @@ def run(m):
         ("Yarn list import: '60 L' on a linen composition is the same yarn as '60 Lea'",
          yarn_list.match_key("Linen", "60 L") == yarn_list.match_key("Linen", "60 Lea")
          and yarn_list.match_key("Cotton", "60 L") != yarn_list.match_key("Linen", "60 L")),
-        ("blends.read_count names a side's lead yarn; '60 L' with no linen reads Ne 60 (assumed); a held count (Q5) reads as None",
-         blends.read_count("60 L")["ne"] == 60 and blends.read_count("2/52", wool) is None
+        ("blends.read_count names a side's lead yarn; '60 L' with no linen reads Ne 60 (assumed); a wool count reads as Nm (Q5)",
+         blends.read_count("60 L")["ne"] == 60 and abs(blends.read_count("2/52", wool)["ne"] - 26 / 1.6934) < 0.01
          and round(blends.read_count("60 L", lin)["ne"], 2) == 21.43 and blends.read_count("30/1+26NML")["value"] == 30),
         # the cold review of 15 Dec 2026
         ("An explicit 's' is Ne: a later D or L is costed as Ne, never denier or lea ('40s D', '40s L' on linen), 'Two count systems' said; "

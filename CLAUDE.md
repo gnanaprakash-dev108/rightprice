@@ -120,7 +120,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   dyed", "Pattern decides: ask back"), with a link to the pop-up that changes it (Count breakup, Dyed coverage breakup,
   count ratio). The recommended reading is right in most cases, not all, so a person corrects it from the remark.
 - **A count the reader is unsure of is costed (GP, 16 Dec 2026):** on its best reading, the remark says what was assumed; only a
-  line with no count read stays not costed (Q5/Q12 stay held until GP answers).
+  line with no count read stays not costed (Q12 stays held until GP answers).
 - **Reverse check of a worked-out ratio (GP, 15 Dec 2026):** once the yarn weights are known, each fibre's weight share is
   compared with the blend's stated % and the remark says whether they agree.
 - **New cost is where a person meets the system (GP, 15 Dec 2026):** every one of the 64 costing situations (S1-S64, the path
@@ -132,8 +132,10 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   on the rate card so GP relooks it.
 - **Admin may delete anything forever (GP, 15 Dec 2026):** Right cost lines, mills on the rate card and the rest, while GP
   tests (how it works: GP's card of 15 Dec).
-- **GP pending answers:** a bare 2/xx count on wool (held for review until GP confirms; Q5) and the tokens FFT, a lone M and ML
-  on linen (held; Q12) are on GP's pending list in docs/specs/dec15-decisions.md.
+- **Wool counts are Nm (GP, 16 Dec 2026, Q5):** a count on a wool content with no system written is Nm (Ne = Nm x 0.5905);
+  linen lea = Nm x 1.6535.
+- **GP pending answers:** the tokens FFT, a lone M and ML on linen (held; Q12) are on GP's pending list in
+  docs/specs/dec15-decisions.md.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
 - **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
 - **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.
