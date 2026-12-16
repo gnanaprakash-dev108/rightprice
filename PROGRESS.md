@@ -59,8 +59,9 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
 000. **Dec 15 research, tracks in GP's order (GP's OK 15 Dec 2026; docs/specs/dec15-*.md):** 1. Rs 1 = no price yet whatever its
    basis, notes updated (this PR); 2. one count reader for every path + "Understood as"; 4. reports for GP's rates (yarn dyed,
-   printing, fine counts, blends), beside 2; 3. yarn lines per side, Weft yarn mix, a shade per yarn, the stripe rule and the
-   three-stage wastage. Tracks 2-4 wait on GP's answers to dec15-questions.md. Each merge on GP's go.
+   printing, fine counts, blends), beside 2; 3. yarn lines per side, Weft yarn mix, the stripe rule and the
+   three-stage wastage (live 16 Dec, PR 111); a shade per yarn (GP's go 16 Dec, its own PR, waits on GP's go to merge).
+   Tracks 2-4 wait on GP's answers to dec15-questions.md. Each merge on GP's go.
 00. **Yarn prices by month (14 Dec 2026):** part 1, the shared rules, is live (PR 105). Part 2, the page, is the next pull request. After it is live, GP uploads "Yarn price - revised Dec 2026.xlsx" into December 2026 and checks the Rs 1 rows.
 0e. **GP's cost table (14 Dec 2026):** stage 1 (Rate card layout) merged; stage 2 (the cost table's tables and rules, New
    cost's Warp / Weft dyed % and Print ground, the mill cards' move; Class_Defaults' rows moved to the weave types, GP's

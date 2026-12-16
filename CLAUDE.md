@@ -109,7 +109,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   Fibre dyeing add is not added on Heat set + dye or Double, only on Single.
 - **Several yarns on a side (GP, 15 Dec 2026; replaces the 14 Dec "Warp mix" sizing rule when built):** a yarn's share is its
   share of ends (warp) or picks (weft); a Weft yarn mix like the warp's; each yarn its own content and its own shade (replaces
-  dyed %); yarn wastage one % by route. Built together with the three-stage wastage below, on GP's go.
+  dyed %); yarn wastage one % by route. Built together with the three-stage wastage below (GP's go, 16 Dec 2026). A yarn's
+  shade is written after it in the mix (30s 50% Dark + 2/80 50% Undyed) or as "shade" on a yarn line; a yarn naming none
+  takes the side's shade and dyed %.
 - **Wastage in three stages (GP, 15 Dec 2026; built with several yarns):** yarn wastage as today, x (1 + %); weaving wastage =
   today's process wastage figures, renamed, on the woven cloth only, x (1 + %); final process wastage Dyeing 8%, Printing 10%,
   RFD and bleached 6%, none on yarn dyed, as cost / (1 - %) on everything before it, the print charge inside that base.
