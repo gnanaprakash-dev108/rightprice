@@ -750,7 +750,7 @@ def resolve(sel, masters, on=None, dated=None):
     # Warping and sizing (T7, M4): greige or yarn dyed, the warp's single count up to or above 30s, single or 2 ply
     # A warp yarn mix of two or more yarns (GP, 14 Dec 2026): the yarn with the largest share (the first on a tie) sets the band
     # and the ply by its own single count; the warp's yarn, price and count stay the warp yarn's
-    lead = cost_table.warp_mix_lead(cost_table.read_warp_mix(sel.get(cost_table.WARP_MIX)))
+    lead = cost_table.warp_mix_lead(cost_table.read_warp_mix(sel.get(cost_table.WARP_MIX), sel.get("Blend")))
     ply = 1
     wkey, wrow_y = yarn_of.get("warp", (None, None))
     if lead is not None:

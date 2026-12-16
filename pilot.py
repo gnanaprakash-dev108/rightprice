@@ -195,23 +195,27 @@ def norm(t):
     return re.sub(r"[^a-z0-9+]", "", str(t).lower())
 
 
-def plm_count(txt, yarn_by_count):
-    """PLM count spellings: 40, 40s, 40/1, CM40, 2/80s, 80/2, 24 Ams, 20s Slub."""
-    t = str(txt).strip().lower().replace(" ", "").strip("()")
-    kind = "single"
-    mm = re.fullmatch(r"(?:bx)?(\d+)(?:/1)?s?(ams|amsler|slub|slu|sl)", t)
-    if mm:
-        return yarn_by_count.get(("ams" if mm.group(2).startswith("ams") else "slub", int(mm.group(1))))
-    t = re.sub(r"^(cm|cpt|cw|ne)", "", t)
-    t = re.sub(r"(s|ne|'s)$", "", t)
-    t = re.sub(r"(cmp|comp)$", "", t)                # compact: the yarn master's cotton counts are combed compact
-    t = re.sub(r"s$", "", t)
-    t = re.sub(r"^(\d+)/1$", r"\1", t)               # 40/1 is single 40s
-    if re.fullmatch(r"\d+", t):
-        return yarn_by_count.get((kind, int(t)))
-    mm = re.fullmatch(r"2/(\d+)", t) or re.fullmatch(r"(\d+)/2", t)
-    if mm:
-        return yarn_by_count.get(("ply", int(mm.group(1))))
+def plm_count(txt, yarn_by_count, content=None, line=None):
+    """A PLM count's plain-cotton yarn key: 40, 40s, 40/1, CM40, 2/80s, 80/2, 24 Ams, 20s Slub, read by the one count reader
+    (counts.py, D-8); line: a line the reader gave already (the lead yarn of its side). None when it does not read as one
+    cotton yarn of the rate list."""
+    import counts
+    if line is None:
+        got = counts.read_one(txt, content)
+        if got["held"] or not got["lines"]:
+            return None
+        line = counts.lead(got["lines"])
+    if line.get("count") is None or line["system"] != "Ne" or line.get("core_denier") or float(line["count"]) != int(line["count"]):
+        return None
+    n, words = int(line["count"]), {str(w).lower() for w in line.get("types") or []}
+    if words & {"ams", "amsler"}:
+        return yarn_by_count.get(("ams", n))
+    if words & {"slub", "slu", "sl"}:
+        return yarn_by_count.get(("slub", n))
+    if line["ply"] == 1:
+        return yarn_by_count.get(("single", n))
+    if line["ply"] == 2:
+        return yarn_by_count.get(("ply", n))
     return None
 
 
@@ -219,7 +223,8 @@ def inputs_context(m):
     """What turning a PLM specification into the tool's choices needs from the rate master."""
     fin_by_norm = {norm(f).lstrip("f"): f for f in m["Finishing_Rates"]["Finish"]}
     fin_by_norm.update(FINISH_ALIASES)
-    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm, "blend_rule": __import__("blends").BLEND_RULE}
+    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm, "blend_rule": __import__("blends").BLEND_RULE,
+            "count_rule": __import__("counts").RULE}
 
 
 def plm_numbers(s):
@@ -252,11 +257,18 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
     weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else grouping.weave_of(s["weavetype_name"])
     if weave is not None and weave not in ctx["tool_weaves"]:          # a rate master without that weave: its type's usual one
         weave = GROUP_WEAVE.get(grouping.weave_group(s["weavetype_name"]))
-    warp, weft_yarn = plm_count(s["warpcount"], ctx["ybc"]), plm_count(s["weftcount"], ctx["ybc"])
+    import counts
     epi, ppi, width = plm_numbers(s)
-    blend = None
-    if s["Content group"] != "100% cotton":
-        blend, why = __import__("blends").choices(s)    # a blend: its composition and counts (blends.py)
+    # the one count reader (GP, 15 Dec 2026): each side's yarn lines; a held side is not costed and says why
+    read = counts.read_sides(s["warpcount"], s["weftcount"], s.get("blend_name") or None, epi=epi or None, ppi=ppi or None)
+    warp = weft_yarn = blend = None
+    if read["held"]:
+        why = "; ".join(read["held"])
+    else:       # the cotton yarn each side's lead count names (a blend's cotton is priced on it too, blends.py)
+        warp = plm_count(None, ctx["ybc"], line=counts.lead(read["warp"]))
+        weft_yarn = plm_count(None, ctx["ybc"], line=counts.lead(read["weft"]))
+        if s["Content group"] != "100% cotton":
+            blend, why = __import__("blends").choices(s, read)    # a blend: its composition and counts (blends.py)
     if why:
         pass
     elif route is None:
@@ -289,7 +301,22 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
             "EPI": epi, "PPI": ppi, "Finished width (in)": round(width, 1),
             "Quoted price (Rs/m)": None if price is None else round(price, 2),
             "Finish as written": s["finish_name"], "Finish mapped": fkey in fin_by_norm,
-            "PO metres": metres, "PO lines": lines, **(blend or {})}, None
+            "PO metres": metres, "PO lines": lines, **(blend or {}), **yarn_lines(read)}, None
+
+
+LINE_KEYS = ("Warp yarn lines", "Weft yarn lines", "Count remarks")
+
+
+def yarn_lines(read):
+    """The reader's lines per side and what it assumed, as a costing's choices carry them (the several-yarn costing reads
+    'Warp yarn lines' / 'Weft yarn lines'; until it is live a side of several yarns costs on its lead yarn, said)."""
+    import counts
+    remarks = list(read.get("remarks") or [])
+    for side in ("warp", "weft"):
+        r = counts.several_remark(side, read.get(side) or [])
+        if r:
+            remarks.append(f"{side.capitalize()}: {r}")
+    return {"Warp yarn lines": read.get("warp") or [], "Weft yarn lines": read.get("weft") or [], "Count remarks": remarks}
 
 
 # the order size slabs the pilot sets from the purchase-order metres, where the rate master's slabs are these

@@ -8,7 +8,7 @@ ALIVE = "uploads_alive"     # a quote job's sign of life: no lock either (it mus
 LOG = ("id, object, filename, status, uploaded_by, owner_email, uploaded_at, started_at, completed_at, alive_at, runner, step, "
        "lines_total, lines_done, failed, passed, error, summary, ref_kind, ref_id, sha256, payload, held_until, imported_at, imported_by, "
        "file IS NOT NULL AS has_file, failed_file IS NOT NULL AS has_failed_file")
-LINE = "n, line, fabric, should, status, why, seen_key"
+LINE = "n, line, fabric, should, status, why, seen_key, understood"
 FIELDS = {"status", "started_at", "completed_at", "alive_at", "runner", "step", "lines_total", "lines_done", "failed", "passed", "error",
           "summary", "payload", "held_until", "imported_at", "imported_by", "sha256"}
 
@@ -143,8 +143,9 @@ def add_lines(c, log_id, lines):
 
 
 def set_line(c, log_id, n, **fields):
-    sets = [f"{k} = %s" for k in fields if k in ("fabric", "should", "status", "why", "seen_key", "line")]
-    vals = [fields[k] for k in fields if k in ("fabric", "should", "status", "why", "seen_key", "line")]
+    cols = ("fabric", "should", "status", "why", "seen_key", "line", "understood")
+    sets = [f"{k} = %s" for k in fields if k in cols]
+    vals = [fields[k] for k in fields if k in cols]
     c.run(f"UPDATE upload_log_line SET {', '.join(sets)} WHERE log_id = %s AND n = %s", vals + [log_id, n])
 
 

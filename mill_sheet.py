@@ -143,20 +143,23 @@ def content_of_material(text):
     return None
 
 
-def _yarn(text, yarns, content="100% cotton"):
-    """'40', '40s', '2/80', '40+2/80 (98/2)' -> (yarn key, note). The first count is the main yarn.
-    For poly cotton and linen the count is looked up among that content's yarns (linen counts in lea)."""
-    t = str(text).strip().lower()
-    main, note = re.split(r"\+", t)[0], ""
-    if "+" in t:
-        note = f"warp or weft '{text}' is costed on its main yarn only; the second yarn is not in the should-cost"
-    main = re.sub(r"\(.*?\)", "", main).strip().replace(" ", "")
-    main = re.sub(r"(s|ne|'s)$", "", re.sub(r"^(cm|cpt|cw|ne)", "", main))
-    main = re.sub(r"^(\d+)/1$", r"\1", main)
-    ply = re.fullmatch(r"2/(\d+)", main) or re.fullmatch(r"(\d+)/2", main)
-    want = f"2/{ply.group(1)}" if ply else (main + "s" if re.fullmatch(r"\d+(\.0)?", main) else None)
+def _yarn(text, yarns, content="100% cotton", line=None):
+    """'40', '40s', '2/80', '60 L' (on linen) or a line of the count reader (counts.py, one reader for every path, D-8) ->
+    (yarn key, note). A side of several yarns comes here as its lead line. For poly cotton and linen the count is looked up
+    among that content's yarns; a linen count is lea only when written so ('60 Lea', '60 L'): a bare count is Ne (D13; D-8
+    ended the mill sheet's own "a bare count on linen is lea")."""
+    import counts
+    if line is None:
+        got = counts.read_one(text, content)
+        line = None if got["held"] or not got["lines"] else counts.lead(got["lines"])
+    want = None
+    if line is not None and line.get("count") is not None and float(line["count"]) == int(line["count"]):
+        n = int(line["count"])
+        if line["system"] == "Ne":
+            want = f"2/{n}" if line["ply"] == 2 else (f"{n}s" if line["ply"] == 1 else None)
+        elif line["system"] == "Lea" and line["ply"] == 1:
+            want = f"{n} lea"
     if want:
-        want = want.replace(".0s", "s")
         blends = yarn_seed.CONTENTS.get(content, ("Cotton",))
         # the priced yarns first: a yarn with no price yet (D14, GP 12 Dec 2026) is matched only when no priced one is
         from masters import priced as _priced          # nor a Rs 1 placeholder (R3, 14 Dec 2026)
@@ -165,14 +168,11 @@ def _yarn(text, yarns, content="100% cotton"):
             count = str(y["Count"]).strip().lower()
             if content == "100% cotton":
                 hit = str(y["Blend"]) == "Cotton" and count in (want, want.replace("2/", "") + "/2")
-            elif content == "Linen":
-                hit = str(y["Blend"]) in blends and count == want.rstrip("s") + " lea"
             else:
                 hit = str(y["Blend"]) in blends and count == want
             if hit:
-                extra = " (read as lea)" if content == "Linen" else ""
-                more = f"count '{text}'{extra} costed on the {content.lower()} yarn {y['Yarn key']}, a placeholder rate" if content != "100% cotton" else ""
-                return y["Yarn key"], "; ".join(x for x in (note, more) if x)
+                more = f"count '{text}' costed on the {content.lower()} yarn {y['Yarn key']}, a placeholder rate" if content != "100% cotton" else ""
+                return y["Yarn key"], more
     return None, f"yarn count '{text}' is not in the yarn master" + ("" if content == "100% cotton" else f" for {content.lower()}")
 
 
@@ -224,14 +224,24 @@ def to_inputs(row, m):
     else:
         problems.append(f"material '{row.get('Material Type')}' is not covered yet (100% cotton, poly cotton and linen only)")
 
+    import counts
+    import pilot
+    # the one count reader (GP, 15 Dec 2026): each side's yarn lines; a held side is not costed and says why (Q14)
+    text = lambda c: None if _blank(row.get(c)) else str(row.get(c)).strip()        # noqa: E731
+    read = counts.read_sides(text("Warp"), text("Weft"), text("Material Type") or content,
+                             epi=_num(row.get("EPI")) or None, ppi=_num(row.get("PPI")) or None)
+    sel.update(pilot.yarn_lines(read))
+    notes.extend(sel["Count remarks"])
     for side in ("Warp", "Weft"):
         if _blank(row.get(side)):
             problems.append(f"{side} count is blank")
             continue
-        if count_parts(row.get(side)) is None:          # part F2: a count the engine cannot read is not guessed at
-            problems.append(f"{UNCLEAR}: the {side.lower()} '{row.get(side)}' cannot be read as a count")
+        if not read[side.lower()] or any(ln["confidence"] == "held" for ln in read[side.lower()]):
+            mine = [h for h in read["held"] if f"'{text(side)}" in h or f"the {side.lower()} " in h]
+            why = (mine or read["held"] or [f"Count not fully read: '{text(side)}'"])[0]
+            problems.append(f"{UNCLEAR}: {why}" if why.startswith("Count not") else why)
             continue
-        key, note = _yarn(row.get(side), m["Yarn_Rates"], content or "100% cotton")
+        key, note = _yarn(row.get(side), m["Yarn_Rates"], content or "100% cotton", line=counts.lead(read[side.lower()]))
         if key:
             sel[f"{side} yarn"] = key
             if note:
@@ -376,17 +386,15 @@ INFO_COLUMNS = ["Status", "Quality comment", "Rahul's comment", "Del Date", "Sal
 C2FO_COLUMN = "C2FO @2.84%"
 
 
-def count_parts(text):
-    """A warp or weft as a mill writes it, read by the engine's count reading (rules/fab_groups.py, the one the Fab groups
-    use): '40' -> ['40s']; '2/80' -> ['2/80s']; '40+2/80 (98/2)' -> ['40s', '2/80s'] (the bracket is the share of each, not a
-    count). None when any part does not read as a count ('40x40', 'N/A', 'see sheet'): the construction is unclear."""
-    from rules import fab_groups
-    t = re.sub(r"\([^)]*\)", "", str(text or "")).lower().replace("'s", "s")
-    t = re.sub(r"\s+", "", t).strip(",.;:")
-    if not t:
+def count_parts(text, content=None):
+    """A warp or weft as a mill writes it, read by the one count reader (counts.py): '40' -> ['40s']; '2/80' -> ['2/80s'];
+    '40+2/80 (98/2)' -> ['40s', '2/80s'] (the bracket is the share of each, not a count). None when it does not read or is
+    held ('40x40', 'N/A', 'see sheet'): the construction is unclear."""
+    import counts
+    got = counts.read_one(text, content)
+    if got["held"] or not got["lines"]:
         return None
-    parts = [fab_groups._count_part(x) for x in t.split("+")]
-    return None if not parts or any(x is None for x in parts) else parts
+    return [counts.name(ln) for ln in got["lines"]]
 
 
 def implied_card(row):

@@ -58,7 +58,9 @@ def _questions(r, b, m):
     if vq:
         q.append(vq)
     for n in r["notes"]:
-        if "second yarn" in n:
+        if "Several yarns: costed on" in n:        # the count reader (15 Dec 2026): a side of several yarns, costed on its lead
+            q.append(f"{code}: {n[0].upper() + n[1:]}. Give the rate of each yarn: the second yarn is not in the should-cost yet.")
+        elif "second yarn" in n:
             q.append(f"{code}: name the second yarn in {n.split(chr(39))[1] if chr(39) in n else 'the warp or weft'} and its rate.")
         elif "not recognised" in n:
             q.append(f"{code}: {n[0].upper() + n[1:]}. Which finish is it, and what does it add?")

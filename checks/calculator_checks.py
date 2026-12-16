@@ -451,9 +451,10 @@ def additions(c, check):
     check(f"{k} a row whose sums do not add up is flagged, and one whose EPI upcharge uses another rate an end says so (vs the sheet's other rows)",
           any("sums do not add up" in m_ for m_ in r3.get("messages", [])) and any("Rs 0.50 an end vs Rs 0.70 on the other rows of this sheet" in m_ for m_ in r3.get("messages", []))
           and not any("sums do not add up" in m_ for m_ in r1.get("messages", [])), str(r3.get("messages")))
-    check(f"{k} a warp no count reads is kept, not costed: \"construction unclear\"; a mixed warp \"40+2/80 (98/2)\" is costed on its main yarn, said",
-          r4.get("status") == "not costed" and any("construction unclear" in m_ for m_ in r4.get("messages", []))
-          and r2.get("status") == "kept" and any("main yarn" in m_ for m_ in r2.get("messages", []))
+    check(f"{k} a warp no count reads is kept, not costed: \"construction unclear\" with \"Count not fully read\" (GP's Q14); a mixed warp "
+          "\"40+2/80 (98/2)\" is costed on its lead yarn until several-yarn costing is live, said (the one count reader, 15 Dec 2026)",
+          r4.get("status") == "not costed" and any("construction unclear: Count not fully read: '40x40'" in m_ for m_ in r4.get("messages", []))
+          and r2.get("status") == "kept" and any("Several yarns: costed on 40s until several-yarn costing is live" in m_ for m_ in r2.get("messages", []))
           and mill_sheet.count_parts("40+2/80 (98/2)") == ["40s", "2/80s"] and mill_sheet.count_parts("40x40") is None, str([r4, r2])[:500])
     check(f"{k} the sheet's status and comments are shown on the check, as information", "Status: Approved" in (r1.get("info") or "")
           and "Rahul's comment: Plz confirm hand feel before bulk" in (r1.get("info") or ""), str(r1.get("info")))

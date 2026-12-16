@@ -155,10 +155,12 @@ def bulk_upload(page, app, check, path):
     sheet = pd.read_excel(xlsx)
     sent = list(pd.read_excel(path).columns)
     check("Bulk upload, I5 (picture 10): under the result line the lines not added, each with its line as the file has it, its fabric code and "
-          "its reason in plain words (Line, Fabric, Not added because); \"Download the failed rows\" gives an Excel in the file's own template "
-          "with a Reason column (the same words), the failed rows only",
-          heads == ["Line", "Fabric", "Not added because"] and failed == [["2", "MUBU002", "PPI missing"], ["5", "(no code)", "Fabric code missing"]]
-          and got.value.suggested_filename.endswith("failed rows.xlsx") and list(sheet.columns) == sent + ["Reason"] and len(sheet) == 2
+          "its reason in plain words and what it was understood as (Line, Fabric, Not added because, Understood as: GP's Q14, 15 Dec 2026); "
+          "\"Download the failed rows\" gives an Excel in the file's own template with an Understood as and a Reason column (the same words), "
+          "the failed rows only",
+          heads == ["Line", "Fabric", "Not added because", "Understood as"] and [f[:3] for f in failed] == [["2", "MUBU002", "PPI missing"], ["5", "(no code)", "Fabric code missing"]]
+          and all(f[3].startswith("Warp ") and " in · " in f[3] for f in failed)
+          and got.value.suggested_filename.endswith("failed rows.xlsx") and list(sheet.columns) == sent + ["Understood as", "Reason"] and len(sheet) == 2
           and sheet["Fabric code"].iloc[0] == "MUBU002" and sheet["Reason"].iloc[0] == "PPI missing" and sheet["Reason"].iloc[1] == "Fabric code missing",
           f"{heads} {failed} {list(sheet.columns)[-2:]} {len(sheet)} {list(sheet.get('Reason', []))}")
     kept = sorted({str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"]} & {f"MUBU{k:03d}" for k in range(1, 13)})
@@ -299,11 +301,11 @@ def side_panel(page, app, check, cb):
     check("The same line number for a failed row in Bulk upload's pop-up and in the batch's side panel on Uploads (its place in the file, 1..N)",
           pop and all(panel.get("" if f == "(no code)" else f, panel.get(f)) == ln for f, ln in pop.items()), f"{pop} {panel}")
     check("A batch's side panel (picture 11, GP's answer 48): \"<Batch ID> · line by line\", I6's count \"12 of 12 lines · 10 added · 2 not "
-          "added\" over a bar, one row per line (Line, Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: \"Added\" at the "
+          "added\" over a bar, one row per line (Line, Fabric, Should-cost Rs/m, Status, Understood as: GP's Q14), a page of 5 and the next 5 when asked: \"Added\" at the "
           "example's should-cost (Rs 199.34 on the fresh made-up master), \"Not added: PPI missing\", \"Not added: Fabric code missing\"; no "
           "Import or Discard, no other state line; Download the failed rows",
           head == f"{batch} · line by line" and "12 of 12 lines" in count and "10 added" in count and "2 not added" in count and "costed" not in count
-          and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status"] and len(lines) == 5 and more == "Show the next 5"
+          and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status", "Understood as"] and lines["1"][4].startswith("Warp ") and len(lines) == 5 and more == "Show the next 5"
           and after == [str(k) for k in range(1, 13)] and lines["1"][2] == ex_cost and lines["1"][3] == "Added"
           and lines["2"][3] == "Not added: PPI missing" and lines["5"][3] == "Not added: Fabric code missing" and lines["5"][1] == ""
           and page.locator(".upl-side .upl-bar").count() == 1 and state_ == 0 and no_import == 0 and dl_btn == 1,

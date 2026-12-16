@@ -230,7 +230,8 @@ def changed_blocks(files, mapped=None):
 SHARED_CHECKS = ("checks/fixtures/",            # the made-up data and certificates every part runs on
                  "checks/golden_costing.py",    # run by check_engine.py and the lint job, in no part
                  "checks/fast_resolve.py",      # run by check_engine.py (track 3), in no part
-                 "checks/cost_table_checks.py")     # run by check_engine.py (GP's cost table, 14 Dec 2026), in no part
+                 "checks/cost_table_checks.py",     # run by check_engine.py (GP's cost table, 14 Dec 2026), in no part
+                 "checks/count_reader_checks.py")   # run by check_engine.py (the one count reader, 15 Dec 2026), in no part
 HARNESS = "(the harness)"           # a check file used outside any part: every check
 TABLES = ("SECTIONS", "CHECK_TAGS", "CHECK_NEEDS", "DEALT_LAST", "SHARDS")
 
