@@ -65,7 +65,7 @@ Every assumption is costed and said in the line's Remarks, with a link to change
 | 9 | Cost on weight, marked |
 | 10 | The count's ratio wins, with a remark and a link to change it (GP's words replace the card's "hold") |
 | 11 | Printing stays Rs a metre; GP turns a mill's Rs/kg into a per-metre row on the rate card |
-| 12 | **GP pending:** FFT, a lone M, ML on linen are held until GP names them |
+| 12 | GP, 16 Dec 2026: on linen FFT, M and ML are grades: the number is the count (lea when no system is written), the grade's own price if the yarn list has one, else the plain lea price with a remark. **GP pending:** a lone M on a content with no linen stays held |
 | 13 | Overhead on Base + wastage, as live (recommended) |
 | 14 | A partly read count fails with its reason, and every line shows "Understood as" |
 | 15 | A dash between two full counts: hold for review |
