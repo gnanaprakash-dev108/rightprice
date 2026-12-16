@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Admin may delete anything forever (16 Dec 2026, branch claude/admin-delete-forever; GP's cards of 15-16 Dec 2026; not merged)
+
+New `rules/delete_forever.py`: one address, `POST /api/delete-forever {kind, ids}`, for every kind GP named (Right cost
+lines, mills' rate cards with their versions, uploads, tracker steps, purchase files, people, old rate versions). New
+permission `do:delete_forever`, fixed to Admin; refused while user roles are off. One click, no record kept. Never the rate
+version in use, never the last active admin. Each page shows Delete forever only to an admin (RP.kit.mayDeleteForever).
+Checked: check_server part "delete_forever" (checks/delete_forever_checks.py), the access and assistant parts.
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 New `add_names(rows, *fields)` beside `names_of`: puts `<field>_name` beside each field of each row (the name in Users and roles, "" when none), the address kept as it was. Only the addresses the rows already carry are named, so it is called on the rows exactly as the viewer gets them (after any blanking): no one is shown who was not already shown. Used by the pages below. Checked: check_server access, assistant, connector; the suite's p2 check of add_names.

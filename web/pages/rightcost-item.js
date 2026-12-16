@@ -372,7 +372,11 @@ function trackerCard(r) {
       h("td", { class: "note" }, e.note || ""),
       !can("do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async () => { if (!(await confirmBox("Remove this step?", `${e.kind}, Rs ${n2(e.price)}, ${dayOf(e.date)}: taken out of the steps. The Log tab keeps a record of it.`, "Remove", { danger: true }))) return;
         try { const res = await fetch("/api/negotiations/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, id: e.id }) }); if (!res.ok) throw new Error((await res.json()).detail || res.statusText); toast("Removed (the Log tab keeps a record)"); } catch (err) { toast(err.message, false); }
-        await loadNegos(true); loadAlerts(); } }, "Remove")))))) : null,
+        await loadNegos(true); loadAlerts(); } }, "Remove")),
+      // an admin's Delete forever (GP, 15-16 Dec 2026): the step goes, the Log keeps no record of it; one click
+      !RP.kit.mayDeleteForever() ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm del-forever", "data-del": "step", "aria-label": `Delete this step forever: ${e.kind} Rs ${n2(e.price)}`, title: "Delete this step forever", onclick: async () => {
+        try { await RP.kit.deleteForever("step", [{ key: k, id: e.id }]); } catch (err) { toast(err.message, false); }
+        await loadNegos(true); loadAlerts(); } }, "Delete forever")))))) : null,
     r.duplicate_of && !rec ? h("p", { style: "margin:4px 0 0" }, `This row repeats the order of ${r.duplicate_of}, so its negotiation is kept there and the order is counted once. `,
         otherN ? h("b", {}, `On ${r.duplicate_of}: ${val(other, "nego")}. `) : `Nothing is recorded on ${r.duplicate_of} yet. `, other ? h("button", { type: "button", class: "code", onclick: () => { openDetail(other); state.detail.tab = "negotiation"; tabMemo(keyOf(other), "negotiation"); } }, `Open ${r.duplicate_of}`) : null)
       : !can("do:record_steps") ? h("p", { style: "margin:4px 0 0;color:var(--text2)" }, `Your role (${RPA.me.role}) may look at the steps but not record them.`)

@@ -151,6 +151,8 @@ CHECK_TAGS = {
     # part K (12 Dec 2026, checks/yarn_list_checks.py): a yarn with no price yet, bringing in a yarn list in GP's format
     "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
+    # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
+    "delete_forever": ["BE-Access", "BE-Server"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -1179,6 +1181,9 @@ def main():
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
+        if TAGS.unit("delete_forever"):     # GP, 15-16 Dec 2026: Admin may delete anything forever (checks/delete_forever_checks.py)
+            __import__("checks.delete_forever_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("delete_forever_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4606,7 +4611,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", "POST /api/delete-forever", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F; Delete forever, 16 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad

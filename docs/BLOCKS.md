@@ -1162,7 +1162,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, per_person, millcards, yarnlist, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, speed
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, per_person, millcards, yarnlist, speed, delete_forever, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, ordergroups, localtable, fabgroups, speed
 
 ### BE-Engine
 
@@ -1456,16 +1456,17 @@ ahead) and the Budget view.
 
 **Files:**
 - `rules/access.py`
+- `rules/delete_forever.py` (GP, 15-16 Dec 2026: Admin may delete anything forever, every kind behind one address; put on the app with one line in `server.py`)
 
-**Requests:** serves `GET /api/me`, `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`; decides every address's permission (`ROUTES`), checked in `server.py`'s AccessGate.
+**Requests:** serves `GET /api/me`, `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`, `POST /api/delete-forever` (do:delete_forever, Admin's alone); decides every address's permission (`ROUTES`), checked in `server.py`'s AccessGate.
 
 **Tables:** DB-Users'.
 
 **Depends on:** DB-Users, DB-Store, BE-Assistant (the tools' permissions).
 
-**Checks:** check_server access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
+**Checks:** check_server delete_forever part (`checks/delete_forever_checks.py`), access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, per_person, speed, access, assistant, connector; check_browser: 3, rates, market
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, per_person, speed, delete_forever, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1955,6 +1956,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
+- `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)

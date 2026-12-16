@@ -133,7 +133,10 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Rates from Claude's research (GP, 15 Dec 2026):** where a rate is filled from research, its cell is coloured and marked ⚠
   on the rate card so GP relooks it.
 - **Admin may delete anything forever (GP, 15 Dec 2026):** Right cost lines, mills on the rate card and the rest, while GP
-  tests (how it works: GP's card of 15 Dec).
+  tests (how it works: GP's card of 15 Dec). **How (GP's cards, 16 Dec 2026):** Admin only, other roles never see the
+  control; one click deletes, nothing to type, no deletion log. It covers Right cost lines (anyone's), mills' rate cards with
+  their versions, uploads, tracker steps, purchase files, people and old rate versions (Go back can no longer return to a
+  deleted one). Never the rate version in use, never the last Admin.
 - **Wool counts are Nm (GP, 16 Dec 2026, Q5):** a count on a wool content with no system written is Nm (Ne = Nm x 0.5905);
   linen lea = Nm x 1.6535.
 - **Linen grades (GP, 16 Dec 2026, Q12):** on a linen content FFT (fine flax tow), M (medium) and ML (medium-long) are grades,

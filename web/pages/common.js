@@ -156,6 +156,10 @@ window.RP = (function () {
   // what this person's role may do (stage 3, web/access.js); everything while permissions are off or not yet known
   const allowed = perm => { try { return typeof can !== "function" || can(perm); } catch (e) { return true; } };
   const known = () => { try { return typeof RPA === "object" && RPA.ready ? RPA.ready : null; } catch (e) { return null; } };
+  // Admin may delete anything forever (GP, 15-16 Dec 2026): the control only for an admin with user roles on (the server
+  // refuses everyone else); one click deletes, nothing to type, no record kept (rules/delete_forever.py, POST /api/delete-forever)
+  const mayDeleteForever = () => { try { return typeof RPA === "object" && !!RPA.me && !!RPA.me.permissions_on && allowed("do:delete_forever"); } catch (e) { return false; } };
+  const deleteForever = async (kind, ids) => { const r = await (await postJSON("/api/delete-forever", { kind, ids })).json(); toast(r.words); return r; };
   // the rate master's drop-down lists, read afresh: each page opened and each New cost popup reads them again, so a yarn
   // added by someone else shows without reloading the browser
   async function loadMeta() { state.meta = await getJSON("/api/meta"); return state.meta; }
@@ -466,7 +470,11 @@ window.RP = (function () {
         h("p", { class: "sub" }, d.note),
         h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), " ", ...byWords(v), h("span", { class: "muted" }, ` · ${said(v)}`),
           v.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the rates in use") : null),
-          v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version")))),
+          v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version"),
+          // an admin's Delete forever (GP, 15-16 Dec 2026): one click; the version in use is never listed here, and the server refuses it
+          mayDeleteForever() ? h("button", { class: "btn danger del-forever", type: "button", "data-del": "rate_version", onclick: async () => {
+            try { await deleteForever("rate_version", [v.id]); } catch (e) { toast(e.message, false); }
+            savedLine(el, reopen); } }, "Delete forever") : null))),
         d.more ? h("p", { class: "sub" }, "Older versions are kept too: the AI assistant can list them all.") : null) : null);
   }
 
@@ -615,7 +623,7 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
+      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
       crumb, titleRow, tabRow, chipRow, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, sameFigure, signedFigure, typedNumber } };
 })();

@@ -199,7 +199,11 @@
     const fut = (u.skipped || []).filter(x => x.kind === "Dated after the file was saved"), notes = s.dating_notes || [], ch = s.changed_lines || [];
     const brief = x => x.removed ? `not counted: ${x.removed}` : `${day(x.date)} · ${x.type} · ${n0(x.metres)} m at Rs ${n2(x.price)}`;
     const noSpec = (s.not_grouped || []).filter(([k]) => /PLM specification/.test(k)).reduce((a, [, n]) => a + n, 0);
-    return h("div", { class: "updetail" }, h("h3", {}, `Upload #${u.id}: ${fileWords(u.filename)}`), savedView(u), disagreeView(u),
+    // an admin's Delete forever (GP, 15-16 Dec 2026): the file and the order lines whose figures came from it, one click
+    const del = RP.kit.mayDeleteForever() && u.status !== "queued" && u.status !== "working" ? h("button", { type: "button", class: "btn danger del-forever", "data-del": "purchase_file", onclick: async () => {
+      try { await RP.kit.deleteForever("purchase_file", [u.id]); files.open = null; files.detail = null; reloadCosts(); page.group = null; enterFiles(); }
+      catch (e) { toast(e.message, false); } } }, "Delete forever") : null;
+    return h("div", { class: "updetail" }, h("h3", {}, `Upload #${u.id}: ${fileWords(u.filename)}`, del ? " " : null, del), savedView(u), disagreeView(u),
       u.status === "done" ? h("p", {}, `Already in the history: ${n0(u.rows_same || 0)} order lines, the same in this file (one line each, counted once). Updated by this file: ${n0((u.rows_changed || 0) + (u.rows_removed || 0))}` +
         ((u.rows_changed || 0) + (u.rows_removed || 0) ? ` (${n0(u.rows_changed || 0)} with its newer figures, ${n0(u.rows_removed || 0)} it shows no longer bought)` : "") + ". New: " + n0(u.rows_new || 0) + ".") : null,
       (s.price_checks || []).length ? h("p", { class: "note" }, `${n0(s.price_checks.length)} ${s.price_checks.length === 1 ? "price is" : "prices are"} held apart to check in SAP (counted nowhere until an admin counts ${s.price_checks.length === 1 ? "it" : "them"}, in the price popup of the code): ` +

@@ -212,6 +212,8 @@
       },
       after: async r => { toast(r.saved ? `Saved on ${name}'s card: one version` : r.words || "Nothing changed"); ctx.reload(); },
       before: [mayEdit ? RPRates.ui.button("Remove card", { cls: "rc-remove", act: "remove", onclick: () => removeCard() }) : null,
+        // an admin's Delete forever (GP, 15-16 Dec 2026): the card and every version of it, one click
+        RP.kit.mayDeleteForever() ? RPRates.ui.button("Delete forever", { cls: "danger del-forever", act: "delete-forever", onclick: () => deleteCard() }) : null,
         RPRates.ui.button("Versions", { act: "versions", onclick: () => { vers.hidden = false; const x = vers.querySelector("details"); if (x) { x.open = true; x.querySelector("summary").focus(); } } })] });
     // who saved the card and when; its versions with Go back (do:restore_rates); Remove card (do:edit_rates)
     const vers = h("div", { class: "ratesaved rc-saved", hidden: true });
@@ -241,6 +243,10 @@
       const yes = await RPRates.ui.ask(`Remove ${name}'s card?`, `${name}'s costings use Standard rates again, for everyone. The card is kept in its versions.`, "Remove card", { danger: true });
       if (!yes) return;
       try { const r = await (await postJSON(`/api/mill-cards/${enc(key)}/remove`, { in_use_id: d.version })).json(); toast(r.words); RPRates.guard(null); location.hash = "#ratecard"; }
+      catch (e) { refused(e); }
+    };
+    const deleteCard = async () => {
+      try { await RP.kit.deleteForever("mill_card", [key]); RPRates.guard(null); location.hash = "#ratecard"; }
       catch (e) { refused(e); }
     };
     const shrink = s.tables.Settings ? shrinkLine(s, s.tables.Settings) : null;

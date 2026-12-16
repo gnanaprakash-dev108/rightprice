@@ -87,7 +87,7 @@ function uaPeopleTable() {
       { id: "email", header: "E-mail", pin: true, width: 220, cell: p => h("span", { class: "ua-mail" }, p.email, p.email === ((RPA.me && RPA.me.email) || "") ? h("span", { class: "muted" }, " (you)") : null) },
       { id: "name", header: "Name", width: 180, cap: 0, value: p => p.name || null, cell: p => uaName(p) },
       { id: "role", header: "Role", width: 170, cap: 0, cell: p => uaRole(p) },
-      { id: "access", header: "Access", width: 190, cap: 0, value: p => p.active ? "On" : "Switched off", cell: p => uaAccess(p) },
+      { id: "access", header: "Access", width: RP.kit.mayDeleteForever() ? 330 : 190, cap: 0, value: p => p.active ? "On" : "Switched off", cell: p => uaAccess(p) },
       { id: "added_at", header: "Added", width: 170, value: p => String(p.added_at || "") || null, cell: p => h("span", { class: "muted" }, uaWhen(p.added_at), p.added_by ? h("div", {}, "by ", uaWho(p.added_by)) : null) },
       { id: "changed_at", header: "Last change", width: 170, value: p => String(p.changed_at || "") || null, cell: p => p.changed_at ? h("span", { class: "muted" }, uaWhen(p.changed_at), h("div", {}, "by ", uaWho(p.changed_by))) : "" }],
     rowClass: p => p.active ? null : "off",
@@ -111,7 +111,11 @@ function uaAccess(p) {
   const sw = uaBtn(p.active ? "Switch off" : "Switch on", { hidden: p.email, variant: p.active ? "danger" : "neutral", disabled: !v.permissions_on || keep, title: keep ? "The last admin in the list stays on" : null, onclick: async () => {
     if (!(await confirmBox(p.active ? `Switch ${p.email} off?` : `Switch ${p.email} on?`, p.active ? "They can no longer open RightPrice until an admin switches them on again. Nothing of theirs is removed." : "They can open RightPrice again, with their role.", p.active ? "Switch off" : "Switch on", { danger: p.active }))) return;
     uaChange("/api/users/change", { email: p.email, active: !p.active }, `${p.email} switched ${p.active ? "off" : "on"}`); } });
-  return h("div", { class: "ua-access" }, h("span", { class: "ua-state" }, p.active ? "On" : "Switched off"), sw);
+  // an admin's Delete forever (GP, 15-16 Dec 2026): one click; never the last admin; their Right cost lines and uploads stay
+  const lastOn = p.role === "Admin" && p.active && v.admins_in_list.length === 1 && v.admins_in_list[0] === p.email;
+  const del = RP.kit.mayDeleteForever() ? uaBtn("Delete forever", { hidden: p.email, variant: "danger", class: "del-forever", disabled: !v.permissions_on || lastOn,
+    title: lastOn ? "The last admin in the list stays" : null, onclick: () => uaChange("/api/delete-forever", { kind: "person", ids: [p.email] }, `${p.email} deleted forever`) }) : null;
+  return h("div", { class: "ua-access" }, h("span", { class: "ua-state" }, p.active ? "On" : "Switched off"), sw, del);
 }
 function uaRecordTable() {
   return UA.T.record || (UA.T.record = RP.table({ id: "users-record", label: "Record of changes", code: "what", key: a => `${a.at}|${a.action}|${a.subject}|${JSON.stringify(a.detail || {})}`, title: a => auditWords(a),

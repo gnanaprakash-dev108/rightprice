@@ -146,12 +146,16 @@ PERMISSIONS = [
     # Right cost per person (part H4, GP 12 Dec 2026): not FIXED, so GP can tick it for any role (D3); Admin has it
     ("do:see_everyone", "See everyone's Right cost: every person's lines and uploads, the desk rows that mix people's lines, and the "
      "'Uploaded by' filter", "see everyone's Right cost", ""),
+    # GP, 15-16 Dec 2026: an admin's alone, and only with user roles on; one click, no record kept (rules/delete_forever.py)
+    ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
+     "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
+     "delete anything forever", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
-FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings", "do:restore_rates"}     # Admin's alone; not given to another role on the admin page
+FIXED = {"page:users", "do:manage_users", "do:delete_forever", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings", "do:restore_rates"}     # Admin's alone; not given to another role on the admin page
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
