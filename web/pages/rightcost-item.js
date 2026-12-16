@@ -121,7 +121,7 @@ function renderDetail(main) {
   // the page's actions: icon buttons on a computer; on a phone one "Actions" button opens them as a menu (package E)
   const acts = [r.source === "Purchase orders" ? null : ["pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }],
     ["pdf", "Print this page", () => print()], ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
-    ["open", "Open in Create cost", () => openCostPopup(r)], r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
+    ["open", "Open in New cost", () => openCostPopup(r)], r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
   const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
   actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
   const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
@@ -140,7 +140,7 @@ function renderDetail(main) {
     if (r.band === "Not reliable (data conflict)") content = h("div", { class: "empty" }, (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost is shown for it until the Fab library is corrected.");
     else if (r.buckets) content = costingTab(r);
     else if (r.source === "Fabric list" && r.should != null && r.costed_on) { content = h("div", { class: "buckets" }, "Working it out…"); fullRowCosting(r, content); }   // part F2: the list leaves the cost lines out
-    else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, fpButton("Open in Create cost", () => openCostPopup(r), { primary: true })));
+    else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, fpButton("Open in New cost", () => openCostPopup(r), { primary: true })));
     else { content = h("div", { class: "buckets" }, "Working it out…"); liveCosting(r, content); }
   } else if (d.tab === "negotiation") {
     const brief = h("div", { class: "brief" }, "Working it out\u2026"), slot = h("div", {}, trackerCard(r));
@@ -181,9 +181,9 @@ function costingTab(r, when) {
     r.freight_line && when !== "today" ? h("div", { class: "bk freight" }, h("span", { title: r.freight_line.text }, r.freight_line.text), h("span"), h("span", { style: "text-align:right" }, "+" + n2(r.freight_line.amount)), h("span")) : null,
     r.freight_line && when !== "today" ? h("div", { class: "bk tot" }, h("span", {}, "Should-cost delivered (with freight)"), h("span"), h("span", { style: "text-align:right" }, n2(r.should + r.freight_line.amount)), h("span")) : null,
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
-    h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
+    h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. New cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
     when !== "today" && r.rates ? h("p", { class: "rates-note d-note" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
-    fpButton("Open in Create cost", () => openCostPopup(r), { primary: true }),
+    fpButton("Open in New cost", () => openCostPopup(r), { primary: true }),
     costLines(r));
 }
 // part P2 (gap study rows 7 and 12): every cost line under the groups, how it is worked out and its share of the price, then
@@ -273,7 +273,7 @@ async function liveCosting(r, box) {
 }
 async function negotiationTab(r, box) {
   if (r.band === "Not reliable (data conflict)") { box.textContent = (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost or brief until the Fab library is corrected."; return; }
-  if (r.problems && r.problems.length) { box.textContent = "Not costed yet: " + r.problems.join("; ") + ". Open it in Create cost to finish it."; return; }
+  if (r.problems && r.problems.length) { box.textContent = "Not costed yet: " + r.problems.join("; ") + ". Open it in New cost to finish it."; return; }
   // the price the brief judges: the agreed price or the mill's latest in the tracker, else the price on the row
   const ng = negoOf(keyOf(r)), s_ = ng && ng.summary, tracked = s_ ? (s_.status === "Agreed" ? s_.agreed : s_.latest) : null, price = tracked ?? r.price;
   if (!r.choices || !price) { box.textContent = "No price on this row and no mill price in the tracker yet, so there is nothing to judge."; return; }
@@ -295,7 +295,7 @@ async function negotiationTab(r, box) {
       h("ul", {}, h("li", {}, `Range against ${x.basis_label || "should-cost"} for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
         b.weak.length ? h("li", {}, "Why no target: " + b.weak.join("; ") + ".") : null, (b.caveats || []).map(c => h("li", {}, c)),
         x.above_should_rs !== null && x.above_should_rs !== undefined ? h("li", {}, `On ${n0(x.metres)} m that is Rs ${n0(Math.abs(x.above_should_rs))} ${x.above_should_rs >= 0 ? "above" : "below"} ${x.basis_label || "should-cost"}` + (x.above_range_rs > 0 ? `; Rs ${n0(x.above_range_rs)} of it above the top of the range.` : ".")) : null),
-      h("div", { class: "d-acts" }, fpButton(tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost", () => openCostPopup(r), { primary: true, cls: "brief-open" }),
+      h("div", { class: "d-acts" }, fpButton(tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in New cost (on the row's own price)" : "Full brief in New cost", () => openCostPopup(r), { primary: true, cls: "brief-open" }),
         r.supplier && !done && can("do:draft") ? fpButton("Draft a message to the mill", () => draftDialog({ type: "fabric", key: keyOf(r) }, r.supplier, r.mill)) : null));
   } catch (e) { box.textContent = "Could not work it out: " + e.message; }
 }
