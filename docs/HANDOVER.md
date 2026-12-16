@@ -99,7 +99,7 @@ are the memory. Where an attached old chat disagrees with these files, these fil
 
 - **Costing method v2 and the new Print / PDF: merged and live (9 Dec 2026, PR 81).** GP's corrected method
   (CLAUDE.md §12): EPI and PPI are finished counts; no finishing shrinkage on the warp (12 Dec 2026); process wastage and overhead are %
-  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 200.31/m on GP's rates. Settings "PPI is" (Finished / Greige) and
+  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.89/m on GP's rates (version 17). Settings "PPI is" (Finished / Greige) and
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
   Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
@@ -187,7 +187,7 @@ are the memory. Where an attached old chat disagrees with these files, these fil
   claude/peaceful-gates-22pf80-* and worktree-agent-* branches). They are records only; main holds the merged work.
 - **Migrations:** 180 is used; the next free number is 190.
 - **Waiting on GP (ask these first in a new chat):**
-  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads about Rs 200.31; Right cost shows
+  1. The live check of stages 2, 3 and 4: Qlty-1 on GP's rates reads Rs 203.89 (version 17); Right cost shows
      only GP's own lines; Order group; Bulk upload says why a line is not added; a rate sheet asks Stay / Discard /
      Save on leaving; tables fit their content on Right cost, Order, Suppliers, Yarn prices, Freight, Uploads.
   2. Package A (numbers that disagree) after GP reviews its logic; the old Qlty-1 line with no inputs (remove it and

@@ -252,7 +252,7 @@ def _checked(sheet, t, m, label=""):
                 raise common.Refused(400, f"{pre}'{col}' cannot be below zero in {row(below[0])}")
     if sheet == "Yarn_Rates" and "Rate Rs/kg" in df.columns:
         # Rs 1 means no price yet (GP, 14 Dec 2026, R3; replaces D14): a blank Rs/kg is saved as Rs 1, a placeholder, with no date
-        blank = df["Rate Rs/kg"].isna()
+        blank = df["Rate Rs/kg"].isna() | (pd.to_numeric(df["Rate Rs/kg"], errors="coerce") == masters.RS1)   # a typed 1 too (dec15 P3)
         if blank.any():
             df["Rate Rs/kg"] = df["Rate Rs/kg"].astype(float)
             df.loc[blank, "Rate Rs/kg"] = masters.RS1
