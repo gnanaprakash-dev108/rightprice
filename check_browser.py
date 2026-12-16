@@ -1249,11 +1249,11 @@ def package_d(browser, p, app, check):
           msgs == ["Ends per inch (EPI) is from 20 to 400", "Picks per inch (PPI) is from 20 to 400", "Finished width is from 30 to 130 inches (inches, not centimetres)"]
           and invalid == ["true", "true", "true"] and "Put these right first" in waiting and back == before and "Rs " in back and not page.errors,
           f"{msgs} {invalid} {waiting[:200]!r} {before!r} {back!r} {page.errors[:3]}")
-    page.click("[data-step=finish]"); page.wait_for_timeout(300)
+    page.click("[data-step=terms]"); page.wait_for_timeout(300)
     qty = page.inner_text(".step.open")
-    labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => l.textContent)")
+    labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => [...l.childNodes].filter(n => !(n.classList && n.classList.contains('nc-fchips'))).map(n => n.textContent).join(''))")          # a label's words, without its S-chips (16 Dec 2026)
     sizes = page.evaluate("[...document.querySelectorAll('#f-order-size option')].map(o => o.textContent)")
-    page.click("[data-step=cons]"); page.wait_for_timeout(300)
+    page.click("[data-step=weave]"); page.wait_for_timeout(300)
     weaves = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
     check("Package D: Create cost's quantity is one clear choice (it says which of order size and quantity band the costing uses; no \"pilot slabs\"); "
           "the weave list shows both names of a pair not yet decided (GP: suggested, not merged) and leaves out the knit \"Rib Seamless Tubular\"; the order size "
@@ -1264,11 +1264,13 @@ def package_d(browser, p, app, check):
           f"{qty[:300]!r} {labels} {[w for w in weaves if 'ip' in w or 'Broken' in w]}")
     # a printed fabric's pattern
     page.click("text=New fabric"); page.wait_for_timeout(600)
+    page.click("[data-step=yarn]"); page.wait_for_timeout(300)          # New cost on the path finder (16 Dec 2026): the content is in stage 2, the route in stage 3
     page.click("button.chip[data-v='100% cotton']"); page.wait_for_timeout(300)
+    page.click("[data-step=colour]"); page.wait_for_timeout(300)
     page.click("button.chip[data-v='Printed']"); page.wait_for_timeout(300)
     pattern = page.evaluate("RP.state.sel.Pattern")
     page.click("text=Load the example"); page.wait_for_timeout(800)          # the example: yarn dyed, a check
-    page.click("[data-step=route]"); page.wait_for_timeout(300)
+    page.click("[data-step=colour]"); page.wait_for_timeout(300)
     page.click("button.chip[data-v='Printed']"); page.wait_for_timeout(300)
     from_check = page.evaluate("RP.state.sel.Pattern")
     check("Package D: a printed fabric's pattern starts as Print, not Solid; a yarn-dyed pattern (the example's Check) becomes Print when the route turns Printed",
@@ -1295,8 +1297,9 @@ def package_d(browser, p, app, check):
     on_cc = page.evaluate("(document.querySelector('.framehead .tab.on') || {}).textContent || ''")
     page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
     page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero")
-    page.click("[data-step=cons]"); page.wait_for_timeout(300)
+    page.click("[data-step=weave]"); page.wait_for_timeout(300)
     weaves2 = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
+    page.click("[data-step=cons]"); page.wait_for_timeout(300)
     page.fill("#f-epi", "360"); page.keyboard.press("Tab"); page.wait_for_timeout(300)
     said = page.evaluate("[...document.querySelectorAll('.ferr')].filter(e => !e.hidden).map(e => e.textContent)")
     page.fill("#f-epi", "132"); page.keyboard.press("Tab"); page.wait_for_timeout(300)
@@ -3537,7 +3540,7 @@ def main():
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
                       shown and not rp_ui.shown(page, rp_ui.TIP) and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == f"Rs {q1} / m")
                 page.mouse.move(5, 5)
-                page.click(".popup .hero button:has-text('Print')")
+                page.click(".popup .nc-head button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
                 during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-report'),
                     [...document.querySelectorAll('style')].some(s => /@page \\{ size: A4 portrait; margin: 12mm/.test(s.textContent))]""") + page.evaluate(look)
@@ -3567,8 +3570,8 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 page.wait_for_timeout(800)             # "Paid for similar cloth" read
-                ticks = page.evaluate("() => [...document.querySelectorAll('.popup .hero .pr-with')].map(l => [l.textContent.trim(), l.querySelector('input').checked])")
-                page.click(".popup .hero button:has-text('Print')")
+                ticks = page.evaluate("() => [...document.querySelectorAll('.popup .nc-head .pr-with')].map(l => [l.textContent.trim(), l.querySelector('input').checked])")
+                page.click(".popup .nc-head button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
                 page.emulate_media(media="print")
                 rep = page.evaluate("""() => { const r = document.querySelector('.cost-out .print-report'), cs = (sel, p) => r.querySelector(sel) ? getComputedStyle(r.querySelector(sel))[p] : null;
@@ -3631,9 +3634,9 @@ def main():
                 # both boxes ticked: "Paid for similar cloth" after the rates, the chart at the very end
                 page.evaluate("dispatchEvent(new Event('afterprint'))")
                 page.emulate_media(media="screen")
-                page.check(".popup .hero .pr-with-paid input")
-                page.check(".popup .hero .pr-with-chart input")
-                page.click(".popup .hero button:has-text('Print')")
+                page.check(".popup .nc-head .pr-with-paid input")
+                page.check(".popup .nc-head .pr-with-chart input")
+                page.click(".popup .nc-head button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 2")
                 page.emulate_media(media="print")
                 order = page.evaluate("() => [...document.querySelector('.cost-out .print-report').children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || '')")
@@ -3648,12 +3651,60 @@ def main():
                 open_at(page, "dashboard?new=cost", ".popup .pgbox > .pg")
                 before = len(app.api("/api/list", {})["rows"])
                 page.click(".popup button:has-text('Load the example')")
-                page.wait_for_selector(".popup .hero .btn.primary")
-                page.click(".popup .hero .btn.primary")
-                page.wait_for_function("() => document.querySelector('.popup .hero .btn.primary').textContent === 'Update in list'")
+                page.wait_for_selector(".popup .hero .big")
+                page.click(".popup .nc-head .nc-save")
+                page.wait_for_function("() => !!document.querySelector('.popup .nc-head .nc-save').dataset.saved")
                 rows = app.api("/api/list", {})["rows"]
-                check("Create cost: Add to list adds the fabric to the list", len(rows) == before + 1 and "Added to Right cost" in page.inner_text("#toast")
+                check("New cost: Save adds the fabric to the list (GP, 16 Dec 2026: one Save, in the head)", len(rows) == before + 1 and "Added to Right cost" in page.inner_text("#toast")
                       and any((r["inputs"] or {}).get("Fabric code") == "Qlty-1" for r in rows))
+                page.context.close()
+
+                # New cost on GP's path finder (GP, 15 and 16 Dec 2026): the strip and the Path map list all 64 situations, each cost line
+                # names the situations it follows, a rate in the Maths opens read-only, and the Count breakup and Dyed coverage breakup
+                # pop-ups write back and recost (a second warp yarn of another count changes the figure; the example's figure is not changed by opening them)
+                page = tab()
+                open_at(page, "dashboard?new=cost", ".popup .pgbox > .pg")
+                page.click(".popup button:has-text('Load the example')")
+                page.wait_for_selector(".popup .nc-break .s-chip")
+                strip = page.locator(".popup .nc-pmap .s-chip").count()
+                lit_ = page.locator(".popup .nc-pmap .s-chip.on, .popup .nc-pmap .s-chip.as").count()
+                line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.s-chip')).map(tr => tr.textContent)")
+                page.click(".popup .nc-tab:has-text('Path map')")
+                page.wait_for_selector(".popup .nc-guide .s-chip")
+                guide = page.locator(".popup .nc-guide .s-chip").count()
+                acts = page.locator(".popup .nc-guide button:has-text('Change'), .popup .nc-guide button:has-text('Set')").count()
+                badge = page.locator(".popup .nc-guide :text-is('Coming soon')").count()
+                page.click(".popup .nc-tab:has-text('Inputs and cost')")
+                page.locator(".popup .nc-ct button.linkish:has-text('Rs ')").first.click()
+                rate_dlg = rp_ui.wait_shown(page, "wa-dialog[open], dialog[open]")
+                page.keyboard.press("Escape"); page.wait_for_timeout(400)
+                check("New cost: the path strip and the Path map list all 64 situations (S1 to S64), each with Change or Set and no Coming soon badge; "
+                      "the cost lines name their situations; a rate in the Maths opens the rate read-only",
+                      strip == 64 and guide >= 64 and lit_ >= 10 and acts >= 30 and badge == 0 and any("Warp yarn" in t for t in line_s) and len(line_s) >= 6 and rate_dlg,
+                      f"strip {strip} lit {lit_} guide {guide} actions {acts} badges {badge} lines {len(line_s)} rate pop-up {rate_dlg}")
+                big0 = page.inner_text(".popup .hero .big")
+                page.click(".popup .step-head[data-step=yarn]")
+                page.click(".popup button:has-text('Count breakup')")
+                page.wait_for_selector(".nc-dlg .nc-ratio-row")
+                page.click(".nc-dlg button:has-text('+ Add a warp yarn')")
+                page.locator(".nc-dlg tbody tr").nth(1).locator("select").first.select_option(label="Cotton 30S")
+                page.fill(".nc-dlg .nc-ratio-row input", "2:1")
+                page.click(".nc-dlg button:has-text('Fill the warp shares')")
+                shares = page.evaluate("() => [...document.querySelectorAll('.nc-dlg tbody tr')].slice(0, 2).map(tr => tr.querySelector('input[type=number]:not([readonly])') && [...tr.querySelectorAll('input[type=number]')].pop().value)")
+                page.click("button:has-text('Apply and recost')")
+                page.wait_for_function("b => document.querySelector('.popup .hero .big').textContent !== b", arg=big0)
+                lines_ = page.evaluate("JSON.parse(RP.state.sel['Warp yarn lines'] || '[]').map(l => [l.yarn, l.share, !!l.ne])")
+                big1 = page.inner_text(".popup .hero .big")
+                page.click(".popup .step-head[data-step=colour]")
+                page.click(".popup button:has-text('Dyed coverage breakup')")
+                page.wait_for_selector(".nc-dlg .nc-togrow")
+                page.click("button:has-text('Apply and recost')")
+                page.wait_for_timeout(1500)
+                shaded = page.evaluate("JSON.parse(RP.state.sel['Warp yarn lines'] || '[]').map(l => l.shade || '')")
+                check("New cost: Count breakup writes a two-yarn warp (2:1 by ends) as the warp's yarn lines and recosts; Dyed coverage breakup writes each yarn's shade",
+                      shares == ["66.7", "33.3"] and [x[:2] for x in lines_] == [["Cotton 40S", 66.7], ["Cotton 30S", 33.3]] and all(x[2] for x in lines_)
+                      and big1 != big0 and "Rs " in big1 and len(shaded) == 2 and all(shaded) and not page.errors,
+                      f"{shares} {lines_} {big0!r} -> {big1!r} shades {shaded} {page.errors[:3]}")
                 page.context.close()
 
             if run_section("2-calc"):
@@ -4640,7 +4691,7 @@ def main():
                     box = at("dashboard?new=cost", ".popup .pgbox > .pg")
                     page.click(".popup button:has-text('Load the example')")
                     page.wait_for_selector(".popup .hero .big")
-                    seen["add to list"] = page.locator(".popup .hero .btn.primary").count() > 0
+                    seen["add to list"] = page.locator(".popup .nc-head .nc-save:not([hidden])").count() > 0
                     page.goto(f"{app.base}/?at={time.time()}#intake")
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0

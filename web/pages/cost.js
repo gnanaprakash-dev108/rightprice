@@ -1,8 +1,9 @@
-/* New cost > Create cost: numbered steps on the left (fabric, route, yarn, dyeing, construction, finish, name), each
-   deciding what the next asks; the cost on the right, updated as choices change, with its brief for the negotiation,
-   the yarn what-if, what has moved since a listed fabric was added, and five charts. Nothing is costed here: every
-   figure comes from /api/cost.
-   What the other tabs of the popup need from it (the steps, the stance words, opening a fabric) is RP.cost. */
+/* New cost on GP's path finder (S1 to S64): the path strip; the inputs in six stages (construction, yarns per side,
+   colour, weave, finish, price terms), each field showing the situations it decides; the key figures, the path maths,
+   and the cost break-up (S, line, maths, Rs/m, remarks); the Count breakup and Dyed coverage breakup pop-ups; the Path
+   map tab with all 64, each with Change / Set. Nothing is costed here: every figure, and which situations a costing
+   triggers (situations.py), comes from /api/cost and /api/meta.
+   What the other tabs of the popup need from it (the stages, the stance words, opening a fabric) is RP.cost. */
 (function () {
   "use strict";
   const { $, h, svg, fmt, rs, day, pct, pctSigned, blank, postJSON, download, toast, withTip, dataTable, GROUP_COLOR, can } = RP.kit;
@@ -103,49 +104,128 @@
     for (const [k, v] of Object.entries(sel)) if (!blank(v) && fieldOn(sel, k)) out[k] = v;
     return out;
   }
-  const STEPS = [
-    { id: "fabric", title: "Fabric", need: "Choose the fabric", done: s => !!s.Content, sum: s => s.Content },
-    { id: "route", title: "How it is coloured", need: "Choose yarn dyed, piece dyed, bleached or printed", done: s => !!s.Route, sum: s => s.Route },
-    { id: "yarn", title: "Yarn", need: "Choose the warp and weft yarn", done: s => !!s["Warp yarn"] && !!s["Weft yarn"] && !errorsOf(s, COUNT_FIELDS).length, sum: s => `${yarnText(s, "Warp")} × ${yarnText(s, "Weft")}` },
-    { id: "dye", title: s => ({ "Yarn Dyed": "Yarn dyeing", "Piece Dyed": "Piece dyeing", Printed: "Printing", "RFD / Bleached": "Bleaching" }[s.Route] || "Dyeing"), done: () => true, sum: s => [["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Weft yarn dyeing", "weft shade "], ["Piece shade", ""], ["Print method", "print: "], ["Print ground", "ground "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f]).join(" · ") },
-    { id: "cons", title: "Weave and construction", need: "Choose the weave and type EPI, PPI and width", done: s => !!s.Weave && s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)"]).length, sum: s => `${s.Weave} · ${s.EPI} × ${s.PPI} · ${s["Finished width (in)"]} in` },
-    { id: "finish", title: "Finish, mill and order", done: () => true, sum: s => [s.Finish, fieldOn(s, "Order size") ? s["Order size"] : s["Rate card quantity"]].filter(Boolean).join(" · ") },
-    { id: "name", title: "Name and compare (optional)", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)", "GSM on the spec sheet"]).length, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
+  /* GP, 15 Dec 2026 ("New cost is where a person meets the system"; the mock-up GP approved, answers of 16 Dec): the inputs in
+     the path finder's six stages, each field with the situations (S-numbers) it sets; the cost on the right with its key
+     figures, the path's maths and the cost break-up (S · Line · Maths · Rs/m · Remarks); a Path map tab of all 64 situations;
+     the Count breakup and Dyed coverage breakup pop-ups. The map of the 64 is the server's (situations.py, /api/meta), and so
+     is which of them a costing follows (/api/cost "situations", each line's "s"): nothing here decides a situation. */
+  const STAGES = [
+    { id: "cons", n: 1, title: "Construction", need: "Type EPI, PPI and the finished width",
+      done: s => s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)", "GSM on the spec sheet"]).length,
+      sum: s => `${s.EPI || "?"} × ${s.PPI || "?"} · ${s["Finished width (in)"] || "?"} in` },
+    { id: "yarn", n: 2, title: "Yarns per side", need: "Choose the fabric content and the warp and weft yarn",
+      done: s => !!s.Content && !!s["Warp yarn"] && !!s["Weft yarn"] && !errorsOf(s, COUNT_FIELDS).length,
+      sum: s => s["Warp yarn"] ? `${yarnText(s, "Warp")} × ${yarnText(s, "Weft")}` : s.Content || "" },
+    { id: "colour", n: 3, title: "Colour", need: "Choose how it is coloured", done: s => !!s.Route,
+      sum: s => [s.Route, s.Pattern].concat([["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Piece shade", ""], ["Print method", "print: "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f])).filter(Boolean).join(" · ") },
+    { id: "weave", n: 4, title: "Weave", need: "Choose the weave", done: s => !!s.Weave, sum: s => [s.Weave, s["Loom type"], s["Mill tier"]].filter(Boolean).join(" · ") },
+    { id: "finish", n: 5, title: "Finish", done: () => true, sum: s => s.Finish || "" },
+    { id: "terms", n: 6, title: "Price terms", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"]).length,
+      sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : "", fieldOn(s, "Order size") ? s["Order size"] : s["Rate card quantity"]].filter(Boolean).join(" · ") },
   ];
-  const ready = sel => STEPS.every(st => st.done(sel));
+  const STEPS = STAGES;                   // RP.cost's name for them (the popup's other tabs)
+  const ready = sel => STAGES.every(st => st.done(sel));
+  // the stage each field is set in (a situation's Change opens it)
+  const FIELD_STAGE = { cons: ["EPI", "PPI", "Finished width (in)", "Reed space (in)", "GSM on the spec sheet"],
+    yarn: ["Content", "Warp yarn", "Weft yarn", "Warp yarn mix", "Weft yarn mix", "Count system", "Warp count", "Weft count"],
+    colour: ["Route", "Pattern", "Warp yarn dyeing", "Warp dyed %", "Weft (yarn dyed)", "Weft yarn dyeing", "Weft dyed %", "Print method", "Print ground", "Piece shade"],
+    weave: ["Weave", "Dobby shafts", "Top beam", "Loom type", "Mill tier"], finish: ["Finish"],
+    terms: ["Fabric code", "Supplier", "Description", "Quoted price (Rs/m)", "Order quantity (m)", "Order size", "Rate card quantity", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"] };
+  const stageOfField = f => Object.keys(FIELD_STAGE).find(k => FIELD_STAGE[k].includes(f));
+
+  // ---------------------------------------------------------------- the 64 situations (the server's map)
+  const SIT = () => (state.meta && state.meta.situations) || { stages: [], list: [] };
+  const sitOf = n => SIT().list[n - 1];
+  const applies = () => state.applies || {};
+  // "chiplink": a tag in a line of words, not a 44 px button on a phone (look D2); a click only lights it up
+  const chipClass = n => { const a = applies()["S" + n]; return "s-chip chiplink" + (a ? (a.assumed ? " as" : " on") : ""); };
+  const chipTitle = n => { const x = sitOf(n), a = applies()["S" + n]; return x ? `S${n} ${x.name}${a && a.text ? ": " + a.text : ""}` : "S" + n; };
+  // one chip: hover names it; a click lights it up everywhere on the page (the mock-up's "hot")
+  const chip = n => h("button", { type: "button", class: chipClass(n), "data-s": String(n), title: chipTitle(n), "aria-label": chipTitle(n),
+    onclick: e => { e.stopPropagation(); lightChip(n); } }, "S" + n);
+  const sNum = s => Number(String(s).replace(/^S/, ""));
+  function lightChip(n) {
+    const was = document.querySelector(`.pg .s-chip.hot[data-s="${n}"]`);
+    document.querySelectorAll(".pg .s-chip.hot").forEach(x => x.classList.remove("hot"));
+    if (!was) document.querySelectorAll(`.pg .s-chip[data-s="${n}"]`).forEach(x => x.classList.add("hot"));
+  }
+  // repaint every chip once a costing says which situations it follows (no rebuild of the fields)
+  function paintChips(root) {
+    (root || document).querySelectorAll(".pg .s-chip[data-s]").forEach(c => { const n = Number(c.dataset.s); c.className = chipClass(n) + (c.classList.contains("hot") ? " hot" : ""); c.title = chipTitle(n); c.setAttribute("aria-label", chipTitle(n)); });
+  }
+  // the chips a field carries: the situations it sets that this costing follows
+  const fieldChips = name => SIT().list.filter(x => x.fields.includes(name) && applies()["S" + x.s]).slice(0, 3).map(x => chip(x.s));
+
+  // the path map strip: the six stages, every S-chip, "k of n" that this fabric follows
+  function pathStrip() {
+    const a = applies();
+    return h("div", { class: "nc-pmap", role: "list", "aria-label": "Path map" }, SIT().stages.map(st => {
+      const k = st.ids.filter(i => a["S" + i]).length;
+      return h("div", { class: "nc-pst", role: "listitem" }, h("div", { class: "nc-ph" }, h("b", {}, String(st.n)), st.name, h("small", {}, `${k} of ${st.ids.length}`)),
+        h("div", { class: "nc-chips" }, st.ids.slice().sort((p, q) => p - q).map(chip)));
+    }));
+  }
 
   RP.page("cost", { title: "Create cost", popup: true }, async (arg, ctx) => {
     costBox = ctx.root;
     const L = state.meta.lists, M = state.meta;
     if (!state.sel) state.sel = blankSel();
     const sel = state.sel;
+    if (!state.ncTab) state.ncTab = "cost";
     // a fabric with a weave name merged into another (Create cost checks): costed as the name kept, and said so
     const mergedFrom = sel.Weave && (M.weave_merged || {})[sel.Weave] ? sel.Weave : null;
     if (mergedFrom) { sel.Weave = M.weave_merged[mergedFrom]; state.reopened = null; }
     const flow = h("div", { class: "flow" }), out = h("div", { class: "cost-out", "aria-live": "polite" });
-    // on a phone the cost is below the steps: once there is one, a button says so and goes to it (web/phone.css shows it)
+    // on a phone the cost is below the stages: once there is one, a button says so and goes to it (web/phone.css shows it)
     const see = h("div", { class: "seecost", hidden: true }, h("button", { type: "button", onclick: () => out.scrollIntoView({ behavior: "smooth", block: "start" }) }, "See the cost ↓"));
     if (window.IntersectionObserver) new IntersectionObserver(es => { for (const e of es) see.classList.toggle("near", e.isIntersecting); }).observe(out);
+    const stripBox = h("div", { class: "nc-strip" }, pathStrip());
+    const guideBox = h("div", { class: "nc-guide", role: "tabpanel", "aria-label": "Path map" });
+    const similarBox = h("div", { class: "nc-similar", role: "tabpanel", "aria-label": "Paid for similar" }, h("p", { class: "sub" }, "Cost the fabric first: what was paid for similar cloth follows its construction."));
+    const headTitle = h("span", { class: "nc-fab" }, "New fabric");
+    const saveBtn = h("button", { type: "button", class: "btn primary nc-save", hidden: !can("do:upload") || null, onclick: e => saveLine(e.currentTarget) }, "Save");
+    const barFig = h("div", { class: "k num" }), barTag = h("span", { class: "tag flat" });
+    const saveBar = h("div", { class: "nc-savebar", hidden: true }, h("div", {}, h("div", { class: "lbl" }, "Should-cost"), barFig), barTag,
+      can("do:upload") ? h("button", { type: "button", class: "btn primary", onclick: e => saveLine(e.currentTarget) }, "Save") : null);
+    if (state.listId) saveBtn.dataset.saved = state.listId;
+    // Save (GP, 16 Dec 2026, Q1 b): the costing, with every situation as changed here, saved on its Right cost line (a new
+    // line the first time, that line after)
+    async function saveLine(b) {
+      b.disabled = true;
+      try {
+        const r = await (await postJSON("/api/list/add", Object.assign({}, payload(sel), state.listId ? { _id: state.listId } : {}))).json();
+        toast(state.listId ? "Row updated in the list" : "Added to Right cost"); state.listId = r.id; saveBtn.dataset.saved = r.id; RP.shell.listChanged(); state.list = null;
+      } catch (err) { toast("Not saved: " + err.message, false); }
+      b.disabled = false;
+    }
 
     let timer, last = 0;
     const recalc = () => {
       clearTimeout(timer);
-      if (!ready(sel)) { ++last; see.hidden = true; return out.replaceChildren(waiting(sel)); }
+      if (!ready(sel)) { ++last; see.hidden = true; saveBar.hidden = true; state.res = null; state.applies = null; repaintAfterCost(); return out.replaceChildren(waiting(sel)); }
       timer = setTimeout(async () => {
         const mine = ++last;
-        try { const res = await (await postJSON("/api/cost", costBody(sel))).json(); if (mine === last) { out.replaceChildren(...costView(res, sel)); see.hidden = false; } }
+        try {
+          const res = await (await postJSON("/api/cost", costBody(sel))).json();
+          if (mine !== last) return;
+          state.res = res; state.applies = res.situations || {};
+          out.replaceChildren(...costView(res, sel)); see.hidden = false;
+          similarBox.replaceChildren(printed.similar || h("p", { class: "sub" }, "Nothing to show for this fabric."));
+          barFig.textContent = `${rs(res.total_per_m)} / m`; const v = verdictOf(res); barTag.className = "tag " + v[0]; barTag.textContent = v[1]; saveBar.hidden = false;
+          repaintAfterCost();
+        }
         catch (e) { if (mine === last) { const old = out.querySelector(".cannot"); if (old) old.remove(); out.prepend(h("div", { class: "notice err cannot", role: "alert", style: "margin-top:0" }, h("b", {}, "Cannot cost this as typed: "), e.message + (out.children.length ? " The figures below are from before this change." : ""))); } }
       }, 160);
     };
-    const doneNow = () => STEPS.map(st => st.done(sel));
-    const advance = before => {            // the open step has just been finished: fold it and open the next
-      const after = doneNow(), i = STEPS.findIndex(st => st.id === state.openStep);
-      if (i >= 0 && !before[i] && after[i] && i < STEPS.length - 1) { state.openStep = STEPS[i + 1].id; return true; }
-      return false;
-    };
+    // what follows a new costing: the strip, the chips, the yarn lists, the Path map and Paid for similar
+    function repaintAfterCost() {
+      stripBox.replaceChildren(pathStrip()); paintChips(flow);
+      flow.querySelectorAll("[data-live]").forEach(el => el.replaceWith(liveBits[el.dataset.live]()));
+      if (state.ncTab === "map") drawGuide();
+      headTitle.textContent = [[sel["Fabric code"], sel.Description].filter(v => !blank(v)).join(" — "), sel.Supplier].filter(v => !blank(v)).join(" · ") || "New fabric";
+    }
     const set = (name, value, repaint = true) => {
       if (!["Fabric code", "Description", "Supplier", "Quoted price (Rs/m)", "Order quantity (m)", "GSM on the spec sheet"].includes(name)) state.reopened = null;      // once a costed choice changes, it is no longer the costing that was saved
-      const before = doneNow();
       if (name === "Count system") {          // the same yarn, written in the new system: the typed numbers follow
         const from = COUNT_TO_NE[sel["Count system"] || "English count (Ne)"], to = NE_TO_COUNT[value];
         for (const f of ["Warp count", "Weft count"]) if (!blank(sel[f]) && sel[f] > 0 && from && to) sel[f] = Number(to(from(sel[f])).toPrecision(6));
@@ -153,7 +233,7 @@
       sel[name] = value;
       if (name === "Pattern") { state.patternChosen = true; state.patternAuto = false; }
       if (name === "Print ground" && value === "Dyed" && blank(sel["Piece shade"])) sel["Piece shade"] = "Medium";
-      if (name === "Content") { let cleared = false; for (const y of ["Warp yarn", "Weft yarn"]) if (sel[y] && contentOfYarn(sel[y]) !== value) { sel[y] = ""; cleared = true; } if (cleared) toast(`Yarn cleared: choose a ${value.toLowerCase()} yarn in step 3`); }
+      if (name === "Content") { let cleared = false; for (const y of ["Warp yarn", "Weft yarn"]) if (sel[y] && contentOfYarn(sel[y]) !== value) { sel[y] = ""; cleared = true; } if (cleared) toast(`Yarn cleared: choose a ${value.toLowerCase()} yarn in stage 2`); }
       if (name === "Route") {                    // each route starts from its own defaults
         // choices made for another route are kept, out of sight, in case the buyer comes back to it
         const fill = (f, v) => { if (blank(sel[f])) sel[f] = v; };
@@ -169,14 +249,15 @@
         if (value !== "Yarn Dyed" && M.small_lot_bands.includes(sel["Rate card quantity"])) { sel["Rate card quantity"] = L["Rate card quantity"][0]; toast("Quantity band cleared: bands below 800 m are for yarn dyed fabrics only"); }
       }
       if (name === "Warp yarn" && !sel["Weft yarn"]) sel["Weft yarn"] = value;      // most fabrics use one yarn both ways
-      const moved = repaint && (name === "Content" || name === "Route") && advance(before);     // a chip finishes its step; elsewhere "Next" moves on
-      if (repaint) paint(moved ? null : name, moved);
+      // a side's yarn changed: the lines set in Count breakup for that side no longer describe it
+      if ((name === "Warp yarn" || name === "Weft yarn") && !blank(sel[name.split(" ")[0] + " yarn lines"])) { sel[name.split(" ")[0] + " yarn lines"] = ""; toast(`${name.split(" ")[0]} yarns from Count breakup cleared: the side's yarn changed`); }
+      if (repaint) paint(name);
       recalc();
     };
 
     // --- field builders
     const idOf = n => "f-" + n.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-    const wrap = (name, label, input, hint, wide) => h("div", { class: "field" + (wide ? " wide" : "") }, h("label", { for: idOf(name) }, label || name), input, hint ? h("span", { class: "hint" }, hint) : null);
+    const wrap = (name, label, input, hint, wide) => h("div", { class: "field" + (wide ? " wide" : "") }, h("label", { for: idOf(name) }, label || name, h("span", { class: "nc-fchips", "data-field": name }, fieldChips(name))), input, hint ? h("span", { class: "hint" }, hint) : null);
     const pick = (name, list, o = {}) => {
       const opts = (o.options || L[list]).map(v => typeof v === "string" ? { value: v, text: v } : v);
       if (blank(sel[name]) && !o.blank) sel[name] = opts[0].value;
@@ -194,36 +275,70 @@
       const checked = !o.text && (LIMITS[name] || COUNT_FIELDS.includes(name));
       const input = h("input", { id: idOf(name), type: o.text ? "text" : "number", value: sel[name] ?? "", step: o.step || (o.text ? null : "any"), min: o.text || checked ? null : "0", inputmode: o.text ? null : "decimal", placeholder: o.placeholder,
         "aria-describedby": checked ? idOf(name) + "-err" : null });
-      let wasDone = doneNow();
+      let wasDone = STAGES.map(st => st.done(sel)).join();
       // a box that holds what is not a number ("12a", "-") reads as empty: said as "Type a number", not taken as blank
       input.addEventListener("input", () => { const bad = !o.text && input.value === "" && input.validity && input.validity.badInput; set(name, o.text ? input.value : bad ? NaN : (input.value === "" ? "" : Number(input.value)), false); showErrors(); });
-      input.addEventListener("change", () => {      // typing finished (or unfinished) the step: unlock what follows, keep the buyer where they are
-        const before = wasDone.join(); wasDone = doneNow();
-        if (wasDone.join() !== before) setTimeout(() => { const id = document.activeElement && document.activeElement.id; paint(); const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true }); }, 0);
+      input.addEventListener("change", () => {      // typing finished (or unfinished) a stage: its tick and summary follow, the buyer stays where they are
+        const now = STAGES.map(st => st.done(sel)).join();
+        if (now !== wasDone) { wasDone = now; setTimeout(() => { const id = document.activeElement && document.activeElement.id; paint(); const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true }); }, 0); }
       });
       const field = wrap(name, o.label, input, o.hint, o.wide);
       if (checked) { const e = fieldError(sel, name); field.append(h("span", { class: "ferr", id: idOf(name) + "-err", "data-err": name, role: "alert", hidden: !e || null }, e || "")); if (e) input.setAttribute("aria-invalid", "true"); }
       return field;
     };
-    const chipset = (name, values, label) => h("div", { class: "field wide" }, h("span", { class: "lbl", id: idOf(name) + "-l" }, label),
+    const chipset = (name, values, label) => h("div", { class: "field wide" }, h("span", { class: "lbl", id: idOf(name) + "-l" }, label, h("span", { class: "nc-fchips", "data-field": name }, fieldChips(name))),
       h("div", { class: "chips", role: "group", "aria-labelledby": idOf(name) + "-l" }, values.map(v => h("button", { type: "button", class: "chip", "aria-pressed": String(sel[name] === v), "data-v": v, onclick: () => set(name, v) }, v))));
+    // a choice that is not built yet: says Coming soon when it is clicked (GP: never a badge)
+    const soon = what => () => toast(`${what}: coming soon`);
+    const segOf = (label, values, on, chips, later) => h("div", { class: "field wide" }, h("span", { class: "lbl" }, label, h("span", { class: "nc-fchips" }, chips || [])),
+      h("div", { class: "nc-seg", role: "group", "aria-label": label }, values.map(v => h("button", { type: "button", "aria-pressed": String(v === on), onclick: v === on ? null : (later || soon(v)) }, v))));
     const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: y.rate === null || y.rate === undefined ? `${y.key} · no price yet` : `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
+    const isAdmin = () => can("do:edit_rates");
+
+    // the bits of a stage that follow the costing (its yarn lines and shades): redrawn after each costing
+    const liveBits = {
+      lines: () => h("div", { class: "field wide", "data-live": "lines" }, yarnList("count")),
+      shades: () => h("div", { class: "field wide", "data-live": "shades" }, sel.Route === "Yarn Dyed" ? yarnList("dyed") : []),
+    };
+    // the yarns of each side as the last costing has them: a letter, the yarn, its share; Count breakup or Dyed coverage breakup
+    function yarnList(kind) {
+      const res = state.res;
+      if (!res) return [];
+      const sides = sideLines(res, sel);
+      const rows = [];
+      for (const [side, lines] of Object.entries(sides)) for (const x of lines)
+        rows.push(h("div", { class: "nc-yl-row" }, h("span", { class: "nc-tag" }, x.letter),
+          kind === "dyed" ? h("span", {}, h("i", { class: "nc-sw", style: `background:${SHADE_SW[x.shade] || "#fff"}` }), `${x.shade || "Undyed"} · ${x.label}`) : h("span", {}, x.label, x.ne ? h("span", { class: "nc-muted" }, ` · ${fmt(x.ne, x.ne % 1 ? 1 : 0)} Ne`) : null),
+          h("span", { class: "num" + (kind === "dyed" && x.assumed ? " nc-as" : "") }, `${fmt(x.share * 100, 0)}% of ${side === "Warp" ? "ends" : "picks"}${kind === "dyed" && x.assumed ? " ⚠" : ""}`)));
+      const link = kind === "dyed"
+        ? h("button", { type: "button", class: "lnk", onclick: () => openDyed() }, "Dyed coverage breakup")
+        : h("button", { type: "button", class: "lnk", onclick: () => openCount() }, "Count breakup");
+      return [h("span", { class: "lbl" }, kind === "dyed" ? "Each yarn's shade" : "Warp and weft yarns", h("span", { class: "nc-fchips" }, (kind === "dyed" ? [28, 30] : [6, 7, 16]).filter(n => applies()["S" + n]).map(chip))),
+        h("div", { class: "nc-yl" }, rows), h("div", { class: "nc-links" }, link)];
+    }
 
     const bodies = {
-      fabric: () => [chipset("Content", M.contents, "Fabric content"),
-        sel.Content && sel.Content !== M.contents[0] ? h("div", { class: "notice wide", style: "margin:0" }, "Yarn rates for this content are placeholders, and the weaving, dyeing and finishing rates were measured on 100% cotton. Treat the cost as provisional.") : null],
-      route: () => [chipset("Route", L.Route, "Route")],
-      yarn: () => { const opts = yarnOptions(); return opts.length ? [pick("Warp yarn", null, { options: opts, blank: "Choose...", wide: true }), pick("Weft yarn", null, { options: opts, blank: "Choose...", wide: true }),
-        // GP, 14 Dec 2026: a warp of two or more yarns; the largest share sets the warping and sizing band (the server reads it)
-        // GP, 15 Dec 2026: several yarns on a side, each its share of the ends (warp) or picks (weft), each costed as its own line
-        typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and their shares of the ends" }),
-        typed("Weft yarn mix", { text: true, wide: true, placeholder: "e.g. 40s 70% + 30s 30%", hint: "Optional: the weft's yarns and their shares of the picks" }),
-        h("details", { class: "wide more", open: state.countOpen || !blank(sel["Warp count"]) || !blank(sel["Weft count"]) || null, ontoggle: e => { state.countOpen = e.target.open; } }, h("summary", {}, "Type a different count (optional)"),
-          h("div", { class: "fields", style: "margin-top:10px" }, pick("Count system", "Count system", { wide: true, hint: "Ne for cotton, lea for linen, denier for filament" }),
-            typed("Warp count", { hint: "Blank = the yarn's own" }), typed("Weft count", { hint: "Blank = the yarn's own" }),
-            h("p", { class: "sub wide", style: "margin:0;font-size:12px" }, "A typed count changes the weight of yarn in the cloth. The rate per kg stays that of the yarn chosen above.")))] : [h("div", { class: "notice wide", style: "margin:0" }, "No yarn of this content is in the yarn master yet. Add one under Yarn prices.")]; },
-      dye: () => {
-        const f = [];
+      cons: () => [
+        // S1 (D-12): "PPI is" stays one setting for every fabric, shown here; Admin changes it on Calculation settings
+        segOf("Construction is", ["Finished", "Grey (loom-state)"], (applies().S1 && /Greige/.test(applies().S1.text)) ? "Grey (loom-state)" : "Finished", [chip(1)],
+          () => toast(isAdmin() ? "PPI is is the rule for every fabric: change it on Rates and settings › Calculation settings" : "PPI is is the rule for every fabric, set by Admin on Calculation settings")),
+        typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
+        typed("GSM on the spec sheet", { label: "GSM on the spec sheet (g/m²)", hint: "Optional: set beside the worked-out weight" }),
+        segOf("Width is", ["Full", "Cuttable"], "Full", [], soon("A cuttable width"))],
+      yarn: () => { const opts = yarnOptions(); return [chipset("Content", M.contents, "Fabric content"),
+        sel.Content && sel.Content !== M.contents[0] ? h("div", { class: "notice wide", style: "margin:0" }, "Yarn rates for this content are placeholders, and the weaving, dyeing and finishing rates were measured on 100% cotton. Treat the cost as provisional.") : null,
+        !sel.Content ? h("p", { class: "sub wide", style: "margin:0" }, "Choose the fabric content first: the yarns follow it.")
+          : opts.length ? [pick("Warp yarn", null, { options: opts, blank: "Choose...", wide: true }), pick("Weft yarn", null, { options: opts, blank: "Choose...", wide: true }),
+            liveBits.lines(),
+            // GP, 15 Dec 2026: several yarns on a side, each its share of the ends (warp) or picks (weft), each costed as its own line
+            blank(sel["Warp yarn lines"]) ? typed("Warp yarn mix", { text: true, wide: true, placeholder: "e.g. 30s 50% + 2/70 50%", hint: "Optional: the warp's yarns and their shares of the ends" }) : null,
+            blank(sel["Weft yarn lines"]) ? typed("Weft yarn mix", { text: true, wide: true, placeholder: "e.g. 40s 70% + 30s 30%", hint: "Optional: the weft's yarns and their shares of the picks" }) : null,
+            h("details", { class: "wide more", open: state.countOpen || !blank(sel["Warp count"]) || !blank(sel["Weft count"]) || null, ontoggle: e => { state.countOpen = e.target.open; } }, h("summary", {}, "Type a different count (optional)"),
+              h("div", { class: "fields", style: "margin-top:10px" }, pick("Count system", "Count system", { wide: true, hint: "Ne for cotton, lea for linen, denier for filament" }),
+                typed("Warp count", { hint: "Blank = the yarn's own" }), typed("Weft count", { hint: "Blank = the yarn's own" })))]
+            : h("div", { class: "notice wide", style: "margin:0" }, "No yarn of this content is in the yarn master yet. Add one under Yarn prices.")]; },
+      colour: () => {
+        const f = [chipset("Route", L.Route, "How it is coloured"), pick("Pattern", "Pattern", { wide: true, hint: "A stripe pattern on yarn dyed cloth takes the YD stripe weaving rate" })];
         if (fieldOn(sel, "Warp yarn dyeing")) f.push(pick("Warp yarn dyeing", "Yarn shade", { label: "Warp shade" }));
         if (fieldOn(sel, "Warp dyed %")) f.push(typed("Warp dyed %", { label: "Warp dyed %", hint: "Blank = 100" }));
         if (fieldOn(sel, "Weft (yarn dyed)")) f.push(pick("Weft (yarn dyed)", "Weft (yarn dyed)", { label: "Weft: dyed or undyed", blank: "As the pattern" }));
@@ -233,13 +348,16 @@
           : { label: "Print over the cloth", blank: "No print", hint: "Leave at No print for none" }));
         if (fieldOn(sel, "Print ground")) f.push(pick("Print ground", "Print ground", { hint: "White: scouring / bleaching; Dyed: the piece shade" }));
         if (fieldOn(sel, "Piece shade")) f.push(pick("Piece shade", "Piece shade"));
-        return f.length ? f : [h("p", { class: "sub wide", style: "margin:0" }, "Bleached only: nothing to choose here.")];
+        f.push(liveBits.shades());
+        return f;
       },
-      cons: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Rates and settings > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
-        pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel) }), pick("Pattern", "Pattern", { hint: "A stripe pattern on yarn dyed cloth takes the YD stripe weaving rate" }),
-        typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
-        fieldOn(sel, "Dobby shafts") ? pick("Dobby shafts", "Dobby shafts") : null, fieldOn(sel, "Top beam") ? pick("Top beam", "Top beam") : null],
-      finish: () => [pick("Finish", "Finish", { wide: true }), pick("Loom type", "Loom type"), pick("Mill tier", "Mill tier"),
+      weave: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Rates and settings > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
+        pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel), label: "Weave type" }),
+        fieldOn(sel, "Dobby shafts") ? pick("Dobby shafts", "Dobby shafts") : null, fieldOn(sel, "Top beam") ? pick("Top beam", "Top beam") : null,
+        pick("Loom type", "Loom type"), pick("Mill tier", "Mill tier")],
+      finish: () => [pick("Finish", "Finish", { wide: true })],
+      terms: () => [typed("Fabric code", { text: true }), typed("Supplier", { text: true }), typed("Description", { text: true, wide: true }),
+        typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)", hint: "Ex-mill" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }),
         // quantity is charged once: by the mill rate card's quantity band when one is chosen, else by the order size
         h("p", { class: "sub wide qtyhow", style: "margin:4px 0 0;font-size:12.5px" }, h("b", {}, "Order quantity is charged once. "),
           fieldOn(sel, "Order size") ? `This costing uses the order size (${RP.kit.sizeLabel(sel["Order size"] || L["Order size"][0])}). Choose a quantity band below to cost on the mill rate card's quantity terms instead.`
@@ -247,50 +365,103 @@
         // the slabs' own names meet at 3,000 m; an order of exactly 3,000 m is "3,000 m and above" (as the purchase orders are
         // put in a slab), so the middle one is shown as ending at 2,999 m (the value kept is the rate master's name)
         fieldOn(sel, "Order size") ? pick("Order size", null, { label: "Order size", hint: "Adds overhead for a smaller order", options: L["Order size"].map(v => ({ value: v, text: RP.kit.sizeLabel(v) })) }) : null,
-        pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "Optional: takes the place of the order size", wide: true, options: L["Rate card quantity"].map(v => ({ value: v, text: v === L["Rate card quantity"][0] ? "Not chosen (use the order size)" : v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) })],
-      name: () => [typed("Fabric code", { text: true }), typed("Supplier", { text: true }), typed("Description", { text: true, wide: true }),
-        typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }), typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" }),
-        typed("GSM on the spec sheet", { label: "GSM on the spec sheet (g/m²)", hint: "Optional: set beside the worked-out weight, a warning past 5%" })],
+        pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "Optional: takes the place of the order size", wide: true, options: L["Rate card quantity"].map(v => ({ value: v, text: v === L["Rate card quantity"][0] ? "Not chosen (use the order size)" : v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) }),
+        typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" })],
     };
 
-    /* One step is open at a time. A finished step folds to a line that says what was chosen;
-       clicking it opens it again. A step cannot be opened before the ones above it are done. */
-    const paint = (focusName, moved) => {
-      let reachable = true;
-      if (!state.openStep || !STEPS.some(st => st.id === state.openStep)) state.openStep = (STEPS.find(st => !st.done(sel)) || {}).id || null;
-      flow.replaceChildren(...STEPS.map((st, i) => {
-        const title = typeof st.title === "function" ? st.title(sel) : st.title;
-        const open = reachable && state.openStep === st.id;
-        if (open) state.visited.add(st.id);
-        const mine = reachable, done = mine && st.done(sel) && (!!st.need || state.visited.has(st.id));
-        if (mine && !st.done(sel)) reachable = false;
-        const sum = mine && st.done(sel) && !open ? ((done ? "" : "default: ") + st.sum(sel)).replace(/^default: $/, "") : "";
-        const head = [h("span", { class: "step-n", "aria-hidden": "true" }, done ? "✓" : String(i + 1)), h("h2", {}, title), sum ? h("span", { class: "step-sum" }, sum) : null, mine ? h("span", { class: "step-caret", html: svg('<path d="m6 9 6 6 6-6"/>', 14) }) : null];
-        const next = STEPS[i + 1];
-        return h("section", { class: "step" + (mine ? "" : " locked") + (done ? " done" : "") + (open ? " open" : ""), "aria-label": `Step ${i + 1}: ${title}` },
-          mine ? h("button", { type: "button", class: "step-head", "aria-expanded": String(open), "data-step": st.id, onclick: () => { state.openStep = open ? null : st.id; paint(null, true); } }, head) : h("div", { class: "step-head" }, head),
-          open ? h("div", { class: "fields" }, bodies[st.id](), next && st.done(sel) ? h("div", { class: "wide" }, h("button", { type: "button", class: "btn small", onclick: () => { state.openStep = next.id; paint(null, true); } }, "Next: " + (typeof next.title === "function" ? next.title(sel) : next.title))) : null) : null);
+    /* One stage is open at a time. A stage folds to a line that says what was chosen; clicking it opens it again. Every
+       stage can be opened at any time (the mock-up's six stages); the cost waits until the ones that need a choice have it. */
+    const paint = (focusName) => {
+      if (state.openStep && !STAGES.some(st => st.id === state.openStep)) state.openStep = null;
+      if (state.openStep === undefined) state.openStep = (STAGES.find(st => !st.done(sel)) || {}).id || null;
+      flow.replaceChildren(...STAGES.map((st, i) => {
+        const open = state.openStep === st.id, done = st.done(sel);
+        const ids = (SIT().stages[i] || { ids: [] }).ids, k = ids.filter(n => applies()["S" + n]).length;
+        const sum = !open ? st.sum(sel) : "";
+        const head = [h("span", { class: "step-n", "aria-hidden": "true" }, done && st.need ? "✓" : String(st.n)), h("h2", {}, st.title),
+          state.applies ? h("span", { class: "nc-k" }, `${k} of ${ids.length}`) : null, sum ? h("span", { class: "step-sum" }, sum) : null, h("span", { class: "step-caret", html: svg('<path d="m6 9 6 6 6-6"/>', 14) })];
+        const next = STAGES[i + 1];
+        return h("section", { class: "step" + (done ? " done" : "") + (open ? " open" : ""), "aria-label": `Stage ${st.n}: ${st.title}` },
+          h("button", { type: "button", class: "step-head", "aria-expanded": String(open), "data-step": st.id, onclick: () => { state.openStep = open ? null : st.id; paint(); } }, head),
+          open ? h("div", { class: "fields" }, bodies[st.id](), next ? h("div", { class: "wide" }, h("button", { type: "button", class: "btn small", onclick: () => { state.openStep = next.id; paint(); const el = flow.querySelector(`[data-step="${next.id}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); } } }, "Next: " + next.title)) : null) : null);
       }));
       if (focusName) { const el = flow.querySelector(`[data-v="${CSS.escape(String(sel[focusName] ?? ""))}"]`) || $("#" + idOf(focusName), flow); if (el) el.focus({ preventScroll: true }); }
-      // on a touch screen the next step's heading takes the focus, not its first field: a drop-down or a box there would open the picker or the keyboard by itself
-      else if (moved) { const el = (matchMedia("(pointer: coarse)").matches ? null : flow.querySelector(".step.open .fields button, .step.open .fields select, .step.open .fields input")) || flow.querySelector(`[data-step="${state.openStep}"]`); if (el) el.focus({ preventScroll: true }); const sec = flow.querySelector(".step.open"); if (sec) sec.scrollIntoView({ block: "nearest" }); }
+    };
+    // a situation's Change: the Inputs tab, its stage open, the field in focus
+    const goToField = f => {
+      const st = stageOfField(f); if (!st) return false;
+      showTab("cost"); state.openStep = st; paint();
+      const el = document.getElementById(idOf(f)) || flow.querySelector(`[data-step="${st}"]`);
+      if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+      return true;
     };
     state.setChoice = (name, value) => { set(name, value); };
+    if (state.openStep === null && !ready(sel)) state.openStep = undefined;
     paint(); recalc();
 
+    // --- the pop-ups: Count breakup (S6, S7, S16) and Dyed coverage breakup (S28, S30); each writes its choices to the costing
+    const apply = changes => { Object.assign(sel, changes); state.reopened = null; paint(); recalc(); };
+    const openCount = () => countBreakup(sel, state.res, apply);
+    const openDyed = () => dyedBreakup(sel, state.res, apply);
+    state.ncPop = { count: openCount, dyed: openDyed, ratio: openCount };
+
+    // --- the Path map tab: all 64, by stage, this fabric's reading of each, with Change (one it follows) or Set
+    function sitAction(x) {
+      if (x.fields.length && goToField(x.fields.find(f => stageOfField(f) && (fieldOn(sel, f) || !ROUTE_ONLY.includes(f))) || x.fields[0])) return;
+      if (x.popup && state.res) return (x.popup === "count" ? openCount : openDyed)();
+      if (x.rate) return rateCard(x.rate, (state.res && state.res.rates_used || []).find(u => u.table === x.rate));
+      if (x.setting) return settingCard(x);
+      toast(`S${x.s} ${x.name}: coming soon`);
+    }
+    function drawGuide() {
+      const a = applies();
+      guideBox.replaceChildren(h("div", { class: "nc-gcols" }, SIT().stages.map(st => h("div", { class: "card nc-gst" },
+        h("h3", {}, h("b", {}, String(st.n)), st.name, h("small", {}, `${st.ids.filter(i => a["S" + i]).length} of ${st.ids.length} apply`)),
+        h("table", { class: "nc-gt" }, h("tbody", {}, st.ids.slice().sort((p, q) => p - q).map(n => {
+          const x = sitOf(n), on = a["S" + n];
+          return h("tr", { class: on ? "" : "off", "data-s": String(n) }, h("td", { class: "c" }, chip(n)),
+            h("td", {}, x.name, on && on.text ? h("div", { class: "rd" + (on.assumed ? " nc-as" : "") }, on.text + (on.assumed ? " (assumed)" : "")) : null),
+            h("td", { class: "c" }, h("button", { type: "button", class: "lnk", onclick: () => sitAction(x) }, on ? "Change" : "Set"),
+              x.setting && isAdmin() ? h("button", { type: "button", class: "lnk nc-rule", onclick: () => settingCard(x) }, "Make it the rule") : null));
+        })))))));
+    }
+
+    // --- the tabs: Inputs and cost · Path map · Paid for similar
+    const tabBtn = (id, label, extra) => h("button", { type: "button", role: "tab", class: "nc-tab", "data-tab": id, "aria-selected": String(state.ncTab === id), onclick: () => showTab(id) }, label, extra || null);
+    const tabRow = h("div", { class: "nc-tabs", role: "tablist", "aria-label": "New cost" }, tabBtn("cost", "Inputs and cost"), tabBtn("map", "Path map", h("span", { class: "nc-cnt" }, "S1–S64")), tabBtn("similar", "Paid for similar"));
+    function showTab(id) {
+      state.ncTab = id;
+      tabRow.querySelectorAll(".nc-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
+      split.hidden = id !== "cost"; guideBox.hidden = id !== "map"; similarBox.hidden = id !== "similar";
+      if (id === "map") drawGuide();
+      requestAnimationFrame(fit);
+    }
+
+    const head = h("div", { class: "nc-head" },
+      h("h1", {}, headTitle, h("span", { class: "nc-info", tabindex: "0", role: "img", "aria-label": INFO, title: INFO }, "i")),
+      h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
+      h("button", { class: "btn nc-print", type: "button", onclick: printSheet }, "Print / PDF"),
+      // the bar chart repeats the cost lines' shares: printed only when asked, so the report keeps to two pages (GP, 8 Dec 2026)
+      // "Paid for similar cloth" likewise, printed only with "with paid for similar" ticked (GP, 9 Dec 2026)
+      h("label", { class: "pr-with pr-with-chart" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printChart; c.addEventListener("change", () => { printChart = c.checked; }); return c; })(), " with chart"),
+      h("label", { class: "pr-with pr-with-paid" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printPaid; c.addEventListener("change", () => { printPaid = c.checked; }); return c; })(), " with paid for similar"),
+      saveBtn);
+    const legend = h("div", { class: "nc-legend" }, h("span", { class: "s-chip on" }, "S6"), " applies to this fabric ", h("span", { class: "s-chip as" }, "S30"), " on an assumption ",
+      h("span", { class: "s-chip" }, "S9"), " not in this fabric (hover for its name)");
     const actions = h("div", { class: "row-actions", style: "margin:0" },
       h("button", { class: "btn small", type: "button", onclick: () => { open(null, null); ctx.reload(); } }, "New fabric"),
-      h("button", { class: "btn small", type: "button", onclick: () => { state.sel = exampleSel(); state.listId = null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null; STEPS.forEach(st => state.visited.add(st.id)); ctx.reload(); } }, "Load the example"));
+      h("button", { class: "btn small", type: "button", onclick: () => { state.sel = exampleSel(); state.listId = null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null; ctx.reload(); } }, "Load the example"));
     // the two panes take exactly the height left in the popup, so the page itself does not scroll
-    const split = h("div", { class: "cost-split" }, h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, actions), flow, see), h("div", { class: "pane pane-out" }, out));
+    const split = h("div", { class: "cost-split", role: "tabpanel", "aria-label": "Inputs and cost" }, h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, actions), flow, see), h("div", { class: "pane pane-out" }, out));
     const fit = () => {
       if (!split.isConnected) return removeEventListener("resize", fit);
       const box = ctx.root, top = split.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
       split.style.height = box.clientWidth > 1000 ? Math.max(420, box.clientHeight - top - 14) + "px" : "";
     };
-    addEventListener("resize", fit); requestAnimationFrame(fit); setTimeout(fit, 300);
-    return [split];
+    addEventListener("resize", fit); requestAnimationFrame(() => showTab(state.ncTab)); setTimeout(fit, 300);
+    return [head, tabRow, stripBox, legend, split, guideBox, similarBox, saveBar];
   });
+  const INFO = "Fill each stage; the cost updates as you type. Every cost line names the situation (S-number) it follows, and every assumption is a remark you can change. Save keeps the costing, with what you changed, on its Right cost line.";
 
   /* The negotiation brief: what to say about one quote. Where the tool is unsure of this kind of fabric it
      gives no target and says to ask for the break-up instead. Every figure is compared as printed, so the
@@ -392,42 +563,104 @@
   }
 
   function waiting(sel) {
-    const todo = STEPS.filter(st => st.need);
-    let reached = true;
     const errs = errorsOf(sel).filter(([n]) => fieldOn(sel, n));
     return h("div", { class: "card waiting" }, h("h2", {}, "The cost appears here"),
       errs.length ? h("div", { class: "notice err", role: "alert" }, h("b", {}, "Put these right first: "), h("ul", { style: "margin:4px 0 0;padding-left:18px" }, errs.map(([, e]) => h("li", {}, e)))) : null,
-      h("p", { class: "sub" }, "Finish these steps. Everything after them has a default you can change."),
-      h("ol", { class: "todo" }, todo.map(st => { const ok = reached && st.done(sel); if (!ok) reached = false; return h("li", { class: ok ? "ok" : "" }, h("span", { "aria-hidden": "true" }, ok ? "✓" : "○"), " ", st.need, ok ? h("span", { class: "visually-hidden" }, " (done)") : null); })));
+      h("ol", { class: "todo" }, STAGES.filter(st => st.need).map(st => { const ok = st.done(sel); return h("li", { class: ok ? "ok" : "" }, h("span", { "aria-hidden": "true" }, ok ? "✓" : "○"), " ", st.need, ok ? h("span", { class: "visually-hidden" }, " (done)") : null); })));
+  }
+
+  // the verdict in a word, as the brief has it (the stance words of Right cost)
+  const VERDICT = { push: ["down", "Push"], fair: ["flat", "Fair"], below: ["up", "Below"], ask: ["warn", "Ask break-up"] };
+  const verdictOf = res => !res.brief ? (res.quote === null || res.quote === undefined ? ["flat", "No quote"] : ["flat", "Not compared"])
+    : res.brief.implausible ? ["warn", "Check quote"] : VERDICT[res.brief.stance] || ["flat", res.brief.stance];
+  const sChips = list => (list || []).map(s => sNum(s)).filter(n => n >= 1 && n <= 64).map(chip);
+
+  /* The path's maths (the mock-up's strip): Yarn + Dyeing + Weaving = Woven cloth, × (1 + weaving wastage), + Finish,
+     ÷ (1 − final process wastage), + overhead, + margin (+ upcharges) = Should-cost. Every figure is the engine's: the strip
+     only adds its groups up, as the engine did. */
+  function pathMaths(res) {
+    const bucket = n => (res.buckets.find(b => b.name === n) || { amount: 0, lines: [] });
+    const line = n => res.buckets.flatMap(b => b.lines).find(l => l.name === n) || { amount: 0 };
+    const cst = n => ((res.constants || []).find(c => c.name === n) || {}).value || 0;
+    const Y = bucket("Yarn").amount, D = bucket("Yarn dyeing").amount, W = bucket("Sizing and weaving").amount;
+    const extra = line("Extra charge").amount, F = bucket("Dyeing and finishing").amount - extra;
+    const ww = line("Weaving wastage").amount, fw = line("Final process wastage").amount;
+    const woven = Y + D + W, cloth = woven + ww + F + fw, oh = bucket("Overhead").amount, mg = bucket("Margin").amount;
+    const up = res.total_per_m - cloth - oh - mg;
+    const sp = n => applies()["S" + n] ? chip(n) : null;
+    const step = (t, v, chips, cls) => h("div", { class: "nc-pstep" + (cls ? " " + cls : "") }, h("span", { class: "t" }, t), h("span", { class: "v num" }, fmt(v)), h("span", { class: "o" }, chips.filter(Boolean)));
+    const op = t => h("span", { class: "nc-pop" }, t);
+    const p = v => `${fmt(v * 100, v * 100 % 1 ? 1 : 0)}%`;
+    return h("div", { class: "nc-path", role: "group", "aria-label": "Path maths" },
+      step("Yarn", Y, [sp(6), sp(23)]), op("+"), step("Dyeing", D, [sp(28), sp(30)]), op("+"), step("Weaving", W, [sp(44), sp(47)]), op("="),
+      step("Woven cloth", woven, []), op(`× (1 + ${p(cst("Weaving wastage"))})`), op("+"), step("Finish", F, [sp(52), sp(51)]), op(`÷ (1 − ${p(cst("Final process wastage"))})`), op("="),
+      step("With wastage", cloth, [sp(56)]), op(`+ ${p(cst("Overhead"))}`), step("Overhead", oh, [sp(56), sp(59)]), op(`+ ${p(cst("Margin"))}`), step("Margin", mg, [sp(56)]),
+      Math.abs(up) >= 0.005 ? [op("+"), step("Upcharges", up, [sp(54), sp(53)])] : null, op("="), step("Should-cost", res.total_per_m, [sp(3)], "tot"));
+  }
+
+  // the links a remark offers (GP, 15 Dec 2026): the pop-up that changes what was assumed
+  const LINK_WORDS = { count_breakup: ["Count breakup", "count"], count_ratio: ["count ratio", "ratio"], dyed_breakup: ["Dyed coverage breakup", "dyed"] };
+  const remarkNode = r => h("span", { class: "nc-r as" }, h("span", {}, r.text), LINK_WORDS[r.link] ? h("button", { type: "button", class: "lnk linkish", onclick: () => state.ncPop && state.ncPop[LINK_WORDS[r.link][1]]() }, LINK_WORDS[r.link][0]) : null);
+  // a rate inside the Maths column opens that rate, read-only (GP, 16 Dec 2026, Q2 a)
+  function mathsCell(l, res) {
+    const u = (l.rates || []).map(i => (res.rates_used || [])[i]).find(Boolean);
+    const calc = String(l.calc || RP.kit.plainBasis(l.basis || ""));
+    const m = u ? calc.match(/Rs [\d,.]+\/(?:kg|pick)/) : null;
+    const top = m ? [calc.slice(0, m.index), h("button", { type: "button", class: "lnk linkish nc-rate", title: "Open this rate, read-only", onclick: () => rateCard(u.table, u) }, m[0]), calc.slice(m.index + m[0].length)] : calc;
+    let under = null;
+    const side = /^(Warp|Weft) yarn$/.exec(l.name);
+    if (side && res.yarn_steps && res.yarn_steps[side[1].toLowerCase()]) under = res.yarn_steps[side[1].toLowerCase()].map(s => s.calc).join(" → ");
+    else if (l.basis && RP.kit.plainBasis(l.basis) !== calc) under = RP.kit.plainBasis(l.basis);
+    return h("td", { class: "mx" }, top, under ? h("small", {}, under) : null);
+  }
+  /* The cost break-up (the mock-up's table): one row a line, grouped as the engine groups them, each group's subtotal;
+     columns S · Line · Maths · Rs/m · Remarks. A remark sits on the first line that follows its situation; the others above. */
+  function breakup(res) {
+    const shown = l => Math.abs(l.amount) >= 0.005;
+    const lines = res.buckets.flatMap(b => b.lines.filter(shown));
+    const at = new Map(), general = [];
+    for (const r of res.remarks || []) {
+      const l = r.situation && lines.find(x => (x.s || []).includes(r.situation));
+      if (l) { if (!at.has(l)) at.set(l, []); at.get(l).push(r); } else general.push(r);
+    }
+    const rows = [];
+    for (const b of res.buckets) {
+      const ls = b.lines.filter(shown);
+      if (!ls.length) continue;
+      rows.push(h("tr", { class: "grp" }, h("td", { colspan: "5" }, b.name)));
+      for (const l of ls) {
+        const [name, label] = l.name.split(": ");
+        const rem = at.get(l) || [];
+        rows.push(h("tr", { class: rem.length ? "hl" : null }, h("td", { class: "sn", "data-l": "S" }, sChips(l.s)),
+          h("td", { class: "nm" }, name, label ? h("small", {}, label) : null), mathsCell(l, res), h("td", { class: "n amt num" }, fmt(l.amount)),
+          h("td", { class: "rmk" }, h("div", { class: "nc-rm" }, rem.map(remarkNode)))));
+      }
+      if (ls.length > 1) rows.push(h("tr", { class: "sub" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, b.name), h("td", { class: "n num" }, fmt(b.amount)), h("td", { class: "empty" })));
+    }
+    rows.push(h("tr", { class: "tot" }, h("td", { class: "empty" }), h("td", { colspan: "2" }, "Should-cost, ex-mill ", applies().S3 ? chip(3) : null), h("td", { class: "n num" }, rs(res.total_per_m)), h("td", { class: "empty" })));
+    return h("div", { class: "card nc-break" },
+      h("div", { class: "nc-ct-head" }, h("h2", {}, "Cost break-up"), h("span", { class: "nc-sp" }, "Rs per metre · " + (res.rates_card || "Standard rates"))),
+      general.length ? h("div", { class: "nc-rm nc-general" }, general.map(remarkNode)) : null,
+      h("div", { class: "nc-ct-wrap" }, h("table", { class: "nc-ct" }, h("thead", {}, h("tr", {}, h("th", {}, "S"), h("th", {}, "Line"), h("th", {}, "Maths"), h("th", { class: "n" }, "Rs/m"), h("th", {}, "Remarks"))), h("tbody", {}, rows))));
   }
 
   const CHARTS = [["bars", "Bars"], ["waterfall", "Waterfall"], ["pie", "Pie"], ["treemap", "Treemap"], ["line", "Line"]];
   const CHART_NOTE = { bars: "One bar per cost, from zero, largest at the top. Best for seeing what matters most.", waterfall: "Each step starts where the one before ended. Best for seeing how the price builds up.", pie: "Each group's share of the price.", treemap: "Area is rupees per metre; sub-costs sit inside their group. Best for seeing where the money is.", line: "The running total after each step." };
   function costView(res, sel) {
     const title = [[sel["Fabric code"], sel.Description].filter(v => !blank(v)).join(" — "), sel.Supplier].filter(v => !blank(v)).join(" · ");
-    let quote = null;
-    if (res.quote !== null) {
-      const above = res.gap >= 0;
-      const verdict = res.brief ? (res.brief.implausible ? "warn" : STANCE[res.brief.stance][0]) : (above ? "down" : "up");
-      quote = h("div", { class: "quote" }, h("span", { class: "tag " + verdict }, `${above ? "▲" : "▼"} Quote ${rs(res.quote)}/m is ${rs(Math.abs(res.gap))} (${pct(Math.abs(res.gap_pct))}) ${above ? "above" : "below"} should-cost`));
-    }
+    const v = verdictOf(res), gc = res.gsm_check;
+    const key = (lbl, ...kids) => h("div", { class: "nc-key" }, h("div", { class: "lbl" }, lbl), kids);
     const hero = h("div", { class: "card hero" },
-      h("div", { class: "hero-row" },
-        h("div", {}, h("div", { class: "lbl" }, title ? title + " · " : "", "ex-mill should-cost"), h("div", { class: "big num" }, `${rs(res.total_per_m)} / m`)),
-        h("div", { class: "row-actions", style: "margin:0" },
-          !can("do:upload") ? null : h("button", { class: "btn primary", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await (await postJSON("/api/list/add", Object.assign({}, payload(sel), state.listId ? { _id: state.listId } : {}))).json(); toast(state.listId ? "Row updated in the list" : "Added to Right cost"); state.listId = r.id; RP.shell.listChanged(); state.list = null; b.textContent = "Update in list"; } catch (err) { toast("Not added: " + err.message, false); } b.disabled = false; } }, state.listId ? "Update in list" : "Add to list"),
-          h("button", { class: "btn", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
-          h("button", { class: "btn", onclick: printSheet }, "Print"),
-          // the bar chart repeats the cost lines' shares: printed only when asked, so the report keeps to two pages (GP, 8 Dec 2026)
-          // "Paid for similar cloth" likewise, printed only with "with paid for similar" ticked (GP, 9 Dec 2026)
-          h("label", { class: "pr-with pr-with-chart" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printChart; c.addEventListener("change", () => { printChart = c.checked; }); return c; })(), " with chart"),
-          h("label", { class: "pr-with pr-with-paid" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printPaid; c.addEventListener("change", () => { printPaid = c.checked; }); return c; })(), " with paid for similar"))),
-      h("div", { class: "facts" }, h("span", {}, [sel.Content, sel.Route, sel.Weave, `${yarnText(sel, "Warp")} × ${yarnText(sel, "Weft")}`, `${sel.EPI} × ${sel.PPI}`, `${sel["Finished width (in)"]} in wide`].filter(Boolean).join(" · "))),
-      h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `about ${fmt(res.gsm, 0)} g/m²`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
-        res.gsm_check ? h("span", { class: "gsmspec" + (res.gsm_check.warn ? " warn" : "") }, `spec sheet ${fmt(res.gsm_check.spec, 0)} g/m² (worked out ${pctSigned(res.gsm_check.gap_pct, 1)})`) : null),
-      res.gsm_check && res.gsm_check.warn ? h("div", { class: "notice warn gsmwarn", role: "note", style: "margin:8px 0 0" }, res.gsm_check.words) : null,      // part P2 (gap study row 12)
+      h("div", { class: "nc-keys" },
+        key("Ex-mill should-cost", h("div", { class: "big num" }, `${rs(res.total_per_m)} / m`)),
+        key("Supplier's quote", h("div", { class: "mid num" }, res.quote !== null && res.quote !== undefined ? [rs(res.quote), h("small", {}, ` ${pctSigned(res.gap_pct * 100, 1)}`)] : "None typed")),
+        key("Verdict", h("span", { class: "tag " + v[0] }, v[1])),
+        key("Weight", h("div", { class: "mid num" }, `${fmt(res.gsm, 1)} g/m²`, gc ? h("small", { class: "gsmspec" + (gc.warn ? " warn" : "") }, ` spec ${fmt(gc.spec, 0)}`) : null))),
+      h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
+        gc ? h("span", { class: "gsmspec" + (gc.warn ? " warn" : "") }, `spec sheet ${fmt(gc.spec, 0)} g/m² (worked out ${pctSigned(gc.gap_pct, 1)})`) : null),
+      gc && gc.warn ? h("div", { class: "notice warn gsmwarn", role: "note", style: "margin:8px 0 0" }, gc.words) : null,      // part P2 (gap study row 12)
       res.rates_of ? h("div", { class: "facts rates-of" }, h("span", {}, res.rates_of.text + (res.rates_of.notes && res.rates_of.notes.length ? ". " + res.rates_of.notes.join("; ") : ""))) : null,      // stage 5: which rates
-      quote, h("div", { class: "notice info hero-moved", hidden: true, style: "margin:10px 0 0" }));
+      pathMaths(res), h("div", { class: "notice info hero-moved", hidden: true, style: "margin:10px 0 0" }));
 
     const box = h("div"), note = h("div", { class: "sub", style: "margin:2px 0 0" });
     const negative = res.buckets.some(b => b.lines.some(l => l.amount < -0.005));
@@ -439,7 +672,7 @@
         : state.chart === "bars" && !state.bySize ? "One bar per cost, from zero, in the order the price is built." : CHART_NOTE[state.chart];
       bigLabel.hidden = !(state.chart === "bars" || state.chart === "pie");
     };
-    const seg = (items, key, label) => { const g = h("div", { class: "seg", role: "group", "aria-label": label }); for (const [v, text] of items) g.append(h("button", { type: "button", "aria-pressed": String(state[key] === v), onclick: () => { state[key] = v; state.wfOpen.clear(); [...g.children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === text))); draw(); } }, text)); return g; };
+    const seg = (items, key_, label) => { const g = h("div", { class: "seg", role: "group", "aria-label": label }); for (const [val, text] of items) g.append(h("button", { type: "button", "aria-pressed": String(state[key_] === val), onclick: () => { state[key_] = val; state.wfOpen.clear(); [...g.children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === text))); draw(); } }, text)); return g; };
     const zero = h("input", { type: "checkbox", id: "zero" }); zero.checked = state.showZero;
     zero.addEventListener("change", () => { state.showZero = zero.checked; draw(); });
     const big = h("input", { type: "checkbox", id: "bysize" }); big.checked = state.bySize;
@@ -454,27 +687,223 @@
       box,
       h("div", { class: "legend", "aria-hidden": "true" }, res.buckets.map((b, i) => Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005) ? null : h("span", {}, h("i", { style: `background:var(${GROUP_COLOR[i % 8]})` }), b.name))));
 
-    const lineRows = [];
-    for (const b of res.buckets) {
-      // lines at zero (a cost that does not apply to this fabric) only with "Lines at zero" ticked
-      if (!state.showZero && Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005)) continue;
-      lineRows.push(h("tr", { class: "grp" }, h("td", {}, b.name), h("td", { class: "n" }, fmt(b.amount)), h("td", { class: "n" }, pct(b.pct)), h("td", {})));
-      for (const l of b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005)) lineRows.push(h("tr", {}, h("td", {}, l.name), h("td", { class: "n" }, fmt(l.amount)), h("td", { class: "n" }, pct(res.total_per_m ? l.amount / res.total_per_m : 0)), h("td", { class: "wrap" }, RP.kit.plainBasis(l.basis || ""))));
-    }
-    lineRows.push(h("tr", { class: "grp" }, h("td", {}, "Should-cost"), h("td", { class: "n" }, fmt(res.total_per_m)), h("td", { class: "n" }, "100.0%"), h("td", {})));
-    const tableView = h("details", { class: "card" }, h("summary", {}, "Table of every line"),
-      h("div", { class: "table-wrap tall" }, stackable(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Line"), h("th", { class: "n" }, "Rs/m"), h("th", { class: "n" }, "Share"), h("th", {}, "How it is worked out"))), h("tbody", {}, lineRows)))));
     const used = { columns: ["Item", "Choice", "Value", "Unit", "Basis"], rows: res.rates_used.map(u => [u.Item, u.Choice, u.Value, u.Unit, u.Basis]) };
     const ratesView = h("details", { class: "card" }, h("summary", {}, "Rates used and where each came from"), dataTable(used, { label: "Rates used" }));
     const odd = (res.warnings || []).length ? h("div", { class: "notice err", role: "alert" }, h("b", {}, "Check what was typed. "), res.warnings.join(" ")) : null;
     const moved = state.reopened ? movedCard(res, state.reopened) : null;
     const chosen = Object.entries(payload(sel)).filter(([k]) => !["Fabric code", "Description", "Supplier"].includes(k));
-    const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, v]) => [k, String(v)]) }, { label: "Choices behind this cost" }));
+    const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, val]) => [k, String(val)]) }, { label: "Choices behind this cost" }));
     const fib = res.fibres && res.fibres.summary;     // a blend: which fibres are on confirmed rates (blends.py)
     const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them." + (fib ? ` Fibres: ${fib.text}.` : "")) : fib ? h("div", { class: "notice", role: "status" }, `Fibres: ${fib.text}.`) : null;
     const similar = similarCard(sel, res);
     printed = { res, sel, hero, similar, chosen, title };          // what Print lays out (printReport)
-    return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, similar, yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
+    return [hero, odd, warn, breakup(res), res.brief ? briefCard(res.brief, sel) : null, moved, yarnSim(res, sel), chart, choices, ratesView].filter(Boolean);
+  }
+
+  // ---------------------------------------------------------------- the yarns of each side, as the costing has them
+  const SHADE_SW = { Undyed: "#ffffff", Light: "#cfe3f2", Medium: "#6c93c4", Dark: "#1f3a68", "Extra dark": "#0b1530" };
+  const SHADES = ["Undyed", "Light", "Medium", "Dark", "Extra dark"];
+  const LETTERS = "ABCDEFGHIJ";
+  // a yarn key read for the pop-up's columns: '2/80' -> ply 2, count 80; '40S' -> 40 (Ne); else the resultant Ne
+  function readKey(key, ne) {
+    const t = String(key || ""), p = /(\d)\s*\/\s*(\d+(?:\.\d+)?)/.exec(t), s = /(\d+(?:\.\d+)?)\s*[sS]\b/.exec(t);
+    if (p) return { count: Number(p[2]), ply: Number(p[1]) };
+    if (s) return { count: Number(s[1]), ply: 1 };
+    return { count: ne ? Number(fmt(ne, 2).replace(/,/g, "")) : "", ply: 1 };
+  }
+  const linesOf = (sel, side) => { try { const v = sel[side + " yarn lines"]; const got = typeof v === "string" ? JSON.parse(v) : v; return Array.isArray(got) && got.length ? got : null; } catch (e) { return null; } };
+  /* {Warp: [...], Weft: [...]}: each yarn with its letter, label, share (a fraction), Ne, kg, dye Rs/kg and shade. The shade is
+     the line's own where Count / Dyed breakup set one, else the side's shade on its dyed share (the costing's dyed %). */
+  function sideLines(res, sel) {
+    const out = {}; let i = 0;
+    const assumed = (applies().S28 || {}).assumed || (applies().S30 || {}).assumed;
+    for (const side of ["Warp", "Weft"]) {
+      const got = res[side.toLowerCase() + "_lines"] || [], given = linesOf(sel, side) || [];
+      const sideShade = sel.Route === "Yarn Dyed" ? (sel[side + " yarn dyeing"] || "Medium") : "Undyed";
+      const lines = got.length ? got : [{ label: sel[side + " yarn"], share: 1, ne: null }];
+      out[side] = lines.map((x, k) => ({ letter: LETTERS[i++] || "?", label: x.label || x.yarn, yarn: x.yarn || x.label, share: x.share ?? 1, ne: x.ne, kg: x.kg, dye: x.dye,
+        shade: (given[k] && given[k].shade) || (x.dye === 0 ? "Undyed" : sideShade), assumed: !!assumed && !(given[k] && given[k].shade) }));
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- the pop-ups
+  function popup(title, chips, sub, body, onApply, cls) {
+    const cancel = h("button", { type: "button", class: "btn" }, "Cancel");
+    const go = h("button", { type: "button", class: "btn primary" }, "Apply and recost");
+    const s = window.dialog(title, h("div", { class: "nc-dlg-body" }, h("div", { class: "nc-dlg-chips" }, chips, sub ? h("span", { class: "sub" }, sub) : null), body), [cancel, go]);
+    const d = s.querySelector(".dialog"); d.classList.add("nc-dlg", cls); d.style.setProperty("--width", "min(980px, calc(100vw - 32px))");
+    cancel.addEventListener("click", () => s.remove());
+    go.addEventListener("click", () => { const ok = onApply(); if (ok !== false) s.remove(); });
+    return s;
+  }
+  const SYSTEMS = ["English count (Ne)", "Metric count (Nm)", "Lea (linen)", "Denier", "Tex", "Worsted count (Nw)"];
+  const FIBRES = ["Cotton", "Linen", "Polyester", "Viscose", "Modal", "Nylon", "Elastane", "Wool", "Silk"];
+  const neOf = r => { const c = Number(r.count), f = COUNT_TO_NE[r.system]; return c > 0 && f ? f(c) / (Number(r.ply) || 1) : null; };
+  const understood = r => { const ne = neOf(r); if (!ne) return "Type a count"; const sys = r.system.replace(/.*\((\w+)\)$/, "$1"); return (Number(r.ply) > 1 ? `${r.ply}-ply ${fmt(Number(r.count), 0)} ${sys} = ` : `${fmt(Number(r.count), Number(r.count) % 1 ? 1 : 0)} ${sys}${sys === "Ne" ? " single" : " = "}`) + (sys === "Ne" && !(Number(r.ply) > 1) ? "" : `${fmt(ne, ne % 1 ? 2 : 0)} Ne resultant`); };
+
+  /* Count breakup (S6, S7, S16; GP, 15 Dec 2026): each yarn of the warp and the weft, its count, system, ply, fibre and share
+     of the ends (warp) or picks (weft); a side of two or more yarns is saved as that side's yarn lines; a side of one yarn as
+     its count. Shares add to 100% on each side. */
+  function countBreakup(sel, res, apply) {
+    if (!res) return toast("Cost the fabric first", false);
+    const sides = sideLines(res, sel), yarns = state.meta.yarns.filter(y => !sel.Content || y.content === sel.Content);
+    const fibreOf = key => { const y = state.meta.yarns.find(z => z.key === key); const c = y ? String(y.content || "") : ""; return /linen/i.test(c) ? "Linen" : /poly/i.test(c) && !/100% cotton/i.test(c) ? "Polyester" : "Cotton"; };
+    const rows = {};
+    for (const side of ["Warp", "Weft"]) {
+      const given = linesOf(sel, side);
+      rows[side] = (given || sides[side]).map((x, k) => {
+        const sysTyped = !given && sides[side].length === 1 && !blank(sel[side + " count"]);
+        const r = given ? { yarn: x.yarn || "", count: x.count ?? readKey(x.yarn, x.ne).count, system: SYSTEMS.find(s => s.includes(`(${x.system})`) || s === x.system) || "English count (Ne)", ply: x.ply || 1, fibre: x.fibre || fibreOf(x.yarn), share: x.share, shade: x.shade }
+          : Object.assign({ yarn: x.yarn, system: sysTyped ? sel["Count system"] || "English count (Ne)" : "English count (Ne)", fibre: fibreOf(x.yarn), share: Math.round(x.share * 1000) / 10 },
+            sysTyped ? { count: sel[side + " count"], ply: 1 } : readKey(x.yarn, x.ne));
+        r.letter = sides[side][k] ? sides[side][k].letter : LETTERS[k]; return r;
+      });
+    }
+    const body = h("div", { class: "nc-count" });
+    const ratio = h("input", { type: "text", class: "nc-ratio", placeholder: "1 : 1", "aria-label": "Warp count ratio" });
+    const draw = () => {
+      const sideBox = side => {
+        const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0), okSum = Math.abs(tot - 100) < 0.51;
+        const cell = (l, el, cls) => h("td", { "data-l": l, class: cls || null }, el);
+        const inp = (r, k, attrs) => { const i = h("input", Object.assign({ value: r[k] ?? "", "aria-label": k }, attrs || {})); i.addEventListener("change", () => { r[k] = attrs && attrs.type === "number" ? (i.value === "" ? "" : Number(i.value)) : i.value; draw(); }); return i; };
+        const selIn = (r, k, list) => { const s_ = h("select", { "aria-label": k }, list.map(v => h("option", { value: v }, v))); s_.value = r[k] ?? list[0]; s_.addEventListener("change", () => { r[k] = list === yarnKeys ? s_.value : s_.value; if (k === "yarn") Object.assign(r, readKey(s_.value, (state.meta.yarns.find(y => y.key === s_.value) || {}).ne), { system: "English count (Ne)", fibre: fibreOf(s_.value) }); draw(); }); return s_; };
+        const yarnKeys = yarns.map(y => y.key);
+        return h("div", { class: "nc-side" }, h("h3", {}, side, h("span", { class: "nc-sp" + (okSum ? "" : " nc-bad") }, rows[side].map(r => fmt(Number(r.share) || 0, 0)).join(" + ") + ` = ${fmt(tot, 0)}% of ${side === "Warp" ? "ends" : "picks"} ${okSum ? "✓" : "(must be 100)"}`)),
+          h("table", { class: "nc-dt" }, h("thead", {}, h("tr", {}, ["Yarn", "Count", "System", "Ply", "Fibre", "Share %", "Understood as", ""].map(t => h("th", {}, t)))),
+            h("tbody", {}, rows[side].map((r, k) => h("tr", {}, cell("Yarn", [h("b", {}, r.letter + " "), selIn(r, "yarn", yarnKeys.includes(r.yarn) ? yarnKeys : [r.yarn, ...yarnKeys])], "full"),
+              cell("Count", inp(r, "count", { type: "number", min: "0", step: "any" })), cell("System", selIn(r, "system", SYSTEMS)), cell("Ply", selIn(r, "ply", [1, 2, 3, 4].map(String))),
+              cell("Fibre", selIn(r, "fibre", FIBRES)), cell("Share %", inp(r, "share", { type: "number", min: "0", max: "100", step: "any" }), "n"), cell("Understood as", understood(r), "ua full"),
+              cell("", rows[side].length > 1 ? h("button", { type: "button", class: "lnk", "aria-label": "Remove yarn " + r.letter, onclick: () => { rows[side].splice(k, 1); draw(); } }, "×") : null))))),
+          h("button", { type: "button", class: "lnk nc-add", onclick: () => { const last = rows[side][rows[side].length - 1]; rows[side].push(Object.assign({}, last, { letter: LETTERS[rows.Warp.length + rows.Weft.length] || "?", share: 0, shade: undefined })); draw(); } }, `+ Add a ${side.toLowerCase()} yarn`));
+      };
+      const check = (res.remarks || []).find(r => r.situation === "S7");
+      body.replaceChildren(
+        h("div", { class: "nc-ratio-row" }, h("span", { class: "lbl" }, "Warp count ratio"), ratio,
+          h("span", { class: "nc-seg" }, h("button", { type: "button", "aria-pressed": "true" }, "by ends"), h("button", { type: "button", "aria-pressed": "false", onclick: () => toast("A ratio by weight: coming soon") }, "by weight")),
+          h("button", { type: "button", class: "btn small", onclick: () => { const parts = ratio.value.split(/[:/]/).map(Number).filter(x => x > 0); if (parts.length !== rows.Warp.length) return toast(`Type one figure for each of the ${rows.Warp.length} warp yarns`, false); const t = parts.reduce((a, b) => a + b, 0); parts.forEach((x, k) => { rows.Warp[k].share = Math.round(x / t * 1000) / 10; }); draw(); } }, "Fill the warp shares")),
+        sideBox("Warp"), sideBox("Weft"),
+        ...(check ? [h("div", { class: "nc-check" + (/agrees/.test(check.text) ? "" : " warn") }, h("b", {}, "Reverse check "), check.text)] : []));
+    };
+    draw();
+    return popup("Count breakup", [6, 7, 16].map(chip), "Each yarn of the warp and the weft: its count, system and share.", body, () => {
+      for (const side of ["Warp", "Weft"]) {
+        const tot = rows[side].reduce((a, r) => a + (Number(r.share) || 0), 0);
+        if (Math.abs(tot - 100) > 0.51) { toast(`${side}: the shares add to ${fmt(tot, 1)}%, not 100%`, false); return false; }
+        if (rows[side].some(r => !neOf(r))) { toast(`${side}: type every yarn's count`, false); return false; }
+      }
+      const ch = {};
+      const singles = ["Warp", "Weft"].filter(s => rows[s].length === 1);
+      // one count system for both sides' single yarns (the costing's one Count system): both in Ne when they differ
+      const sys = new Set(singles.map(s => rows[s][0].system)).size > 1 ? "English count (Ne)" : (singles.length ? rows[singles[0]][0].system : sel["Count system"]);
+      for (const side of ["Warp", "Weft"]) {
+        const rs_ = rows[side];
+        if (rs_.length > 1) {
+          ch[side + " yarn lines"] = JSON.stringify(rs_.map(r => ({ yarn: r.yarn, count: Number(r.count), system: r.system.replace(/.*\((\w+)\)$/, "$1").replace("linen", "lea"), ply: Number(r.ply) || 1,
+            ne: Number(neOf(r).toFixed(4)), fibre: r.fibre, share: Number(r.share), ...(r.shade ? { shade: r.shade } : {}) })));
+          ch[side + " yarn mix"] = ""; ch[side + " count"] = "";
+        } else {
+          const r = rs_[0], own = (state.meta.yarns.find(y => y.key === r.yarn) || {}).ne, ne = neOf(r);
+          ch[side + " yarn lines"] = ""; ch[side + " yarn mix"] = "";
+          if (r.yarn && r.yarn !== sel[side + " yarn"] && state.meta.yarns.some(y => y.key === r.yarn)) ch[side + " yarn"] = r.yarn;
+          ch[side + " count"] = own && Math.abs(own - ne) < 0.01 ? "" : Number(NE_TO_COUNT[sys](ne).toPrecision(6));
+        }
+      }
+      if (!blank(ch["Warp count"]) || !blank(ch["Weft count"])) ch["Count system"] = sys;
+      apply(ch);
+    }, "nc-dlg-count");
+  }
+
+  /* Dyed coverage breakup (S28, S30; GP, 15 Dec 2026 and 16 Dec, Q5 a): each warp and weft yarn with its shade and its share
+     of that side's ends or picks; warp and weft toggles for a yarn-dyed stripe or check. A side of one yarn may be split into
+     a shade and undyed (the side's shade and dyed %). A side of several yarns writes each line's "shade" (the yarn lines), and
+     until the costing reads a line's shade (shade per yarn, another track), the side's shade and dyed % on the dyed yarns'
+     weight, the costing's fallback; two dyed shades on one side wait for that track. */
+  function dyedBreakup(sel, res, apply) {
+    if (!res) return toast("Cost the fabric first", false);
+    if (sel.Route !== "Yarn Dyed") return toast("Dyed coverage is for a yarn-dyed fabric: choose Yarn dyed in Colour", false);
+    const sides = sideLines(res, sel);
+    const on = { Warp: sides.Warp.some(x => x.shade !== "Undyed"), Weft: sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed" };
+    const rows = {};
+    for (const side of ["Warp", "Weft"]) {
+      rows[side] = sides[side].map(x => ({ letter: x.letter, label: x.label, yarn: x.yarn, ne: x.ne, kg: x.kg, dye: x.dye, assumed: x.assumed, parts: [{ shade: x.shade, share: x.share * 100 }] }));
+      // a side of one yarn on a dyed share below 100: that share in the shade, the rest undyed
+      const p = Number(sel[side + " dyed %"]);
+      if (rows[side].length === 1 && !blank(sel[side + " dyed %"]) && p > 0 && p < 100) rows[side][0].parts = [{ shade: sel[side + " yarn dyeing"] || "Medium", share: p }, { shade: "Undyed", share: 100 - p }];
+    }
+    const body = h("div", { class: "nc-dyed" });
+    const draw = () => {
+      const tog = side => h("label", { class: "nc-tog" }, (() => { const c = h("input", { type: "checkbox", role: "switch" }); c.checked = on[side]; c.addEventListener("change", () => { on[side] = c.checked; draw(); }); return c; })(), side);
+      const shadeRow = (r, part) => h("div", { class: "nc-shades", role: "group", "aria-label": `Shade of yarn ${r.letter}` }, SHADES.map(sh => h("button", { type: "button", "aria-pressed": String(part.shade === sh), onclick: () => { part.shade = sh; draw(); } }, h("i", { style: `background:${SHADE_SW[sh]}` }), sh)));
+      const sideBox = side => {
+        const dyed = rows[side].reduce((a, r) => a + r.parts.filter(p => p.shade !== "Undyed").reduce((b, p) => b + p.share * (rows[side].length > 1 ? 1 : 1), 0) * (rows[side].length > 1 ? 1 : 1), 0);
+        const lines = rows[side].flatMap(r => r.parts.map((part, k) => h("tr", {}, h("td", { "data-l": "Yarn", class: "full" }, h("b", {}, r.letter + " "), r.label, k ? h("span", { class: "nc-muted" }, " (split)") : null),
+          h("td", { "data-l": "Shade", class: "full" }, on[side] ? shadeRow(r, part) : "Undyed"),
+          h("td", { "data-l": "Share %", class: "n" }, rows[side].length === 1 ? (() => { const i = h("input", { type: "number", min: "0", max: "100", step: "any", value: fmt(part.share, part.share % 1 ? 1 : 0).replace(/,/g, ""), class: r.assumed ? "nc-as" : null, "aria-label": "Share %" }); i.addEventListener("change", () => { part.share = Number(i.value) || 0; if (r.parts.length === 2) r.parts[1 - k].share = Math.max(0, 100 - part.share); draw(); }); return i; })()
+            : h("span", { class: "num" + (r.assumed ? " nc-as" : "") }, fmt(part.share, part.share % 1 ? 1 : 0))),
+          h("td", { "data-l": "Dye Rs/kg", class: "n num" }, !on[side] || part.shade === "Undyed" ? "0" : r.dye ? fmt(r.dye, 0) : "on recost"))));
+        return h("div", { class: "nc-side" }, h("h3", {}, side, h("span", { class: "nc-sp" }, on[side] ? `dyed ${fmt(dyed, 0)}% of ${side === "Warp" ? "ends" : "picks"}` : "not dyed")),
+          h("table", { class: "nc-dt" }, h("thead", {}, h("tr", {}, ["Yarn", "Shade", "Share %", "Dye Rs/kg"].map((t, i) => h("th", { class: i > 1 ? "n" : null }, t)))), h("tbody", {}, lines)),
+          on[side] && rows[side].length === 1 && rows[side][0].parts.length === 1 ? h("button", { type: "button", class: "lnk nc-add", onclick: () => { const r = rows[side][0]; r.parts = [{ shade: r.parts[0].shade === "Undyed" ? "Medium" : r.parts[0].shade, share: 60 }, { shade: "Undyed", share: 40 }]; draw(); } }, "+ Split this yarn into shades (e.g. 60% medium, 40% undyed)") : null);
+      };
+      body.replaceChildren(h("div", { class: "nc-togrow" }, h("span", { class: "lbl" }, `Yarn-dyed ${String(sel.Pattern || "fabric").toLowerCase()}: dye the`), tog("Warp"), tog("Weft"), h("span", { class: "nc-muted" }, "Stripe default: warp on, weft off")),
+        sideBox("Warp"), sideBox("Weft"));
+    };
+    draw();
+    return popup("Dyed coverage breakup", [28, 30].map(chip), "Each warp and weft yarn with its shade and share. Shade rates from the rate card.", body, () => {
+      const ch = {};
+      for (const side of ["Warp", "Weft"]) {
+        const rs_ = rows[side];
+        if (!on[side]) {
+          if (side === "Weft") { ch["Weft (yarn dyed)"] = "Undyed"; ch["Weft dyed %"] = ""; } else { ch["Warp yarn dyeing"] = "Undyed"; ch["Warp dyed %"] = ""; }
+          continue;
+        }
+        if (side === "Weft" && sel["Weft (yarn dyed)"] !== "Chambray, dyed weft") ch["Weft (yarn dyed)"] = "Dyed";
+        if (rs_.length === 1) {
+          const dyedParts = rs_[0].parts.filter(p => p.shade !== "Undyed");
+          if (dyedParts.length > 1) { toast("Two dyed shades on one yarn: coming soon", false); return false; }
+          const p = dyedParts.length ? dyedParts[0].share : 0;
+          if (!dyedParts.length) { ch[side + " yarn dyeing"] = "Undyed"; ch[side + " dyed %"] = ""; continue; }
+          ch[side + " yarn dyeing"] = dyedParts[0].shade; ch[side + " dyed %"] = p >= 99.95 ? "" : Number(p.toFixed(2));
+          continue;
+        }
+        // several yarns: each line's own shade, and the side's shade and dyed % on the dyed yarns' weight until a line's shade is read
+        const dyedShades = [...new Set(rs_.map(r => r.parts[0].shade).filter(s => s !== "Undyed"))];
+        if (dyedShades.length > 1) { toast(`${side}: two dyed shades on one side wait for shade per yarn: coming soon`, false); return false; }
+        const given = linesOf(sel, side) || rs_.map(r => ({ yarn: r.yarn, ne: r.ne ? Number(Number(r.ne).toFixed(4)) : undefined, share: Number((r.parts[0].share).toFixed(2)) }));
+        ch[side + " yarn lines"] = JSON.stringify(given.map((g, k) => Object.assign({}, g, { shade: rs_[k] ? rs_[k].parts[0].shade : g.shade })));
+        ch[side + " yarn mix"] = "";
+        const kgAll = rs_.reduce((a, r) => a + (r.kg || 0), 0), kgDyed = rs_.filter(r => r.parts[0].shade !== "Undyed").reduce((a, r) => a + (r.kg || 0), 0);
+        if (!dyedShades.length) { ch[side + " yarn dyeing"] = "Undyed"; ch[side + " dyed %"] = ""; continue; }
+        ch[side + " yarn dyeing"] = dyedShades[0];
+        ch[side + " dyed %"] = kgAll > 0 && kgDyed < kgAll - 1e-9 ? Number((kgDyed / kgAll * 100).toFixed(2)) : "";
+      }
+      apply(ch);
+    }, "nc-dlg-dyed");
+  }
+
+  // a rate opened from the Maths column or the Path map: that rate, read-only (GP, 16 Dec 2026, Q2 a), and the rate card at its table
+  const RATE_PAGE = { Yarn_Rates: ["yarn", "page:prices", "Yarn prices"] };
+  function rateCard(table, u) {
+    const [page, need, name] = RATE_PAGE[table] || ["ratecard/" + table, "page:rates", "the rate card"];
+    const ph = u && (u.placeholder || /^Placeholder/i.test(String(u.Basis || "")));
+    const rows = u ? [["Rate table", u.table || table], ["Item", u.Item], ["Choice", String(u.Choice ?? "")], ["Figure", `${num(u.Value)}${blank(u.Unit) ? "" : " " + u.Unit}`], ["Basis", String(u.Basis ?? "")]] : [["Rate table", table]];
+    const body = h("div", { class: "nc-ratecard" }, h("table", { class: "nc-dt" }, h("tbody", {}, rows.map(([k, val]) => h("tr", {}, h("th", {}, k), h("td", {}, val))))),
+      ph ? h("p", { class: "notice warn", style: "margin:8px 0 0" }, "⚠ A placeholder: no data behind this rate yet.") : null);
+    const close = h("button", { type: "button", class: "btn" }, "Close");
+    const open_ = can(need) ? h("a", { class: "btn", href: "#" + page, target: "_blank", rel: "noopener" }, `Open ${name}`) : null;
+    const s = window.dialog(u ? `Rate: ${u.Item}` : "Rate", body, [open_, close].filter(Boolean));
+    close.addEventListener("click", () => s.remove());
+    return s;
+  }
+  // a situation that is a rule for every fabric (a Calculation setting): what it is now; Admin changes it there (Q1 b)
+  function settingCard(x) {
+    const a = applies()["S" + x.s];
+    const close = h("button", { type: "button", class: "btn" }, "Close");
+    const go = can("do:edit_rates") ? h("a", { class: "btn primary", href: "#settings", target: "_blank", rel: "noopener" }, "Make it the rule") : null;
+    const s = window.dialog(`S${x.s} ${x.name}`, h("p", {}, `${x.setting}${a ? ": " + a.text : ""}. The rule for every fabric, on Rates and settings › Calculation settings` + (go ? "." : "; Admin changes it there.")), [go, close].filter(Boolean));
+    close.addEventListener("click", () => s.remove());
+    return s;
   }
 
   /* "Paid for similar cloth" (read only): the Fab groups of this construction (the same content, route, weave, counts,
@@ -888,7 +1317,7 @@
      With no choices, a new fabric. */
   function open(choices, listId) {
     state.sel = choices ? selFromRow(choices) : blankSel(); state.listId = listId || null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null;
-    if (choices) STEPS.forEach(st => state.visited.add(st.id)); else state.visited.clear();
+    state.ncTab = "cost"; state.res = null; state.applies = null;
   }
 
   RP.cost = { open, STEPS, STANCE, stanceFor, ready, payload, selFromRow, blankSel };
