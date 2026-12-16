@@ -9,7 +9,8 @@
 "use strict";
 // the safety net of the start (13 Dec 2026): when a script of the shell did not load (cut off, refused, a network error) or
 // failed as it ran, the app cannot start and "Loading RightPrice…" would stay for ever. Once every script has had its turn
-// (DOMContentLoaded), or after BOOT_LIMIT if they never all arrive, the loading screen becomes one line with Reload; a shell
+// (DOMContentLoaded), or after BOOT_LIMIT if they never all arrive, the page reloads once by itself (GP, 16 Dec 2026), and if
+// the start fails again the loading screen becomes one line with Reload; a shell
 // that has drawn is left as it is. Here, in the first script, because an inline script would be outside the stricter CSP.
 (function () {
   const BOOT_LIMIT = 60000;
@@ -20,9 +21,16 @@
     const t = e.target;
     if (t && t.tagName === "SCRIPT" ? ours(t.src) : e.filename && ours(e.filename)) broken = true;
   }, true);
+  // one reload by itself first (GP, 16 Dec 2026): a script cut off by the browser (about 1 load in 500) comes on the second
+  // try; only when the start fails again within RETRY_WINDOW does the line with Reload show
+  const RETRY_KEY = "rp-boot-retry", RETRY_WINDOW = 120000;
+  const retried = () => { try { const at = Number(sessionStorage.getItem(RETRY_KEY)); return at > 0 && Date.now() - at < RETRY_WINDOW; } catch (e) { return true; } };
   function failed() {
     const boot = document.querySelector("#main > .boot");
     if (!boot) return;          // the shell has drawn
+    if (!retried()) {
+      try { sessionStorage.setItem(RETRY_KEY, String(Date.now())); location.reload(); return; } catch (e) { /* no storage: the line */ }
+    }
     const line = document.createElement("div"), words = document.createElement("span"), again = document.createElement("button");
     line.className = "bootfail"; line.setAttribute("role", "alert");
     words.textContent = "RightPrice did not finish loading.";
@@ -36,7 +44,10 @@
     started = true;
     clearTimeout(limit);
     // after the other scripts' own DOMContentLoaded work: the shell's state then
-    setTimeout(() => { if (broken || !(window.RP && window.RP.kit)) failed(); }, 0);
+    setTimeout(() => {
+      if (broken || !(window.RP && window.RP.kit)) failed();
+      else try { sessionStorage.removeItem(RETRY_KEY); } catch (e) { /* private window */ }     // started: a later failure may retry again
+    }, 0);
   });
 })();
 window.RPOffline = (function () {
