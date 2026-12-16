@@ -53,7 +53,7 @@ def list_add(sel: dict, who: str = ""):
     """Add the fabric on Cost a fabric to the list. With '_id' it takes the place of that row (its mill columns stay). The line
     is the signed-in person's (H2: through Claude's sign-in that person's, through the fixed key nobody's); an Update of a
     line keeps that line's owner, and only a line the person sees can be updated (404 otherwise, H9)."""
-    sel = dict(sel)
+    sel = masters.mark_on_weight(dict(sel))          # Create cost's Add to list: a costing on weight keeps its mark (Q9)
     replace = str(sel.pop("_id", "") or "")
     from rules import rightcost
     if replace:

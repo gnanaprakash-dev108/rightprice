@@ -186,13 +186,13 @@ def run(data, check, cb):
             plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
             check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
                   "rate_versions" not in plain and "Last saved" in plain, plain[:300])
-            # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its card Overhead, margin, process wastage); its hints behind the ⓘ by its heading
+            # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its card Overhead, margin, weaving wastage); its hints behind the ⓘ by its heading
             page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .rs-info").click()
             page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
             hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
             check("P2 rates: \"Last saved <day> at <time> by <who>\" under the title, and under Crimp, wastage, overhead and margin what each "
                   "allowance is worked on",
-                  said.startswith(f"Last saved {v0['in_use']['saved_words']} by {ADMIN}") and "On the base, process wastage and overhead" in hints
+                  said.startswith(f"Last saved {v0['in_use']['saved_words']} by {ADMIN}") and "On the base, the wastages and overhead" in hints
                   and "Process wastage" in hints and not page.errors, f"{said!r} {hints[:200]!r} {page.errors[:3]}")
             target = next((v for v in v0["earlier"] if not v["same_as_in_use"]), None)
             if target:

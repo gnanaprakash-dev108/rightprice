@@ -20,11 +20,12 @@ import random
 # its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
 # GP's cost table, 14 Dec 2026: the cost table's rates and rules; Class_Defaults' rows moved to the weave types (Dobby/Matt's to
 # "Satin, sateen, dobby up to 8 shafts" and "Dobby above 8 shafts"), so Qlty-1's overhead, margin and process wastage come from
-# its own row
-QLTY1 = 199.34
+# its own row. GP, 15 Dec 2026 (wastage in three stages): its 6.5% wastage is the weaving wastage, on the woven cloth (Rs 153.15)
+# only, not on its finishing (Rs 12.46): wastage 10.76 -> 9.95, margin 13.04 -> 12.98; yarn dyed takes no final process wastage
+QLTY1 = 198.48
 # its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master; they add
-# to 199.35, within GP's answer 14's +-0.05 (each group rounded on its own)
-QLTY1_GROUPS = (70.60, 29.48, 53.07, 12.46, 10.76, 9.94, 13.04, 0.00)
+# to 198.48 (GP's answer 14: within +-0.05, each group rounded on its own)
+QLTY1_GROUPS = (70.60, 29.48, 53.07, 12.46, 9.95, 9.94, 12.98, 0.00)
 
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",

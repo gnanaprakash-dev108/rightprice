@@ -309,17 +309,21 @@ def desk(browser, app, check, cb):
           and qs.get("against") == "inside\nbelow" and kept_s == "Not above" and len(page.errors) == errors0,
           f"{labels} {qf} {chip!r} {shown_f} {count_f!r} {f_want['total']} {qs} {kept_s!r} {page.errors[errors0:][:3]}")
     before = len(page.asked)
-    saved_menu(page, "Above its own band")
+    # the band view that keeps a mill on the made-up data (which band each mill falls in moves with the costing method,
+    # e.g. the final process wastage of GP 15 Dec 2026): Above first, as before
+    band, band_view = next(((b, v) for b, v in (("above", "Above its own band"), ("inside", "Inside its own band"), ("below", "Below its own band"))
+                            if server(app, against=b)["total"] >= 1), ("above", "Above its own band"))
+    saved_menu(page, band_view)
     qa, _ = changed(page, before)
 
     # ---- ⋮ Export as shown (CSV, Excel): the columns shown in their order, every row the filter keeps (not only the page loaded)
-    a_rows = server(app, against="above", sort=qa.get("sort"), dir=qa.get("dir"))["suppliers"]
+    a_rows = server(app, against=band, sort=qa.get("sort"), dir=qa.get("dir"))["suppliers"]
     heads = page.evaluate(HEADS)
     for fmt, words_ in (("csv", "Export CSV, as shown"), ("xlsx", "Export Excel, as shown")):
         name, fh, frows = download(page, lambda: more_item(page, words_))
         got = [str(r[0]) for r in frows]
         check(f"Suppliers F3-C: ⋮ {words_}: a .{fmt} file whose headings are the columns shown, in order, with every mill the view keeps "
-              "(Above its own band), in the order shown",
+              f"({band_view}), in the order shown",
               name.endswith("." + fmt) and [str(x).strip() for x in fh] == heads and got == [m["name"] for m in a_rows] and len(a_rows) >= 1,
               f"{name} {fh[:5]} vs {heads[:5]}; {got} vs {[m['name'] for m in a_rows]}")
     before = len(page.asked)
@@ -493,15 +497,17 @@ def phone(browser, device, app, check, cb):
     page.click(".bsheet button:has-text('Filter the rows')")
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr=against]")
     page.click("#drawer .attr[data-attr=against] > button")
-    page.check("#drawer .attr[data-attr=against] input[value=above]")
+    # the band that keeps a mill on the made-up data (it moves with the costing method): Above first, as before
+    band = next((b for b in ("above", "inside", "below") if server(app, against=b)["total"] >= 1), "above")
+    page.check(f"#drawer .attr[data-attr=against] input[value={band}]")
     before = len(page.asked)
     page.click("#drawer button:has-text('Apply')")
     q2, _ = changed(page, before)
     mode = json.loads(page.evaluate("k => localStorage.getItem(k)", KEY) or "{}").get("mode")
-    above = server(app, against="above")["total"]
+    above = server(app, against=band)["total"]
     check("Suppliers F3-C on an iPhone 13: the reader's scroll to the end brings the next page; Sort and filter sorts by Supplier on the server, "
           "switches the search to Exact name, and its Filters sheet's Against its band asks the server for it",
-          n_more == [min(total, 10), 2] and (q1.get("sort"), q1.get("dir")) == ("name", "asc") and q2.get("against") == "above" and mode == "exact"
+          n_more == [min(total, 10), 2] and (q1.get("sort"), q1.get("dir")) == ("name", "asc") and q2.get("against") == band and mode == "exact"
           and page.locator(f"{T} .crows .crow").count() == min(5, above) and len(page.errors) == errors0, f"{n_more} {q1} {q2} {mode} {above} {page.errors[errors0:][:3]}")
     # ⋮ Rows > Detailed: the cards with the band bar; Table: only the name pinned; Export CSV as shown from ⋮
     more_item(page, "Detailed", phone=True)

@@ -179,7 +179,7 @@ def _reasons(rows_, cfg, today):
                 ch, now = None, None
             if now is not None:
                 yarn, cry = yc.bucket(now, "Yarn"), yc.carry(now)
-                line = lambda n: sum(x["amount"] for b in now["buckets"] for x in b["lines"] if x["name"] == n)
+                line = lambda n: sum(x["amount"] for b in now["buckets"] for x in b["lines"] if x["name"].split(": ")[0] == n)   # "Warp yarn: <yarn>" on a side of several yarns
                 mix = {"warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "warp_yarn": line("Warp yarn"), "weft_yarn": line("Weft yarn")}
                 b_, n_, cant = own_move(mix, dated, since.isoformat(), today.isoformat())
                 if cant:

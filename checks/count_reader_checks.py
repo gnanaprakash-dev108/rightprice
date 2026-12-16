@@ -108,12 +108,12 @@ def run(m):
         ("PLM path (TC-F3 look-alike): '60 L' on linen costs as 60 lea = Ne 21.43, not Ne 60",
          why_f3 is None and tcf3["Warp count system"] == "Lea (linen)" and tcf3["Warp count"] == 60
          and round(tcf3["Warp yarn lines"][0]["ne"], 2) == 21.43),
-        ("PLM path: '+' with no ratio is not costed, 'Ask ratio'; with a ratio it costs on its lead yarn, said",
+        ("PLM path: '+' with no ratio is not costed, 'Ask ratio'; with a ratio each yarn costs on its share, said",
          plus_po is None and why_po.startswith("Ask ratio") and why_rp is None and ratio_po["Warp yarn"] == cot_po["Warp yarn"]
-         and any("Several yarns: costed on 40s until several-yarn costing is live" in x for x in ratio_po["Count remarks"])
+         and any("Several yarns: 40s 98% + 2/80s 2%, each costed on its share" in x for x in ratio_po["Count remarks"])
          and [ln["share"] for ln in ratio_po["Warp yarn lines"]] == [0.98, 0.02]),
         ("PLM cotton path: CM40 and 2/80s find the plain cotton yarns as before", cot_po is not None and cot_po["Warp yarn"] and cot_po["Weft yarn"]),
-        ("Mill sheet path: one reader; '40+2/80 (98/2)' costs on 40s with the remark, its lines in the choices",
+        ("Mill sheet path: one reader; '40+2/80 (98/2)' carries its two lines in the choices, with the remark",
          not problems and sel["Warp yarn"] and any("Several yarns" in x for x in notes) and len(sel["Warp yarn lines"]) == 2),
         ("Mill sheet path: a held side is not costed and says why; a partly read count fails with its reason",
          any("Ask ratio" in x for x in problems_h) and "Warp yarn" not in sel_h

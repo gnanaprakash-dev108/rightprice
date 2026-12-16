@@ -41,13 +41,15 @@ COLUMNS = [
     ("Yarn dyeing Rs/kg", "yarn_dye", "Rs/kg", "Yarn dyed only"),
     ("Piece dyeing Rs/kg greige", "piece_dye_rate", "Rs/kg", "Piece dyed, printed or bleached only"),
     ("Finishing Rs/kg greige", "finishing_rate", "Rs/kg", "Per kg of greige, leaving out any per-metre finish upcharge (ETI, LA and the like)"),
-    ("Process wastage %", "process_wastage", "%", "Losses in dyeing and finishing; 3 for 3% (a cell formatted as % also works)"),
+    # the mill's own loss in dyeing, printing and finishing: the final process wastage (GP, 15 Dec 2026), in place of the route's;
+    # the weaving wastage stays the rate master's (the header keeps its name, so the sheets already filled still read)
+    ("Process wastage %", "final_wastage", "%", "Final process wastage % (dyeing / printing / finishing loss); 3 for 3% (a cell formatted as % also works)"),
     ("Overhead %", "overhead", "%", "Mill overhead"),
     ("Margin %", "margin", "%", "Mill margin"),
     ("Mill's price Rs/m", None, "Rs/m", "The ex-mill price the sheet arrives at"),
 ]
 FIGURES = [(c, k, u) for c, k, u, _ in COLUMNS if k]
-PCT = {"process_wastage", "overhead", "margin"}
+PCT = {"final_wastage", "overhead", "margin"}
 
 
 def template():
@@ -59,7 +61,7 @@ def template():
           "Weft yarn": "Cotton 40S", "EPI": 132, "PPI": 84, "Finished width (in)": 58, "Finish": "Normal", "Shade": "Medium",
           "Warp yarn Rs/kg": i["warp_rate"], "Weft yarn Rs/kg": i["weft_rate"], "Sizing Rs/kg warp": i["sizing_rate"],
           "Weaving Rs/pick": i["weaving_rate"], "Yarn dyeing Rs/kg": i["warp_dye"], "Piece dyeing Rs/kg greige": None,
-          "Finishing Rs/kg greige": i["finishing_rate"], "Process wastage %": round(i["process_wastage"] * 100, 2),
+          "Finishing Rs/kg greige": i["finishing_rate"], "Process wastage %": round(i["final_wastage"] * 100, 2),
           "Overhead %": round(i["overhead"] * 100, 2), "Margin %": round(i["margin"] * 100, 2), "Mill's price Rs/m": None}
     # the example's price is what its own figures give, on the choices the template carries
     ex["Mill's price Rs/m"] = round(masters.cost(_choices(ex), m)["total_per_m"], 2)
@@ -95,12 +97,13 @@ def _figure(v):
 # what a mill's figure can plausibly be (in the units of the template); outside, it is shown but not drafted
 RANGE = {"warp_rate": (40, 4000), "weft_rate": (40, 4000), "sizing_rate": (0, 300), "weaving_rate": (0.02, 5),
          "yarn_dye": (0, 1000), "piece_dye_rate": (0, 1000), "finishing_rate": (0, 600),
-         "process_wastage": (0, 0.4), "overhead": (0, 0.4), "margin": (0, 0.4)}
+         "final_wastage": (0, 0.4), "overhead": (0, 0.4), "margin": (0, 0.4)}
 # who a rate master figure is used for, in words
 SCOPE = {"Yarn_Rates": "every fabric with this yarn, and the yarn master", "Weaving_Types": "every fabric of this weave type and column",
          "Warp_Sizing": "every fabric of this fabric type, warp count band and ply", "Yarn_Dyeing": "every yarn-dyed fabric of this shade",
          "Piece_Dye_Shades": "every fabric of this shade and dyeing process", "Finishing_Base": "every fabric in this GSM band",
-         "Class_Defaults": "every fabric of this weave type and route"}
+         "Class_Defaults": "every fabric of this weave type and route",
+         "Final_Wastage": "every fabric of this process (dyeing, printing, RFD and bleached or yarn dyed)"}
 
 
 def is_cost_sheet(df):
@@ -258,7 +261,7 @@ def _target(key, sel, inp, m, group, used, basis, key_cd, cd_row):
         yr = m["Yarn_Rates"].set_index("Yarn key")
         return {"id": f"Yarn_Rates|{yk}", "table": "Yarn_Rates", "match": {"Yarn key": yk}, "col": "Rate Rs/kg",
                 "label": f"Yarn {yk}", "now": float(yr.loc[yk, "Rate Rs/kg"]) if masters.has_price(yr.loc[yk, "Rate Rs/kg"]) else None, "basis": str(yr.loc[yk, "Basis"]), "pct": False}
-    if key in PCT:
+    if key in ("overhead", "margin"):
         return _class_target(key, g, route, cd_row)
     look = (inp.get("lookups") or {}).get("warp_dye" if key == "yarn_dye" else key)       # where masters.resolve read it
     if look is None:
@@ -273,16 +276,17 @@ def _target(key, sel, inp, m, group, used, basis, key_cd, cd_row):
     offset = float(look[3]) if len(look) > 3 else 0.0         # finishing: the finish's top-up rides on the band's figure
     label = {"weaving_rate": f"Weaving, {where}, {col}", "sizing_rate": f"Warping and sizing, {where}, {col}",
              "yarn_dye": f"Yarn dyeing, {where}", "piece_dye_rate": f"Piece dyeing, {where}, {col}",
-             "finishing_rate": f"Finishing, {where}, {col}" + (f" (the finish's top-up Rs {offset:g} a kg stays on top)" if offset else "")}.get(key)
+             "finishing_rate": f"Finishing, {where}, {col}" + (f" (the finish's top-up Rs {offset:g} a kg stays on top)" if offset else ""),
+             "final_wastage": f"Final process wastage, {where}"}.get(key)
     if label is None:
         return None
     return {"id": f"{table}|{'|'.join(str(v) for v in match.values())}|{col}", "table": table, "match": dict(match), "col": col,
-            "label": label, "now": float(hit.iloc[0][col]), "basis": str(hit.iloc[0]["Basis"]), "pct": False, "offset": offset}
+            "label": label, "now": float(hit.iloc[0][col]), "basis": str(hit.iloc[0]["Basis"]), "pct": key in PCT, "offset": offset}
 
 
 def _class_target(key, g, route, cd_row):
-    """Process wastage, overhead or margin: Class_Defaults' row of the weave group and route, or a new row for them."""
-    col = {"process_wastage": "Process wastage", "overhead": "Overhead", "margin": "Margin"}[key]
+    """Overhead or margin: Class_Defaults' row of the weave group and route, or a new row for them."""
+    col = {"overhead": "Overhead", "margin": "Margin"}[key]
     exists = cd_row["Weave group"] == g and cd_row["Route"] == route
     return {"id": f"Class_Defaults|{g}|{route}|{col}", "table": "Class_Defaults", "match": {"Weave group": g, "Route": route}, "col": col,
             "label": f"{col}, {g}, {route}" + ("" if exists else " (new row; today the Default row is used)"),

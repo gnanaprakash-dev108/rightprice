@@ -15,13 +15,20 @@ costing used it), read off the costing.
 
 
 def carry(res):
-    """The line carry of one costing (engine.compute's result): (base + process wastage) / base."""
+    """The line carry of a yarn line of one costing (engine.compute's result): how a rupee of yarn reaches the cost before
+    overhead, through its wastages. Since GP's three wastage stages (15 Dec 2026): (1 + weaving wastage) / (1 - final process
+    wastage), engine.woven_carry of its inputs (1 + process wastage, as before, where there is no final process wastage). A
+    costing kept without its inputs: (base + process wastage) / base, as before."""
+    i = res.get("inputs")
+    if i:
+        import engine
+        return engine.woven_carry(i)
     base = float(res.get("base") or 0.0)
     if base <= 0:
         return 1.0
     pw = res.get("process_wastage")
-    if pw is None:          # a kept costing without the amount: its Process wastage line
-        pw = sum(l["amount"] for b in res["buckets"] for l in b["lines"] if l["name"] == "Process wastage")
+    if pw is None:          # a kept costing without the amount: its Process wastage group's lines
+        pw = sum(l["amount"] for b in res["buckets"] if b["name"] == "Process wastage" for l in b["lines"])
     return (base + float(pw)) / base
 
 
@@ -34,6 +41,10 @@ def justified(now, moved, keep=True):
     default): the change of the cost lines (yarn and conversion: the costing's base) x the line carry; off: a full re-cost
     (overhead and margin scale with it)."""
     if keep:
+        # each moved line with its own wastages (GP, 15 Dec 2026: the woven cloth's lines take the weaving and the final process
+        # wastage, finishing and dyeing the final one only): the change of base + wastage, exactly
+        if now.get("process_wastage") is not None and moved.get("process_wastage") is not None:
+            return (float(moved["base"]) + float(moved["process_wastage"])) - (float(now["base"]) + float(now["process_wastage"]))
         return (float(moved["base"]) - float(now["base"])) * carry(now)
     return float(moved["total_per_m"]) - float(now["total_per_m"])
 

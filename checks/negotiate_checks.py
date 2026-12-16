@@ -24,9 +24,12 @@ _setup = {}
 # stop at the top of their range (a1 was 245.0, ba1 240.0)
 # GP's costing method (CLAUDE.md section 12) and GP's cost table of 14 Dec 2026 (Class_Defaults' rows moved to the weave types)
 # moved every figure; these are the latest (the tops of the ranges move with the made-up purchases' prices too)
-EXPECT = {"a1": (208.51, 220.4, 220.4), "ba1": (200.5, 211.93, 211.93), "c1": (214.93, 214.93, 214.93), "d1": (173.55, 183.44, 183.44),
-          "sheet_a": [("MU25A1", 20760), ("MU25A2", 14800), ("MU25C2", None)], "sheet_a_sure": (35560, 0),
-          "club_a": (208.51, 200.5, 8.01, 8811, 0), "index_change": 2.25}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
+# GP, 15 Dec 2026 (wastage in three stages) moved them again (a1 208.51 / 220.4, ba1 200.5 / 211.93, c1 214.93, d1 173.55 / 183.44 and
+# club_a 208.51 / 200.5 before)
+EXPECT = {"a1": (207.64, 220.72, 220.72), "ba1": (199.63, 212.21, 212.21), "c1": (214.0, 214.0, 214.0), "d1": (172.79, 183.68, 183.68),
+          # GP, 15 Dec 2026 (wastage in three stages): the sheet's rupees above the range (20760, 14800 and 35560 before)
+          "sheet_a": [("MU25A1", 20568), ("MU25A2", 14640), ("MU25C2", None)], "sheet_a_sure": (35208, 0),
+          "club_a": (207.64, 199.63, 8.01, 8811, 0), "index_change": 2.25}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
 
 
 def _rpc(c):

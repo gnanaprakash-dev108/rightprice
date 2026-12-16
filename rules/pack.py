@@ -58,8 +58,8 @@ def _questions(r, b, m):
     if vq:
         q.append(vq)
     for n in r["notes"]:
-        if "Several yarns: costed on" in n:        # the count reader (15 Dec 2026): a side of several yarns, costed on its lead
-            q.append(f"{code}: {n[0].upper() + n[1:]}. Give the rate of each yarn: the second yarn is not in the should-cost yet.")
+        if n.startswith("Several yarns:") or ": Several yarns:" in n:      # the count reader: a side of several yarns, each costed on its share (GP, 15 Dec 2026)
+            q.append(f"{code}: {n[0].upper() + n[1:]}. Confirm each yarn's share and its rate.")
         elif "second yarn" in n:
             q.append(f"{code}: name the second yarn in {n.split(chr(39))[1] if chr(39) in n else 'the warp or weft'} and its rate.")
         elif "not recognised" in n:

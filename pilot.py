@@ -309,7 +309,7 @@ LINE_KEYS = ("Warp yarn lines", "Weft yarn lines", "Count remarks")
 
 def yarn_lines(read):
     """The reader's lines per side and what it assumed, as a costing's choices carry them (the several-yarn costing reads
-    'Warp yarn lines' / 'Weft yarn lines'; until it is live a side of several yarns costs on its lead yarn, said)."""
+    'Warp yarn lines' / 'Weft yarn lines': each yarn on its share, said)."""
     import counts
     remarks = list(read.get("remarks") or [])
     for side in ("warp", "weft"):

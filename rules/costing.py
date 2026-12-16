@@ -47,7 +47,7 @@ def yarn_carry(i, keep=True):
     weft and weaving when PPI is Greige, and then already inside the weft kg.
     The small-lot upcharge is on conversion only (GP, 3 Dec 2026), never on a yarn move."""
     if keep:
-        return 1 + i["process_wastage"]
+        return engine.woven_carry(i)        # its weaving wastage and the final process wastage on it (GP, 15 Dec 2026)
     return engine.markup(i) * (1 + i["margin"])
 
 
@@ -144,20 +144,25 @@ def _placeholder_share(res):
     if not names:
         return 0.0
     i, total = res["inputs"], res["total_per_m"]
-    mk = engine.markup(i)
+    mk, mk_fin = engine.markup(i), engine.finishing_markup(i)
     mult = mk * (1 + i["margin"])
-    # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026)
-    lot = (1 + i.get("small_lot_pct", 0.0)) * (1 + i.get("small_lot_oh", 0.0) / mk)
+    # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026); a line's
+    # carry: the woven cloth's (yarn dyeing, sizing, weaving) or, for dyeing and finishing, its own: no weaving wastage on it
+    on_conv = (1 + i.get("small_lot_pct", 0.0)) * (1 + i["margin"])
+    conv = {"Dyeing and finishing": (mk_fin + i.get("small_lot_oh", 0.0)) * on_conv}
+    woven_conv = (mk + i.get("small_lot_oh", 0.0)) * on_conv
     found, amount = set(), 0.0
     for b in res["buckets"]:
         for l in b["lines"]:
             # a line can rest on more than one placeholder (a finish's upcharge rests on Finishing and on Finish upcharge):
             # it counts once, for all of them. (It used to go to whichever came first in Python's own order of a set,
             # which changes at each start, so a few verdicts changed at a restart. GP's decision, 27 Nov 2026.)
-            owners = {n for n in names if l["name"] in PLACEHOLDER_LINES.get(n, (n,))}
+            # a side of several yarns names each line "Warp yarn: <yarn>" (GP, 15 Dec 2026): each counts for its side's item
+            owners = {n for n in names if l["name"] in PLACEHOLDER_LINES.get(n, (n,)) or l["name"].split(": ")[0] in PLACEHOLDER_LINES.get(n, (n,))}
             if owners:
                 found |= owners
-                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult if b["name"] == "Yarn" else mult * lot)
+                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult if b["name"] == "Yarn"
+                                         else conv.get(b["name"], woven_conv))
     if found != names or not total:
         return None
     return amount / total
@@ -216,6 +221,9 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     rs1 = rs1_yarns(res)
     if rs1:
         weak.insert(0, f"no price yet for {', '.join(rs1)} (Rs 1 a kg, a placeholder)")
+    # cost on weight (GP, 15 Dec 2026, Q9): no EPI or PPI, costed on GSM x width: never Push, never a firm figure
+    if res.get("costed_on_weight"):
+        weak.insert(0, "it is costed on weight (GSM x width): there is no EPI or PPI, so ask the construction")
 
     # the fit of this fabric type, in the dashboard's own figures (panel 1)
     cat, typ = None, None
@@ -309,7 +317,7 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
             "weaving": {"rate": i["weaving_rate"] + gap / mult / picks, "now": i["weaving_rate"], "placeholder": is_ph("Weaving"),
                         "per_m_before": gap / mult, "picks": picks},
             "margin": {"rate": (quote + i.get("volume_discount_per_m", 0.0)) / cost_before_margin - 1, "now": i["margin"],
-                       "placeholder": is_ph("Overhead, margin, process wastage")},
+                       "placeholder": is_ph(masters.CLASS_ITEM)},
         },
     }
 
@@ -324,6 +332,8 @@ def result_json(res, quantity=None, notes=(), sel=None, m=None):
         "total_per_m": res["total_per_m"], "per_kg": res["per_kg"], "gsm": res["gsm"],
         "finished_g_per_m": res["finished_g_per_m"], "quote": res["quote"], "gap": res["gap"],
         "gap_pct": res["gap_pct"], "placeholders": res["placeholders"],
+        # GP, 15 Dec 2026: what the costing assumed ({text, situation, link}), and a cost on weight (no EPI or PPI)
+        "remarks": res.get("remarks") or [], "costed_on_weight": bool(res.get("costed_on_weight")),
         "buckets": [{"name": b["name"], "amount": b["amount"], "pct": b["pct"],
                      "lines": [{"name": l["name"], "basis": l["basis"], "amount": l["amount"], "calc": l["calc"]} for l in b["lines"]]}
                     for b in res["buckets"]],
@@ -393,6 +403,7 @@ def cost(sel: dict):
         except ValueError as e:
             raise common.Refused(400, str(e))
     qty = _quantity_or_400(sel.get("Order quantity (m)"))
+    sel = masters.mark_on_weight(sel)       # Create cost (GP, 15 Dec 2026, Q9): no EPI or PPI but a spec GSM: on weight
     from rules import mill_cards
     m = mill_cards.masters_for(sel.get("Supplier"))         # IA v3 F5: the Supplier's card, else Standard rates
     res = cost_or_400(sel, m, on=on)

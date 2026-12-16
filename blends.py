@@ -523,9 +523,8 @@ BLEND_KEYS = ("Blend", "Warp count", "Warp count system", "Warp yarn kind", "War
 
 def choices(s, read=None):
     """(the blend's own choices, None) for a blend whose composition and counts read, or (None, why not). read: the count
-    reader's answer for the fabric (counts.read_sides; worked out here when not given). A side of several yarns is costed on
-    its lead yarn until several-yarn costing is live (the remark says so; its lines are in 'Warp yarn lines' /
-    'Weft yarn lines')."""
+    reader's answer for the fabric (counts.read_sides; worked out here when not given). A side of several yarns carries its
+    lines in 'Warp yarn lines' / 'Weft yarn lines', each costed on its share (masters.resolve; the remark says so)."""
     b = parse(s["blend_name"])
     if b is None:
         return None, f"Not 100% cotton: {s['Content group']} (the composition does not read: {s['blend_name'] or 'blank'})"

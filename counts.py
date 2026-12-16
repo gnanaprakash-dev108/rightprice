@@ -699,8 +699,8 @@ def read_one(text, content=None, coverage=None, side="warp"):
 
 # ------------------------------------------------------------------ what a path does with the lines
 def lead(lines):
-    """The yarn a side is costed on until several-yarn costing is live: the largest share, the first on a tie (or the first
-    when no share is known)."""
+    """A side's lead yarn: the largest share, the first on a tie (or the first when no share is known). It names the side's
+    yarn (the 'Warp yarn' choice); each yarn is costed on its own share (masters.resolve, GP 15 Dec 2026)."""
     if not lines:
         return None
     return max(lines, key=lambda ln: (ln["share"] or 0, -lines.index(ln)))
@@ -718,10 +718,11 @@ def name(line):
 
 
 def several_remark(side, lines):
-    """The remark of a side read as several yarns, costed on its lead yarn until several-yarn costing is live."""
+    """The remark of a side read as several yarns: each costed on its own share (GP, 15 Dec 2026)."""
     if len(lines) < 2:
         return None
-    return f"Several yarns: costed on {name(lead(lines))} until several-yarn costing is live"
+    parts = " + ".join(name(ln) + (f" {ln['share'] * 100:g}%" if ln.get("share") is not None else "") for ln in lines)
+    return f"Several yarns: {parts}, each costed on its share"
 
 
 def words(res):

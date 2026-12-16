@@ -105,9 +105,9 @@ def production(check):
               abs(cw["change"] - 2.09) < 0.006 and abs(cb["change"] - round(yc.bucket(s01, "Yarn") * 0.001 * 1.02, 2)) < 0.006 and abs(cb["change"] - 0.07) < 0.006,
               f"{cw} {cb}")
         cv = {x["code"]: x for x in wi.conversion_rows(rows, m={"_": 1})}
-        check(f"{k} conversion_rows: S-01 yarn in it Rs 67.54, the mill's conversion Rs 89.96 against the should-cost's 75.14 (+19.7%); a quote with "
+        check(f"{k} conversion_rows: S-01 yarn in it Rs 67.54, the mill's conversion Rs 89.96 against the should-cost's 74.32 (+21.0%; 75.14 until 15 Dec 2026); a quote with "
               "freight in and no lane set is marked (incl. freight)", abs(cv["S-01"]["yarn_in"] - 67.54) < 0.006 and abs(cv["S-01"]["conversion"] - 89.96) < 0.006
-              and abs(cv["S-01"]["should_conversion"] - 75.14) < 0.006 and cv["S-01"]["incl_freight"] is True, str(cv.get("S-01")))
+              and abs(cv["S-01"]["should_conversion"] - 74.32) < 0.006 and cv["S-01"]["incl_freight"] is True, str(cv.get("S-01")))
         # conversion: the latest quote of a mill per construction by id; the unsure never marked lowest
         two = [dict(if_row("S-02"), id="2", items_group="G", mill="mill a", price=150.0, ex_mill=150.0),
                dict(if_row("S-02"), id="1", items_group="G", mill="mill a", price=120.0, ex_mill=120.0, added="2027-01-01"),
@@ -264,14 +264,16 @@ def parity(check):
     k = "Part F2 stage two (iFactory v2), verify.js on RightPrice's engine:"
     cost = lambda code, **kw: (lambda i: dict(engine.compute(i), inputs=i))(if_inputs(code, **kw))      # (with its inputs, as masters.cost)
     s01 = cost("S-01")
-    # GP, 12 Dec 2026: no finishing shrinkage on the warp: every figure of this block moved down with the lighter warp (the old one in brackets in each title, or beside it)
-    check(f"{k} S-01 should-cost Rs 142.68 (146.08 until 12 Dec 2026) and the line carry 1.02 (1 + 2% process wastage; no finishing shrinkage on the warp)",
-          round(s01["total_per_m"], 2) == 142.68 and abs(yc.carry(s01) - 1.02) < 1e-9, f"{s01['total_per_m']:.4f} {yc.carry(s01):.6f}")
+    # GP, 12 Dec 2026: no finishing shrinkage on the warp: every figure of this block moved down with the lighter warp (the old one in brackets in each title, or beside it).
+    # GP, 15 Dec 2026 (wastage in three stages): the 2% is the weaving wastage, on the woven cloth only, so S-01's piece dyeing and
+    # finishing no longer carry it (these inputs carry no final process wastage): S-01 142.68 -> 141.86; a yarn line's carry stays 1.02
+    check(f"{k} S-01 should-cost Rs 141.86 (142.68 until 15 Dec 2026) and the line carry 1.02 (1 + 2% weaving wastage; no finishing shrinkage on the warp)",
+          round(s01["total_per_m"], 2) == 141.86 and abs(yc.carry(s01) - 1.02) < 1e-9, f"{s01['total_per_m']:.4f} {yc.carry(s01):.6f}")
     j = lambda code, keep=True, **kw: yc.justified(cost(code), cost(code, **kw), keep)
     live = [("What-if +5% S-01, switch on", j("S-01", pct=5), 3.38), ("What-if +5% S-01, switch off", j("S-01", False, pct=5), 3.93),
-            ("What-if conversion +10% S-01, on", j("S-01", conv=10), 5.50), ("What-if conversion +10% S-01, off", j("S-01", False, conv=10), 6.40)]
+            ("What-if conversion +10% S-01, on", j("S-01", conv=10), 5.42), ("What-if conversion +10% S-01, off", j("S-01", False, conv=10), 6.32)]
     bad = [(n, round(g, 4), w) for n, g, w in live if abs(g - w) > 0.006]
-    check(f"{k} the switch: +5% yarn justifies +Rs 3.38 on S-01 (on), +Rs 3.93 (off, a full re-cost); conversion +10%: 5.50 and 6.40 (were 3.47, 4.04, 5.61, 6.53)", not bad, str(bad))
+    check(f"{k} the switch: +5% yarn justifies +Rs 3.38 on S-01 (on), +Rs 3.93 (off, a full re-cost); conversion +10%: 5.42 and 6.32 (were 5.50 and 6.40 until 15 Dec 2026; 3.47, 4.04, 5.61, 6.53 before 12 Dec)", not bad, str(bad))
     # the full re-cost through the engine is the same as the cost lines' change x the full factor (the costing is linear)
     s = cost("S-01", pct=5)
     check(f"{k} (formula) switch off = the change of the cost lines x the full factor (a re-cost)",
@@ -294,20 +296,20 @@ def parity(check):
     # step 5, the whole move (iFactory's): the workbook's sheet 2 and the live checks
     yarn, cry, sh = yc.bucket(s01, "Yarn"), yc.carry(s01), s01["total_per_m"]
     il = lambda base, now, band, mode="whole", f=s01: yc.index_linked(yc.bucket(f, "Yarn"), yc.carry(f), f["total_per_m"], base, now, band, mode)
-    wb2 = {-8: 137.28, -5: 139.30, -3: 142.68, 3: 142.68, 3.1: 144.77, 5: 146.06, 8: 148.08, -3.1: 140.59}
+    wb2 = {-8: 136.46, -5: 138.48, -3: 141.86, 3: 141.86, 3.1: 143.95, 5: 145.24, 8: 147.26, -3.1: 139.77}     # 15 Dec 2026: S-01 at 141.86
     bad = [(m, round(il(100, 100 + m, 3)["new_price"], 4), w) for m, w in wb2.items() if abs(il(100, 100 + m, 3)["new_price"] - w) > 0.006]
     s05 = cost("S-05")
-    check(f"{k} the index clause, whole move (iFactory's, a setting): the workbook's sheet 2 on S-01 (−8% 137.28 ... +3.1% 144.77 ... +8% 148.08), "
-          "band 0 at +1% +0.68, base 200 to 210 = +5% 146.06, S-05 at −8% 175.61 (were 140.53, 148.23, 151.63, 0.69, 149.55, 179.12)",
-          not bad and abs(il(100, 101, 0)["change"] - 0.6754) < 0.006 and abs(il(200, 210, 3)["new_price"] - 146.06) < 0.006
-          and abs(il(100, 92, 3, f=s05)["new_price"] - 175.61) < 0.006, str(bad))
+    check(f"{k} the index clause, whole move (iFactory's, a setting): the workbook's sheet 2 on S-01 (−8% 136.46 ... +3.1% 143.95 ... +8% 147.26), "
+          "band 0 at +1% +0.68, base 200 to 210 = +5% 145.24, S-05 at −8% 174.45 (137.28, 144.77, 148.08, 146.06, 175.61 until 15 Dec 2026)",
+          not bad and abs(il(100, 101, 0)["change"] - 0.6754) < 0.006 and abs(il(200, 210, 3)["new_price"] - 145.24) < 0.006
+          and abs(il(100, 92, 3, f=s05)["new_price"] - 174.45) < 0.006, str(bad))
     # GP's default (3 Dec 2026): only the part beyond the band
     want = {3.1: sh + yarn * 0.001 * cry, -5: sh - yarn * 0.02 * cry, 3: sh, -3: sh, 8: sh + yarn * 0.05 * cry, -8: sh - yarn * 0.05 * cry}
     bad = [(m, round(il(100, 100 + m, 3, "beyond")["new_price"], 4), round(w, 4)) for m, w in want.items() if abs(il(100, 100 + m, 3, "beyond")["new_price"] - w) > 1e-9]
-    fixed = {3.1: 142.75, -5: 141.33, 8: 146.06, -8: 139.30}
+    fixed = {3.1: 141.93, -5: 140.51, 8: 145.24, -8: 138.48}     # 15 Dec 2026 (142.75, 141.33, 146.06, 139.30 before)
     bad += [(m, round(il(100, 100 + m, 3, "beyond")["new_price"], 4), w) for m, w in fixed.items() if abs(il(100, 100 + m, 3, "beyond")["new_price"] - w) > 0.006]
-    check(f"{k} the index clause, only the part beyond the band (GP's default): at ±3% a +3.1% move is yarn Rs/m x 0.1% x carry (S-01 142.75, no jump "
-          "at the edge), −5% is −2% (141.33), ±3% no change, +8% 146.06, −8% 139.30 (were 146.15, 144.69, 149.55, 142.61)", not bad, str(bad))
+    check(f"{k} the index clause, only the part beyond the band (GP's default): at ±3% a +3.1% move is yarn Rs/m x 0.1% x carry (S-01 141.93, no jump "
+          "at the edge), −5% is −2% (140.51), ±3% no change, +8% 145.24, −8% 138.48", not bad, str(bad))
     grid = [x / 10 for x in range(-150, 151)]
     prop = [m for m in grid for band in (0, 2, 3, 5) if abs(m) > band + 1e-9
             and abs(il(100, 100 + m, band, "beyond")["change"] - il(100, 100 + (m - band if m > 0 else m + band), 0)["change"]) > 1e-9]
@@ -317,8 +319,10 @@ def parity(check):
           f"{prop[:4]} {inside[:4]}")
     # were S-01 (69.356, 88.144, 76.726, 14.9), S-02 (69.27, 73.73, 73.702, 0.0), S-03 (63.918, 81.082, 64.028, 26.6),
     # S-04 (72.009, 97.491, 87.505, 11.4), S-05 (73.064, 143.936, 111.897, 28.6)
-    wantc = {"S-01": (67.541, 89.959, 75.139, 19.7), "S-02": (67.565, 75.435, 72.445, 4.1), "S-03": (62.543, 82.457, 63.015, 30.9),
-             "S-04": (70.168, 99.332, 86.214, 15.2), "S-05": (71.317, 145.683, 109.994, 32.4)}
+    # GP, 15 Dec 2026 (the weaving wastage on the woven cloth only): the should-cost's conversion falls (were S-01 75.139, 19.7; S-02
+    # 72.445, 4.1; S-03 63.015, 30.9; S-04 86.214, 15.2; S-05 109.994, 32.4)
+    wantc = {"S-01": (67.541, 89.959, 74.319, 21.0), "S-02": (67.565, 75.435, 72.256, 4.4), "S-03": (62.543, 82.457, 62.825, 31.2),
+             "S-04": (70.168, 99.332, 85.988, 15.5), "S-05": (71.317, 145.683, 108.837, 33.9)}
     bad = []
     for code, (yi, cv, sc, ag) in wantc.items():
         f = cost(code)

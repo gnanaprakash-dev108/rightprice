@@ -450,8 +450,8 @@ def main():
                   and old["already"] == 3, str({x: old.get(x) for x in ("added", "not_costed", "already")}))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            # 169.94 and a gap of 15.06 (GP's cost table, 14 Dec 2026: Class_Defaults' rows moved to the weave types)
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 169.94) < 0.01 and abs(by["T-1"]["gap"] - 15.06) < 0.01,
+            # 169.53 and a gap of 15.47 (GP, 15 Dec 2026: the weaving wastage on the woven cloth only; 169.94 and 15.06 before)
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 169.53) < 0.01 and abs(by["T-1"]["gap"] - 15.47) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])
@@ -465,7 +465,7 @@ def main():
             unknown = dict(base_row, **{"MU Arc Ref": None})
             check("Mill sheet: per-end and per-pick come from the rate master, by mill", _ms.terms_for(base_row, masters.load())["mill"] == "MU Arc"
                   and _ms.terms_for(unknown, masters.load()) is None)
-            check("Mixed warp costed on its main yarn, and said so", by["T-4"]["should_cost"] is not None and by["T-4"]["notes"])
+            check("Mixed warp costed yarn by yarn, and said so", by["T-4"]["should_cost"] is not None and by["T-4"]["notes"])
             check("Yarn move across the list (overhead and margin the same in rupees: the yarn change through shrinkage and wastage)", by["T-1"]["simulated"] > by["T-1"]["should_cost"] + 2 and by["T-3"]["simulated"] is None)
             added = c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, Content="100% cotton")).json()["id"]
             fixed = c.post("/api/list/add", json=dict(by["T-3"]["inputs"], Route="Piece Dyed", _id=by["T-3"]["id"])).json()["id"]
@@ -486,7 +486,7 @@ def main():
             check("Pack: at stake as in the list and the brief", all(r["at_stake"] == round(r["gap"] * r["quantity"]) for r in pk["rows"] if r["quantity"]))
             check("Pack: different fabrics on one mill reference are not taken for duplicates", pk["totals"]["duplicates"] == 0)
             check("Pack: rows can be chosen by the upload they came in", any("mill.xlsx" in x["label"] for x in pk["sheets"]))
-            check("Pack: the second yarn is a question", any("second yarn" in q for q in pr["T-4"]["questions"]))
+            check("Pack: a side of several yarns asks the mill to confirm each yarn's share and rate", any("Confirm each yarn's share and its rate" in q for q in pr["T-4"]["questions"]))
             one = c.post("/api/pack", json={"ids": [pr["T-1"]["id"]]}).json()
             check("Pack: only the rows asked for", one["totals"]["rows"] == 1 and one["rows"][0]["code"] == "T-1")
             mv = c.post("/api/pack", json={"yarn_pct": {"Cotton 40S": 5}}).json()

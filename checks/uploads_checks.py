@@ -6,7 +6,7 @@ H12: a made-up 120-line quote file goes In Progress and counts to 120 | 120 whil
 is "Not added: PPI missing", a line without a fabric code "Not added: Fabric code missing"; Summary "2 failed · 118 passed";
 part I (GP, 12 Dec 2026): the 118 lines that passed are added at once when the check ends, read "Partly added" (a batch left
 Ready to import before part I keeps its Import: only the rows that passed; the failed rows are never written to the fabric
-list, and download as an Excel in the file's layout with a Reason column in plain words); Completed; the Qlty-1 line costs 199.34 as Create cost does; a wrong file is Validation Failed and keeps nothing;
+list, and download as an Excel in the file's layout with a Reason column in plain words); Completed; the Qlty-1 line costs 198.48 as Create cost does; a wrong file is Validation Failed and keeps nothing;
 a job stopped halfway goes on after a restart to the same counts; a Buyer sees only their own rows; a purchase file and a
 Fab library upload each made a row. Paging is proved with a page of 2."""
 import io
@@ -177,6 +177,10 @@ def _run(c, check, server):
         quote_job.run(i2)
     finally:
         quote_job._line_result, quote_job._kick = real, kick
+    # the page's read tends the jobs (quote_job.tend, at most every 30 s): marked done just now, so this read sees the job as
+    # the stop left it, working at line 50, and the restart below is the one that takes it up (a slow runner made the read itself
+    # find it stopped and queue it again)
+    quote_job._tended["at"] = time.monotonic()
     mid = c.get(f"/api/uploads/{r2['batch']}").json()
     with store.get().tx(write=du.WRITE) as cx:          # as a process that died: its runner gone, no sign of life for long
         du.set(cx, i2, alive_at="2026-01-01T00:00:00+00:00", runner="nowhere:1")

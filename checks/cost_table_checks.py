@@ -60,8 +60,9 @@ def run(verbose=True):
         # T4 weaving by weave type x Greige / YD stripe / YD checks
         ("Weaving: piece dyed Plain on Greige", on(dict(pd_, Weave="Plain"))["weaving_rate"], float(wt.loc[ct.PLAIN, ct.GREIGE])),
         ("Weaving: yarn dyed Plain, a stripe pattern, on YD stripe", inp(Weave="Plain", Pattern="Stripe")["weaving_rate"], float(wt.loc[ct.PLAIN, ct.YD_STRIPE])),
-        ("Weaving: yarn dyed, YDS in the description, on YD stripe", inp(Weave="Plain", Pattern="Solid", Description="Made-up YDS shirt")["weaving_rate"],
-         float(wt.loc[ct.PLAIN, ct.YD_STRIPE])),
+        # GP, 15 Dec 2026 (Q7): only the Pattern decides a stripe; "YDS" in a description is a remark asking back
+        ("Weaving: yarn dyed, YDS in the description but a Solid pattern, on YD checks", inp(Weave="Plain", Pattern="Solid", Description="Made-up YDS shirt")["weaving_rate"],
+         float(wt.loc[ct.PLAIN, ct.YD_CHECKS])),
         ("Weaving: yarn dyed Dobby checks on YD checks", inp()["weaving_rate"], float(wt.loc[ct.SATIN, ct.YD_CHECKS])),
         ("Weaving: a typed override still wins", inp(**{"Weaving rate override (Rs/pick)": 0.5})["weaving_rate"], 0.5),
         # T5 warping and sizing: the band by the single count, the column by the ply
@@ -115,10 +116,12 @@ def run(verbose=True):
         # the weave types: grouping.weave_group gives the seven types, the Weaves table first
         ("Weave types: a spelling by the rules, and by the Weaves table", _types(), True),
     ]
-    checks += _warp_mix(ct, m, cost, size)
+    checks += _yarn_lines(ct, m, cost, size)
+    checks += _remarks_and_stages(ct, m, cost)
     checks += _fibre_dye_add(ct, m, stretch, pds, yd)
     checks += _card_move(ct)
     checks += _class_moves(ct, m, cost)
+    checks += _review_fixes(ct, m, cost)
     ok = True
     for name, got, want in checks:
         good = got is want if isinstance(want, bool) else _same(got, want)
@@ -132,7 +135,8 @@ def run(verbose=True):
 
 def _same(a, b):
     if isinstance(a, tuple):
-        return len(a) == len(b) and all(abs(x - y) < 1e-9 for x, y in zip(a, b))
+        return len(a) == len(b) and all(abs(x - y) < 1e-9 if isinstance(x, (int, float)) and isinstance(y, (int, float)) else x == y
+                                        for x, y in zip(a, b))
     return abs(float(a) - float(b)) < 1e-9
 
 
@@ -166,27 +170,123 @@ def _types():
             and grouping.weave_group("Corduroy") == ct.CORDUROY)
 
 
-def _warp_mix(ct, m, cost, size):
-    """GP, 14 Dec 2026 ("Build a warp mix input now"): a warp of two or more yarns, the largest share (the first on a tie) sets
-    the sizing band and ply by its own single count; the warp yarn's price and count stay; blank or one yarn is today's."""
-    mix = lambda text: cost(**{ct.WARP_MIX: text})          # noqa: E731
-    sz = lambda text: mix(text)["inputs"]["sizing_rate"]          # noqa: E731
+def true_split(m, sel, side, picks, ends=None):
+    """A true per-line split (D-10, 15 Dec 2026), worked out apart from masters.resolve's lines: each yarn of the side costed as a
+    single-yarn costing of its own (the side's yarn swapped for it), its yarn, yarn dyeing and (warp) sizing lines taken at its
+    share of the ends or picks; the other side and the weaving common; finishing banded on the combined GSM; then GP's three
+    wastage stages, overhead and margin (no upcharges in these cases). picks: [(yarn key, share)]."""
+    import cost_table as ct
+    import masters
+    singles = [(masters.cost(dict(sel, **{f"{side} yarn": key}), m), sh) for key, sh in picks]
+    r0, _ = singles[0]
+    i0 = r0["inputs"]
+    other = "weft" if side == "Warp" else "warp"
+    s_ = side.lower()
+    own = sum(sh * r[f"{s_}_kg"] * (r["inputs"][f"{s_}_rate"] + r["inputs"][f"{s_}_dye"] + (r["inputs"]["sizing_rate"] if s_ == "warp" else 0))
+              for r, sh in singles)
+    kg_side = sum(sh * r[f"{s_}_kg"] for r, sh in singles)
+    rest = r0[f"{other}_kg"] * (i0[f"{other}_rate"] + i0[f"{other}_dye"] + (i0["sizing_rate"] if other == "warp" else 0))
+    woven = own + rest + i0["ppi"] * i0["weaving_rate"]
+    gsm = sum(sh * r["gsm"] for r, sh in singles)
+    fb = m["Finishing_Base"]
+    bands = sorted(((ct.gsm_upper(g), i) for i, g in enumerate(fb["GSM"])), key=lambda x: (x[0] is None, x[0] or 0))
+    pos = next((i for up, i in bands if up is None or gsm <= up), bands[-1][1])
+    fin = float(fb.iloc[pos][ct.WITHOUT_MERC])
+    dnf = (kg_side + r0[f"{other}_kg"]) * (fin + i0["piece_dye_rate"])
+    base = woven + dnf
+    ww = woven * i0["process_wastage"]
+    fp = i0["final_wastage"]
+    final = (woven + ww + dnf) * fp / (1 - fp)
+    oh = i0["overhead"] * ((base + ww + final) if i0["overhead_on"] == "Base + wastage" else base)
+    return (base + ww + final + oh) * (1 + i0["margin"]), gsm, [r["total_per_m"] for r, _ in singles]
+
+
+def _yarn_lines(ct, m, cost, size):
+    """GP, 15 Dec 2026 ("Several yarns on a side"; replaces the 14 Dec "largest share sets the sizing" rule): each yarn its share of
+    the ends (warp) or picks (weft), its own row, price, dyeing and sizing band; the costing is a true per-line split (D-10);
+    blank or one yarn is today's."""
+    import masters
+    mix = lambda text, **more: cost(**{ct.WARP_MIX: text}, **more)          # noqa: E731
     base, two = cost(), mix("30C 50% + 70/2 50%")
-    words = next(str(u["Choice"]) for u in two["rates_used"] if u["Item"] == "Sizing")
-    return [("Warp mix: 30C 50% + 70/2 50% (a tie, the first listed) is up to 30s, single ply, on a 40s warp",
-             sz("30C 50% + 70/2 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
-            ("Warp mix: 2/60 40% + 30s 40% + 30s 20% (a tie, the first listed) is above 30s, 2 ply",
-             sz("2/60 40% + 30s 40% + 30s 20%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
-            ("Warp mix: 40s 40% + 2/80 60% is above 30s, 2 ply (the larger share)", sz("40s 40% + 2/80 60%"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)),
-            ("Warp mix: 30C 50% + 2/70C 50% reads as the first, up to 30s", sz("30C 50% + 2/70C 50%"), size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY)),
-            ("Warp mix: the mill sheet's 40+2/80 (98/2) is 40s, above 30s, single ply", sz("40+2/80 (98/2)"), size(ct.YD_FABRIC, ct.ABOVE_30, ct.SINGLE_PLY)),
-            ("Warp mix: blank and one yarn cost exactly as today", (mix(None)["total_per_m"], mix("")["total_per_m"], mix("2/80")["total_per_m"]),
+    words = [str(u["Choice"]) for u in two["rates_used"] if u["Item"] == "Sizing"]
+    lines = {ln["name"]: ln["amount"] for b in two["buckets"] for ln in b["lines"]}
+    # the D-10 cases: the made-up master, Qlty-1 (yarn dyed dobby) and a piece dyed plain whose two warp yarns straddle a GSM band
+    q = dict(masters.EXAMPLE_ROW)
+    q.pop("Warp yarn dyeing")
+    q.pop("Weft yarn dyeing")
+    pd_plain = {"Route": "Piece Dyed", "Weave": "Plain", "Pattern": "Solid", "Finish": "Normal", "Warp yarn": "Cotton 12S", "Weft yarn": "Cotton 30S",
+                "EPI": 72, "PPI": 60, "Finished width (in)": 58, "Piece shade": "Medium"}
+    got = lambda sel, field, text: masters.cost(dict(sel, **{field: text}), m)["total_per_m"]      # noqa: E731
+    t5050, _, s5050 = true_split(m, q, "Warp", [("Cotton 40S", .5), ("Cotton 2/80", .5)])
+    t6535, _, _ = true_split(m, q, "Warp", [("Cotton 40S", .65), ("Cotton 30S", .35)])
+    tband, gband, sband = true_split(m, pd_plain, "Warp", [("Cotton 12S", .5), ("Cotton 60S", .5)])
+    tweft, _, _ = true_split(m, q, "Weft", [("Cotton 40S", .7), ("Cotton 30S", .3)])
+    return [("Yarn lines: 30C 50% + 70/2 50% on a 40s warp: each yarn its own sizing band (30s up to 30s single ply, 70/2 above 30s "
+             "2 ply), kg-weighted", two["inputs"]["sizing_rate"],
+             (0.5 / 30 * size(ct.YD_FABRIC, ct.UP_TO_30, ct.SINGLE_PLY) + 0.5 / 35 * size(ct.YD_FABRIC, ct.ABOVE_30, ct.TWO_PLY)) / (0.5 / 30 + 0.5 / 35)),
+            ("Yarn lines: the working names each yarn's sizing band", any(w.startswith("Cotton 30S: ") for w in words)
+             and any("2 ply" in w and "single Ne 70" in w for w in words), True),
+            ("Yarn lines: each yarn its own cost lines (Warp yarn: Cotton 30S, Warp yarn dyeing: ..., Sizing: ...), and they add to the side",
+             all(n in lines for n in ("Warp yarn: Cotton 30S", "Warp yarn dyeing: Cotton 30S", "Sizing: Cotton 30S"))
+             and abs(sum(v for n, v in lines.items() if n.startswith("Warp yarn: ")) - two["warp_kg"] * two["inputs"]["warp_rate"]) < 1e-9, True),
+            ("Yarn lines: the flat warp rate is the lines' kg-weighted rate, the flat count their equivalent count (1 / sum of share / Ne)",
+             (round(two["inputs"]["warp_ne"], 9), round(two["inputs"]["warp_rate"], 9)),
+             (round(1 / (0.5 / 30 + 0.5 / 35), 9), round(sum(x["kg"] * x["rate"] for x in two["warp_lines"]) / two["warp_kg"], 9))),
+            ("Yarn lines: blank and one yarn cost exactly as before the lines", (mix(None)["total_per_m"], mix("")["total_per_m"], mix("40s")["total_per_m"]),
              (base["total_per_m"],) * 3),
-            ("Warp mix: the warp yarn's price and count stay the typed warp yarn's",
-             (two["inputs"]["warp_rate"], two["inputs"]["warp_ne"]), (base["inputs"]["warp_rate"], base["inputs"]["warp_ne"])),
-            ("Warp mix: the working's sizing line names the yarn that set the band", "largest share, 30C 50%" in words, True),
-            ("Warp mix: a bad mix is refused with the field named (no share, shares not 100, a yarn that does not read)",
-             all(_refused_naming(lambda t=t: mix(t), ct.WARP_MIX) for t in ("30s + 2/70", "30s 60% + 40s 60%", "abc 50% + 30s 50%", "40+2/80 (98/2/1)")), True)]
+            ("D-10: a 50/50 warp of 40s and 2/80 is the true per-line split (and here, one GSM band, the mean of the two singles)",
+             (round(got(q, ct.WARP_MIX, "40s 50% + 2/80 50%"), 6), round(t5050, 6)), (round(t5050, 6), round(sum(s5050) / 2, 6))),
+            ("D-10: a 65/35 warp of 40s and 30s is the true per-line split", round(got(q, ct.WARP_MIX, "40s 65% + 30s 35%"), 6), round(t6535, 6)),
+            (f"D-10: 12s and 60s 50/50 straddle a finishing band (combined GSM {gband:.0f}): the true split, not the mean of the singles",
+             (round(got(pd_plain, ct.WARP_MIX, "12s 50% + 60s 50%"), 6), abs(tband - sum(sband) / 2) > 0.1), (round(tband, 6), True)),
+            ("A weft mix: 40s 70% + 30s 30% of the picks is the true per-line split", round(got(q, ct.WEFT_MIX, "40s 70% + 30s 30%"), 6), round(tweft, 6)),
+            ("Yarn lines: a bad mix is refused with the field named (no share, shares not 100, a yarn that does not read)",
+             all(_refused_naming(lambda t=t: mix(t), ct.WARP_MIX) for t in ("30s + 2/70", "30s 60% + 40s 60%", "abc 50% + 30s 50%", "40+2/80 (98/2/1)"))
+             and _refused_naming(lambda: cost(**{ct.WEFT_MIX: "30s + 40s"}), ct.WEFT_MIX), True)]
+
+
+def _remarks_and_stages(ct, m, cost):
+    """GP, 15 Dec 2026: the Remarks (Q1, Q6, Q7, Q8, Q9, the reverse check), the stripe's weft toggle, and the three wastage stages."""
+    import masters
+    rk = lambda r: [x["text"] for x in r["remarks"]]          # noqa: E731
+    stripe = cost(Pattern="Stripe")
+    stripe_dyed = cost(Pattern="Stripe", **{"Weft (yarn dyed)": "Dyed"})
+    check = cost()
+    yds = cost(Pattern="Solid", Description="Made-up YDS shirt")
+    pd_ = dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Weave="Plain", Pattern="Solid", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})
+    pdr = masters.cost(pd_, m)
+    fw = m[ct.FINAL_SHEET].set_index("Process")["Final process wastage"]
+    i = pdr["inputs"]
+    woven = sum(ln["amount"] for b in pdr["buckets"] if b["name"] in ("Yarn", "Yarn dyeing", "Sizing and weaving") for ln in b["lines"])
+    dnf = pdr["base"] - woven
+    want_w = woven * i["process_wastage"] + (woven * (1 + i["process_wastage"]) + dnf) * (1 / (1 - i["final_wastage"]) - 1)
+    weight = dict(pd_, **{"GSM on the spec sheet": round(pdr["gsm"], 3), "Cost on weight": "Yes"})      # as Create cost marks it
+    weight.pop("EPI")
+    weight.pop("PPI")
+    wr = masters.cost(weight, m)
+    linen = masters.cost(dict(pd_, **{"Warp yarn": "Linen 60 Lea", "Weft yarn": "Linen 60 Lea"}), m)
+    rev = masters.cost(dict(pd_, Blend="50% Cotton 50% Linen", **{"Weft yarn mix": "60 lea 50% + 40s 50%", "Weft yarn": "Linen 60 Lea"}), m)
+    return [("Q1: a yarn dyed check with no dyed % is costed 100% dyed and says so", "Assumed 100% dyed" in rk(check)
+             and next(x for x in check["remarks"] if x["text"] == "Assumed 100% dyed")["link"] == "dyed_breakup", True),
+            ("Q6: a stripe dyes the warp only by default, on the stripe weaving rate, and says so", (stripe["inputs"]["weft_dye"],
+             stripe["inputs"]["weaving_rate"], any(t.startswith("Assumed warp yarn dyed (Medium)") for t in rk(stripe))),
+             (0.0, stripe["inputs"]["weaving_rate"], True)),
+            ("Q6: an explicit Dyed weft on a stripe dyes the weft, the weaving stays the stripe's", (stripe_dyed["inputs"]["weft_dye"] > 0,
+             stripe_dyed["inputs"]["weaving_rate"]), (True, stripe["inputs"]["weaving_rate"])),
+            ("Q7: only the Pattern decides a stripe; a description saying YDS is a remark that asks back",
+             (yds["inputs"]["weaving_rate"] == check["inputs"]["weaving_rate"] or yds["inputs"]["weaving_rate"] != stripe["inputs"]["weaving_rate"],
+              any("Pattern decides" in t and "ask back" in t for t in rk(yds))), (True, True)),
+            ("Wastage stages: the final process wastage by route (Dyeing 8%, Printing 10%, RFD and bleached 6%, yarn dyed none), GP's figures",
+             (fw["Dyeing"], fw["Printing"], fw["RFD and bleached"], fw["Yarn dyed"], check["inputs"]["final_wastage"], i["final_wastage"]),
+             (0.08, 0.10, 0.06, 0.0, 0.0, 0.08)),
+            ("Wastage stages: weaving wastage on the woven cloth, then cost / (1 - 8%) on everything before it (piece dyed plain)",
+             round(pdr["process_wastage"], 9), round(want_w, 9)),
+            ("Q9: GSM and width with no EPI or PPI: costed on weight, marked, the same GSM",
+             (wr["costed_on_weight"], round(wr["gsm"], 3), any(t.startswith("Costed on weight") for t in rk(wr))), (True, round(pdr["gsm"], 3), True)),
+            ("Q8: a linen yarn sets linen content: its fibre factors (4 points more wastage) and a remark",
+             (round(linen["inputs"]["warp_wastage"] - pdr["inputs"]["warp_wastage"], 9), any("Linen" in t for t in rk(linen))), (0.04, True)),
+            ("Reverse check: the yarns' weights against the stated blend, said in a remark linked to the count ratio",
+             any(("check the ratio" in x["text"] or "agrees" in x["text"]) and x["link"] == "count_ratio" for x in rev["remarks"]), True)]
 
 
 def _fibre_dye_add(ct, m, stretch, pds, yd):
@@ -300,6 +400,80 @@ def _class_moves(ct, m, cost):
              and moved[0]["to"] == [f"{ct.SATIN} / Yarn Dyed", f"{ct.DOBBY9} / Yarn Dyed"] and moved[2]["to"] == []
              and moved[2]["clash"] == [f"{ct.OXFORD} / Yarn Dyed"]
              and ct.needs_card_move(card) and not ct.needs_card_move(cnew), True)]
+
+
+def _review_fixes(ct, m, cost):
+    """Track 3's cold review (15 Dec 2026), made-up figures only: a mill's process wastage is its final process wastage; yarn lines
+    found by their prefix; dyeing and finishing carry no weaving wastage; every warp line's sizing band; a moved flat count and a
+    large fall in a flat rate keep the lines whole and never negative; cost on weight only from Create cost."""
+    import costsheet
+    import engine
+    import masters
+    from rules import costing, fabric_detail
+    # 1. a mill cost sheet's "Process wastage %": the final process wastage, drafted to Final_Wastage, never to Class_Defaults
+    row = {"Mill": "Made Up Mill Aster", "Fabric code": "MU-1", "Route": "Piece Dyed", "Weave": "Plain", "Warp yarn": "Cotton 40S",
+           "Weft yarn": "Cotton 40S", "EPI": 132, "PPI": 84, "Finished width (in)": 58, "Shade": "Medium", "Process wastage %": 5}
+    a = costsheet.analyse([row], m)
+    it = a["rows"][0]
+    fig = next(f for f in it["figures"] if f["column"] == "Process wastage %")
+    inp, _ = masters.resolve(costsheet._choices(row), m)
+    inp.pop("lookups", None)
+    own_want = engine.compute(dict(inp, final_wastage=0.05))["total_per_m"]
+    dr = [d for d in a["drafts"] if "wastage" in d["label"].lower() or d["table"] == "Final_Wastage"]
+    m2 = {k: v.copy() for k, v in m.items()}
+    costsheet.apply(m2, dr, {d["id"] for d in dr})
+    fw2 = m2[ct.FINAL_SHEET].set_index("Process")["Final process wastage"]
+    # 4. a placeholder on finishing: its share is what the finishing line adds to the price (no weaving wastage on it)
+    pdr = masters.cost(dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Weave="Plain", Pattern="Solid",
+                            **{"Warp yarn dyeing": None, "Weft yarn dyeing": None}), m)
+    ph = dict(pdr, placeholders=["Finishing"])
+    no_fin = engine.compute(dict(pdr["inputs"], finishing_rate=0.0))["total_per_m"]
+    # 2, 3, 5: a warp of two yarns in two sizing bands
+    two = cost(**{ct.WARP_MIX: "30C 50% + 70/2 50%"})
+    same_band = cost(**{ct.WARP_MIX: "40s 50% + 50s 50%"})
+    look2 = masters.resolve(dict(masters.EXAMPLE_ROW, **{ct.WARP_MIX: "30C 50% + 70/2 50%"}), m)[0]["lookups"]
+    look1 = masters.resolve(dict(masters.EXAMPLE_ROW, **{ct.WARP_MIX: "40s 50% + 50s 50%"}), m)[0]["lookups"]
+    shown = fabric_detail.lines_of(dict(two, placeholders=["Fibre wastage add"]))
+    flagged = {ln["name"] for b in shown for ln in b["lines"] if ln["placeholder"]}
+    # 6. a reader moves the flat count up 20% and the flat warp rate below the cheaper line's share of it
+    i2 = dict(two["inputs"])
+    lines0 = i2["warp_lines"]
+    agg = sum(x["kg"] * x["rate"] for x in two["warp_lines"]) / two["warp_kg"]
+    low = 0.5 * (agg - min(x["rate"] for x in lines0))
+    moved = engine.compute(dict(i2, warp_ne=i2["warp_ne"] * 1.2, warp_rate=low))
+    # 7. cost on weight: only a costing Create cost marked
+    w = dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Weave="Plain", Pattern="Solid", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None,
+                                                                                          "GSM on the spec sheet": 135})
+    w.pop("EPI")
+    w.pop("PPI")
+    marked = masters.mark_on_weight(w)
+    wr = masters.cost(marked, m)
+    return [("Mill cost sheet: its Process wastage % is the final process wastage (route's 8% shown beside it, the mill's 5% costed "
+             "in its place, the weaving wastage the rate master's)", (fig["now"], fig["mill"], round(it["own"], 9)), (0.08, 0.05, round(own_want, 9))),
+            ("Mill cost sheet: the process wastage drafts to Final_Wastage (Dyeing), never to Class_Defaults' weaving wastage",
+             [(d["table"], d["match"], d["col"], d["proposed"], d["pct"]) for d in dr] == [(ct.FINAL_SHEET, {"Process": "Dyeing"}, "Final process wastage", 0.05, True)]
+             and not any(d["table"] == "Class_Defaults" and d["col"] == "Process wastage" for d in a["drafts"]), True),
+            ("Mill cost sheet: the draft applied writes Final_Wastage's Dyeing row only, Class_Defaults as it was",
+             (float(fw2["Dyeing"]), float(fw2["Printing"]), m2["Class_Defaults"].equals(m["Class_Defaults"])), (0.05, 0.10, True)),
+            ("Placeholder share: a finishing placeholder counts what finishing adds to the price (final process wastage, no weaving wastage)",
+             round(costing._placeholder_share(ph), 9), round((pdr["total_per_m"] - no_fin) / pdr["total_per_m"], 9)),
+            ("Yarn lines found by their prefix: a placeholder on the warp yarn flags each 'Warp yarn: <yarn>' line",
+             {"Warp yarn: Cotton 30S", "Weft yarn"} <= flagged and any(n.startswith("Warp yarn: ") and "70" in n for n in flagged), True),
+            ("Sizing bands: every warp line's band and ply kept; a mill's sizing figure drafts to a row only when all lines share it",
+             (sorted(x["sizing_band"] for x in two["inputs"]["warp_lines"]) == sorted([ct.UP_TO_30, ct.ABOVE_30]),
+              "sizing_rate" in look2, len(look2["sizing_rate_lines"]), "sizing_rate" in look1, len(same_band["inputs"]["warp_lines"])),
+             (True, False, 2, True, 2)),
+            ("Yarn lines: a moved flat count shows each line's new Ne; a fall below a line's rate takes it to 0, the side still adds up",
+             (all(abs(x["ne"] - y["ne"] * 1.2) < 1e-9 for x, y in zip(moved["warp_lines"], lines0)),
+              min(x["rate"] for x in moved["warp_lines"]) >= 0, min(x["rate"] for x in moved["warp_lines"]) == 0,
+              round(sum(x["kg"] * x["rate"] for x in moved["warp_lines"]), 9), round(sum(x["kg"] for x in moved["warp_lines"]), 9)),
+             (True, True, True, round(moved["warp_kg"] * low, 9), round(moved["warp_kg"], 9))),
+            ("Cost on weight: only Create cost's mark costs it (unmarked, as a bulk upload or calculator line: refused naming EPI); the "
+             "50 / 50 split is a remark; a row with EPI and PPI is never marked",
+             (marked.get("Cost on weight"), wr["costed_on_weight"], _refused_naming(lambda: masters.cost(w, m), "EPI"),
+              _refused_naming(lambda: masters.cost(dict(w, GSM=135, **{"GSM on the spec sheet": None, "Cost on weight": "Yes"}), m), "EPI"),
+              any("50 / 50" in x["text"] for x in wr["remarks"]), "Cost on weight" in masters.mark_on_weight(dict(masters.EXAMPLE_ROW))),
+             ("Yes", True, True, True, True, False))]
 
 
 def _plain(d):

@@ -5,7 +5,7 @@
    mill's Finishing shrinkage (E19; used only when PPI is Greige, never on the warp: GP, 12 Dec 2026). For whoever may edit rates every figure is a box (one engine: web/pages/rates-shared.js);
    one Save is one rate version (Standard: PUT /api/tables) or one card version (a mill: POST /api/mill-cards/<key>/save).
    GP's cost table (14 Dec 2026): the cards in GP's order; shares shown as %, weaving's Rs a pick shown in paise; Class_Defaults
-   is one card (Overhead, margin, process wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
+   is one card (Overhead, margin, weaving wastage). Basis, Note, "Weft crimp (old method only)" and Mill sheet terms' "Reference column" are off the
    screen and kept (E5). #ratecard/<table or old chip> opens Standard scrolled to that table (E8); a mill's sheet is
    #ratecard/mill/<mill key>. Versions and Go back as before (E16). Screens only: no rate or rule changes here. */
 (function () {
@@ -16,7 +16,7 @@
   // E2: the cards in this order, with the screen's own headings (the rate master keeps its own); [column, heading, opts]. Packed
   // in CSS columns, the browser balancing them (L1, GP 14 Dec 2026). unit: the grey line under the title (L3), only where
   // today's headings name it; Finishing's repeated "Rs/kg" moved from its headings to that line
-  const PCT = ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage", "Overhead", "Margin"];
+  const PCT = ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage", "Overhead", "Margin", "Final process wastage"];
   // GP's cost table (14 Dec 2026): the cards in GP's order. Weaving is kept in Rs a pick and shown in paise (x100, as a %)
   const PAISE = ["Greige", "YD stripe", "YD checks"];
   const LAYOUT = [
@@ -32,7 +32,9 @@
       { sheet: "Finishing_Base", title: "Finishing", unit: "Rs/kg greige", cols: [["Weight", "Weight"], ["GSM", "GSM"], ["Without merc.", "Without merc."], ["With merc.", "With merc."]] },
       { sheet: "Finishing_Rates", title: "Finish top-ups", unit: "top-up Rs/kg · upcharge Rs/m", cols: [["Finish", "Finish"], ["Top-up Rs per kg", "Top-up"], ["Upcharge Rs per metre", "+ Rs/m"]] },
       { sheet: "Dobby_Charges", title: "Corduroy and top beam", unit: "Rs/m", cols: [["Type", "Type"], ["Value", "Value"], ["Rs per metre", "Rs/m"]] },
-      { sheet: "Class_Defaults", title: "Overhead, margin, process wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Wastage %"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
+      { sheet: "Class_Defaults", title: "Overhead, margin, weaving wastage", cols: [["Weave group", "Weave group"], ["Route", "Route"], ["Process wastage", "Weaving wastage %"], ["Overhead", "Overhead %"], ["Margin", "Margin %"]] },
+      // GP, 15 Dec 2026: the final process wastage by route, cost / (1 - %) on everything before it
+      { sheet: "Final_Wastage", title: "Final process wastage", unit: "% by route", cols: [["Process", "Process"], ["Final process wastage", "Final wastage %"]] },
       { sheet: "Weft_Options", title: "Weft options", unit: "Rs/m", cols: [["Weft (yarn dyed)", "Weft"], ["Rs per kg weft dyeing applies", "Dyeing at Rs/kg"], ["Rs per metre", "Rs/m"]] },
       { sheet: "Mill_Tier", title: "Mill tiers", cols: [["Mill tier", "Tier"], ["Overhead add (points)", "Overhead +pts"], ["Margin add (points)", "Margin +pts"]] },
       { sheet: "Quantity_Terms", title: "Order quantity", cols: [["Quantity band", "Quantity band"], ["Small-lot upcharge %", "Small-lot %"], ["Volume discount Rs per metre", "Discount Rs/m"]] },
@@ -45,9 +47,9 @@
   const KEYS = { Warp_Crimp: ["Crimp line"], Dye_Wastage: ["Dye type"], Reed_Width: ["Fabric", "Finished (in)"], Weaving_Types: ["Weave type"],
     Warp_Sizing: ["Fabric", "Warp count"], Yarn_Dyeing: ["Shade"], Piece_Dye_Shades: ["Shade"], Dye_Process: ["Fibres"], Print_Methods: ["Print method"],
     Finishing_Base: ["Weight"], Finishing_Rates: ["Finish"], Dobby_Charges: ["Type", "Value"], Weft_Options: ["Weft (yarn dyed)"],
-    Class_Defaults: ["Weave group", "Route"], Mill_Tier: ["Mill tier"], Quantity_Terms: ["Quantity band"], Order_Slab: ["Order size"], Mill_Sheet_Terms: ["Mill"], Settings: ["Setting"] };
+    Class_Defaults: ["Weave group", "Route"], Final_Wastage: ["Process"], Mill_Tier: ["Mill tier"], Quantity_Terms: ["Quantity band"], Order_Slab: ["Order size"], Mill_Sheet_Terms: ["Mill"], Settings: ["Setting"] };
   // the figures shown x100: shares as %, weaving's Rs a pick as paise
-  const pctOf = k => k === "Weaving_Types" ? PAISE : ["Class_Defaults", "Warp_Crimp", "Dye_Wastage"].includes(k) ? PCT : [];
+  const pctOf = k => k === "Weaving_Types" ? PAISE : ["Class_Defaults", "Final_Wastage", "Warp_Crimp", "Dye_Wastage"].includes(k) ? PCT : [];
   // an old address (an IA v3 chip, or a table the cost table replaced) names the first table it held now
   const OLD_CHIPS = { "yarn-dyeing": "Yarn_Dyeing", sizing: "Warp_Sizing", weaving: "Weaving_Types", "dyeing-printing": "Piece_Dye_Shades", finishing: "Finishing_Base",
     wastage: "Class_Defaults", "wastage-overhead-margin": "Class_Defaults", "crimp-wastage": "Warp_Crimp", quantity: "Quantity_Terms", "order-quantity": "Quantity_Terms",

@@ -116,6 +116,7 @@ def up_to_date(m, terms_from=None):
     # GP's two method settings (CLAUDE.md section 12): put in the table read, at their defaults, where missing, and never
     # saved on their own (no new rate version, nothing written on a read); an admin's save of Settings keeps them
     method_settings(m)
+    cost_table.final_wastage_table(m)     # GP's final process wastage (15 Dec 2026): at GP's figures where missing, never saved alone
     return log, card, terms
 
 
@@ -157,6 +158,7 @@ METHOD_SETTINGS = [
 # table read (method_settings), nothing written on a read; an admin's next Save of Settings keeps the new words
 OLD_PPI_NOTE = ("Finished = EPI and PPI are counts of the finished fabric: finishing shrinkage divides the warp kg only. "
                 "Greige = the PPI is the loom's: the weft kg and weaving are divided by it too")
+CLASS_ITEM = "Overhead, margin, weaving wastage"       # Class_Defaults' figures as a costing names them (GP, 15 Dec 2026)
 # the rate master table each rate of a costing comes from (rates_used 'table'), by its item
 ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Reed_Width", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
               "Warp yarn dyeing": "Yarn_Dyeing", "Weft yarn dyeing": "Yarn_Dyeing", "Weft dyeing, flat charge": "Weft_Options",
@@ -164,7 +166,8 @@ ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Reed_Width", "Wa
               "Bleaching": "Piece_Dye_Shades", "Dyeing process": "Dye_Process", "Print method": "Print_Methods",
               "Corduroy pile cutting": "Dobby_Charges", "Top beam": "Dobby_Charges", "Finishing": "Finishing_Base",
               "Finish top-up": "Finishing_Rates", "Finish upcharge": "Finishing_Rates", "Warp crimp": "Warp_Crimp",
-              "Yarn and process wastage": "Dye_Wastage", "Overhead, margin, process wastage": "Class_Defaults",
+              "Yarn and process wastage": "Dye_Wastage", "Overhead, margin, weaving wastage": "Class_Defaults",
+              "Final process wastage": "Final_Wastage", "Cost on weight": "Typed in the costing",
               "Mill tier": "Mill_Tier", "Order size": "Order_Slab", "Small-lot upcharge": "Quantity_Terms",
               "Volume discount": "Quantity_Terms", "Fibre wastage add": "Fibre_Factors", "Fibre dyeing add": "Fibre_Factors"}
 
@@ -492,6 +495,170 @@ def _dated_note(month, yarns):
 TODAY_YARN = None
 
 
+# GP's path finder (docs/specs/dec15-findings.md R8): the 64 costing situations in its order, S1 to S64; a remark names the one
+# it follows (GP, 15 Dec 2026: each cost line names the situation it follows)
+SITUATION_IDS = ([f"0.{i}" for i in range(1, 4)] + [f"1.{i}" for i in range(1, 12)] + [f"2.{i}" for i in range(1, 9)]
+                 + [f"3.{i}" for i in range(1, 11)] + [f"4.{i}" for i in range(1, 12)] + [f"5.{i}" for i in range(1, 8)]
+                 + [f"6.{i}" for i in range(1, 6)] + [f"7.{i}" for i in range(1, 4)] + [f"8.{i}" for i in range(1, 7)])
+
+
+def situation_of(path_id):
+    """'1.3' -> 'S6' (the path finder's order); None when not one of the 64."""
+    return f"S{SITUATION_IDS.index(path_id) + 1}" if path_id in SITUATION_IDS else None
+
+
+def _plies(row, key=None):
+    """A yarn row's plies, read from its Count (else its key): 2 for 2/80, 1 for 40S."""
+    got = blends.read_count(row.get("Count") if hasattr(row, "get") else None) or blends.read_count(key)
+    return int(got.get("plies") or 1) if got else 1
+
+
+def _fibre(text):
+    """A fibre's name as Fibre_Factors writes it ('linen' -> 'Linen'); None when it does not read as one."""
+    if _blank(text):
+        return None
+    import grouping
+    return grouping.FIBRE.get(re.sub(r"[^a-z0-9]", "", str(text).lower()))
+
+
+def _row_content(row):
+    """A yarn row's content (GP, 15 Dec 2026: each yarn its own content; Q8: a linen yarn sets linen content): {fibre: %} from its
+    Blend ('Linen' -> Linen 100; 'Polyester Cotton' with 65/35 in its key -> 65 / 35); words that name no fibre (melange,
+    slub, Amsler) are cotton's."""
+    words = list(dict.fromkeys(f for f in (_fibre(w) for w in str(row.get("Blend") or "").split()) if f))
+    if len(words) == 2:
+        sh = re.search(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)", str(row.get("Yarn key") or ""))
+        if sh and abs(float(sh.group(1)) + float(sh.group(2)) - 100) < 0.5:
+            return {words[0]: float(sh.group(1)), words[1]: float(sh.group(2))}
+        return {words[0]: 50.0, words[1]: 50.0}
+    return {words[0]: 100.0} if len(words) == 1 else {"Cotton": 100.0}
+
+
+def _share(v):
+    v = _num(v)
+    return None if v is None or v < 0 else v
+
+
+def _yarn_lines_given(sel, side):
+    """A side's yarns as given: 'Warp yarn lines' (the count reader's lines: {text, yarn, count, system, ply, ne, types, fibre,
+    share, core_denier, confidence, remark}) or the side's mix text ('Warp yarn mix', 'Weft yarn mix'). [{yarn, share (a
+    fraction), ne, plies, kind, fibre, remark}], or None when neither is given. Shares not known: refused, 'Ask ratio' (Q4)."""
+    raw = sel.get(f"{side} yarn lines")
+    if isinstance(raw, str) and raw.strip():
+        import json
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raise ValueError(f"'{side} yarn lines' cannot be read") from None
+    if isinstance(raw, (list, tuple)) and raw:
+        out = []
+        for g in raw:
+            g = dict(g or {})
+            ne = _num(g.get("ne"))
+            if ne is None and _num(g.get("count")) is not None:
+                ne = engine.to_ne(_num(g["count"]), g.get("system") or "Ne")
+            plies = int(_num(g.get("ply")) or 1)
+            types = " ".join(str(t) for t in (g.get("types") or [])) if isinstance(g.get("types"), (list, tuple)) else str(g.get("types") or "")
+            kind = "Filament" if ("filament" in types.lower() or str(g.get("system") or "").lower().startswith("denier")) else "Spun"
+            out.append({"yarn": g.get("yarn") or g.get("text"), "share": _share(g.get("share")), "ne": ne, "plies": plies, "kind": kind,
+                        "fibre": g.get("fibre"), "remark": g.get("remark"), "situation": g.get("situation"), "link": g.get("link")})
+        if len(out) >= 2:
+            if any(x["share"] is None for x in out):
+                raise ValueError(f"'{side} yarn lines': the yarns' shares are not known: Ask ratio")
+            tot = sum(x["share"] for x in out)
+            scale = 100.0 if abs(tot - 100) <= 0.5 else 1.0 if abs(tot - 1) <= 0.005 else None
+            if scale is None:
+                raise ValueError(f"'{side} yarn lines': the shares add to {tot:g}, not 100%")
+            for x in out:
+                x["share"] = x["share"] / scale
+        return out
+    mix = cost_table.read_yarn_mix(sel.get(cost_table.MIX_FIELDS[side]), cost_table.MIX_FIELDS[side], sel.get("Blend"))
+    if not mix:
+        return None
+    return [{"yarn": x["yarn"], "share": x["share"] / 100.0, "ne": x["ne"], "plies": x["plies"], "kind": x["kind"], "fibre": None,
+             "remark": None} for x in mix]
+
+
+def _close(a, b):
+    return abs(float(a) - float(b)) <= 0.01 * float(b) + 0.05
+
+
+def _line_yarn(g, side, side_key, side_row, masters, ytab, yr, yarn_rate, sel, remark):
+    """One yarn line of a side, costed: its yarn row by name (or Similar name) when its count agrees; else the side's own yarn
+    when the count and ply agree; else a priced row of the side's yarn family (or the line's fibre), same count and ply; else
+    the fibre's yarn of the count (blends.fibre_rate: the nearest row, or scaled, a placeholder). Each line its own content."""
+    ne, plies = g.get("ne"), int(g.get("plies") or 1)
+    key = how = None
+    if not _blank(g.get("yarn")):
+        k = find_yarn(masters, g["yarn"])
+        if k is not None and k in yr.index and (ne is None or _close(yr.loc[k]["Count Ne (resultant)"], ne)):
+            key, how = k, "named"
+    if key is None and side_row is not None and ne is not None and _close(side_row["Count Ne (resultant)"], ne) \
+            and _plies(side_row, side_key) == plies and (_fibre(g.get("fibre")) in (None, *_row_content(side_row))):
+        key, how = side_key, "the side's yarn"
+    fibre = _fibre(g.get("fibre"))
+    if key is None and ne is not None:
+        fams = []
+        if side_row is not None and (fibre is None or fibre in _row_content(side_row)):
+            fams.append(str(side_row["Blend"]))
+        fac = blends.factors(masters)
+        f_ = fibre or (next(iter(_row_content(side_row))) if side_row is not None else "Cotton")
+        fams.append(str((fac.get(f_) or {}).get("Yarn family") or f_))
+        if fibre is None:
+            fams.append("Cotton")       # a count with no fibre said: a cotton yarn of the count before a guess
+        for fam in dict.fromkeys(fams):
+            hits = [r for r in ytab[ytab["Blend"].astype(str) == fam].to_dict("records")
+                    if priced(r) and _close(r["Count Ne (resultant)"], ne) and _plies(r, r["Yarn key"]) == plies]
+            if hits:
+                key, how = min(hits, key=lambda r: abs(float(r["Count Ne (resultant)"]) - ne))["Yarn key"], "count"
+                break
+    if key is not None:
+        row = yr.loc[key]
+        ne = float(row["Count Ne (resultant)"]) if ne is None else ne
+        typed = _num(sel.get(f"{side} yarn price override")) if key == side_key else None
+        rate, basis = (typed, "Typed override") if typed is not None else yarn_rate(key, row, side)
+        content = _row_content(row)
+        label = key
+        if how == "count" and not _blank(g.get("yarn")):
+            remark(f"{side} yarn '{g['yarn']}' understood as {key} (its count)", situation_of("1.3"), "count_breakup")
+    else:
+        if ne is None:
+            raise ValueError(f"'{side}' yarn '{g.get('yarn') or ''}': no count to cost it on")
+        f_ = fibre or (next(iter(_row_content(side_row))) if side_row is not None else "Cotton")
+        got = blends.fibre_rate(masters, f_, ne, g.get("kind") or "Spun", plies > 1, lambda k: yarn_rate(k, yr.loc[k], side))
+        rate, basis, row, content = got["rate"], got["basis"], None, {f_: 100.0}
+        label = f"{f_} Ne {ne:.4g}" + (f" ({g['yarn']})" if not _blank(g.get("yarn")) else "")
+        remark(f"{side} yarn '{g.get('yarn') or label}': no yarn of its count on Yarn prices, priced as {f_} of the count", situation_of("3.1"),
+               "count_breakup")
+    if g.get("remark"):
+        remark(g["remark"], g.get("situation"), g.get("link") or "count_breakup")
+    return {"share": float(g["share"]), "ne": float(ne), "rate": float(rate), "basis": basis, "key": key, "row": row, "plies": plies,
+            "label": label, "content": content}
+
+
+ON_WEIGHT = "Cost on weight"       # a choice Create cost alone sets (mark_on_weight); kept with the line by Add to list
+
+
+def _weight_case(sel):
+    """EPI and PPI blank and a GSM on the spec sheet above zero. A figure that is not a number is not this case: the costing
+    then refuses it, naming the field."""
+    try:
+        spec = _num(sel.get("GSM on the spec sheet"))
+        return _num(sel.get("EPI")) is None and _num(sel.get("PPI")) is None and spec is not None and spec > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def mark_on_weight(sel):
+    """Create cost's choices (GP, 15 Dec 2026, Q9): EPI and PPI blank and a GSM on the spec sheet given: marked to be costed on
+    weight. Only Create cost calls this; a bulk upload or a calculator line is never costed on weight (CLAUDE.md section 13).
+    Any other case: the choices without the mark."""
+    sel = {k: v for k, v in sel.items() if k != ON_WEIGHT}
+    if _weight_case(sel):
+        sel[ON_WEIGHT] = "Yes"
+    return sel
+
+
 def resolve(sel, masters, on=None, dated=None):
     """Turn drop-down choices into numeric engine inputs.
 
@@ -552,6 +719,8 @@ def resolve(sel, masters, on=None, dated=None):
     ground = pick("Print ground", L["Print ground"], cost_table.PRINT_GROUNDS[0])
     shafts = pick("Dobby shafts", L["Dobby shafts"], L["Dobby shafts"][0])
     beam = pick("Top beam", L["Top beam"], L["Top beam"][0])
+    # blank (the list's first, Dyed, on a check; a stripe's weft undyed) told apart from a Dyed picked (GP, 15 Dec 2026, Q6)
+    weft_typed = not _blank(sel.get("Weft (yarn dyed)"))
     weft_opt = pick("Weft (yarn dyed)", L["Weft (yarn dyed)"], L["Weft (yarn dyed)"][0])
     qband = pick("Rate card quantity", L["Rate card quantity"], rate_card.NO_QTY)
     labels = {}
@@ -571,6 +740,16 @@ def resolve(sel, masters, on=None, dated=None):
         else:
             wtype = cost_table.DOBBY9
     stripe = yd and cost_table.is_stripe(sel)
+    # Remarks (GP, 15 Dec 2026): a line is costed on the best reading; each assumption is said, with the pop-up that changes it
+    remarks = []
+
+    def remark(text, situation=None, link=None):
+        if text and not any(r["text"] == text for r in remarks):
+            remarks.append({"text": str(text), "situation": situation, "link": link})
+    if yd:
+        disagree = cost_table.stripe_disagrees(sel)
+        if disagree:
+            remark(disagree, situation_of("3.8"))
     inp = {"k": float(setting(masters, "Yarn weight constant K", engine.K_DEFAULT)),
            "shrinkage": float(setting(masters, "Finishing shrinkage", 0.04)),
            "weft_method": str(setting(masters, "Weft method", "Corrected")),
@@ -587,10 +766,14 @@ def resolve(sel, masters, on=None, dated=None):
     if engine.ppi_greige(inp["ppi_is"]):    # not on the warp (GP, 12 Dec 2026): only the Greige PPI uses it
         note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
 
-    for f in ("EPI", "PPI", "Finished width (in)"):
+    # cost on weight (GP, 15 Dec 2026, Q9): a GSM and a width but no EPI or PPI: costed on the weight (GSM x width), marked
+    # only a costing Create cost marked (mark_on_weight): a bulk upload or calculator line with no EPI or PPI stays "PPI missing"
+    on_weight = str(sel.get(ON_WEIGHT) or "").strip().lower() == "yes" and _weight_case(sel)
+    spec_gsm = _num(sel.get("GSM on the spec sheet")) if on_weight else None
+    for f in (("Finished width (in)",) if on_weight else ("EPI", "PPI", "Finished width (in)")):
         if _num(sel.get(f)) is None or _num(sel.get(f)) <= 0:
             raise ValueError(f"'{f}' must be a number above zero")
-    inp["epi"], inp["ppi"] = _num(sel["EPI"]), _num(sel["PPI"])
+    inp["epi"], inp["ppi"] = (1.0, 1.0) if on_weight else (_num(sel["EPI"]), _num(sel["PPI"]))   # on weight: set below
     inp["width_in"] = _num(sel["Finished width (in)"])
     yarn_of = {}
     # Yarn
@@ -600,35 +783,40 @@ def resolve(sel, masters, on=None, dated=None):
     system = pick("Count system", L["Count system"], L["Count system"][0])
     blend = blends.of_sel(sel)          # a blend (blends.py) costs its sides there; None: a cotton costing, exactly as before
     fibres = blends.resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, masters) if blend else None
+    def yarn_rate(key, row, side):
+        """A yarn's rate today (its scope's, stage 6) or on its month's dated rate, and its basis; said per yarn in dated_yarns."""
+        no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
+        rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
+        if is_rs1(rate) and not str(row["Basis"]).startswith("Placeholder"):
+            basis = f"{RS1_BASIS}, {row['Basis']}"      # dec15 P3: a Rs 1 saved with a firm basis is still no price yet
+        hit = scoped.get(key)
+        # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
+        # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
+        if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
+            if hit.get("rate") is not None:
+                rate, basis = float(hit["rate"]), hit["basis"]
+            else:
+                basis = f"{basis}; {hit['note']}"
+        today_rate = rate
+        if month is not None:           # a costing on a date: the dated rate of that month, where there is one
+            hit = (dated.get(key) or {}).get(month)
+            if hit is not None:
+                # rule 4: a dated rate with no data behind it stays a Placeholder, so the brief, the list's placeholder
+                # column and every verdict treat it as today's placeholder was treated
+                rate = float(hit["rate"])
+                basis = (f"Placeholder: dated rate for {month_label(month)} with no source ({hit['basis']})"
+                         if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {month_label(month)}: {hit['basis']}")
+            dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
+                                "placeholder": basis.startswith("Placeholder")})
+        return rate, basis
+
     for side in (("Warp", "Weft") if blend is None else ()):
         key = pick(f"{side} yarn", L["Yarn"])
         row = _loc(ytab, "Yarn key", key)
         rate = _num(sel.get(f"{side} yarn price override"))
         basis = "Typed override"
         if rate is None:
-            no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
-            rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
-            if is_rs1(rate) and not str(row["Basis"]).startswith("Placeholder"):
-                basis = f"{RS1_BASIS}, {row['Basis']}"      # dec15 P3: a Rs 1 saved with a firm basis is still no price yet
-            hit = scoped.get(key)
-            # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
-            # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
-            if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
-                if hit.get("rate") is not None:
-                    rate, basis = float(hit["rate"]), hit["basis"]
-                else:
-                    basis = f"{basis}; {hit['note']}"
-            today_rate = rate
-            if month is not None:           # a costing on a date: the dated rate of that month, where there is one
-                hit = (dated.get(key) or {}).get(month)
-                if hit is not None:
-                    # rule 4: a dated rate with no data behind it stays a Placeholder, so the brief, the list's placeholder
-                    # column and every verdict treat it as today's placeholder was treated
-                    rate = float(hit["rate"])
-                    basis = (f"Placeholder: dated rate for {month_label(month)} with no source ({hit['basis']})"
-                             if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {month_label(month)}: {hit['basis']}")
-                dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
-                                    "placeholder": basis.startswith("Placeholder")})
+            rate, basis = yarn_rate(key, row, side)
         elif month is not None:
             dated_yarns.append({"side": side, "yarn": key, "dated": False, "typed": True, "rate": rate})
         count = _num(sel.get(f"{side} count override (Ne)")) or float(row["Count Ne (resultant)"])
@@ -643,10 +831,50 @@ def resolve(sel, masters, on=None, dated=None):
         note(f"{side} yarn", label, rate, "Rs/kg", basis)
         yarn_of[side.lower()] = (key, row)
 
+    # Several yarns on a side (GP, 15 Dec 2026): each yarn its share of the ends (warp) or picks (weft), its own yarn row, count,
+    # price, content, shade and (warp) sizing band. sides[side]: the side's yarn lines, one for a side of one yarn.
+    sides = {}
+    for side in ("Warp", "Weft"):
+        s_ = side.lower()
+        key, row = yarn_of.get(s_, (None, None))
+        if key is None and not _blank(sel.get(f"{side} yarn")) and str(sel.get(f"{side} yarn")).strip() in yr.index:
+            key = str(sel.get(f"{side} yarn")).strip()
+            row = yr.loc[key]
+        plies = _plies(row, key) if row is not None else (2 if str(sel.get(f"{side} yarn ply") or "").strip().lower() in ("yes", "true", "1") else 1)
+        one = [{"share": 1.0, "ne": inp[f"{s_}_ne"], "rate": inp[f"{s_}_rate"], "key": key, "row": row, "plies": plies,
+                "label": key or f"{side} yarn", "content": _row_content(row) if row is not None else (blend or {"Cotton": 100.0})}]
+        given = _yarn_lines_given(sel, side)
+        if given is None or len(given) < 2:
+            for g in given or []:
+                if g.get("remark"):
+                    remark(g["remark"], g.get("situation"), g.get("link") or "count_breakup")
+            sides[s_] = one
+            continue
+        got = [_line_yarn(g, side, key, row, masters, ytab, yr, yarn_rate, sel, remark) for g in given]
+        at = next((i for i, x in enumerate(used) if x["Item"] == f"{side} yarn"), len(used))
+        used[at:at + 1] = []                # the side's one yarn note gives way to one note a line, in its place
+        tail = used[at:]
+        del used[at:]
+        for x in got:
+            note(f"{side} yarn", f"{x['label']}, {x['share'] * 100:g}% of the {'ends' if side == 'Warp' else 'picks'} (Ne {x['ne']:.4g})",
+                 x["rate"], "Rs/kg", x["basis"])
+        used.extend(tail)
+        w = [x["share"] / x["ne"] for x in got]
+        inp[f"{s_}_ne"] = 1.0 / sum(w)
+        inp[f"{s_}_rate"] = sum(wi * x["rate"] for wi, x in zip(w, got)) / sum(w)
+        if not _blank(sel.get(f"{side} count")):
+            remark(f"{side} count {sel.get(f'{side} count')} is not used: the {side.lower()}'s yarns carry their own counts",
+                   situation_of("1.3"), "count_breakup")
+        remark(f"{side}: {len(got)} yarns, each costed on its share of the {'ends' if side == 'Warp' else 'picks'} ("
+               + " + ".join(f"{x['label']} {x['share'] * 100:g}%" for x in got) + ")", situation_of("1.3" if side == "Warp" else "1.11"),
+               "count_breakup")
+        sides[s_] = got
+    stretchy_lines = any(x["content"].get("Elastane", 0) > 0 for v in sides.values() for x in v)
+
 
     # Reed width (T3, M2): a typed reed space wins; else the finished width x (reed / finished) of the Reed_Width row for the
     # fabric's stretch (elastane in its content) and product (bottom / chino / trouser, else shirting), nearest by width
-    stretchy = bool(blend and blend.get("Elastane", 0) > 0)
+    stretchy = bool(blend and blend.get("Elastane", 0) > 0) or (blend is None and stretchy_lines)
     reed = _num(sel.get("Reed space (in)"))
     if reed is None:
         rw = masters["Reed_Width"]
@@ -687,47 +915,77 @@ def resolve(sel, masters, on=None, dated=None):
     note("Yarn and process wastage", dt, f"warp {inp['warp_wastage']:.1%}, weft {inp['weft_wastage']:.1%}", "", wrow["Basis"])
     sources["warp_wastage"] = sources["weft_wastage"] = f"Dye_Wastage: {dt}"
 
-    # Yarn dyeing (T8, T8a, D4): each side's shade on its dyed share, the rest scouring / bleaching; a side 0% dyed takes none;
-    # a yarn whose Dye charge is "Dyed yarn" (indigo, melange, grindle) none at all. YD checks: both sides dyed (100 / 100); a
-    # YD stripe: the warp (100 / 0) unless its dyed % say otherwise.
+    # Cost on weight (GP, 15 Dec 2026, Q9): no EPI or PPI but a GSM: the cloth's kg a metre is GSM x width; the warp and the
+    # weft are taken as half its weight each, and the ends and picks that weigh that are costed on the rate card as any cloth
+    if on_weight:
+        kg_m = spec_gsm * inp["width_in"] * 0.0254 / 1000
+        k_ = inp["k"]
+        inp["epi"] = 0.5 * kg_m * inp["warp_ne"] / (inp["width_in"] * k_ * (1 + inp["warp_crimp"]))
+        ppi_finished = 0.5 * kg_m * inp["weft_ne"] / (inp["reed_in"] * k_)
+        inp["ppi"] = ppi_finished * (1 - inp["shrinkage"]) if engine.ppi_greige(inp["ppi_is"]) else ppi_finished
+        inp["costed_on_weight"] = True
+        note("Cost on weight", f"GSM {spec_gsm:g} x {inp['width_in']:g} in = {kg_m * 1000:.1f} g a metre, warp and weft half each: "
+             f"EPI {inp['epi']:.1f}, PPI {inp['ppi']:.1f} worked out", round(kg_m, 4), "kg/m", "Costed on weight: no EPI or PPI given")
+        remark("Costed on weight: GSM x width (no EPI or PPI given); assumed the warp and the weft half the weight each "
+               "(50 / 50); ask the construction", situation_of("4.11"))
+
+    # Yarn dyeing (T8, T8a, D4): each yarn's shade on its side's dyed share, the rest scouring / bleaching; a side 0% dyed takes
+    # none; a yarn whose Dye charge is "Dyed yarn" (indigo, melange, grindle) none at all, yarn by yarn (GP, 15 Dec 2026). YD
+    # checks: both sides dyed (100 / 100); a YD stripe: the warp (100 / 0) unless its dyed % or an explicit "Dyed" weft say
+    # otherwise (Q6). Each assumption is a remark (Q1, Q6).
     ydt = masters["Yarn_Dyeing"]
     scour = float(_loc(ydt, "Shade", cost_table.SCOUR, "Rs per kg yarn")) if cost_table.SCOUR in L["Yarn shade"] else 0.0
+    weft_dyed_typed = weft_typed and weft_opt == L["Weft (yarn dyed)"][0]
+    assumed_full = False
     for side, shade in (("warp", warp_shade), ("weft", weft_shade)):
         Side = side.capitalize()
         p = _num(sel.get(f"{Side} dyed %"))
         if p is None:
-            p = 0.0 if (stripe and side == "weft") else 100.0
+            p = 0.0 if (stripe and side == "weft" and not weft_dyed_typed) else 100.0
+            assumed_full = assumed_full or (yd and p >= 100 and shade not in ("Undyed", cost_table.SCOUR)
+                                            and not (side == "weft" and weft_typed and not weft_dyed_typed))
         if not 0 <= p <= 100:
             raise ValueError(f"'{Side} dyed %' is a share from 0 to 100")
         rate_shade = float(_loc(ydt, "Shade", shade, "Rs per kg yarn"))
-        key, yrow = yarn_of.get(side, (None, None))
-        dyed_yarn = yrow is not None and str(yrow.get("Dye charge") or "").strip().lower() == "dyed yarn"
-        if dyed_yarn:
-            inp[f"{side}_dye"] = 0.0
-            note(f"{Side} yarn dyeing", f"{key}: a dyed yarn (its Dye charge on Yarn prices), no yarn dyeing", 0.0, "Rs/kg", "Yarn prices", table="Yarn_Rates")
-            continue
-        if p <= 0 or shade == "Undyed":
-            inp[f"{side}_dye"] = 0.0
-            words = "Undyed" if shade == "Undyed" else f"{shade} on 0% of the {side}: not dyed"
-        elif p >= 100 or shade == cost_table.SCOUR:
-            inp[f"{side}_dye"] = rate_shade
-            words = shade
-        else:
-            inp[f"{side}_dye"] = p / 100 * rate_shade + (1 - p / 100) * scour
-            words = f"{shade} on {p:g}% ({rate_shade:g}), {cost_table.SCOUR.lower()} on {100 - p:g}% ({scour:g})"
-        note(f"{Side} yarn dyeing", words, round(inp[f"{side}_dye"], 4), "Rs/kg", _loc(ydt, "Shade", shade, "Basis"))
-        lookups[f"{side}_dye"] = ("Yarn_Dyeing", {"Shade": shade}, "Rs per kg yarn")
+        lines_s = sides[side]
+        many = len(lines_s) > 1
+        for x in lines_s:
+            key, yrow = x["key"], x["row"]
+            tag = f"{x['label']}: " if many else ""
+            if yrow is not None and str(yrow.get("Dye charge") or "").strip().lower() == "dyed yarn":
+                x["dye"] = 0.0
+                note(f"{Side} yarn dyeing", f"{key}: a dyed yarn (its Dye charge on Yarn prices), no yarn dyeing", 0.0, "Rs/kg", "Yarn prices", table="Yarn_Rates")
+                continue
+            if p <= 0 or shade == "Undyed":
+                x["dye"] = 0.0
+                words = "Undyed" if shade == "Undyed" else f"{shade} on 0% of the {side}: not dyed"
+            elif p >= 100 or shade == cost_table.SCOUR:
+                x["dye"] = rate_shade
+                words = shade
+            else:
+                x["dye"] = p / 100 * rate_shade + (1 - p / 100) * scour
+                words = f"{shade} on {p:g}% ({rate_shade:g}), {cost_table.SCOUR.lower()} on {100 - p:g}% ({scour:g})"
+            note(f"{Side} yarn dyeing", tag + words, round(x["dye"], 4), "Rs/kg", _loc(ydt, "Shade", shade, "Basis"))
+            lookups[f"{side}_dye"] = ("Yarn_Dyeing", {"Shade": shade}, "Rs per kg yarn")
+        w = [x["share"] / x["ne"] for x in lines_s]
+        inp[f"{side}_dye"] = sum(wi * x["dye"] for wi, x in zip(w, lines_s)) / sum(w)
     if yd:      # dyed or undyed weft; anything but 'Dyed' takes the Rs per kg weft dyeing away
         wo = _loc(masters["Weft_Options"], "Weft (yarn dyed)", weft_opt)
         if str(wo["Rs per kg weft dyeing applies"]).strip().lower() != "yes":
             inp["weft_dye"] = 0.0
-            used.pop()
+            for x in sides["weft"]:
+                x["dye"] = 0.0
+            used[:] = [u for u in used if u["Item"] != "Weft yarn dyeing"]
             labels["weft_dye"] = f"{weft_opt}: no Rs per kg weft dyeing"
             note("Weft yarn dyeing", weft_opt, 0.0, "Rs/kg", wo["Basis"], table="Weft_Options")
         inp["weft_dye_per_m"] = float(wo["Rs per metre"])
         if inp["weft_dye_per_m"]:
             labels["weft_dye_per_m"] = weft_opt
             note("Weft dyeing, flat charge", weft_opt, inp["weft_dye_per_m"], "Rs/m", wo["Basis"])
+        if stripe and not weft_dyed_typed and _num(sel.get("Weft dyed %")) is None and inp["warp_dye"] > 0:
+            remark(f"Assumed warp yarn dyed ({warp_shade}), the weft not: a stripe", situation_of("3.8"), "dyed_breakup")
+        elif assumed_full and inp["warp_dye"] + inp["weft_dye"] > 0:
+            remark("Assumed 100% dyed", situation_of("3.6"), "dyed_breakup")
 
     # Weaving (T4, M3): the weave type's line, Greige (every route but Yarn Dyed), YD stripe or YD checks; no uplifts
     col = cost_table.GREIGE if not yd else (cost_table.YD_STRIPE if stripe else cost_table.YD_CHECKS)
@@ -747,36 +1005,63 @@ def resolve(sel, masters, on=None, dated=None):
     note("Weaving", f"{weave}: {line_of}, {col}, {rate * 100:g} paise" + shaft_words + extra,
          rate, "Rs/pick", basis)
 
-    # Warping and sizing (T7, M4): greige or yarn dyed, the warp's single count up to or above 30s, single or 2 ply
-    # A warp yarn mix of two or more yarns (GP, 14 Dec 2026): the yarn with the largest share (the first on a tie) sets the band
-    # and the ply by its own single count; the warp's yarn, price and count stay the warp yarn's
-    lead = cost_table.warp_mix_lead(cost_table.read_warp_mix(sel.get(cost_table.WARP_MIX), sel.get("Blend")))
-    ply = 1
-    wkey, wrow_y = yarn_of.get("warp", (None, None))
-    if lead is not None:
-        ply, single = lead["plies"], lead["single"]
-    else:
-        if wrow_y is not None:
-            got = blends.read_count(wrow_y.get("Count")) or blends.read_count(wkey)
-            ply = int(got.get("plies") or 1) if got else 1
-        elif blend is not None:
-            ply = 2 if str(sel.get("Warp yarn ply") or "").strip().lower() in ("yes", "true", "1") else 1
-        single = inp["warp_ne"] * ply
-    band = cost_table.UP_TO_30 if single <= 30.05 else cost_table.ABOVE_30
+    # Warping and sizing (T7, M4): greige or yarn dyed, each warp yarn's single count up to or above 30s, single or 2 ply. Banded
+    # yarn by yarn (GP, 15 Dec 2026: several yarns on a side; replaces the 14 Dec "largest share sets the sizing" rule)
     fabric = cost_table.YD_FABRIC if yd else cost_table.GREIGE_FABRIC
-    pcol = cost_table.SINGLE_PLY if ply < 2 else cost_table.TWO_PLY
-    szrow = _loc(masters["Warp_Sizing"], ("Fabric", "Warp count"), (fabric, band))
-    inp["sizing_rate"] = float(szrow[pcol])
-    lookups["sizing_rate"] = ("Warp_Sizing", {"Fabric": fabric, "Warp count": band}, pcol)
-    by = f"; set by the warp mix's largest share, {lead['yarn']} {lead['share']:g}%" if lead is not None else ""
-    note("Sizing", f"{fabric}, {band.lower()} (single Ne {single:g}), {pcol.lower()}{by}", inp["sizing_rate"], "Rs/kg warp", szrow["Basis"])
+    wlines = sides["warp"]
+    for x in wlines:
+        ply = x["plies"]
+        single = x["ne"] * ply
+        band = cost_table.UP_TO_30 if single <= 30.05 else cost_table.ABOVE_30
+        pcol = cost_table.SINGLE_PLY if ply < 2 else cost_table.TWO_PLY
+        szrow = _loc(masters["Warp_Sizing"], ("Fabric", "Warp count"), (fabric, band))
+        x["sizing"] = float(szrow[pcol])
+        x["sizing_lookup"] = ("Warp_Sizing", {"Fabric": fabric, "Warp count": band}, pcol)
+        tag = f"{x['label']}: " if len(wlines) > 1 else ""
+        note("Sizing", f"{tag}{fabric}, {band.lower()} (single Ne {single:g}), {pcol.lower()}", x["sizing"], "Rs/kg warp", szrow["Basis"])
+    # every warp line's band and ply is kept (on its line, below); a mill's one sizing figure (costsheet) drafts to a row only
+    # when every line is costed on that same row, never to whichever line came last
+    lookups["sizing_rate_lines"] = [x["sizing_lookup"] for x in wlines]
+    if all(x["sizing_lookup"] == wlines[0]["sizing_lookup"] for x in wlines):
+        lookups["sizing_rate"] = wlines[0]["sizing_lookup"]
+    w = [x["share"] / x["ne"] for x in wlines]
+    inp["sizing_rate"] = sum(wi * x["sizing"] for wi, x in zip(w, wlines)) / sum(w)
+    for s_ in ("warp", "weft"):
+        if len(sides[s_]) > 1:
+            inp[f"{s_}_lines"] = [{"share": x["share"], "ne": x["ne"], "rate": x["rate"], "dye": x["dye"], "label": x["label"], "yarn": x["key"],
+                                   **({"sizing": x["sizing"], "sizing_band": x["sizing_lookup"][1]["Warp count"], "sizing_ply": x["sizing_lookup"][2]}
+                                      if s_ == "warp" else {})} for x in sides[s_]]
+
+    # Content (GP, 15 Dec 2026: each yarn its own content; Q8: a linen yarn sets linen content): with no Blend given, the fabric's
+    # content is its yarns' by weight; it picks the dyeing process and the fibre factors as a Blend would. All cotton: as before.
+    fab_w = {"warp": inp["epi"] * inp["width_in"] * inp["k"] * (1 + inp["warp_crimp"]),
+             "weft": inp["ppi"] * inp["reed_in"] * inp["k"] / ((1 - inp["shrinkage"]) if engine.ppi_greige(inp["ppi_is"]) else 1)}
+    weights = {}
+    for s_, lines_s in sides.items():
+        for x in lines_s:
+            kg = fab_w[s_] * x["share"] / x["ne"]
+            for f_, pct in x["content"].items():
+                weights[f_] = weights.get(f_, 0.0) + kg * pct / 100
+    tot_w = sum(weights.values()) or 1.0
+    content = {f_: 100 * v / tot_w for f_, v in weights.items() if v > 0}
+    proc_blend = blend if blend is not None else (None if set(content) <= {"Cotton"} else content)
+    if blend is not None and any(len(v) > 1 for v in sides.values()):
+        # GP's reverse check: the fibres' weight shares from the costing against the blend's stated %
+        off = {f_: content.get(f_, 0.0) - blend.get(f_, 0.0) for f_ in set(content) | set(blend)}
+        said = blends.label({f_: round(v, 1) for f_, v in content.items()})
+        if max(abs(v) for v in off.values()) > 3:
+            remark(f"The yarns weigh {said}; the composition says {blends.label(blend)}: check the ratio", situation_of("1.4"), "count_ratio")
+        else:
+            remark(f"The yarns weigh {said}: agrees with the composition {blends.label(blend)}", situation_of("1.4"), "count_ratio")
+    elif blend is None and proc_blend is not None:
+        remark(f"Content from the yarns: {blends.label({f_: round(v, 1) for f_, v in content.items()})}", situation_of("1.7"))
 
     # Piece dyeing (T9, T10, M5): the shade's row, the column the content's dyeing process names. Piece Dyed: its shade; RFD /
     # bleached: scouring / bleaching; Printed: the ground's (white: scouring / bleaching; dyed: its shade). Yarn Dyed: none.
     inp["piece_dye_rate"] = 0.0
     process = None
     if not yd:
-        prow_key = cost_table.process_row(blend)
+        prow_key = cost_table.process_row(proc_blend)
         dp = masters["Dye_Process"]
         if prow_key is not None and (dp["Fibres"] == prow_key).any():
             process = str(_loc(dp, "Fibres", prow_key, "Process")).strip()
@@ -838,20 +1123,32 @@ def resolve(sel, masters, on=None, dated=None):
     inp["weft_crimp"] = float(row["Weft crimp (old method only)"])
     for key, colname in (("process_wastage", "Process wastage"), ("overhead", "Overhead"), ("margin", "Margin")):
         inp[key] = float(row[colname])
-    note("Overhead, margin, process wastage", label,
+    # its "Process wastage" figure is the weaving wastage since GP's three stages (15 Dec 2026): on the woven cloth only
+    note(CLASS_ITEM, label,
          f"wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
          "", row["Basis"])
+    # Final process wastage (GP, 15 Dec 2026): by route, cost / (1 - %) on everything before it (engine.compute)
+    ft = masters[cost_table.FINAL_SHEET] if cost_table.FINAL_SHEET in masters else cost_table.final_wastage()
+    proc_name = cost_table.FINAL_ROUTE[route]
+    frow = _loc(ft, "Process", proc_name)
+    inp["final_wastage"] = float(frow["Final process wastage"])
+    labels["final_wastage"] = proc_name
+    sources["final_wastage"] = f"{cost_table.FINAL_SHEET}: {proc_name}"
+    lookups["final_wastage"] = (cost_table.FINAL_SHEET, {"Process": proc_name}, "Final process wastage")
+    if inp["final_wastage"]:      # none (yarn dyed: 0) is no rate used, so not listed among the rates (as a Rs 0 line is left out)
+        note("Final process wastage", proc_name, inp["final_wastage"], "share", frow["Basis"])
     cd_src = f"Class_Defaults: {row['Weave group']}, {row['Route']}"
     sources.update({key: cd_src for key in ("weft_crimp", "process_wastage", "overhead", "margin")})
     lookups.update({key: ("Class_Defaults", {"Weave group": row["Weave group"], "Route": row["Route"]}, colname)
                     for key, colname in (("process_wastage", "Process wastage"), ("overhead", "Overhead"), ("margin", "Margin"))})
 
-    if blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend
+    if proc_blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend (or the yarns' content)
         was = (inp["warp_wastage"], inp["weft_wastage"])
-        blends.add_process(masters, blend, fibres, inp, note, route == "Piece Dyed" or printed, None if yd else process)
+        fib = fibres if fibres is not None else {"blend": blends.label(proc_blend)}
+        blends.add_process(masters, proc_blend, fib, inp, note, route == "Piece Dyed" or printed, None if yd else process)
         for key, w in zip(("warp_wastage", "weft_wastage"), was):
             if abs(inp[key] - w) > 1e-12:
-                sources[key] = f"Dye_Wastage: {dt} + Fibre_Factors: {fibres['blend']} (wastage add)"
+                sources[key] = f"Dye_Wastage: {dt} + Fibre_Factors: {fib['blend']} (wastage add)"
 
     # Finishing (T12, T13, M6): the band of the costing's own finished GSM (worked out first: the engine's weight, which no
     # rate moves), without or with mercerising, plus the finish's top-up Rs/kg; the finish's Rs a metre stays after margin
@@ -923,6 +1220,7 @@ def resolve(sel, masters, on=None, dated=None):
             note("Volume discount", qband, disc, "Rs/m", qt["Basis"])
     inp["labels"] = labels
     inp["sources"] = sources
+    inp["remarks"] = remarks          # cost() moves them to the result
     inp["lookups"] = lookups          # for costsheet.py's drafts only: cost() takes it off before the arithmetic
 
     inp["extra_per_m"] = _num(sel.get("Extra charge (Rs/m)")) or 0.0
@@ -945,7 +1243,11 @@ def cost(sel, masters, on=None, dated=None):
     rates_of = inp.pop("rates_of", None)
     fibres = inp.pop("fibres", None)
     inp.pop("lookups", None)
+    remarks = inp.pop("remarks", [])
     res = engine.compute(inp)
+    # Remarks (GP, 15 Dec 2026): what the costing assumed, each with the pop-up that changes it ({text, situation, link})
+    res["remarks"] = remarks
+    res["costed_on_weight"] = bool(inp.get("costed_on_weight"))
     if fibres is not None:      # a blend: its fibres, each on a confirmed rate or not (blends.fibres_summary)
         res["fibres"] = dict(fibres, summary=blends.fibres_summary(fibres))
     if rates_of is not None:
@@ -959,7 +1261,7 @@ def cost(sel, masters, on=None, dated=None):
     res["quote"] = quote
     res["gap"] = None if quote is None else quote - res["total_per_m"]
     res["gap_pct"] = None if quote is None else quote / res["total_per_m"] - 1
-    res["placeholders"] = [u["Item"] for u in used if str(u["Basis"]).startswith("Placeholder")]
+    res["placeholders"] = list(dict.fromkeys(u["Item"] for u in used if str(u["Basis"]).startswith("Placeholder")))
     return res
 
 
@@ -969,6 +1271,7 @@ TEMPLATE_COLUMNS = [  # (column, list name or None, required)
     ("Route", "Route", True), ("Weave", "Weave", True), ("Pattern", "Pattern", False),
     ("Finish", "Finish", False), ("Warp yarn", "Yarn", True), ("Weft yarn", "Yarn", True),
     ("Count system", "Count system", False), ("Warp count", None, False), ("Weft count", None, False), ("Warp yarn mix", None, False),
+    ("Weft yarn mix", None, False),
     ("Warp yarn dyeing", "Yarn shade", False), ("Weft yarn dyeing", "Yarn shade", False),
     ("Warp dyed %", None, False), ("Weft dyed %", None, False),
     ("Piece shade", "Piece shade", False), ("EPI", None, True), ("PPI", None, True),
@@ -1029,14 +1332,15 @@ def make_template(masters):
         "Columns with a drop-down accept only values from the Lists sheet.",
         "Yarn dyeing shades default to Medium for yarn dyed fabrics and Undyed for the rest.",
         "Warp dyed % and Weft dyed %: the share of each side's yarn that is dyed (the rest scouring / bleaching; 0 = not dyed). "
-        "Blank: 100 / 100 for yarn dyed checks, 100 / 0 for a yarn dyed stripe (a Stripe pattern, or 'stripe' or 'YDS' in the description).",
+        "Blank: 100 / 100 for yarn dyed checks, 100 / 0 for a yarn dyed stripe (only the Pattern decides a stripe; Weft (yarn dyed) "
+        "= Dyed dyes a stripe's weft too, at the stripe's weaving rate).",
         "Leave reed space blank to work it out from the finished width on the rate card's Reed width table "
         "(bottom when the description says bottom, chino or trouser; else shirting).",
         "Warp count and Weft count are optional. Blank: the count of the yarn chosen. Filled: that count, in the "
         "Count system chosen (English Ne when blank), is used for the weight; the yarn's rate per kg is unchanged.",
-        "Warp yarn mix is optional: a warp of two or more yarns with their shares, e.g. 30s 50% + 2/70 50% (or 40+2/80 (98/2)). "
-        "The yarn with the largest share (the first on a tie) sets the warping and sizing band and ply; the warp yarn's price "
-        "and count stay. Blank: the warp yarn sets them.",
+        "Warp yarn mix and Weft yarn mix are optional: a side of two or more yarns with their shares of the ends (warp) or picks "
+        "(weft), e.g. 30s 50% + 2/70 50% (or 40+2/80 (98/2)). Each yarn is costed as its own line: its own yarn on Yarn prices "
+        "(the side's yarn when the count agrees, else a yarn of its count), price, dyeing and sizing band. Blank: the side's yarn.",
         "Mill rate card columns are optional. Left blank: up to 8 shafts, no top beam, weft dyed, the Normal print "
         "on a white ground for a printed fabric, and the order size slab for quantity.",
         "Print method is Rs a metre on top of the ground's dyeing (Print ground White: scouring / bleaching; Dyed: the piece "
