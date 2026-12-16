@@ -132,15 +132,30 @@ PIECE_SHADES = ["Light", "Medium", "Dark", "Extra dark"]
 WARP_MIX = "Warp yarn mix"
 WEFT_MIX = "Weft yarn mix"
 MIX_FIELDS = {"Warp": WARP_MIX, "Weft": WEFT_MIX}
-_MIX_EXAMPLE = "write it as 30s 50% + 2/70 50%, or 40+2/80 (98/2)"
+_MIX_EXAMPLE = "write it as 30s 50% + 2/70 50%, or 40+2/80 (98/2); a yarn's own shade after it: 30s 50% Dark + 2/70 50% Undyed"
+# a yarn's own shade in a mix (GP, 15 Dec 2026: each yarn its own shade, in place of the side's dyed %): the Yarn_Dyeing shades
+YARN_SHADES = ["Undyed", "Light", "Medium", "Dark", "Extra dark", SCOUR]
 
 
-def read_yarn_mix(text, field=WARP_MIX, content=None):
+def _shade_of(part, shades):
+    """A mix part's shade word, at its end or its start ('2/80 50% Dark', 'Dark 2/80 50%'): (the part without it, the shade as
+    Yarn_Dyeing names it, or None). An old word (Heavy dark, Bleaching) reads as its new name; case does not matter."""
+    names = {str(x).strip().lower(): str(x).strip() for x in (YARN_SHADES if shades is None else shades)}
+    names.update({o.lower(): n for o, n in SHADE_RENAMES.items() if n.lower() in names})
+    for w in sorted(names, key=len, reverse=True):
+        m = re.fullmatch(rf"(?is)\s*{re.escape(w)}\s+(.+?)\s*|\s*(.+?)\s+{re.escape(w)}\s*", part)
+        if m:
+            return (m.group(1) or m.group(2)).strip(), names[w]
+    return part, None
+
+
+def read_yarn_mix(text, field=WARP_MIX, content=None, shades=None):
     """'30C 50% + 2/70C 50%', '2/60 40% + 30s 40% + 30s 20%', '40+2/80 (98/2)' (mill_sheet's form: the bracket gives the shares
     in order) -> [{'yarn', 'share', 'ne' (resultant), 'single' (the single count, Ne), 'plies', 'kind', 'line'}], in the order
     written; [] when blank. Each yarn reads by the one count reader (counts.py). Refused (ValueError, naming the field) when a
     yarn does not read, a share is missing, or the shares do not add to 100. content: the fabric's composition ('60 L' is lea
-    on a linen content)."""
+    on a linen content). A yarn may name its own shade before or after it ('shade': one of shades, the Yarn_Dyeing list;
+    None when not named)."""
     import blends
     import counts
     t = "" if text is None or (isinstance(text, float) and text != text) else str(text).strip()
@@ -160,6 +175,7 @@ def read_yarn_mix(text, field=WARP_MIX, content=None):
         raise bad("has a '+' with no yarn beside it")
     out = []
     for p in parts:
+        p, shade = _shade_of(p, shades)
         m = re.search(r"(\d+(?:\.\d+)?)\s*%", p)
         yarn = (p[:m.start()] + p[m.end():]).strip() if m else p
         got = counts.read_one(yarn, content) if yarn else None              # the one count reader (counts.py, D-8)
@@ -170,7 +186,7 @@ def read_yarn_mix(text, field=WARP_MIX, content=None):
         line = got["lines"][0]
         c = blends.count_of(line)
         out.append({"yarn": yarn, "share": float(m.group(1)) if m else None, "ne": float(c["ne"]), "single": c["ne"] * c["plies"],
-                    "plies": int(c["plies"]), "kind": c.get("kind") or "Spun", "line": line})
+                    "plies": int(c["plies"]), "kind": c.get("kind") or "Spun", "line": line, "shade": shade})
     if shares is not None:
         if any(x["share"] is not None for x in out) or len(shares) != len(out):
             raise bad(f"gives {len(shares)} shares in brackets for {len(out)} yarns")
@@ -190,7 +206,7 @@ def read_yarn_mix(text, field=WARP_MIX, content=None):
 
 def read_warp_mix(text, content=None):
     """The warp's mix (read_yarn_mix on 'Warp yarn mix'); kept for its readers (mill sheets, the checks)."""
-    return read_yarn_mix(text, WARP_MIX, content)
+    return read_yarn_mix(text, WARP_MIX, content, shades=[])      # a mill sheet's words are not read as shades
 
 
 # Wastage in three stages (GP, 15 Dec 2026): yarn wastage (Dye_Wastage, x (1 + %)); weaving wastage (Class_Defaults'

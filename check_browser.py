@@ -3418,10 +3418,15 @@ def main():
                 big_body = json.dumps(big)
                 page = device({"width": 1440, "height": 900})
                 page.route(re.compile(r"/api/costs$"), lambda route: route.fulfill(status=200, content_type="application/json", body=big_body))
+                # timed from the moment the list's answer has reached the page, as the check's words say: handing the 6,000 rows from
+                # the check to the browser alone took 2-3 s (16 Dec 2026), more on GitHub's slower machines, and is not the page's time
+                arrived = []
+                page.on("requestfinished", lambda r: arrived.append(time.time()) if re.search(r"/api/costs$", r.url) else None)
                 t_big = time.time()
                 open_at(page, "rightcost", None)
                 page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code", timeout=20000)
-                drawn_in = time.time() - t_big
+                loaded_in = time.time() - t_big
+                drawn_in = time.time() - arrived[-1] if arrived else loaded_in
                 shown_big = page.evaluate("[document.querySelectorAll('.grid :is(tbody tr, .ag-row)').length, (document.querySelector('.rctool .count, .chips .count') || {}).textContent || '']")
                 page.context.close()
                 page = device({"width": 1440, "height": 900})
@@ -3442,9 +3447,9 @@ def main():
                 check("Cold review, Right cost at a realistic size: 6,000 fabric-list rows draw their first rows within 2 s of the answer (the list pages them), "
                       "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
                       "loaded shows the error with Try again",
-                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No lines of yours yet" in empty_words and skel == 0          # dec11 H12 (GP, 12 Dec 2026): the empty state's words
+                      drawn_in < 2 and loaded_in < 20 and shown_big[0] >= 50 and api_s < 2 and "No lines of yours yet" in empty_words and skel == 0          # dec11 H12 (GP, 12 Dec 2026): the empty state's words
                       and "Bulk upload" in empty_words and "Try again" in failed_words,
-                      f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
+                      f"drawn in {drawn_in:.1f} s after the answer arrived ({loaded_in:.1f} s from the start) {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
                 sm = app.api("/api/purchases/samples")
                 g_c = sm["groups"][0]["code"] if sm.get("groups") else None
                 page = device({"width": 1440, "height": 900})

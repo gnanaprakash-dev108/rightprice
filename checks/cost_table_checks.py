@@ -118,6 +118,7 @@ def run(verbose=True):
     ]
     checks += _yarn_lines(ct, m, cost, size)
     checks += _remarks_and_stages(ct, m, cost)
+    checks += _shade_per_yarn(ct, m, cost)
     checks += _fibre_dye_add(ct, m, stretch, pds, yd)
     checks += _card_move(ct)
     checks += _class_moves(ct, m, cost)
@@ -243,6 +244,41 @@ def _yarn_lines(ct, m, cost, size):
             ("Yarn lines: a bad mix is refused with the field named (no share, shares not 100, a yarn that does not read)",
              all(_refused_naming(lambda t=t: mix(t), ct.WARP_MIX) for t in ("30s + 2/70", "30s 60% + 40s 60%", "abc 50% + 30s 50%", "40+2/80 (98/2/1)"))
              and _refused_naming(lambda: cost(**{ct.WEFT_MIX: "30s + 40s"}), ct.WEFT_MIX), True)]
+
+
+def _shade_per_yarn(ct, m, cost):
+    """GP, 15 Dec 2026: each yarn its own shade, in place of the side's dyed %: a yarn that names a shade is dyed in it on its own
+    kg; one that names none takes the side's shade and dyed %; nothing named costs as before."""
+    import json
+    ydt = m["Yarn_Dyeing"].set_index("Shade")["Rs per kg yarn"]
+    mix = lambda text, **more: cost(**{ct.WARP_MIX: text}, **more)          # noqa: E731
+    plain = mix("40s 50% + 2/80 50%")
+    both = mix("40s 50% Dark + 2/80 50% Undyed")
+    one = mix("40s 50% Dark + 2/80 50%")
+    lines = mix(None, **{"Warp yarn lines": json.dumps([{"text": "40s", "ne": 40, "share": .5, "shade": "Dark"},
+                                                        {"text": "2/80", "ne": 40, "ply": 2, "share": .5, "shade": "Undyed"}])})
+    dye = lambda r: tuple(round(x["dye"], 6) for x in r["inputs"]["warp_lines"])          # noqa: E731
+    typed = mix("40s 50% Dark + 2/80 50% Light", **{"Warp dyed %": 30})
+    stripe = mix("40s 50% Dark + 2/80 50% Undyed", Pattern="Stripe")
+    single = mix("40s Dark")
+    lower = mix(None, **{"Warp yarn lines": json.dumps([{"ne": 40, "share": .5, "shade": "heavy dark"}, {"ne": 40, "share": .5, "shade": "undyed"}])})
+    return [("Shade per yarn: '40s 50% Dark + 2/80 50% Undyed' dyes the 40s Dark and the 2/80 not, each on its own kg",
+             dye(both), (float(ydt["Dark"]), 0.0)),
+            ("Shade per yarn: a yarn that names none takes the side's shade (Medium); nothing named costs as before",
+             (dye(one), dye(plain)), ((float(ydt["Dark"]), float(ydt["Medium"])), (float(ydt["Medium"]),) * 2)),
+            ("Shade per yarn: the yarn lines' 'shade' costs exactly as the mix text's", round(lines["total_per_m"], 6), round(both["total_per_m"], 6)),
+            ("Shade per yarn: an old word reads as its new name; a shade not on the list is refused",
+             (dye(mix("40s 50% Heavy dark + 2/80 50%"))[0], _refused_naming(lambda: mix(None, **{"Warp yarn lines": json.dumps(
+                 [{"ne": 40, "share": .5, "shade": "Purple"}, {"ne": 40, "share": .5}])}), "Warp yarn lines")),
+             (float(ydt["Extra dark"]), True)),
+            ("Shade per yarn: a typed dyed % is not used when every yarn names its shade, and the remark says so",
+             (dye(typed), any("dyed % 30 is not used" in x["text"] for x in typed["remarks"])),
+             ((float(ydt["Dark"]), float(ydt["Light"])), True)),
+            ("Shade per yarn: one yarn that names its shade is dyed in it; a yarn line's shade reads in any case, old words as new",
+             (round(single["inputs"]["warp_dye"], 6), dye(lower)), (float(ydt["Dark"]), (float(ydt["Extra dark"]), 0.0))),
+            ("Shade per yarn: a mill sheet's mix reads no shade words", (ct.read_warp_mix("30s 50% Dark + 2/80 50%")[0]["shade"], ct.read_warp_mix("30s 50% Dark + 2/80 50%")[0]["yarn"]), (None, "30s  Dark")),
+            ("Shade per yarn: a stripe whose warp yarns name their shades assumes only the weft undyed",
+             tuple(x["text"] for x in stripe["remarks"] if "stripe" in x["text"]), ("Assumed the weft not dyed: a stripe",))]
 
 
 def _remarks_and_stages(ct, m, cost):
