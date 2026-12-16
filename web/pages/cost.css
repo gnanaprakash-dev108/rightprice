@@ -354,6 +354,10 @@
 /* Stage 4 (GP, 16 Dec 2026): a yarn's weight chain folded behind "Show maths" under the Maths column's first line */
 .pg .nc-ct .nc-mxmore { margin-top: 2px; }
 .pg .nc-ct .nc-mxmore summary { cursor: pointer; font-size: 12px; color: var(--link); width: max-content; }
+/* its ▸ marker on every screen, and no gap above it on a phone (Stage 4 builder's note) */
+.pg .nc-ct .nc-mxmore > summary { display: list-item; list-style: disclosure-closed inside; }
+.pg .nc-ct .nc-mxmore[open] > summary { list-style-type: disclosure-open; }
+.pg .nc-ct td.mx .nc-mxmore { margin-top: 0; }
 .pg .nc-ct .nc-mxmore summary:focus-visible { outline: 2px solid var(--accent, #2bb9bd); outline-offset: 2px; border-radius: 4px; }
 .pg .nc-ct tr.grp td { background: var(--rp-aqua-band, #e6f6f6); font-weight: 600; font-size: 13px; padding: 6px 10px; }
 .pg .nc-ct tr.sub td { font-weight: 600; background: var(--panel2); }
