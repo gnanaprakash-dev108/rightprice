@@ -17,9 +17,11 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 import blends
 import cost_table
+import counts
 import engine
 import rate_card
 import store
+from situations import situation_of     # GP's path finder, S1 to S64: a remark names the situation it follows
 import yarn_seed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -252,6 +254,84 @@ def name_clashes(yr):
     return list(dict.fromkeys(out))
 
 
+# Q12 (GP, 16 Dec 2026, "Number is the count, letters the grade"): a linen line with a grade (FFT, M, ML; counts.grade) is priced
+# on the grade's own yarn where Yarn prices has one with a price (by Yarn key or Similar name: '36 FFT', '36 Lea FFT', 'Linen 36
+# Lea FFT'), else on the plain lea yarn of its count, said in its Remarks; never added at Rs 1 for the grade word (R4)
+def _yarn_row(masters, key):
+    yr = masters["Yarn_Rates"]
+    hit = yr[yr["Yarn key"].astype(str) == str(key)]
+    return None if hit.empty else hit.iloc[0].to_dict()
+
+
+def _grade_find(masters, line, names):
+    for n in names:
+        k = find_yarn(masters, n)
+        row = None if k is None else _yarn_row(masters, k)
+        if row is not None and priced(row) and (line.get("ne") is None or _close(row["Count Ne (resultant)"], line["ne"])):
+            return k
+    return None
+
+
+def grade_yarn(masters, line):
+    """A linen line's grade yarn on Yarn prices (a price, its count agreeing), or None (Q12)."""
+    return _grade_find(masters, line, counts.grade_names(line)[0])
+
+
+def plain_yarn(masters, line):
+    """The plain lea yarn of a linen grade line's count on Yarn prices ('36 Lea', 'Linen 36 Lea'), or None (Q12)."""
+    return _grade_find(masters, line, counts.grade_names(line)[1])
+
+
+def grade_remark(where, line, plain_key=None, say_grade=False):
+    """What a grade line priced on the plain lea yarn says (Q12). where: 'Warp 36 Lea FFT', "Warp yarn '36 FFT'"; say_grade: name
+    the grade too (a yarn named, where the reader's own remark is not shown)."""
+    g = counts.grade(line)
+    what = f" ({g} is a linen grade, {counts.LINEN_GRADES[g.lower()]})" if say_grade else ""
+    return (f"{where}{what}: no {g} yarn with a price on Yarn prices, costed on the plain {counts.name(line)} price"
+            + (f" ({plain_key})" if plain_key else ""))
+
+
+def is_grade_row(row):
+    """A Yarn_Rates row of a linen grade (Q12): a linen yarn whose key names FFT, M or ML."""
+    return counts.grade_in(row.get("Yarn key")) is not None and "Linen" in _row_content(row)
+
+
+def _raw_lines(sel, side):
+    raw = sel.get(f"{side} yarn lines")
+    if isinstance(raw, str) and raw.strip():
+        import json
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    return [dict(g or {}) for g in raw] if isinstance(raw, (list, tuple)) else []
+
+
+def grade_line(sel, side):
+    """A side of one yarn given as a linen grade line (Q12): that line, or None."""
+    lines = _raw_lines(sel, side)
+    return lines[0] if len(lines) == 1 and counts.grade(lines[0]) else None
+
+
+def _grade_named(masters, v, blend):
+    """A yarn named for a side that no name finds, read as a linen grade line (Q12): (the grade's yarn, None) or (the plain lea
+    yarn, the line: said), or (None, None) when it is neither (R4 then, as for any name)."""
+    if counts.grade_in(v) is None:
+        return None, None
+    content = blend if counts.has_linen(blend) else "Linen" if counts.has_linen(v) or re.search(r"lea", str(v), re.I) else None
+    if content is None:
+        return None, None
+    got = counts.read_one(re.sub(r"(?i)\b(?:linen|flax)\b", " ", str(v)).strip(), content)
+    line = got["lines"][0] if not got["held"] and len(got["lines"]) == 1 else None
+    if line is None or counts.grade(line) is None:
+        return None, None
+    k = grade_yarn(masters, line)
+    if k is not None:
+        return k, None
+    k = plain_yarn(masters, line)
+    return (k, line) if k is not None else (None, None)
+
+
 # R4 (GP, 14 Dec 2026): a warp or weft yarn a costing names that is neither a Yarn key nor a Similar name. Set by
 # rules/yarn_prices.py: (name) -> a Yarn_Rates row (dict) to cost it on (Rs 1, a placeholder) and to be added to the list, or
 # None when its count cannot be read (the costing then says "not on the list", as before). None here (the engine on its own,
@@ -277,12 +357,16 @@ def costing_run():
 def _named_yarns(sel, masters):
     """(sel, masters) with each Warp and Weft yarn named by its Yarn key (a Similar name or another spelling finds it, R5), and
     a yarn no name finds put on a copy of the yarn list for this costing (R4, AUTO_YARN)."""
-    out, extra = None, {}
+    out, extra, said = None, {}, []
     for side in ("Warp", "Weft"):
         v = sel.get(f"{side} yarn")
         if _blank(v):
             continue
         key = find_yarn(masters, v)
+        if key is None:             # Q12: a linen grade no name finds is its plain lea yarn, said; never added for the grade word
+            key, plain = _grade_named(masters, v, sel.get("Blend"))
+            if plain is not None:
+                said.append(grade_remark(f"{side} yarn '{str(v).strip()}'", plain, key, say_grade=True))
         if key is None and AUTO_YARN is not None and AUTO_ON.get():
             nk = name_key(v)
             row = extra.get(nk) or AUTO_YARN(str(v).strip())
@@ -297,7 +381,7 @@ def _named_yarns(sel, masters):
         yr = masters["Yarn_Rates"]
         masters = copy.copy(masters)
         masters["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(list(extra.values())).reindex(columns=yr.columns)], ignore_index=True)
-    return (sel if out is None else out), masters
+    return (sel if out is None else out), masters, said
 
 
 def no_price_words(key):
@@ -495,18 +579,6 @@ def _dated_note(month, yarns):
 TODAY_YARN = None
 
 
-# GP's path finder (docs/specs/dec15-findings.md R8): the 64 costing situations in its order, S1 to S64; a remark names the one
-# it follows (GP, 15 Dec 2026: each cost line names the situation it follows)
-SITUATION_IDS = ([f"0.{i}" for i in range(1, 4)] + [f"1.{i}" for i in range(1, 12)] + [f"2.{i}" for i in range(1, 9)]
-                 + [f"3.{i}" for i in range(1, 11)] + [f"4.{i}" for i in range(1, 12)] + [f"5.{i}" for i in range(1, 8)]
-                 + [f"6.{i}" for i in range(1, 6)] + [f"7.{i}" for i in range(1, 4)] + [f"8.{i}" for i in range(1, 7)])
-
-
-def situation_of(path_id):
-    """'1.3' -> 'S6' (the path finder's order); None when not one of the 64."""
-    return f"S{SITUATION_IDS.index(path_id) + 1}" if path_id in SITUATION_IDS else None
-
-
 def _plies(row, key=None):
     """A yarn row's plies, read from its Count (else its key): 2 for 2/80, 1 for 40S."""
     got = blends.read_count(row.get("Count") if hasattr(row, "get") else None) or blends.read_count(key)
@@ -569,7 +641,7 @@ def _yarn_lines_given(sel, side, shades=None):
                 shade = known[shade.lower()]
             out.append({"yarn": g.get("yarn") or g.get("text"), "share": _share(g.get("share")), "ne": ne, "plies": plies, "kind": kind,
                         "fibre": g.get("fibre"), "remark": g.get("remark"), "situation": g.get("situation"), "link": g.get("link"),
-                        "shade": shade})
+                        "grade_line": g if counts.grade(g) else None, "shade": shade})
         if len(out) >= 2:
             if any(x["share"] is None for x in out):
                 raise ValueError(f"'{side} yarn lines': the yarns' shares are not known: Ask ratio")
@@ -584,7 +656,7 @@ def _yarn_lines_given(sel, side, shades=None):
     if not mix:
         return None
     return [{"yarn": x["yarn"], "share": x["share"] / 100.0, "ne": x["ne"], "plies": x["plies"], "kind": x["kind"], "fibre": None,
-             "remark": None, "shade": x.get("shade")} for x in mix]
+             "remark": x["line"].get("remark"), "link": x["line"].get("link"), "shade": x.get("shade")} for x in mix]     # what the reader assumed, said
 
 
 def _close(a, b):
@@ -597,7 +669,17 @@ def _line_yarn(g, side, side_key, side_row, masters, ytab, yr, yarn_rate, sel, r
     the fibre's yarn of the count (blends.fibre_rate: the nearest row, or scaled, a placeholder). Each line its own content."""
     ne, plies = g.get("ne"), int(g.get("plies") or 1)
     key = how = None
-    if not _blank(g.get("yarn")):
+    gl = g.get("grade_line")
+    if gl is not None:              # Q12: a linen grade's own yarn, else the plain lea yarn of its count, said
+        key = grade_yarn(masters, gl)
+        if key is None:
+            key = plain_yarn(masters, gl)
+            remark(grade_remark(f"{side} {counts.name(gl)} {counts.grade(gl)}", gl, key), situation_of("1.3" if side == "Warp" else "1.11"),
+                   "count_breakup")
+        if key is not None and key not in yr.index:
+            key = None
+        how = "named" if key is not None else None
+    if key is None and not _blank(g.get("yarn")):
         k = find_yarn(masters, g["yarn"])
         if k is not None and k in yr.index and (ne is None or _close(yr.loc[k]["Count Ne (resultant)"], ne)):
             key, how = k, "named"
@@ -616,7 +698,7 @@ def _line_yarn(g, side, side_key, side_row, masters, ytab, yr, yarn_rate, sel, r
             fams.append("Cotton")       # a count with no fibre said: a cotton yarn of the count before a guess
         for fam in dict.fromkeys(fams):
             hits = [r for r in ytab[ytab["Blend"].astype(str) == fam].to_dict("records")
-                    if priced(r) and _close(r["Count Ne (resultant)"], ne) and _plies(r, r["Yarn key"]) == plies]
+                    if priced(r) and _close(r["Count Ne (resultant)"], ne) and _plies(r, r["Yarn key"]) == plies and not is_grade_row(r)]
             if hits:
                 key, how = min(hits, key=lambda r: abs(float(r["Count Ne (resultant)"]) - ne))["Yarn key"], "count"
                 break
@@ -680,7 +762,7 @@ def resolve(sel, masters, on=None, dated=None):
     Only yarn rates are dated; every other rate is today's.
     """
     sel = cost_table.shades_on_table(sel)            # an old shade word (Heavy dark, Bleaching) costs as its new name
-    sel, masters = _named_yarns(sel, masters)        # R4, R5 (14 Dec 2026): a Similar name finds its yarn; a yarn no name finds, added
+    sel, masters, grade_said = _named_yarns(sel, masters)        # R4, R5 (14 Dec 2026): a Similar name finds its yarn; a yarn no name finds, added
     L = _lists(masters)
     used = []
     month = None if on is None else month_of(on)
@@ -754,6 +836,8 @@ def resolve(sel, masters, on=None, dated=None):
     def remark(text, situation=None, link=None):
         if text and not any(r["text"] == text for r in remarks):
             remarks.append({"text": str(text), "situation": situation, "link": link})
+    for x in grade_said:
+        remark(x, situation_of("1.3"), "count_breakup")
     if yd:
         disagree = cost_table.stripe_disagrees(sel)
         if disagree:
@@ -790,7 +874,8 @@ def resolve(sel, masters, on=None, dated=None):
     scoped = TODAY_YARN() if TODAY_YARN is not None else {}
     system = pick("Count system", L["Count system"], L["Count system"][0])
     blend = blends.of_sel(sel)          # a blend (blends.py) costs its sides there; None: a cotton costing, exactly as before
-    fibres = blends.resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, masters) if blend else None
+    fibres = blends.resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, masters,
+                                  remark=remark) if blend else None
     def yarn_rate(key, row, side):
         """A yarn's rate today (its scope's, stage 6) or on its month's dated rate, and its basis; said per yarn in dated_yarns."""
         no_price(row, key)      # a yarn with no price yet: Not costed, unless an override is typed (D14, K13)
@@ -1055,6 +1140,7 @@ def resolve(sel, masters, on=None, dated=None):
     for s_ in ("warp", "weft"):
         if len(sides[s_]) > 1:
             inp[f"{s_}_lines"] = [{"share": x["share"], "ne": x["ne"], "rate": x["rate"], "dye": x["dye"], "label": x["label"], "yarn": x["key"],
+                                   "plies": x["plies"],
                                    **({"sizing": x["sizing"], "sizing_band": x["sizing_lookup"][1]["Warp count"], "sizing_ply": x["sizing_lookup"][2]}
                                       if s_ == "warp" else {})} for x in sides[s_]]
 

@@ -26,7 +26,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## New cost (Right cost's button)
 
-- `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings, BE-Rates (the cost table's rules, `cost_table.py`: weave types, Warp / Weft dyed %, Print ground)
+- `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine (the path finder's S1 to S64, `situations.py`), BE-RightCost, BE-FabGroups, BE-Settings, BE-Rates (the cost table's rules, `cost_table.py`: weave types, Warp / Weft dyed %, Print ground)
 - `FE-BulkUpload` · New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too; Right cost's Upload quotes opens it) · Uses: BE-Uploads
 - `FE-Pack` · Negotiation pack (a popup over Right cost › Negotiation desk) · `#rightcost?new=pack` · Uses: BE-Pack
 

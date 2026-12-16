@@ -126,7 +126,9 @@ def read_count(text, content=None):
     got = counts.read_one(t, content)
     if got["held"] or not got["lines"]:
         return None
-    return count_of(counts.lead(got["lines"]), stretch=any(counts.is_stretch(x) for x in got["lines"]))
+    unsure = [x.get("remark") or "assumed" for x in got["lines"] if x.get("confidence") != "read"]
+    return dict(count_of(counts.lead(got["lines"]), stretch=any(counts.is_stretch(x) for x in got["lines"])),
+                **({"assumed": True, "remark": "; ".join(unsure)} if unsure else {}))     # an assumed reading says so (cold review)
 
 
 def count_of(line, stretch=None):
@@ -318,6 +320,8 @@ def fibre_rate(m, fibre, ne, kind, ply, rate_of, fac=None):
                                                                        & yr.apply(masters.priced, axis=1).astype(bool)].to_dict("records")))      # nor Rs 1 (R3)
     if fibre != "Elastane":
         rows = [r for r in rows if _is_filament(r["Count"]) == filament] or ([] if filament else rows)
+    if fibre == "Linen":                # a linen count is priced on the plain lea yarns; a grade's yarn only by its grade (Q12)
+        rows = [r for r in rows if not masters.is_grade_row(r)] or rows
     if rows:
         return dict(_priced(m, rows, ne, ply, rate_of, family.lower() + (" filament" if filament else "")), family=family)
     ratio = float(f.get("Filament ratio to cotton" if filament else "Spun ratio to cotton") or 1.0)
@@ -328,9 +332,10 @@ def fibre_rate(m, fibre, ne, kind, ply, rate_of, fac=None):
                      f"(Rs {rate:g}), {REF}"}
 
 
-def side_rate(m, blend, ne, kind, ply, stretch, cotton_key, rate_of):
+def side_rate(m, blend, ne, kind, ply, stretch, cotton_key, rate_of, linen_key=None):
     """A side's yarn rate for a blend at its count: (rate Rs/kg, basis, [{'fibre', 'pct', 'rate', 'basis', 'family'}]).
-    The basis starts 'Placeholder' when any part of it rests on a placeholder (rule 4)."""
+    The basis starts 'Placeholder' when any part of it rests on a placeholder (rule 4). linen_key: a linen grade's yarn the
+    linen is priced on (Q12)."""
     fac = factors(m)
     parts, rate = [], 0.0
     blended = next(((r, comp) for r, comp in _blended_yarns(m) if _matches(blend, comp)), None)
@@ -350,6 +355,9 @@ def side_rate(m, blend, ne, kind, ply, stretch, cotton_key, rate_of):
         if fibre == "Cotton" and cotton_key:
             cr, cb = rate_of(cotton_key)
             got = {"rate": cr, "basis": f"{cotton_key}: {cb}", "family": "Cotton", "placeholder": str(cb).startswith(PH)}
+        elif fibre == "Linen" and linen_key:
+            lr, lb = rate_of(linen_key)
+            got = {"rate": lr, "basis": f"{linen_key}: {lb}", "family": "Linen", "placeholder": str(lb).startswith(PH)}
         else:
             got = fibre_rate(m, fibre, ne, kind, ply, rate_of, fac)
         rate += pct / 100 * got["rate"]
@@ -415,9 +423,11 @@ def add_process(m, blend, fibres, inp, note, piece_dyed, process=None):
         note("Fibre dyeing add", fibres["blend"], d_add, "Rs/kg", d_basis)
 
 
-def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, m):
+def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, m, remark=None):
     """masters.resolve's hook for a blend's yarn: both sides costed here, each on its count and its fibre-weighted rate
-    (side_rate), noted with what each fibre rests on. Returns the costing's 'fibres' ({'blend', 'sides'})."""
+    (side_rate), noted with what each fibre rests on. Returns the costing's 'fibres' ({'blend', 'sides'}). A side's linen
+    is priced on its grade's yarn (Q12, GP 16 Dec 2026: a grade yarn named, or the grade of the side's one line, found on Yarn
+    prices), else on the plain lea yarn of its count, said (remark)."""
     import masters
     fibres = {"blend": label(blend), "sides": {}}
 
@@ -479,8 +489,19 @@ def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, 
         rate = num(sel.get(f"{side} yarn price override"))
         if rate is None and key is not None:
             masters.no_price(yr.loc[key], key)      # the yarn named has no price yet: Not costed, unless an override (D14)
+        linen_key = None
+        if rate is None and blend.get("Linen"):
+            line = masters.grade_line(sel, side)
+            if key is not None and masters.is_grade_row(dict(yr.loc[key], **{"Yarn key": key})):
+                linen_key = key
+            elif line is not None:
+                linen_key = masters.grade_yarn(m, line)
+                if linen_key is None and remark is not None:
+                    remark(masters.grade_remark(f"{side} {counts.name(line)} {counts.grade(line)}", line, masters.plain_yarn(m, line)),
+                           masters.situation_of("1.3" if side == "Warp" else "1.11"), "count_breakup")
         if rate is None:
-            rate, basis, parts = side_rate(m, blend, count, kind, ply, stretch, cotton_key, lambda k, s=side: yarn_rate(k, s))
+            rate, basis, parts = side_rate(m, blend, count, kind, ply, stretch, cotton_key, lambda k, s=side: yarn_rate(k, s),
+                                           linen_key=linen_key)
         else:
             basis, parts = "Typed override", []
             if month is not None:

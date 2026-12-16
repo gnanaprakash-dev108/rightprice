@@ -330,6 +330,11 @@ def main():
             check("Lists for every drop-down", all(meta["lists"][k] for k in masters.lists(masters.load())))
             r = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
             check("Qlty-1 through the server", abs(r["total_per_m"] - QLTY1) < 0.01, f"{r['total_per_m']:.2f}")
+            # GP's path finder (15 Dec 2026): /api/meta carries the map of S1 to S64; a costing says which it follows and each cost line its own
+            lines_s = {ln["name"]: ln.get("s") for b in r["buckets"] for ln in b["lines"]}
+            check("New cost's situations through the server: 64 in /api/meta; Qlty-1 follows S23 and S56; its Warp yarn line names S23",
+                  len(meta["situations"]["list"]) == 64 and len(meta["situations"]["stages"]) == 6 and {"S23", "S56"} <= set(r["situations"])
+                  and "S23" in (lines_s.get("Warp yarn") or []) and all(isinstance(v, list) for v in lines_s.values()), str(sorted(r.get("situations") or {})))
             # the faster deploy (4 Dec 2026): every answer names the build (the file BUILD the deploy writes), the token-free 401
             # of /mcp/health too, so the deploy's check can tell the new instance from the old; no file, no header
             kept_build = server.BUILD_ID
