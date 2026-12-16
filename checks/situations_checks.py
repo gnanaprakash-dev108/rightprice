@@ -1,0 +1,38 @@
+"""GP's path finder (R8, 15 Dec 2026): the one map of the 64 costing situations (situations.py) and which of them a costing
+follows. Names only: no figure moves (Qlty-1 on the made-up master is checked in check_engine.py). Run by check_engine.py."""
+import json
+
+import masters
+import situations
+
+
+def run(m):
+    cat = situations.catalogue()
+    ids = [f"S{s['s']}" for s in cat["list"]]
+    staged = [i for st in cat["stages"] for i in st["ids"]]
+    q1 = masters.cost(masters.EXAMPLE_ROW, m)
+    q1_on = situations.of_costing(masters.EXAMPLE_ROW, q1)
+    q1_lines = situations.for_lines(q1, q1_on)
+    two = dict(masters.EXAMPLE_ROW, **{"Warp yarn lines": json.dumps([
+        {"yarn": "Cotton 40S", "count": "40", "system": "English count (Ne)", "ply": 1, "ne": 40, "fibre": "Cotton", "share": 66.7},
+        {"yarn": "Cotton 30S", "count": "30", "system": "English count (Ne)", "ply": 1, "ne": 30, "fibre": "Cotton", "share": 33.3}])})
+    r2 = masters.cost(two, m)
+    two_on = situations.of_costing(two, r2)
+    checks = [
+        ("64 situations, S1 to S64 in the path finder's order (0.1 is S1, 1.1 is S4, 8.6 is S64), each in one of the six stages once",
+         ids == [f"S{n}" for n in range(1, 65)] and sorted(staged) == list(range(1, 65)) and len(cat["stages"]) == 6
+         and situations.situation_of("0.1") == "S1" and situations.situation_of("1.1") == "S4" and situations.situation_of("8.6") == "S64"),
+        ("Each situation says whether it can be changed in New cost; most can", sum(1 for s in cat["list"] if s["can_change"]) >= 30),
+        ("Qlty-1 follows one count a side (S4), the warp yarn's rate (S23), yarn dyeing (S28) and the overhead setting (S56); Weft yarn names S23",
+         all(s in q1_on for s in ("S4", "S23", "S28", "S56")) and "S23" in q1_lines.get("Warp yarn", {}).get("s", [])
+         and "S23" in q1_lines.get("Weft yarn", {}).get("s", [])),
+        ("A cost line points at the rates it uses (indices into rates_used)",
+         all(0 <= i < len(q1["rates_used"]) for v in q1_lines.values() for i in v["rates"]) and q1_lines["Warp yarn"]["rates"]),
+        ("A warp of two yarns follows several yarns a side (S6), not one count (S4)", "S6" in two_on and "S4" not in two_on and len(r2["warp_lines"]) == 2),
+        ("Reading the situations moves no figure", abs(masters.cost(masters.EXAMPLE_ROW, m)["total_per_m"] - q1["total_per_m"]) < 1e-9),
+    ]
+    ok = True
+    for name, good in checks:
+        ok &= bool(good)
+        print(f"Situations: {name}", "OK" if good else "MISMATCH")
+    return ok

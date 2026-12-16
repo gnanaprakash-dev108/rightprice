@@ -9,6 +9,7 @@ import cost_table
 import engine
 import masters
 import rate_card
+import situations
 import yarn_seed
 
 
@@ -372,6 +373,7 @@ def meta():
         "tables": rates.TABLES,
         "small_lot_bands": m["Quantity_Terms"][m["Quantity_Terms"]["Small-lot upcharge %"] > 0]["Quantity band"].tolist(),
         "placeholders": placeholder_count(m),
+        "situations": situations.catalogue(),       # GP's path finder, S1 to S64 (situations.py): New cost's path map
         **_choices_for_meta(),          # UI package D: weave merges, weaves not offered, Create cost's limits (rules/choices.py)
     }
 
@@ -417,6 +419,16 @@ def cost(sel: dict):
     q = common._num_or_none(sel.get("Quoted price (Rs/m)"))
     if q is not None and q <= 0:
         out["warnings"].append(f"A quote of Rs {q:g} is not a price, so it is ignored: no negotiation brief is given.")
+    # GP, 15 Dec 2026: the situations (S1 to S64) this costing follows, with its reading of each, and each cost line's own
+    # (situations.py); names only, no figure moves
+    applies = situations.of_costing(sel, dict(res, rates_of=out["rates_of"]))
+    by_line = situations.for_lines(res, applies)
+    out["situations"] = applies
+    for b in out["buckets"]:
+        for ln in b["lines"]:
+            ln.update(by_line.get(ln["name"]) or {"s": [], "rates": []})
+    out["warp_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("warp_lines") or []]
+    out["weft_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("weft_lines") or []]
     return out
 
 

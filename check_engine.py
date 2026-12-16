@@ -397,6 +397,8 @@ def main():
     ok &= cost_table_checks.run()
     import count_reader_checks  # the one count reader (GP, 15 Dec 2026): every golden pattern and hold, and each path on it
     ok &= count_reader_checks.run(m)
+    import situations_checks    # GP's path finder (15 Dec 2026): the map of S1 to S64 and which ones a costing follows (checks/situations_checks.py)
+    ok &= situations_checks.run(m)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

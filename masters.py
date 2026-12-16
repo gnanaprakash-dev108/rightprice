@@ -20,6 +20,7 @@ import cost_table
 import engine
 import rate_card
 import store
+from situations import situation_of     # GP's path finder, S1 to S64: a remark names the situation it follows
 import yarn_seed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -493,18 +494,6 @@ def _dated_note(month, yarns):
 # master's. Set by rules/common.py to rules.yarn_data.today_rates: () -> {yarn key: {'rate', 'basis'}}. None (the engine
 # on its own, check_engine.py): the rate master's rates, as before. The rate master itself is never changed by it.
 TODAY_YARN = None
-
-
-# GP's path finder (docs/specs/dec15-findings.md R8): the 64 costing situations in its order, S1 to S64; a remark names the one
-# it follows (GP, 15 Dec 2026: each cost line names the situation it follows)
-SITUATION_IDS = ([f"0.{i}" for i in range(1, 4)] + [f"1.{i}" for i in range(1, 12)] + [f"2.{i}" for i in range(1, 9)]
-                 + [f"3.{i}" for i in range(1, 11)] + [f"4.{i}" for i in range(1, 12)] + [f"5.{i}" for i in range(1, 8)]
-                 + [f"6.{i}" for i in range(1, 6)] + [f"7.{i}" for i in range(1, 4)] + [f"8.{i}" for i in range(1, 7)])
-
-
-def situation_of(path_id):
-    """'1.3' -> 'S6' (the path finder's order); None when not one of the 64."""
-    return f"S{SITUATION_IDS.index(path_id) + 1}" if path_id in SITUATION_IDS else None
 
 
 def _plies(row, key=None):
