@@ -80,7 +80,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.server) }}
     services:
       postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16   # official image, AWS public mirror (Docker Hub rate-limits GitHub runners)
         env:
           POSTGRES_PASSWORD: checks
         ports:
@@ -135,7 +135,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}      # 1/6 .. 6/6 on a full run (tools/blocks_check.py --plan)
     services:
       postgres:                         # the app under test keeps its data in a throwaway PostgreSQL 16, as on Azure
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16   # official image, AWS public mirror (Docker Hub rate-limits GitHub runners)
         env:
           POSTGRES_PASSWORD: checks
         options: >-
@@ -179,7 +179,7 @@ jobs:
       image: mcr.microsoft.com/playwright/python:v1.65.2-noble
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16   # official image, AWS public mirror (Docker Hub rate-limits GitHub runners)
         env:
           POSTGRES_PASSWORD: checks
         options: >-
