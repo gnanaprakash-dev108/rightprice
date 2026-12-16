@@ -386,7 +386,8 @@ def _split(lines, side_kg, side_ne, flat):
     own_ne = 1.0 / tot                   # as masters.resolve sets the flat count from the lines
     scale = side_ne / own_ne if side_ne > 0 and own_ne > 0 else 1.0
     out = [{"label": str(x.get("label") or x.get("yarn") or f"Yarn {i + 1}"), "yarn": x.get("yarn"), "share": _n(x, "share"),
-            "ne": _n(x, "ne") * scale, "kg": side_kg * wi / tot} for i, (x, wi) in enumerate(zip(lines, w))]
+            "ne": _n(x, "ne") * scale, "kg": side_kg * wi / tot,
+            **({"plies": int(x["plies"])} if x.get("plies") else {})} for i, (x, wi) in enumerate(zip(lines, w))]
     for key, value in flat.items():
         own = [_n(x, key) for x in lines]
         if value <= 0 or not side_kg:
