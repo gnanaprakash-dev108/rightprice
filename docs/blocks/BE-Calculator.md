@@ -6,8 +6,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
-`price_items` passes each row's "own" mark to the brain (a line added one at a time, or marked "Own choices" by an update
-from New cost); new change-record entity `list_line` (each choice changed on a Right cost line).
+`price_items` passes each row's "own" mark to the brain (a line marked "Own choices" by an update from New cost; lines
+never saved again keep the brain's costing, so no figure already shown moves until GP says so); new change-record entity `list_line` (each choice changed on a Right cost line).
 
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 

@@ -710,8 +710,8 @@ def quote_costings(items, m=None):
       - for such a code quoted by a mill on another card than its purchases' costing: the brain's choices and order month
         costed on the quote's card ("card");
       - else the row's own choices costed by the function the brain costs with (masters.cost on what a costing rests on,
-        costed_on), on today's rates ("today"); so too a row marked own (a line saved in Create cost / New cost: rules/
-        calculator.py price_items) of a code the brain holds whose choices are not that costing's (same_costing): it shows
+        costed_on), on today's rates ("today"); so too a row marked own (a line changed and saved again in New cost:
+        rules/calculator.py price_items) of a code the brain holds whose choices are not that costing's (same_costing): it shows
         the cost of its own saved choices, the figure New cost gave (GP, 16 Dec 2026, Stage 1). An uploaded quote of a code
         the brain holds stays on the brain's costing (part F2).
     Each: {"source", "shown" (shown()), "res" (compact(): what costing.brief reads), "full" (masters.cost's whole answer,
@@ -734,7 +734,7 @@ def quote_costings(items, m=None):
         own = bool(item[3]) if len(item) > 3 else False
         fkg = None
         if cs is not None and own and sel and not same_costing(sel, cs.get("choices")):
-            # a line saved in Create cost / New cost on other choices than its code's purchases: on its own, its code's lanes' freight
+            # a line saved again in New cost on other choices than its code's purchases: on its own, its code's lanes' freight
             cs, fkg = None, (x.get("extra") or {}).get("freight_kg")
         if cs is not None and cs.get("shown") is not None:
             bcard = (x.get("extra") or {}).get("card") or {}

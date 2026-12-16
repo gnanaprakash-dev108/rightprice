@@ -6,8 +6,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
-`rules/brain.py quote_costings`: a row marked own (added one at a time from Create cost / New cost, or an uploaded line
-changed in New cost; `rules/calculator.py price_items` marks it) of a code the brain holds is costed on its own choices on
+`rules/brain.py quote_costings`: a row marked own (a line changed and saved again in New cost; `rules/calculator.py
+price_items` marks it; lines never saved again keep the brain's costing until GP says so) of a code the brain holds is costed on its own choices on
 today's rates ("today") when they are not the purchase costing's (`same_costing`); its freight stays its code's lanes'. A line
 on the purchase's own choices, and every uploaded quote, stay on the brain's costing as before.
 
