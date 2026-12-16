@@ -23,7 +23,7 @@
   }, true);
   // one reload by itself first (GP, 16 Dec 2026): a script cut off by the browser (about 1 load in 500) comes on the second
   // try; only when the start fails again within RETRY_WINDOW does the line with Reload show
-  const RETRY_KEY = "rp-boot-retry", RETRY_WINDOW = 120000;
+  const RETRY_KEY = "rp-boot-retry", RETRY_WINDOW = 180000;      // more than BOOT_LIMIT + a slow second load: never a second reload by itself
   const retried = () => { try { const at = Number(sessionStorage.getItem(RETRY_KEY)); return at > 0 && Date.now() - at < RETRY_WINDOW; } catch (e) { return true; } };
   function failed() {
     const boot = document.querySelector("#main > .boot");
