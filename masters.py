@@ -576,7 +576,7 @@ def _yarn_lines_given(sel, side):
     if not mix:
         return None
     return [{"yarn": x["yarn"], "share": x["share"] / 100.0, "ne": x["ne"], "plies": x["plies"], "kind": x["kind"], "fibre": None,
-             "remark": None} for x in mix]
+             "remark": x["line"].get("remark"), "link": x["line"].get("link")} for x in mix]     # what the reader assumed, said
 
 
 def _close(a, b):

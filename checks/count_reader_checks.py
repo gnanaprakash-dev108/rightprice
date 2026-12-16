@@ -1,5 +1,5 @@
 """The one count reader (counts.py; GP's answers of 15 Dec 2026, dec15-decisions.md D-8, D-9, D-16): every golden-set pattern
-and every hold, on made-up look-alikes only (rule 4: never GP's own strings), and each path wired to it (the PLM / purchase-order
+and every unsure count (costed on its best reading, said; GP 16 Dec 2026) or hold, on made-up look-alikes only (rule 4: never GP's own strings), and each path wired to it (the PLM / purchase-order
 costing, the Calculator's mill sheet, the yarn list import, the Warp yarn mix). Run by check_engine.py, in no part."""
 import counts
 
@@ -46,12 +46,22 @@ def run(m):
     sheet = {"Fab Code": "MUQ1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": "40+2/80 (98/2)", "Weft": "40", "EPI": 120,
              "PPI": 84, "F.W.": 58, "Weave": "Plain", "Variety": "MU1"}
     sel, problems, notes = mill_sheet.to_inputs(sheet, m)
-    sel_h, problems_h, _ = mill_sheet.to_inputs(dict(sheet, Warp="30s+20s"), m)
+    sel_h, problems_h, notes_h = mill_sheet.to_inputs(dict(sheet, Warp="30s+20s"), m)
     sel_p, problems_p, _ = mill_sheet.to_inputs(dict(sheet, Warp="40 xyz7"), m)
     two = counts.read_one("30s+20s")["lines"]
     long_u = quote_job.understood_json({"warp": "40s", "weft": "40s", "width_in": 58, "route": "Piece Dyed", "weave": "Plain",
                                         "finish": "Normal", "pattern": "Solid",
                                         "assumed": [f"Made-up remark {i} \"quoted\" " + "é" * 90 for i in range(60)]})
+    # GP, 16 Dec 2026 ("Cost on best reading + remark"): every unsure count is costed, assumed, its remark said with its link
+    asm = lambda res, side="warp": all(ln["confidence"] == "assumed" for ln in res[side])       # noqa: E731
+    ratio_bad, ratio_scaled = r("30s+20s+10s (60/40) x 40", cot), r("30s+20s (2:1) x 40", cot)
+    ply3, ply_twice = r("40 (3 ply) x 40"), r("2/40 TFO x 40")
+    l_cot, dash_one = r("50 L x 50 L", cot), r("40-60 x 40", cot)
+    try:
+        import masters
+        masters_cost = masters.cost(plus_po, m) if plus_po else None
+    except ValueError as e:         # the check below fails, naming it
+        masters_cost = e
     weigh = [(ln, kg) for ln, kg in zip(solved["warp"] + solved["weft"], (0.0135, 0.0156, 0.02))]
     checks = [
         # GP's settled rules and the golden patterns (G01-G13 look-alikes)
@@ -66,8 +76,10 @@ def run(m):
         ("Lea: '50Lea' and, on a linen content, '50 L' are 50 lea = Ne 17.86 (TC-F3: never Ne 50)",
          _ne(r("50Lea x 50Lea", lin), "warp") == 17.86 and _ne(r("50 L x 50 L", lin), "weft") == 17.86
          and _ne(r("36C x 40Lea", "60% Linen 40% Cotton"), "weft") == 14.29),
-        ("'L' after a count on a content with no linen is held, never Ne and never Lycra; 'LY' stays a stretch word",
-         r("50 L x 50 L", cot)["held"] and not r("30 LY x 30", cel)["held"] and counts.is_stretch(r("30 LY x 30", cel)["warp"][0])),
+        ("'L' after a count on a content with no linen is costed as Ne (assumed, 'ask if it is lea'), never Lycra; 'LY' stays a stretch word",
+         not l_cot["held"] and _ne(l_cot, "warp") == 50 and asm(l_cot) and "'L' on a content with no linen" in l_cot["warp"][0]["remark"]
+         and l_cot["warp"][0]["link"] == "count_breakup" and any("ask if it is lea" in x for x in l_cot["remarks"])
+         and not r("30 LY x 30", cel)["held"] and counts.is_stretch(r("30 LY x 30", cel)["warp"][0])),
         ("'+' separates yarns and a ratio after the group is the share of ends; no '+' a bracket is the fibre blend (G13 look-alike)",
          [(ln["count"], ln["share"]) for ln in g13["warp"]] == [(36, 0.6), (30, 0.4)] and len(g13["weft"]) == 1
          and g13["weft"][0]["share"] == 1.0 and g13["weft"][0]["fibre"] == "Acrylic/Viscose" and not g13["held"]),
@@ -78,8 +90,14 @@ def run(m):
          and counts.read_one("N40D/30D")["lines"][0]["core_denier"] == 30 and counts.read_one("50/40D")["lines"][0]["ne"] == 50),
         ("Q16: '+150D Poly' on a content with no stretch fibre is a yarn of its own, said in a remark",
          len(sep_yarn["warp"]) == 2 and sep_yarn["warp"][1]["system"] == "Denier" and any("a yarn of its own" in x for x in sep_yarn["remarks"])),
-        ("Q4: '+' with no ratio and no coverage or composition answer is held, 'Ask ratio'",
-         any(h.startswith("Ask ratio") for h in sep_yarn["held"]) and all(ln["remark"] == "Ask ratio" for ln in sep_yarn["warp"])),
+        ("Q4: '+' with no ratio and no coverage or composition answer is costed on an equal split, 'Ask ratio' linked to the count ratio",
+         not sep_yarn["held"] and [ln["share"] for ln in sep_yarn["warp"]] == [0.5, 0.5] and asm(sep_yarn)
+         and all("Ask ratio" in ln["remark"] and ln["link"] == "count_ratio" for ln in sep_yarn["warp"])
+         and any("Ask ratio" in x and "equal split" in x for x in sep_yarn["remarks"])),
+        ("A bracket ratio that does not fit: one figure a yarn is scaled to 100 ((2:1) = 66.7/33.3), else an equal split; 'Ask ratio'",
+         not ratio_bad["held"] and [ln["share"] for ln in ratio_bad["warp"]] == [0.3333] * 3 and asm(ratio_bad)
+         and not ratio_scaled["held"] and [ln["share"] for ln in ratio_scaled["warp"]] == [0.6667, 0.3333]
+         and all("Ask ratio" in ln["remark"] and ln["link"] == "count_ratio" for ln in ratio_bad["warp"] + ratio_scaled["warp"])),
         ("Q4: with EPI and PPI, the composition gives the only split that fits (assumed, said)",
          not solved["held"] and abs(solved["warp"][0]["share"] - 0.54) < 0.02 and solved["warp"][0]["confidence"] == "assumed"
          and any("worked out from the composition" in x for x in solved["remarks"])),
@@ -93,41 +111,55 @@ def run(m):
         ("Q2: one count with no separator is the same yarn both sides, 'One count for both sides (assumed)'",
          _ne(one, "warp") == _ne(one, "weft") == 25 and one["remarks"][0] == "One count for both sides (assumed)"
          and one["warp"][0]["confidence"] == "assumed"),
-        ("Q5: a bare 2/xx on wool with no system is held, 'GP pending: Ne or Nm'; '2/48 Nm' reads",
-         any("GP pending: Ne or Nm" in h for h in r("2/52 x 2/52", wool)["held"]) and not r("2/52 Nm x 2/52 Nm", wool)["held"]),
-        ("Q12: FFT, a lone M and ML on linen are held, 'GP pending'",
+        ("Q5 (GP pending, still held): a bare 2/xx on wool with no system is held, 'GP pending: Ne or Nm'; '2/48 Nm' reads",
+         any("GP pending: Ne or Nm" in h for h in r("2/52 x 2/52", wool)["held"]) and not r("2/52 Nm x 2/52 Nm", wool)["held"]
+         and counts.GP_PENDING == {"Q5": True, "Q12": True}),
+        ("Q12 (GP pending, still held): FFT, a lone M and ML on linen are held, 'GP pending'",
          all(r(t, c)["held"] and r(t, c)["warp"][0]["remark"] == "GP pending" for t, c in (("36 FFT x 36", cot), ("36 M x 36", cot), ("36 ML x 36 ML", lin)))),
-        ("Q15: a dash between two full counts is held for review; a dash as ply ('2-44 PV') reads two-ply",
-         any("Dash between two counts" in h for h in r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose")["held"])
+        ("Q15: a dash between two full counts is costed on the first (assumed, said); a dash as ply ('2-44 PV') reads two-ply",
+         not r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose")["held"]
+         and _w(r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose"))["weft"].startswith("2/36s")
+         and any("Dash between two counts" in x and "costed on the first" in x for x in r("2/36 PV-2/36 PV", "65% Polyester 35% Viscose")["remarks"])
+         and not dash_one["held"] and _ne(dash_one, "warp") == 40 and asm(dash_one) and "costed on the first, 40s" in dash_one["warp"][0]["remark"]
          and _ne(r("2-44 PV x 2-44 PV", "65% Polyester 35% Viscose"), "warp") == 22),
         ("Q14: a count only partly read fails with its reason, never a guess",
          r("36 qq7 x 36")["held"] == ["Count not fully read: '36 qq7'"] and r("30s+ x 40")["held"] == ["Count not fully read: '30s+'"]),
         ("Q17: a knit is skipped (woven only)", r("40x40", cot, construction="Single jersey knit")["knit"] and r("40x40 knit")["knit"]),
-        ("No count, or a weight in the count column, is held", r("TBC")["held"] == ["No count given"] and r("120 grams")["held"]),
+        ("No count, or a weight in the count column, is not costed (nothing to read), with its reason",
+         r("TBC")["held"] == ["No count given"] and r("120 grams")["held"] == ["Not a count: '120 grams'"]),
         # the paths
         ("PLM path (TC-F3 look-alike): '60 L' on linen costs as 60 lea = Ne 21.43, not Ne 60",
          why_f3 is None and tcf3["Warp count system"] == "Lea (linen)" and tcf3["Warp count"] == 60
          and round(tcf3["Warp yarn lines"][0]["ne"], 2) == 21.43),
-        ("PLM path: '+' with no ratio is not costed, 'Ask ratio'; with a ratio each yarn costs on its share, said",
-         plus_po is None and why_po.startswith("Ask ratio") and why_rp is None and ratio_po["Warp yarn"] == cot_po["Warp yarn"]
+        ("PLM path: '+' with no ratio is costed on an equal split, 'Ask ratio' in its remarks; with a ratio each yarn costs on its share, said",
+         plus_po is not None and why_po is None and [ln["share"] for ln in plus_po["Warp yarn lines"]] == [0.5, 0.5]
+         and any("Ask ratio" in x for x in plus_po["Count remarks"]) and why_rp is None and ratio_po["Warp yarn"] == cot_po["Warp yarn"]
          and any("Several yarns: 40s 98% + 2/80s 2%, each costed on its share" in x for x in ratio_po["Count remarks"])
          and [ln["share"] for ln in ratio_po["Warp yarn lines"]] == [0.98, 0.02]),
+        ("PLM path to the costing: an 'Ask ratio' line costs, its remark in the costing's Remarks linked to the count ratio",
+         isinstance(masters_cost, dict) and any("Ask ratio" in x["text"] and x["link"] == "count_ratio" for x in masters_cost.get("remarks") or [])),
         ("PLM cotton path: CM40 and 2/80s find the plain cotton yarns as before", cot_po is not None and cot_po["Warp yarn"] and cot_po["Weft yarn"]),
         ("Mill sheet path: one reader; '40+2/80 (98/2)' carries its two lines in the choices, with the remark",
          not problems and sel["Warp yarn"] and any("Several yarns" in x for x in notes) and len(sel["Warp yarn lines"]) == 2),
-        ("Mill sheet path: a held side is not costed and says why; a partly read count fails with its reason",
-         any("Ask ratio" in x for x in problems_h) and "Warp yarn" not in sel_h
+        ("Mill sheet path: '30s+20s' with no ratio is costed (equal split, 'Ask ratio' in its notes); a partly read count fails with its reason",
+         not any("Ask ratio" in x for x in problems_h) and sel_h.get("Warp yarn") and any("Ask ratio" in x for x in notes_h)
+         and [ln["share"] for ln in sel_h["Warp yarn lines"]] == [0.5, 0.5]
          and any("Count not fully read: '40 xyz7'" in x for x in problems_p) and "Warp yarn" not in sel_p),
         ("Mill sheet count_parts and the Warp yarn mix go through the reader",
          mill_sheet.count_parts("40+2/80 (98/2)") == ["40s", "2/80s"] and mill_sheet.count_parts("40x40") is None
          and [x["line"]["share"] for x in cost_table.read_warp_mix("40+2/80 (98/2)")] == [0.98, 0.02]),
         ("Yarn list import: '60 L' on a linen composition is the same yarn as '60 Lea'",
-         yarn_list.match_key("Linen", "60 L") == yarn_list.match_key("Linen", "60 Lea") and yarn_list.match_key("Cotton", "60 L") is None),
-        ("blends.read_count names a side's lead yarn; a held count reads as None", blends.read_count("60 L") is None
+         yarn_list.match_key("Linen", "60 L") == yarn_list.match_key("Linen", "60 Lea")
+         and yarn_list.match_key("Cotton", "60 L") != yarn_list.match_key("Linen", "60 L")),
+        ("blends.read_count names a side's lead yarn; '60 L' with no linen reads Ne 60 (assumed); a held count (Q5) reads as None",
+         blends.read_count("60 L")["ne"] == 60 and blends.read_count("2/52", wool) is None
          and round(blends.read_count("60 L", lin)["ne"], 2) == 21.43 and blends.read_count("30/1+26NML")["value"] == 30),
         # the cold review of 15 Dec 2026
-        ("An explicit 's' is Ne: a later D or L is held, never denier ('40s D', '40s L' on linen); '30s/40D' keeps its core",
-         r("40s D x 40s")["held"][0].startswith("'s' (Ne) and 'D'") and r("40s L x 40s", lin)["held"]
+        ("An explicit 's' is Ne: a later D or L is costed as Ne, never denier or lea ('40s D', '40s L' on linen), 'Two count systems' said; "
+         "'30s/40D' keeps its core",
+         not r("40s D x 40s")["held"] and _ne(r("40s D x 40s"), "warp") == 40 and asm(r("40s D x 40s"))
+         and r("40s D x 40s")["warp"][0]["remark"].startswith("Two count systems ('s' and 'D')")
+         and not r("40s L x 40s", lin)["held"] and _ne(r("40s L x 40s", lin), "warp") == 40
          and counts.read_one("30s/40D")["lines"][0]["core_denier"] == 40 and _ne(r("60S LEA x 60S LEA"), "warp") == 21.43),
         ("'w/' (with) is not wool: 'Cotton w/ Lycra 2/40' reads 2/40; 'P/W' still wool",
          not counts.has_wool("Cotton w/ Spandex") and counts.has_wool("P/W 70/30")
@@ -136,8 +168,14 @@ def run(m):
          _ne(r("2/150D x 2/150D"), "warp") == round(5315 / 150 / 2, 2) and blends.norm_count(blends.read_count("2/150D")) == "2/150D"
          and _ne(r("2/70D x 70D"), "warp") == round(5315 / 140, 2)),
         ("A ply is a whole number: '1.5/40' does not read", r("1.5/40 x 40")["held"] == ["Count not fully read: '1.5/40'"]),
-        ("Ply in words ('2 ply', 'Dbl', 'TFO', 'D/F') is held with its reason",
-         all(any("Ply written in words" in h for h in r(t)["held"]) for t in ("40 (2 ply) x 40", "40s Dbl x 40s", "20s TFO x 20s", "D/F", "40s D/F x 40s"))),
+        ("Ply in words ('2 ply', 'Dbl', 'TFO', 'D/F') is costed as the count on two plies (2/40s = Ne 20), assumed and said",
+         all(not r(t)["held"] and _ne(r(t), "warp") == 20 and asm(r(t)) and r(t)["warp"][0]["remark"].startswith("Ply in words")
+             and r(t)["warp"][0]["link"] == "count_breakup" for t in ("40 (2 ply) x 40", "40s Dbl x 40s", "40s D/F x 40s"))
+         and _ne(r("20s TFO x 20s"), "warp") == 10),
+        ("Ply in words: '3 ply' is three plies; a ply word beside a ply written ('2/40 TFO') is not counted twice; a ply word alone "
+         "('D/F') has no count: not costed, with its reason",
+         _ne(ply3, "warp") == 13.33 and _ne(ply_twice, "warp") == 20 and "not counted twice" in ply_twice["warp"][0]["remark"]
+         and any("Ply written in words" in h and "no count" in h for h in r("D/F")["held"])),
         ("A coverage '3/1' (a weave) is no ratio; '3/1 ends' and '- 2/1' are",
          counts._ratio_of("3/1", two) is None and counts._ratio_of("3/1 ends", two) == [75.0, 25.0]
          and [round(x) for x in counts._ratio_of("a - 2/1", two)] == [67, 33]),

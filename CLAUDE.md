@@ -119,6 +119,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   every assumption goes in its Remarks ("Assumed 100% dyed", "One count for both sides", "Ask ratio", "Assumed warp yarn
   dyed", "Pattern decides: ask back"), with a link to the pop-up that changes it (Count breakup, Dyed coverage breakup,
   count ratio). The recommended reading is right in most cases, not all, so a person corrects it from the remark.
+- **A count the reader is unsure of is costed (GP, 16 Dec 2026):** on its best reading, the remark says what was assumed; only a
+  line with no count read stays not costed (Q5/Q12 stay held until GP answers).
 - **Reverse check of a worked-out ratio (GP, 15 Dec 2026):** once the yarn weights are known, each fibre's weight share is
   compared with the blend's stated % and the remark says whether they agree.
 - **New cost is where a person meets the system (GP, 15 Dec 2026):** every one of the 64 costing situations (S1-S64, the path
