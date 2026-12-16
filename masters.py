@@ -622,10 +622,10 @@ def _share(v):
     return None if v is None or v < 0 else v
 
 
-def _yarn_lines_given(sel, side):
+def _yarn_lines_given(sel, side, shades=None):
     """A side's yarns as given: 'Warp yarn lines' (the count reader's lines: {text, yarn, count, system, ply, ne, types, fibre,
-    share, core_denier, confidence, remark}) or the side's mix text ('Warp yarn mix', 'Weft yarn mix'). [{yarn, share (a
-    fraction), ne, plies, kind, fibre, remark}], or None when neither is given. Shares not known: refused, 'Ask ratio' (Q4)."""
+    share, core_denier, confidence, remark, shade}) or the side's mix text ('Warp yarn mix', 'Weft yarn mix'). [{yarn, share (a
+    fraction), ne, plies, kind, fibre, remark, shade}], or None when neither is given. A line's shade must be on shades. Shares not known: refused, 'Ask ratio' (Q4)."""
     raw = sel.get(f"{side} yarn lines")
     if isinstance(raw, str) and raw.strip():
         import json
@@ -643,9 +643,16 @@ def _yarn_lines_given(sel, side):
             plies = int(_num(g.get("ply")) or 1)
             types = " ".join(str(t) for t in (g.get("types") or [])) if isinstance(g.get("types"), (list, tuple)) else str(g.get("types") or "")
             kind = "Filament" if ("filament" in types.lower() or str(g.get("system") or "").lower().startswith("denier")) else "Spun"
+            shade = None if _blank(g.get("shade")) else str(g["shade"]).strip()
+            if shade is not None:       # as the mix text reads it: any case, an old word as its new name
+                known = {str(x).lower(): str(x) for x in (shades if shades is not None else cost_table.YARN_SHADES)}
+                known.update({o.lower(): n for o, n in cost_table.SHADE_RENAMES.items() if n.lower() in known})
+                if shade.lower() not in known:
+                    raise ValueError(f"'{side} yarn lines': shade '{shade}' is not on the list")
+                shade = known[shade.lower()]
             out.append({"yarn": g.get("yarn") or g.get("text"), "share": _share(g.get("share")), "ne": ne, "plies": plies, "kind": kind,
                         "fibre": g.get("fibre"), "remark": g.get("remark"), "situation": g.get("situation"), "link": g.get("link"),
-                        "grade_line": g if counts.grade(g) else None})
+                        "grade_line": g if counts.grade(g) else None, "shade": shade})
         if len(out) >= 2:
             if any(x["share"] is None for x in out):
                 raise ValueError(f"'{side} yarn lines': the yarns' shares are not known: Ask ratio")
@@ -656,11 +663,11 @@ def _yarn_lines_given(sel, side):
             for x in out:
                 x["share"] = x["share"] / scale
         return out
-    mix = cost_table.read_yarn_mix(sel.get(cost_table.MIX_FIELDS[side]), cost_table.MIX_FIELDS[side], sel.get("Blend"))
+    mix = cost_table.read_yarn_mix(sel.get(cost_table.MIX_FIELDS[side]), cost_table.MIX_FIELDS[side], sel.get("Blend"), shades)
     if not mix:
         return None
     return [{"yarn": x["yarn"], "share": x["share"] / 100.0, "ne": x["ne"], "plies": x["plies"], "kind": x["kind"], "fibre": None,
-             "remark": x["line"].get("remark"), "link": x["line"].get("link")} for x in mix]     # what the reader assumed, said
+             "remark": x["line"].get("remark"), "link": x["line"].get("link"), "shade": x.get("shade")} for x in mix]     # what the reader assumed, said
 
 
 def _close(a, b):
@@ -727,7 +734,7 @@ def _line_yarn(g, side, side_key, side_row, masters, ytab, yr, yarn_rate, sel, r
     if g.get("remark"):
         remark(g["remark"], g.get("situation"), g.get("link") or "count_breakup")
     return {"share": float(g["share"]), "ne": float(ne), "rate": float(rate), "basis": basis, "key": key, "row": row, "plies": plies,
-            "label": label, "content": content}
+            "label": label, "content": content, "shade": g.get("shade")}
 
 
 ON_WEIGHT = "Cost on weight"       # a choice Create cost alone sets (mark_on_weight); kept with the line by Add to list
@@ -940,8 +947,10 @@ def resolve(sel, masters, on=None, dated=None):
         plies = _plies(row, key) if row is not None else (2 if str(sel.get(f"{side} yarn ply") or "").strip().lower() in ("yes", "true", "1") else 1)
         one = [{"share": 1.0, "ne": inp[f"{s_}_ne"], "rate": inp[f"{s_}_rate"], "key": key, "row": row, "plies": plies,
                 "label": key or f"{side} yarn", "content": _row_content(row) if row is not None else (blend or {"Cotton": 100.0})}]
-        given = _yarn_lines_given(sel, side)
+        given = _yarn_lines_given(sel, side, L["Yarn shade"])
         if given is None or len(given) < 2:
+            if given and given[0].get("shade"):        # one yarn that names its shade: dyed in it, as in a mix
+                one[0]["shade"] = given[0]["shade"]
             for g in given or []:
                 if g.get("remark"):
                     remark(g["remark"], g.get("situation"), g.get("link") or "count_breakup")
@@ -1036,15 +1045,25 @@ def resolve(sel, masters, on=None, dated=None):
     assumed_full = False
     for side, shade in (("warp", warp_shade), ("weft", weft_shade)):
         Side = side.capitalize()
-        p = _num(sel.get(f"{Side} dyed %"))
+        lines_s = sides[side]
+        # a yarn that names its own shade (GP, 15 Dec 2026, in place of dyed %) is dyed in it on its own kg; the side's shade and
+        # dyed % stay for the yarns that name none
+        own = [x for x in lines_s if x.get("shade")]
+        rest = len(own) < len(lines_s)
+        p_typed = _num(sel.get(f"{Side} dyed %"))
+        p = p_typed
         if p is None:
             p = 0.0 if (stripe and side == "weft" and not weft_dyed_typed) else 100.0
-            assumed_full = assumed_full or (yd and p >= 100 and shade not in ("Undyed", cost_table.SCOUR)
+            assumed_full = assumed_full or (rest and yd and p >= 100 and shade not in ("Undyed", cost_table.SCOUR)
                                             and not (side == "weft" and weft_typed and not weft_dyed_typed))
         if not 0 <= p <= 100:
             raise ValueError(f"'{Side} dyed %' is a share from 0 to 100")
+        weft_off = side == "weft" and yd and str(_loc(masters["Weft_Options"], "Weft (yarn dyed)", weft_opt,
+                                                         "Rs per kg weft dyeing applies")).strip().lower() != "yes"
+        if own and p_typed is not None and not rest and not weft_off:
+            remark(f"{Side} dyed % {p_typed:g} is not used: each of the {side}'s yarns names its own shade", situation_of("3.6"),
+                   "dyed_breakup")
         rate_shade = float(_loc(ydt, "Shade", shade, "Rs per kg yarn"))
-        lines_s = sides[side]
         many = len(lines_s) > 1
         for x in lines_s:
             key, yrow = x["key"], x["row"]
@@ -1052,6 +1071,10 @@ def resolve(sel, masters, on=None, dated=None):
             if yrow is not None and str(yrow.get("Dye charge") or "").strip().lower() == "dyed yarn":
                 x["dye"] = 0.0
                 note(f"{Side} yarn dyeing", f"{key}: a dyed yarn (its Dye charge on Yarn prices), no yarn dyeing", 0.0, "Rs/kg", "Yarn prices", table="Yarn_Rates")
+                continue
+            if x.get("shade"):
+                x["dye"] = float(_loc(ydt, "Shade", x["shade"], "Rs per kg yarn"))
+                note(f"{Side} yarn dyeing", f"{tag}{x['shade']} (its own shade)", round(x["dye"], 4), "Rs/kg", _loc(ydt, "Shade", x["shade"], "Basis"))
                 continue
             if p <= 0 or shade == "Undyed":
                 x["dye"] = 0.0
@@ -1079,8 +1102,10 @@ def resolve(sel, masters, on=None, dated=None):
         if inp["weft_dye_per_m"]:
             labels["weft_dye_per_m"] = weft_opt
             note("Weft dyeing, flat charge", weft_opt, inp["weft_dye_per_m"], "Rs/m", wo["Basis"])
-        if stripe and not weft_dyed_typed and _num(sel.get("Weft dyed %")) is None and inp["warp_dye"] > 0:
-            remark(f"Assumed warp yarn dyed ({warp_shade}), the weft not: a stripe", situation_of("3.8"), "dyed_breakup")
+        if stripe and not weft_dyed_typed and _num(sel.get("Weft dyed %")) is None and inp["warp_dye"] > 0 \
+                and not any(x.get("shade") for x in sides["weft"]):
+            remark("Assumed the weft not dyed: a stripe" if all(x.get("shade") for x in sides["warp"])
+                   else f"Assumed warp yarn dyed ({warp_shade}), the weft not: a stripe", situation_of("3.8"), "dyed_breakup")
         elif assumed_full and inp["warp_dye"] + inp["weft_dye"] > 0:
             remark("Assumed 100% dyed", situation_of("3.6"), "dyed_breakup")
 
@@ -1437,7 +1462,9 @@ def make_template(masters):
         "Count system chosen (English Ne when blank), is used for the weight; the yarn's rate per kg is unchanged.",
         "Warp yarn mix and Weft yarn mix are optional: a side of two or more yarns with their shares of the ends (warp) or picks "
         "(weft), e.g. 30s 50% + 2/70 50% (or 40+2/80 (98/2)). Each yarn is costed as its own line: its own yarn on Yarn prices "
-        "(the side's yarn when the count agrees, else a yarn of its count), price, dyeing and sizing band. Blank: the side's yarn.",
+        "(the side's yarn when the count agrees, else a yarn of its count), price, dyeing and sizing band. Blank: the side's yarn. "
+        "A yarn may name its own shade after it (30s 50% Dark + 2/70 50% Undyed): it is dyed in that shade on its own kg, in place "
+        "of the side's shade and dyed %; a yarn that names none takes the side's shade and dyed %.",
         "Mill rate card columns are optional. Left blank: up to 8 shafts, no top beam, weft dyed, the Normal print "
         "on a white ground for a printed fabric, and the order size slab for quantity.",
         "Print method is Rs a metre on top of the ground's dyeing (Print ground White: scouring / bleaching; Dyed: the piece "

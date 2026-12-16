@@ -109,7 +109,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   Fibre dyeing add is not added on Heat set + dye or Double, only on Single.
 - **Several yarns on a side (GP, 15 Dec 2026; replaces the 14 Dec "Warp mix" sizing rule when built):** a yarn's share is its
   share of ends (warp) or picks (weft); a Weft yarn mix like the warp's; each yarn its own content and its own shade (replaces
-  dyed %); yarn wastage one % by route. Built together with the three-stage wastage below, on GP's go.
+  dyed %); yarn wastage one % by route. Built together with the three-stage wastage below (GP's go, 16 Dec 2026). A yarn's
+  shade is written after it in the mix (30s 50% Dark + 2/80 50% Undyed) or as "shade" on a yarn line; a yarn naming none
+  takes the side's shade and dyed %.
 - **Wastage in three stages (GP, 15 Dec 2026; built with several yarns):** yarn wastage as today, x (1 + %); weaving wastage =
   today's process wastage figures, renamed, on the woven cloth only, x (1 + %); final process wastage Dyeing 8%, Printing 10%,
   RFD and bleached 6%, none on yarn dyed, as cost / (1 - %) on everything before it, the print charge inside that base.
@@ -169,7 +171,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 ## 6. Reporting
 
 - **One figure, the latest (GP, 13 Dec 2026):** notes and reports give a calculation's latest figure only (Qlty-1 =
-  Rs 203.89 on GP's rates, rate version 17), never its older values beside it.
+  Rs 203.47 on GP's rates, rate version 22), never its older values beside it.
 
 - Report to GP in **short, plain words**. No jargon, file paths or commit hashes unless asked.
 - Say what is done, what is live, what waits on GP, and the time left.
@@ -226,8 +228,8 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **EPI and PPI are finished counts. No finishing shrinkage on the warp (GP, 12 Dec 2026):** the warp kg is EPI x
   finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage); the warp wastage holds the loss. Finishing
   shrinkage is used only when "PPI is" = Greige: the weft kg and the weaving picks are divided by (1 - shrinkage).
-  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.89/m on GP's
-  rates (version 17); Rs 198.48 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
+  Process wastage and overhead are % of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 203.47/m on GP's
+  rates (version 22); Rs 198.48 on the made-up rates. Two settings stay: "PPI is" (Finished, default / Greige) and "Overhead on" (Base, default / Base +
   wastage); live runs Overhead on Base + wastage, as GP set it.
 - **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
   tiles, value and name only (7; 8 when PPI is Greige, with Finishing shrinkage); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
