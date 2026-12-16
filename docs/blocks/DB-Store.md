@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+`SqlStore.update_list_row`: a fabric-list line's columns changed in place (same Id, same row), inside the caller's list
+transaction; the list's columns extended as `_append` does. No new table.
+
 ## A pool of connections for the pages (10 Dec 2026, improvement round track 4; not merged)
 
 The review found every page sharing one database connection against 120 worker threads: one slow query held up the rest,

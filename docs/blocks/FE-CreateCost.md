@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+Save on a line opened from Right cost: the toast says "Saved: should-cost Rs X → Rs Y" (the server's before and after).
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 Warp dyed % and Weft dyed % on a yarn dyed fabric (blank: 100, a stripe's weft 0); Print ground (White / Dyed, with the

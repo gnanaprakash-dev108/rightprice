@@ -68,21 +68,84 @@ def _list_add(sel, m, replace, who):
     from rules import fabric_detail, rightcost                  # part P2: a spec GSM typed is a real number above zero
     fabric_detail.number_or_400(sel.get(fabric_detail.SPEC_GSM), "The GSM on the spec sheet")
     log = common.read_log()
-    mill, old_id = None, None
     if replace and "Id" in log.columns and (log["Id"].astype(str) == replace).any():
         old = log[log["Id"].astype(str) == replace].iloc[0]
-        mill, old_id = common._loads(old.get("Mill"), None), replace
-    row = _list_row(sel, m, mill=mill)
+        return _list_update(replace, old, sel, m, who)
+    row = _list_row(sel, m)
 
     def keep():                         # within add_one's transaction (store.tx joins it): the line and its owner at once
-        if old_id is not None:
-            store.get().replace_list_row(old_id, row, who=who)
-        else:
-            store.get().append_list([row], who=who)
+        store.get().append_list([row], who=who)
     from rules import calculator        # part F2: the row's upload (the day's rows added one at a time) and Items group
     # one transaction for the line and its owner row: a desk sync in between would record the quote with no owner (review fix)
-    calculator.add_one(row["Id"], sel, who=who, like=old_id, owner=rightcost.owner_of(who), keep=keep)
+    calculator.add_one(row["Id"], sel, who=who, owner=rightcost.owner_of(who), keep=keep)
     return {"saved": True, "id": row["Id"]}
+
+
+# GP, 16 Dec 2026 (Stage 1): a line saved again from New cost is that same line: its Id, owner, upload, Items group, status,
+# remarks, tracker steps, mill columns and day added stay; its choices and should-cost change in place, and each choice that
+# changed is one entry of the line's Log tab ("PPI 90 → 80", who and when: rules/items.py item_log). OWN marks a line changed
+# so: it is costed on its own choices from then on, even for a code the brain holds (rules/calculator.py price_items).
+OWN = "Own choices"
+LOG_ENTITY = "list_line"                # its entries in the change record (foundation/audit.py), by the line's Id
+CHANGED = ("Fabric code", "Description", "Supplier", "Quoted Rs/m", "Should-cost Rs/m", "Should-cost Rs/kg", "Gap Rs/m", "Gap %",
+           "Inputs", "Result", "Problems")             # a mill sheet's import Notes stay (cold review)
+
+
+def _shown(v):
+    """A choice as the Log tab writes it: 90 not 90.0, a blank as (blank)."""
+    if v is None or v == "":
+        return "(blank)"
+    if isinstance(v, float) and v.is_integer():
+        return f"{v:g}"
+    return str(v)
+
+
+def input_changes(before, after):
+    """[(choice, was, now)] of every costing choice that differs between two saved sets of choices, in the order the second
+    names them (then the ones it dropped); numbers equal however written (rules/brain.py same_costing's reading)."""
+    from rules import brain
+    out = []
+    for k in list(after) + [k for k in before if k not in after]:
+        a, b = before.get(k), after.get(k)
+        if (a in (None, "")) and (b in (None, "")):
+            continue
+        if a in (None, "") or b in (None, "") or brain._plain(a) != brain._plain(b):
+            out.append((k, a, b))
+    return out
+
+
+def _list_update(line_id, old, sel, m, who):
+    """The line updated in place (see OWN above). Answers {"saved", "id" (the same), "before", "after" (should-cost Rs/m),
+    "changes": ["PPI 90 → 80", ...]}."""
+    was = _should_shown(line_id)                    # the figure the list and the fabric page showed (the brain's, for a code it holds)
+    mill = common._loads(old.get("Mill"), None)
+    row = _list_row(sel, m, mill=mill)
+    before_sel = common._loads(old.get("Inputs"), None) or {}
+    after_sel = json.loads(row["Inputs"])
+    changes = input_changes(before_sel, after_sel)
+    fields = {k: row[k] for k in CHANGED}
+    if changes:                                     # a save with no change moves no figure (cold review)
+        fields[OWN] = "Yes"
+    words = [f"{k} {_shown(a)} → {_shown(b)}" for k, a, b in changes]
+    from rules import calculator
+    with store.get().tx(write="list") as c:
+        if not store.get().update_list_row(line_id, fields, who=who, c=c):
+            raise common.Refused(404, "That line is no longer in Right cost")
+        for k, a, b in changes:
+            calculator.record(LOG_ENTITY, line_id, f"{k} {_shown(a)} → {_shown(b)}", before={k: a}, after={k: b}, who=who, c=c)
+    try:
+        from rules import desk          # the desk's row of the line follows its new figure (as add_one does)
+        desk.sync(who)
+    except Exception:
+        pass
+    return {"saved": True, "id": line_id, "updated": True, "before": was, "after": _should_shown(line_id), "changes": words}
+
+
+def _should_shown(line_id):
+    """A line's should-cost Rs/m as the list and the fabric page show it (list_view: kept while nothing it rests on moves, so
+    the page's next look reads the same answer), or None."""
+    hit = next((i for i in list_view(None)["rows"] if i["id"] == str(line_id)), None)
+    return None if hit is None or hit.get("should_cost") is None else round(hit["should_cost"], 2)
 
 
 @upload_log.logs("Fabric list", counts=upload_log.quote_counts)
@@ -175,7 +238,8 @@ def _list_view(options: dict = None):
                 "sheet_terms": None if not mill else (mill_sheet.terms_for(mill, mm) or {}).get("mill"),
                 "should_cost": None, "gap": None, "gap_pct": None, "placeholders": [], "simulated": None, "sim_gap": None,
                 "sim_gap_pct": None, "quantity": None, "at_stake": None, "brief": None,
-                "supplier": common.clean(r.get("Supplier")), "description": common.clean(r.get("Description")), "upload": common.clean(r.get("Upload"))}
+                "supplier": common.clean(r.get("Supplier")), "description": common.clean(r.get("Description")), "upload": common.clean(r.get("Upload")),
+                "own_choices": str(r.get(OWN) or "") == "Yes"}
         if mill and item["sheet_terms"] is None:
             item["notes"] = list(item["notes"]) + ["no per-end and per-pick figures for this mill in the rate master (Mill sheet terms), so those upcharges were not checked"]
         if inputs is None:                   # a costing saved before choices were kept: shown, not re-costed

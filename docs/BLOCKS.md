@@ -277,7 +277,7 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
 
 ### FE-CreateCost
 
@@ -299,7 +299,7 @@ line, maths, Rs/m, remarks), the Count breakup and Dyed coverage breakup pop-ups
 
 **Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "New cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "New cost's situations through the server", "Brief:"), package_d_checks.
 
-**Check tags:** check_server: brief, rightcost, package_d, p2, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
+**Check tags:** check_server: brief, rightcost, package_d, p2, same_line, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
 
 ### FE-RightCost-Shared
 
@@ -1246,7 +1246,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, per_person, millcards, yarnlist, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, per_person, millcards, yarnlist, same_line, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
 
 ### BE-Calculator
 
@@ -1957,6 +1957,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)
+- `checks/same_line_checks.py` (check_server.py's part "same_line", 16 Dec 2026: a Right cost line saved again from New cost is that same line, on its own choices, its Log naming each choice changed)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)

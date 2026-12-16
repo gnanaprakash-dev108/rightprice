@@ -3731,6 +3731,52 @@ def main():
                 check("Right cost: Open in New cost, on a first load, costs the row in the popup at its should-cost",
                       page.get_attribute(".scrim[data-popup]", "data-tab") == "cost" and abs(got - should) < 0.02, f"{got} against {should}")
                 page.context.close()
+                # GP, 16 Dec 2026 (Stage 1): the line's EPI changed in New cost and saved is that same line: same address, status and
+                # remarks kept, the toast's before and after, the page's should-cost New cost's figure, its Log tab naming the change
+                key_ = urllib.parse.unquote(where["item"].split("/", 1)[1])
+                line_ = key_.split("|", 1)[1]
+                row0 = next(r for r in app.api("/api/list", {})["rows"] if r["id"] == line_)
+                epi0 = float(row0["inputs"]["EPI"])
+                st0 = app.api("/api/item-status")["items"].get(key_) or {}
+                app.api("/api/item-status", {"changes": {key_: {"status": "In negotiation", "remarks": "made-up remark"}}})
+                page = tab()
+                page.goto(fabric_page.replace("/#", f"/?at={time.time()}#"))
+                page.wait_for_selector(".dhead h1")
+                page.click(".dicons button[aria-label='Open in New cost']")
+                page.wait_for_selector(".popup .hero .big")
+                big0 = page.inner_text(".popup .hero .big")
+                if not page.is_visible(".popup #f-epi"):
+                    page.click(".popup .step-head[data-step=cons]")
+                page.fill(".popup #f-epi", f"{epi0 - 12:g}")
+                page.wait_for_function("b => document.querySelector('.popup .hero .big').textContent !== b", arg=big0)
+                new_fig = float(page.inner_text(".popup .hero .big").replace("Rs", "").replace("/ m", "").replace(",", ""))
+                page.click(".popup .nc-head .nc-save")
+                page.wait_for_function("() => /Saved: should-cost/.test((document.querySelector('#toast') || {}).textContent || '')")
+                toast_ = page.inner_text("#toast")
+                page.go_back()
+                page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')")
+                fig_ = f"{new_fig:,.2f}"
+                try:
+                    page.wait_for_function("f => [...document.querySelectorAll('.form2 .f')].some(e => /Should-cost Rs\\/m/.test(e.textContent) && e.textContent.includes(f))", arg=fig_, timeout=60000)
+                    shown_ = True
+                except Exception:
+                    shown_ = False
+                page.click(".main .tabs .tab:has-text('Log')")
+                words_ = f"EPI {epi0:g} → {epi0 - 12:g}"
+                try:
+                    page.wait_for_function("w => ((document.querySelector('.main .log') || {}).textContent || '').includes(w)", arg=words_, timeout=30000)
+                    logged_ = True
+                except Exception:
+                    logged_ = False
+                st_ = app.api("/api/item-status")["items"].get(key_) or {}
+                check("New cost: a line saved again is that same line (GP, 16 Dec 2026): its page's address, status and remarks stay, the toast gives the "
+                      "should-cost before and after, the page shows New cost's figure without a reload, and its Log tab names the change",
+                      urllib.parse.unquote(page.url).endswith(key_) and st_.get("status") == "In negotiation" and st_.get("remarks") == "made-up remark"
+                      and "→" in toast_ and fig_ in toast_ and shown_ and logged_ and not page.errors,
+                      f"{toast_!r} shown {shown_} logged {logged_} {st_} {page.url} {page.errors[:3]}")
+                page.context.close()
+                app.api("/api/list/add", dict(row0["inputs"], _id=line_))          # back as it was (the checks below rest on its figures)
+                app.api("/api/item-status", {"changes": {key_: {"status": st0.get("status") or "", "remarks": st0.get("remarks") or ""}}})
                 page = tab()
                 page.goto(fabric_page.replace("/#", f"/?at={time.time()}#"))
                 page.wait_for_selector(".dhead h1")

@@ -850,10 +850,31 @@ class SqlStore:
         with self.tx(write="list") as c:
             return self._remove(c, ids, who)
 
-    def replace_list_row(self, old_id, row, who=""):
-        with self.tx(write="list") as c:
-            self._remove(c, [old_id], who)
-            self._append(c, [row], who)
+    def update_list_row(self, line_id, fields, who="", c=None):
+        """A line changed in place (GP, 16 Dec 2026: a line saved again from New cost keeps its Id and everything else): only
+        `fields` ({column: value}, written as _append writes them) change. Within the caller's list transaction (c), else
+        its own. True when the line was there (not removed)."""
+        if c is None:
+            with self.tx(write="list") as c2:
+                return self.update_list_row(line_id, fields, who, c2)
+        got = c.one(f"SELECT id, {', '.join(self.SQL_COLS)}, extra FROM quote WHERE removed_at IS NULL AND legacy_id = %s "
+                    "ORDER BY id DESC LIMIT 1 FOR UPDATE", (str(line_id),))
+        if got is None:
+            return False
+        t = {col: v for col, v in zip(QUOTE_COLUMNS, got[1:-1])}
+        t.update(json.loads(got[-1] or "{}"))
+        cols, texts = _list_texts([fields])
+        t.update(texts[0])
+        header = self._header(c)
+        new = list(header if header is not None else LOG_COLS)
+        new += [k for k in cols if k not in new]
+        if new != header:
+            c.run("DELETE FROM store_meta WHERE key = 'list_columns'")
+            c.run("INSERT INTO store_meta (key, value) VALUES ('list_columns', %s)", (json.dumps(new),))
+        extra = {k: v for k, v in t.items() if k not in QUOTE_COLUMNS}
+        c.run(f"UPDATE quote SET {', '.join(f'{col} = %s' for col in self.SQL_COLS)}, extra = %s WHERE id = %s",
+              [t.get(k) for k in QUOTE_COLUMNS] + [json.dumps(extra), got[0]])
+        return True
 
     # ------------------------------------------------ negotiation tracker
     STEP = ["step_id", "at", "step_date", "kind", "price", "note", "recorded_by"]

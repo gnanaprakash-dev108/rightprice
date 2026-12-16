@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+The Log tab also lists each choice changed in New cost ("EPI 162 → 150 (who, in New cost)"), and asks the server again
+once the line's choices or should-cost change. Checked: check_browser section 2-fabric (a line's EPI changed and saved in New
+cost: same address, status and remarks kept, toast, the page's figure, the Log entry).
+
 ## "Open in New cost" (16 Dec 2026, branch claude/project-thread-xn4h4t)
 
 - GP (16 Dec 2026): the fabric page's "Open in Create cost" icon is renamed "Open in New cost" and opens the fabric in New cost (the S1-S64 page). On the fabric page only: the icon and its phone Actions menu item, the Costing and Negotiation tabs' buttons ("Open in New cost", "Full brief in New cost") and the notes that named Create cost. The list's quick view (drawn from this file) and other pages keep their words' words are unchanged.

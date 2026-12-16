@@ -30,6 +30,7 @@ import time
 import traceback
 
 import blends
+import cost_table
 import data_dated
 import data_po_costing as dpc
 import data_purchases as dp
@@ -63,6 +64,23 @@ def _sha(v):
 def costed_on(sel):
     """The choices a costing rests on (no code, words, mill, price or metres)."""
     return {k: v for k, v in (sel or {}).items() if k not in NOT_COSTED_ON and v not in (None, "")}
+
+
+def _plain(v):
+    """A choice's value as two copies of one costing compare it: a number as a number (162 = 162.0 = "162"), a word stripped."""
+    if isinstance(v, bool):
+        return v
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return str(v).strip()
+
+
+def same_costing(a, b):
+    """Whether two sets of choices give one costing (GP, 16 Dec 2026, Stage 1): what each rests on (costed_on), an old shade
+    word read as its new name, numbers equal however they are written."""
+    pa, pb = (costed_on(cost_table.shades_on_table(dict(x or {}))) for x in (a, b))
+    return pa.keys() == pb.keys() and all(_plain(pa[k]) == _plain(pb[k]) for k in pa)
 
 
 def mill_name(supplier):
@@ -685,14 +703,17 @@ def freight_for(codes):
 # ------------------------------------------------------------------ a quote costed as the brain costs (part F2, the Calculator)
 def quote_costings(items, m=None):
     """The Calculator's rows costed by the brain (part F2, GP 3 Dec 2026: no second costing path). items: {key: (fabric code,
-    costing choices or None[, the mill named on it])}. A row is costed on its mill's card, else Standard rates (IA v3 F5,
+    costing choices or None[, the mill named on it[, own]])}. A row is costed on its mill's card, else Standard rates (IA v3 F5,
     rules/mill_cards.py); "card" says which. Returns {key: costing}, each:
       - for a fabric code the brain holds a costing of (bought in the last 12 months): that costing as it is kept, on the yarn
         rates of its order month (the same figures as the purchase's own row; "brain");
       - for such a code quoted by a mill on another card than its purchases' costing: the brain's choices and order month
         costed on the quote's card ("card");
       - else the row's own choices costed by the function the brain costs with (masters.cost on what a costing rests on,
-        costed_on), on today's rates ("today").
+        costed_on), on today's rates ("today"); so too a row marked own (a line changed and saved again in New cost:
+        rules/calculator.py price_items) of a code the brain holds whose choices are not that costing's (same_costing): it shows
+        the cost of its own saved choices, the figure New cost gave (GP, 16 Dec 2026, Stage 1). An uploaded quote of a code
+        the brain holds stays on the brain's costing (part F2).
     Each: {"source", "shown" (shown()), "res" (compact(): what costing.brief reads), "full" (masters.cost's whole answer,
     "today" only), "choices" (what it was costed on), "month" (the order month, "brain" only), "route_note" (the brain's data
     conflict: no figure may be shown for it), "freight_kg" (the freight a kilo of that code's own lanes, or None), "error"}."""
@@ -710,6 +731,11 @@ def quote_costings(items, m=None):
         card = mill_cards.label_of_masters(mm)
         x = held_codes.get(str(code or "").strip()) if code else None
         cs = costs_.get(x["basis"]) if x and x.get("basis") else None
+        own = bool(item[3]) if len(item) > 3 else False
+        fkg = None
+        if cs is not None and own and sel and not same_costing(sel, cs.get("choices")):
+            # a line saved again in New cost on other choices than its code's purchases: on its own, its code's lanes' freight
+            cs, fkg = None, (x.get("extra") or {}).get("freight_kg")
         if cs is not None and cs.get("shown") is not None:
             bcard = (x.get("extra") or {}).get("card") or {}
             if bcard.get("mills") or bcard.get("key") != ck:
@@ -725,7 +751,7 @@ def quote_costings(items, m=None):
         try:
             res = masters.cost(on, mm)
             out[key] = {"source": "today", "shown": shown(res), "res": compact(res), "full": res, "choices": on, "month": None,
-                        "route_note": None, "freight_kg": None, "error": None, "card": card}
+                        "route_note": None, "freight_kg": fkg, "error": None, "card": card}
         except Exception as e:
             out[key] = {"source": "today", "shown": None, "res": None, "full": None, "choices": on, "month": None, "route_note": None,
                         "freight_kg": None, "error": str(e), "card": card}

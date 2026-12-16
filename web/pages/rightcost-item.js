@@ -158,14 +158,19 @@ function renderDetail(main) {
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
     const movedAt = (store.get("edits-moved", null) || {}).at || "9999";
     const mine = state.log.filter(x => !x.server && x.text.startsWith(r.code + ": status") && x.at < movedAt).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) + " (kept in this browser only, before status and remarks were kept on the server)" }));
+    // asked again once the line's choices change (saved from New cost, GP 16 Dec 2026): its Log then names each choice changed
+    const sig = JSON.stringify([r.choices || null, r.should]), sigs = state.itemLogSig = state.itemLogSig || {};
+    if (sigs[k] !== undefined && sigs[k] !== sig && (state.itemLog || {})[k]) delete state.itemLog[k];
+    sigs[k] = sig;
     const kept = (state.itemLog || {})[k];
     if (kept === undefined) loadItemLog(k);
-    const changes = (kept || []).map(e => ({ at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"} (${e.by || "not signed in"})${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` }));
+    const changes = (kept || []).map(e => e.change ? { at: e.at, text: `${e.change} (${e.by || "not signed in"}, in New cost)` }
+      : { at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"} (${e.by || "not signed in"})${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` });
     const ng = state.negos[k] || {}, who = x => x ? ` (${x})` : "", stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
     const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
       ...(ng.removed || []).flatMap(e => [{ at: e.at, text: `Negotiation step recorded${who(e.by)}, since removed: ${stepText(e)}` }, { at: e.removed_at, text: `Negotiation step removed${who(e.removed_by)}: ${stepText(e)}` }])];
     const all = [...mine, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${whenOf(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), and no change of status or remarks."));
+    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${whenOf(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), no change of status or remarks, and no choice changed in New cost."));
   }
   fill(main, crumbs, head, tabs, content);
   renderSelbar();

@@ -316,6 +316,7 @@ AUDIT_ENTITIES = {
     "yarn_index": "Reference yarn indexes (What-if's index clause)",
     "yarn_index_reading": "Readings of a reference index",
     "mill_breakup": "Mills' own cost break-ups",
+    "list_line": "Right cost lines changed in New cost (each choice, was and now)",      # rules/fabric_list.py, GP 16 Dec 2026
 }
 
 
@@ -1443,7 +1444,11 @@ def price_items(items, m, sim=None):
     bs = basis()
     # IA v3 F5: each row on the card of the mill named on it (its Supplier, else its upload's Mill), else Standard rates
     mill_of = lambda i: i["supplier"] or (((place_.get(i["id"]) or {}).get("upload") or {}).get("mill")) or ""
-    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i)) for i in items
+    # GP, 16 Dec 2026 (Stage 1): a line changed and saved again in New cost is costed on its own saved choices, the figure New
+    # cost gave, even for a code the brain holds (rules/brain.py). Lines never saved again keep the brain's costing as before
+    # (no figure already shown moves until GP says so)
+    own = lambda i: bool(i.get("own_choices"))
+    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i), own(i)) for i in items
             if i["inputs"] is not None and not i["problems"]}
     got = brain.quote_costings(want, m)
     names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))

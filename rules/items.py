@@ -22,13 +22,21 @@ def items(viewer=None):
 
 
 def item_log(key: str):
-    """One fabric's changes, newest first (who, when, what it became, and how)."""
+    """One fabric's changes, newest first (who, when, what it became, and how); a Right cost line's also each choice changed
+    in New cost ({"change": "PPI 90 → 80", "at", "by", "how": "New cost"}, rules/fabric_list.py)."""
     key = str(key or "")
     if not KEY.match(key):
         raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
     from rules import rightcost
     rightcost.owned_or_404([key])           # H9
-    return {"key": key, "log": store.get().read_item_log(key)}
+    log = store.get().read_item_log(key)
+    if key.startswith("Fabric list|"):      # GP, 16 Dec 2026: each choice changed in New cost ("PPI 90 → 80"), with who and when
+        from rules import fabric_list
+        from foundation import audit
+        got = audit.rows(limit=200, entity=fabric_list.LOG_ENTITY, entity_id=key.split("|", 1)[1])["rows"]
+        log = sorted(log + [{"key": key, "at": r["at"], "by": r["who"], "how": "New cost", "change": r["action"]} for r in got],
+                     key=lambda e: str(e["at"]), reverse=True)
+    return {"key": key, "log": log}
 
 
 def change(payload: dict, who: str = ""):

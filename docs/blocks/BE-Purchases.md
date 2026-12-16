@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
+
+`rules/brain.py quote_costings`: a row marked own (a line changed and saved again in New cost; `rules/calculator.py
+price_items` marks it; lines never saved again keep the brain's costing until GP says so) of a code the brain holds is costed on its own choices on
+today's rates ("today") when they are not the purchase costing's (`same_costing`); its freight stays its code's lanes'. A line
+on the purchase's own choices, and every uploaded quote, stay on the brain's costing as before.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 `pilot.py`: a purchase's weave by `grouping.weave_of`; a printed purchase on a white ground with the Normal print.

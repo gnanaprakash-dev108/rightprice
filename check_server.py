@@ -153,6 +153,8 @@ CHECK_TAGS = {
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
     "delete_forever": ["BE-Access", "BE-Server"],
+    # GP, 16 Dec 2026 (Stage 1, checks/same_line_checks.py): a line saved from New cost is that same line, on its own choices
+    "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -193,6 +195,7 @@ CHECK_NEEDS = {
     "sheets": ["stage2"],               # Dec 11 part D: the made-up purchases' lanes (freight) and mills (a card's supplier list)
     "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "ordergroups": ["stage2"],      # Dec 11 J9-J12: the made-up purchases stage 2 loads
+    "same_line": ["stage2"],        # a code the brain holds: the made-up purchases stage 2 loads
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1181,6 +1184,9 @@ def main():
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
+        if TAGS.unit("same_line"):          # GP, 16 Dec 2026 (Stage 1): New cost's Save updates that same line
+            __import__("checks.same_line_checks", fromlist=["*"]).run(c, check, _ready_costs)
+            lap = _lap("same_line_checks", lap)
         if TAGS.unit("delete_forever"):     # GP, 15-16 Dec 2026: Admin may delete anything forever (checks/delete_forever_checks.py)
             __import__("checks.delete_forever_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("delete_forever_checks", lap)
@@ -5576,9 +5582,9 @@ def assistant_checks():
         rp = call("add_fabric_to_list", choices=dict(ex, **{"Quoted price (Rs/m)": 230}), replaces_key=fm_["key"])
         rows2, by = live(), who()
         rp_id = rp["key"].split("|", 1)[1]
-        check(tag + "add_fabric_to_list adds the same row as Cost a fabric's Add to list, and replaces a row as editing it does; recorded as \"AI assistant\"",
-              strip([rows[fm_["key"].split("|", 1)[1]]]) == strip([rows[fw_["id"]]]) and rp["replaced"] == fm_["key"] and fm_["key"].split("|", 1)[1] not in rows2
-              and rows2[rp_id]["inputs"]["Quoted price (Rs/m)"] == 230 and by[fm_["key"].split("|", 1)[1]] == (AI, AI) and by[rp_id] == (AI, None)
+        check(tag + "add_fabric_to_list adds the same row as Cost a fabric's Add to list, and updates a row in place (same key) as editing it does; recorded as \"AI assistant\"",
+              strip([rows[fm_["key"].split("|", 1)[1]]]) == strip([rows[fw_["id"]]]) and rp["replaced"] == fm_["key"] and rp["key"] == fm_["key"] and len(rows2) == len(rows)
+              and rows2[rp_id]["inputs"]["Quoted price (Rs/m)"] == 230 and by[rp_id] == (AI, None)
               and by[fw_["id"]] == ("gp@example.com", None), str(rp))
         bad_weave = dict(ex, Weave="Not a weave")
         check(tag + "add_fabric_to_list refuses a fabric the costing refuses, in the screen's words; a field name it does not know is refused, not kept",
