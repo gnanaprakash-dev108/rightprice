@@ -20,6 +20,40 @@ def _spec(warp, weft, blend, epi=100, ppi=80):
             "finishedwidth_uom": "inch", "finish_name": "Normal", "blend_name": blend, "Content group": grouping.blend_group(blend)}
 
 
+def _grade_costs(m, ctx):
+    """Q12 (GP, 16 Dec 2026): a made-up 100% linen '40 FFT' costed with and without a made-up FFT yarn on a copy of the yarn list,
+    and a grade named in a costing run with no grade yarn on the list (R4 must not add it)."""
+    import copy
+
+    import masters
+    import pandas as pd
+    import pilot
+    yr = m["Yarn_Rates"]
+    with_fft = copy.copy(m)
+    row = dict(yr[yr["Yarn key"] == "Linen 40 Lea"].iloc[0], **{"Yarn key": "Linen 40 Lea FFT", "Rate Rs/kg": 1500.0,
+                                                                "Basis": "Made-up grade price", "Similar names": "40 FFT"})
+    with_fft["Yarn_Rates"] = pd.concat([yr, pd.DataFrame([row])], ignore_index=True)
+
+    def rates(res):
+        got = {u["Item"]: u["Value"] for u in res["rates_used"] if u["Item"] in ("Warp yarn", "Weft yarn")}
+        return got.get("Warp yarn"), got.get("Weft yarn")
+    sel, _ = pilot.fabric_inputs("MUFFT", _spec("40 FFT", "40 FFT", "100% Linen"), ctx, 1500)
+    out = {"with": rates(masters.cost(sel, with_fft))}
+    plain = masters.cost(sel, m)
+    out.update({"without": rates(plain), "without_remarks": [x["text"] for x in plain["remarks"]]})
+    added, auto = [], masters.AUTO_YARN
+    masters.AUTO_YARN = lambda n: added.append(n)       # R4 stood in for: records a yarn it would add, adds none
+    try:
+        named = dict(masters.EXAMPLE_ROW, **{"Blend": "100% Linen", "Route": "Piece Dyed", "Pattern": "Solid", "Warp yarn dyeing": None,
+                                             "Weft yarn dyeing": None, "Warp yarn": "Linen 40 Lea M", "Weft yarn": "40 Lea M"})
+        with masters.costing_run():
+            res = masters.cost(named, m)
+    finally:
+        masters.AUTO_YARN = auto
+    out.update({"named": rates(res), "named_remarks": [x["text"] for x in res["remarks"]], "added": added})
+    return out
+
+
 def run(m):
     import blends
     import cost_table
@@ -63,6 +97,8 @@ def run(m):
     except ValueError as e:         # the check below fails, naming it
         masters_cost = e
     weigh = [(ln, kg) for ln, kg in zip(solved["warp"] + solved["weft"], (0.0135, 0.0156, 0.02))]
+    grade_cost = _grade_costs(m, ctx)
+    plain_rate = float(m["Yarn_Rates"].set_index("Yarn key").loc["Linen 40 Lea", "Rate Rs/kg"])
     checks = [
         # GP's settled rules and the golden patterns (G01-G13 look-alikes)
         ("x, X, * and × separate warp from weft; a bare count is Ne (D13); s, /1 and /NE are Ne",
@@ -112,16 +148,35 @@ def run(m):
          _ne(one, "warp") == _ne(one, "weft") == 25 and one["remarks"][0] == "One count for both sides (assumed)"
          and one["warp"][0]["confidence"] == "assumed"),
         ("Q5 (GP, 16 Dec 2026): a wool count with no system is Nm ('2/52' on wool = 2/52 Nm, Ne 26/1.6934); '2/52 Nm' the same; "
-         "a PV yarn on a wool blend stays Ne; Q12 alone is still pending",
+         "a PV yarn on a wool blend stays Ne; a lone M on a content with no linen alone is still pending",
          not r("2/52 x 2/52", wool)["held"] and abs(_ne(r("2/52 x 2/52", wool), "warp") - 26 / 1.6934) < 0.01
          and abs(_ne(r("2/52 Nm x 2/52 Nm", wool), "warp") - 26 / 1.6934) < 0.01 and abs(_ne(r("48 x 48", wool), "warp") - 48 * 0.5905) < 0.01
-         and counts.GP_PENDING == {"Q12": True}),
+         and counts.GP_PENDING == {"M": True}),
         ("A ply word on wool ('40 Dbl') is costed as 2/40 Nm, said",
          not r("40 Dbl x 40 Dbl", wool)["held"] and abs(_ne(r("40 Dbl x 40 Dbl", wool), "warp") - 20 / 1.6934) < 0.01),
         ("The yarn list import refuses a count read only on an assumption ('40 Dbl'), and takes '2/40' as before",
          (blends.read_count("40 Dbl", cot) or {}).get("assumed") is True and not (blends.read_count("2/40", cot) or {}).get("assumed")),
-        ("Q12 (GP pending, still held): FFT, a lone M and ML on linen are held, 'GP pending'",
-         all(r(t, c)["held"] and r(t, c)["warp"][0]["remark"] == "GP pending" for t, c in (("36 FFT x 36", cot), ("36 M x 36", cot), ("36 ML x 36 ML", lin)))),
+        ("Q12 (GP, 16 Dec 2026): on linen FFT, M and ML are grades: '36 FFT x 36 FFT', '36 M', '36 ML' are costed on 36 Lea (Ne 12.86), "
+         "the grade kept in the types, assumed, said with the Count breakup link",
+         all(not r(t, lin)["held"] and [(_ne(r(t, lin), s_), r(t, lin)[s_][0]["system"], r(t, lin)[s_][0]["types"]) for s_ in ("warp", "weft")]
+             == [(12.86, "Lea", [g])] * 2 and asm(r(t, lin)) and asm(r(t, lin), "weft")
+             and r(t, lin)["warp"][0]["remark"] == f"{g} is a linen grade ({what}): costed on 36 Lea"
+             and r(t, lin)["warp"][0]["link"] == "count_breakup" and counts.grade(r(t, lin)["warp"][0]) == g
+             for t, g, what in (("36 FFT x 36 FFT", "FFT", "fine flax tow"), ("36 M x 36 M", "M", "medium"), ("36 ML x 36 ML", "ML", "medium-long")))
+         and r("36 Lea FFT x 36 Lea", lin)["warp"][0]["confidence"] == "read" and counts.grade(r("36 Lea FFT x 36", lin)["warp"][0]) == "FFT"),
+        ("Q12 off linen: a lone M stays held, 'GP pending' (its own switch); 'ML' on cotton stays melange as written; FFT with no linen is held "
+         "for review",
+         r("36 M x 36", cot)["held"] and r("36 M x 36", cot)["warp"][0]["remark"] == "GP pending"
+         and not r("36 ML x 36 ML", cot)["held"] and r("36 ML x 36 ML", cot)["warp"][0]["types"] == ["ML"]
+         and counts.grade(r("36 ML x 36 ML", cot)["warp"][0]) is None and _ne(r("36 ML x 36 ML", cot), "warp") == 36
+         and r("36 FFT x 36", cot)["held"] and "held for review" in r("36 FFT x 36", cot)["warp"][0]["remark"]),
+        ("Q12 prices: a grade's own yarn on Yarn prices (a made-up row, found by its Similar name) is used; with none, the plain lea "
+         "yarn, said; a grade named in a costing finds its plain lea yarn and is never added at Rs 1",
+         grade_cost["with"] == (1500.0, 1500.0) and grade_cost["without"] == (plain_rate, plain_rate)
+         and any(x.startswith("Warp 40 Lea FFT: no FFT yarn with a price on Yarn prices, costed on the plain 40 Lea price (Linen 40 Lea)")
+                 for x in grade_cost["without_remarks"])
+         and grade_cost["named"] == (plain_rate, plain_rate) and not grade_cost["added"]
+         and any("(M is a linen grade, medium): no M yarn" in x for x in grade_cost["named_remarks"])),
         ("Q15: a dash between two full counts is costed on the first (assumed, said); a dash as ply ('2-44 PV') reads two-ply; "
          "a dash that could be denier over filaments ('150-72', '40-60') stays held",
          bool(r("150-72 x 40", cot)["held"]) and bool(r("40-60 x 40", cot)["held"]) and

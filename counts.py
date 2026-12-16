@@ -15,7 +15,9 @@ read(text, content, coverage_warp, coverage_weft) -> {"warp": [line ...], "weft"
      pop-up that changes an assumption ("count_breakup" | "count_ratio") or None}
 It never guesses silently: what it assumes is said in the line's remark and in "remarks". A count it is unsure of is costed on
 its best reading, "assumed" (GP, 16 Dec 2026: "Cost on best reading + remark"); only a line with no count read (no count, not a
-count, a count not fully read, a knit) and GP's pending answer (Q12) are "held" (the fabric is not costed, and says why).
+count, a count not fully read, a knit), a reading two parts disagree on (a dash that could be denier over filaments, FFT on a
+content with no linen) and GP's pending answer (a lone M on a content with no linen, GP_PENDING) are "held" (the fabric is not
+costed, and says why).
 
 GP's rules (dec15-research.md "Settled"): x, X, * and × separate warp from weft; '+' separates yarns; a ratio in brackets
 after a '+' group is the share of ends or picks; no '+' means one yarn (a bracket is then the fibre blend); spandex written
@@ -33,7 +35,11 @@ The proposed rules of dec15-findings.md R4 and GP's answers:
     the fibres' weight shares with the blend afterwards;
   - Q5 a count on a wool content with no system: Nm (GP, 16 Dec 2026: Ne = Nm x 0.5905);
   - Q10 a count ratio and a coverage ratio that differ: the count's ratio wins, the remark names both;
-  - Q12 FFT, a lone M, ML on linen: held, "GP pending" (GP_PENDING: still held, 16 Dec 2026);
+  - Q12 (GP, 16 Dec 2026, "Number is the count, letters the grade"): on a linen or flax content FFT (fine flax tow), M (medium)
+    and ML (medium-long) are linen grades: the number is the count, lea when no system is written ('36 FFT' = 36 Lea, assumed,
+    "FFT is a linen grade (fine flax tow): costed on 36 Lea"); the grade stays in the line's types (grade(line)), so the grade's
+    own yarn on Yarn prices is priced, else the plain lea yarn of the count, said (masters.grade_yarn, blends.resolve_sides);
+    off linen a lone M stays held, "GP pending" (GP_PENDING["M"]), 'ML' stays melange as written, FFT is held for review;
   - Q14 a count only partly read fails: "Count not fully read: '<text>'" (no count read: not costed);
   - Q15 a dash between two full counts: costed on the first count, assumed (GP, 16 Dec 2026);
   - ply in words ('Dbl', 'TFO', 'D/F', '2 ply'): the count with the plies the word names (2 unless a number says), assumed;
@@ -75,10 +81,15 @@ FIBRE_WORDS = {
 }
 SYSTEM_WORDS = {"s", "ne", "nm", "nml", "lea", "d", "dn", "den", "denier", "f"}
 NON_WOOL = {"pv", "pvl", "pvly", "poly", "polyester", "tencel", "ten", "tnc", "vis", "viscose", "v", "n", "nylon"}
-PENDING = {"fft": "GP pending: what FFT means", "m": "GP pending: 'M' is melange, modal or mercerised"}
-# GP's pending answers (CLAUDE.md "GP pending answers"): Q12 (FFT, a lone M, ML on linen) stays held (Q5 answered: wool is Nm)
-# until GP answers; every other unsure count is costed on its best reading (GP, 16 Dec 2026). The one switch for each:
-GP_PENDING = {"Q12": True}       # Q5 answered 16 Dec 2026: wool is Nm
+# GP, 16 Dec 2026 (Q12, "Number is the count, letters the grade"): on a linen or flax content FFT, M and ML are linen grades, not
+# counts; the number beside one is the count, lea when no system is written ('36 FFT' = 36 Lea); the grade stays in the line's
+# types, so a yarn of that grade on Yarn prices is priced (masters.grade_yarn), else the plain lea yarn of the count, said
+LINEN_GRADES = {"fft": "fine flax tow", "m": "medium", "ml": "medium-long"}
+PENDING = {"m": "GP pending: a lone 'M' on a content with no linen is melange, modal or mercerised"}
+# GP's pending answers (CLAUDE.md "GP pending answers"): a lone M on a content with no linen stays held until GP answers (Q12's
+# answer covers linen only; Q5 answered: wool is Nm); every other unsure count is costed on its best reading (GP, 16 Dec 2026).
+# The one switch for each:
+GP_PENDING = {"M": True}         # a lone M on a content with no linen (golden-set row Q17); 'ML' there stays melange, as written
 LINK_BREAKUP, LINK_RATIO = "count_breakup", "count_ratio"     # the pop-up that changes an assumption (masters.resolve's remarks)
 
 
@@ -270,11 +281,16 @@ def read_yarn(part, content=None):
         system = "Ne"
     kept = re.findall(r"[A-Za-z]+", pre_kept + " " + after_kept)
     words = [w.lower() for w in kept]
-    for w in words:
-        if w in PENDING and GP_PENDING["Q12"]:
+    grade = None
+    for w, w_kept in zip(words, kept):
+        if w in LINEN_GRADES and has_linen(content):
+            grade = grade or w_kept.upper()         # Q12 (GP, 16 Dec 2026): a linen grade, never a count
+            continue
+        if w == "m" and GP_PENDING["M"]:
             raise Held(f"{PENDING[w]}: '{raw}'", "GP pending")
-        if w == "ml" and has_linen(content) and GP_PENDING["Q12"]:
-            raise Held(f"GP pending: 'ML' on linen: '{raw}'", "GP pending")
+        if w == "fft":                  # a linen grade on a content with no linen: the two disagree, held as before
+            raise Held(f"'FFT' (a linen grade, fine flax tow) on a content with no linen, held for review: '{raw}'",
+                       "FFT on a content with no linen: held for review")
         if w == "l" and not has_linen(content) and "l" not in said:
             said.append("l")
     if re.search(r"\d", after.split("+")[0]):
@@ -299,6 +315,9 @@ def read_yarn(part, content=None):
             raise NotRead(raw)
     types = [w for w in kept if w.lower() not in SYSTEM_WORDS or w.lower() in ("f",) and False]
     types += words_in
+    if system is None and grade:
+        system = "Lea"                  # Q12 (GP, 16 Dec 2026): the number beside a linen grade is the count in lea, said below
+        said.append("grade")
     if system is None:
         if has_wool(content) and not (set(words) & NON_WOOL):
             system = "Nm"               # GP, 16 Dec 2026 (Q5): a wool count is Nm (Ne = Nm x 0.5905), every one with no system written
@@ -314,6 +333,8 @@ def read_yarn(part, content=None):
     if alias is not None and abs(engine.to_ne(alias, "Lea") - line["ne"]) / line["ne"] > 0.05:
         raise NotRead(raw)
     line["fibre"] = _fibre_of(line, kept, words_in)
+    if grade and "Linen" not in str(line["fibre"] or "").split("/"):
+        line["fibre"] = "/".join(x for x in ("Linen", line["fibre"]) if x)      # a linen grade is a linen yarn
     if ply_word:
         if line["ply"] == 1:
             line = dict(_line(raw, n, system, word_plies, types, core=core), fibre=line["fibre"])
@@ -325,6 +346,8 @@ def read_yarn(part, content=None):
             assume(line, f"'L' on a content with no linen: '{raw}' read as {name(line)} (Ne); ask if it is lea")
         elif s == "dash":
             assume(line, f"Dash between two counts ('{raw}'): costed on the first, {name(line)}")
+        elif s == "grade":
+            assume(line, f"{grade} is a linen grade ({LINEN_GRADES[grade.lower()]}): costed on {name(line)}")
         elif s.startswith("Two count systems"):
             assume(line, f"{s}: '{raw}' read as {name(line)}, the 's' (Ne)")
         else:
@@ -813,6 +836,31 @@ def name(line):
     if line["system"] == "Ne" and line["ply"] > 1:
         base = f"{line['ply']}/{c}s"
     return base + (f" ({line['core_denier']:g}D core)" if line.get("core_denier") else "")
+
+
+def grade(line):
+    """The linen grade a line carries (Q12, GP 16 Dec 2026: 'FFT', 'M' or 'ML', as the reader keeps it in the line's types), or
+    None: only on a linen line ('ML' on cotton stays melange)."""
+    if "Linen" not in str((line or {}).get("fibre") or "").split("/"):
+        return None
+    return next((str(w).upper() for w in line.get("types") or [] if str(w).lower() in LINEN_GRADES), None)
+
+
+def grade_in(text):
+    """The linen grade word in a yarn's name ('Linen 36 Lea FFT' -> 'FFT'), or None."""
+    m = re.search(r"(?<![a-z])(fft|ml|m)(?![a-z])", str(text or "").lower())
+    return m.group(1).upper() if m else None
+
+
+def grade_names(line):
+    """(the names a yarn of a linen line's grade is found by, the names of the plain yarn of its count): '36 FFT' ->
+    (['36 FFT', '36 Lea FFT', 'Linen 36 Lea FFT'], ['36 Lea', 'Linen 36 Lea']). ([], []) for a line with no grade."""
+    g = grade(line)
+    if g is None or line.get("count") is None:
+        return [], []
+    n = name(line)
+    graded = [str(line.get("text") or "").strip(), f"{line['count']:g} {g}", f"{n} {g}", f"Linen {n} {g}"]
+    return [x for x in dict.fromkeys(graded) if x], [n, f"Linen {n}"]
 
 
 def several_remark(side, lines):
