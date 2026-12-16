@@ -1569,9 +1569,9 @@ def look14_de(browser, p, app, check):
     page.context.close()
     labels = [k for k, _ in (first or {}).get("strip", [])]
     check("Look review E: a fabric's page on an iPhone 13 shows the mill's quote, should-cost and the gap under the verdict on its first screen, the same words "
-          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in New cost; 44 px rows) and Remarks works",
+          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in New cost, Check the inputs; 44 px rows) and Remarks works",
           bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
-          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in New cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
+          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in New cost", "Check the inputs"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
           f"{first} {items} remarks {remarks} {errs}")
     # E, a fabric whose gap is against should-cost + freight: the strip shows that row too, as the Item tab, so its figures add
     # up. The freight is made up in the browser only (the made-up data sets no freight): Rs 3.50 a metre on this row
@@ -1596,8 +1596,8 @@ def look14_de(browser, p, app, check):
     desk_e = page.evaluate("""() => [!!(e => e && e.getClientRects().length)(document.querySelector('.dmoney')),
         [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
     page.context.close()
-    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its four icon buttons (no Actions menu)",
-          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in New cost"]], str(desk_e))
+    check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its five icon buttons, Check the inputs the fifth (no Actions menu)",
+          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in New cost", "Check the inputs"]], str(desk_e))
     # D3: the avatar's letters, on a computer and a phone
     got = {}
     for device in (None, "iPhone 13"):

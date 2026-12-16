@@ -439,7 +439,7 @@ function rcVerdictCell(r, c, cls, st) {
   const pill = h("span", { class: "pill", title: off ? (r.replaced_words || "Same order as " + r.duplicate_of) + ": in no total (part P1: each mill's latest quote of a code counts)" : r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null },
     h("i", { style: { background: off ? "#B9BEC7" : BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, off ? r.replaced_words || "Duplicate of " + r.duplicate_of : r.band));
   const w = rcTrustWord(r);
-  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null);          // "Check first" ahead of the trust word
+  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" + (chkFirst(r) ? " rc-chkl" : "") }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null);          // "Check first" ahead of the trust word; the two on two lines where they do not fit the 132 px side by side (nothing cut)
 }
 // a header's words wrap only at a space (part G8): each word kept whole
 const rcHead = c => { const t = headOf(c); const words = typeof t === "string" ? t.split(" ").map((w, i) => [i ? " " : null, h("span", { class: "rc-w" }, w)]) : t;
@@ -540,11 +540,10 @@ function rcPhoneCards(rows) {
     return h("div", { class: "crow rc-card" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
       h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
       h("div", { class: "ctext rc-text", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
-        h("div", { class: "c1 rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),
+        h("div", { class: "c1 rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), chkTag(r), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),          // "Check first" on the first line, beside should-cost: no line of its own (package E: compact cards keep their height)
         h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
           costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
         h("div", { class: "c3 rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
-        chkFirst(r) ? h("div", { class: "rc-c4 rc-chk" }, chkTag(r)) : null,          // Check the inputs (GP, 16 Dec 2026)
         unsure ? h("div", { class: "c4 rc-c4" }, r.trust.label || "Tool unsure") : null,          // GP's answer 11: "Tool unsure: why"
         r.route_note ? h("div", { class: "rc-c4 rc-route", title: r.route_note }, routeShort(r)) : null,
         rcGroupBar(r)));

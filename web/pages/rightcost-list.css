@@ -86,4 +86,5 @@ table.grid:is(.rc-v-costing, .rc-v-list) td.rc-verdict .pill .pt { white-space: 
 .chk-tag { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap;
   color: var(--rp-text); background: var(--rp-amber-soft); border: 1px solid var(--rp-amber-line); vertical-align: middle; }
 .card .fig.range .chk-tag { margin-left: 6px; }
-.rc-chk { margin-top: 2px; }
+.rc-verdict .rc-l2.rc-chkl { white-space: normal; overflow: visible; text-overflow: clip; }          /* the tag and "Tool unsure" wrap at the space between them inside the Verdict column's 132 px */
+.crow.rc-card .rc-c1 .chk-tag { flex: none; margin-left: auto; line-height: 16px; }          /* on a phone card's first line, before should-cost: the line keeps its height */
