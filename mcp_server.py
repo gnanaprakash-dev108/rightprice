@@ -1969,6 +1969,7 @@ import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.fabric
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: no tool (NOT_MIRRORED: a device's own)
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: uploads_log, upload_batch
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.check_inputs")  # noqa: E402,E702  Check the inputs: no tool (NOT_MIRRORED: a click on the page)
 
 
 if __name__ == "__main__":

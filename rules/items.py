@@ -33,8 +33,13 @@ def item_log(key: str):
     if key.startswith("Fabric list|"):      # GP, 16 Dec 2026: each choice changed in New cost ("PPI 90 → 80"), with who and when
         from rules import fabric_list
         from foundation import audit
-        got = audit.rows(limit=200, entity=fabric_list.LOG_ENTITY, entity_id=key.split("|", 1)[1])["rows"]
-        log = sorted(log + [{"key": key, "at": r["at"], "by": r["who"], "how": "New cost", "change": r["action"]} for r in got],
+        from rules import check_inputs
+        line_id = key.split("|", 1)[1]
+        got = audit.rows(limit=200, entity=fabric_list.LOG_ENTITY, entity_id=line_id)["rows"]
+        # a save from Check the inputs is named so (its "via"); a close there too (GP, 16 Dec 2026, Stage 2)
+        got += audit.rows(limit=200, entity=check_inputs.ENTITY, entity_id=line_id)["rows"]
+        how = lambda r: check_inputs.HOW if r["entity"] == check_inputs.ENTITY or (r.get("after") or {}).get("via") == check_inputs.HOW else "New cost"
+        log = sorted(log + [{"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"]} for r in got],
                      key=lambda e: str(e["at"]), reverse=True)
     return {"key": key, "log": log}
 

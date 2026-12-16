@@ -55,22 +55,23 @@ def list_add(sel: dict, who: str = ""):
     line keeps that line's owner, and only a line the person sees can be updated (404 otherwise, H9)."""
     sel = masters.mark_on_weight(dict(sel))          # Create cost's Add to list: a costing on weight keeps its mark (Q9)
     replace = str(sel.pop("_id", "") or "")
+    via = "Check the inputs" if sel.pop("_via", None) == "Check the inputs" else ""      # the save made there (its Log names it)
     from rules import rightcost
     if replace:
         rightcost.owned_or_404([replace])
     m = common.get_masters()
     with masters.costing_run():                      # Create cost's Add to list costs it: a yarn no name finds added at Rs 1 (R4)
         costing.cost_or_400(sel, m)                  # a fabric typed on screen must cost before it is listed
-        return _list_add(sel, m, replace, who)
+        return _list_add(sel, m, replace, who, via)
 
 
-def _list_add(sel, m, replace, who):
+def _list_add(sel, m, replace, who, via=""):
     from rules import fabric_detail, rightcost                  # part P2: a spec GSM typed is a real number above zero
     fabric_detail.number_or_400(sel.get(fabric_detail.SPEC_GSM), "The GSM on the spec sheet")
     log = common.read_log()
     if replace and "Id" in log.columns and (log["Id"].astype(str) == replace).any():
         old = log[log["Id"].astype(str) == replace].iloc[0]
-        return _list_update(replace, old, sel, m, who)
+        return _list_update(replace, old, sel, m, who, via)
     row = _list_row(sel, m)
 
     def keep():                         # within add_one's transaction (store.tx joins it): the line and its owner at once
@@ -114,7 +115,7 @@ def input_changes(before, after):
     return out
 
 
-def _list_update(line_id, old, sel, m, who):
+def _list_update(line_id, old, sel, m, who, via=""):
     """The line updated in place (see OWN above). Answers {"saved", "id" (the same), "before", "after" (should-cost Rs/m),
     "changes": ["PPI 90 → 80", ...]}."""
     was = _should_shown(line_id)                    # the figure the list and the fabric page showed (the brain's, for a code it holds)
@@ -132,7 +133,8 @@ def _list_update(line_id, old, sel, m, who):
         if not store.get().update_list_row(line_id, fields, who=who, c=c):
             raise common.Refused(404, "That line is no longer in Right cost")
         for k, a, b in changes:
-            calculator.record(LOG_ENTITY, line_id, f"{k} {_shown(a)} → {_shown(b)}", before={k: a}, after={k: b}, who=who, c=c)
+            calculator.record(LOG_ENTITY, line_id, f"{k} {_shown(a)} → {_shown(b)}", before={k: a},
+                              after=dict({k: b}, **({"via": via} if via else {})), who=who, c=c)
     try:
         from rules import desk          # the desk's row of the line follows its new figure (as add_one does)
         desk.sync(who)

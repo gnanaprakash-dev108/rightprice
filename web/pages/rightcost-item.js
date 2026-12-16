@@ -121,18 +121,22 @@ function renderDetail(main) {
   // the page's actions: icon buttons on a computer; on a phone one "Actions" button opens them as a menu (package E)
   const acts = [r.source === "Purchase orders" ? null : ["pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }],
     ["pdf", "Print this page", () => print()], ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
-    ["open", "Open in New cost", () => openCostPopup(r)], r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
+    ["open", "Open in New cost", () => openCostPopup(r)],
+    r.source === "Fabric list" && r.id ? ["edit", "Check the inputs", () => openCheck(r)] : null,          // GP, 16 Dec 2026 (Stage 2)
+    r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
   const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
   actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
   const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null, moneyStrip(r)), headIcons);
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, moneyStrip(r)), headIcons);
   const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
   let content;
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
     const statusIn = fpSelect(STATUS.map(o => [o, o]), edit.status || "Not started", { id: "f-status", aria: "Status", disabled: !d.editing });
     const remIn = fpText({ id: "f-remarks", aria: "Remarks", value: edit.remarks || "", disabled: !d.editing });
-    content = [h("div", { class: "d-acts" }, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : can("do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
+    const checking = r.source === "Fabric list" && r.id && state.checkOpen === k;          // Check the inputs (GP, 16 Dec 2026)
+    const checkBtn = r.source === "Fabric list" && r.id && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
+    content = [checking ? checkPanel(r) : null, h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : can("do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
       h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
@@ -164,7 +168,7 @@ function renderDetail(main) {
     sigs[k] = sig;
     const kept = (state.itemLog || {})[k];
     if (kept === undefined) loadItemLog(k);
-    const changes = (kept || []).map(e => e.change ? { at: e.at, text: `${e.change} (${e.by || "not signed in"}, in New cost)` }
+    const changes = (kept || []).map(e => e.change ? { at: e.at, text: `${e.change} (${e.by || "not signed in"}, in ${e.how || "New cost"})` }
       : { at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"} (${e.by || "not signed in"})${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` });
     const ng = state.negos[k] || {}, who = x => x ? ` (${x})` : "", stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
     const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
@@ -534,4 +538,149 @@ function negoHistory(r) {
       h("p", { class: "muted" }, `Every quote of ${v.code} from ${v.mills} ${v.mills === 1 ? "mill" : "mills"}, the newest first.`), list);
   }).catch(e => fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, e.message)));
   return box;
+}
+
+// ---------------------------------------------------------------- Check the inputs (GP, 16 Dec 2026, Stage 2)
+/* "When the mill's quote is more than 10% off, the input is surely not correct: I edit it, save, review and close it then and
+   there." A Right cost line's page: the inputs that move the cost most, the mill sheet's own figure beside ours where the
+   line came from one (GET /api/check-inputs/line), the should-cost worked out again at once (POST /api/cost: the line's
+   choices with the change), Save on this same line (POST /api/list/add with _id: its Log names each change) and Close with a
+   reason (POST /api/check-inputs/close). Its owner and Admin may change it; anyone else sees it read only. */
+const CHECK_INPUTS = [["EPI", "num"], ["PPI", "num"], ["Finished width (in)", "num"], ["Reed space (in)", "num"],
+  ["Warp yarn", "Yarn"], ["Weft yarn", "Yarn"], ["Weave", "Weave"], ["Route", "Route"], ["Finish", "Finish"], ["Quoted price (Rs/m)", "num"]];
+const CHECK_STANCE = { push: "Push", fair: "Fair", below: "Below", ask: "Ask break-up", error: "Not costed" };
+function openCheck(r) {
+  state.checkOpen = keyOf(r);
+  if (state.detail && state.detail.key === keyOf(r)) { state.detail.tab = "item"; tabMemo(keyOf(r), "item"); render(); }
+  else { tabMemo(keyOf(r), "item"); openDetail(r); }
+}
+// the panel's own state, one line at a time: the changes typed, the line's server facts, the last recost
+function checkState(r) {
+  const k = keyOf(r);
+  if (!state.check || state.check.key !== k) state.check = { key: k, changes: {}, line: null, res: null, err: null, n: 0, asked: false };
+  const c = state.check;
+  if (!c.asked) { c.asked = true;
+    fetch("/api/check-inputs/line?key=" + encodeURIComponent(k)).then(x => x.ok ? x.json() : x.json().then(d => { throw new Error(d.detail || x.statusText); }))
+      .then(d => { c.line = d; if (state.check === c && state.checkOpen === k) render(); }).catch(e => { c.line = { may_change: false, mill: {}, closed: null, failed: e.message }; if (state.checkOpen === k) render(); }); }
+  return c;
+}
+// what the panel costs: the line's choices with the changes typed (a box emptied leaves the choice out)
+function checkSel(r, c) {
+  const sel = Object.assign({}, r.choices || {}, c.changes);
+  for (const [key, v] of Object.entries(sel)) if (v === "" || v === null || v === undefined) delete sel[key];
+  return sel;
+}
+// the Ne a side is costed on, as the costing reads the yarn (its step "/ warp Ne")
+function checkNe(res, side) {
+  const st = res && res.yarn_steps && (res.yarn_steps[side] || []).find(x => x.step === "c");
+  const ne = st ? Number(String(st.calc).split(" / ")[1]) : NaN;
+  return isFinite(ne) && ne > 0 ? ne : null;
+}
+// the new figures, on the line's own basis (should-cost, or should-cost + the lane's freight as the list sets the quote against)
+function checkAfter(r, c) {
+  const res = c.res; if (!res) return null;
+  const should = res.total_per_m, fr = r.basis_label === "should-cost + freight" ? (r.freight || 0) : 0, basis = should + fr;
+  const typed = c.changes["Quoted price (Rs/m)"], quote = typed !== undefined && typed !== "" ? Number(typed) : r.price;
+  const b = res.brief, gap = quote && basis ? quote / basis - 1 : null;
+  let band = quote ? "Not costed" : "No price";
+  if (b && gap !== null) band = gap < -0.30 ? "Check quote" : b.stance === "ask" ? "Ask break-up" : gap > b.band.hi + 1e-9 ? "Push" : gap < b.band.lo - 1e-9 ? "Below" : "Fair";
+  else if (b) band = CHECK_STANCE[b.stance] || band;
+  return { should, gap_pct: gap === null ? null : gap * 100, band };
+}
+function checkPanel(r) {
+  const k = keyOf(r), c = checkState(r), info = c.line, meta = RP.state && RP.state.meta;
+  if (!meta && !checkPanel.asking) { checkPanel.asking = true; RP.loadMeta().then(() => { checkPanel.asking = false; render(); }, () => { checkPanel.asking = false; }); }
+  const ro = !info || !info.may_change, mill = (info && info.mill) || {}, hasMill = Object.keys(mill).length > 0;
+  const choice = name => name in c.changes ? c.changes[name] : (r.choices || {})[name] ?? "";
+  const result = h("div", { class: "chk-res", "aria-live": "polite" });
+  const counts = { "Warp yarn": h("small", { class: "chk-ne" }), "Weft yarn": h("small", { class: "chk-ne" }) };
+  const showRes = () => {
+    const a = checkAfter(r, c), moved = Object.keys(c.changes).length > 0;
+    for (const [name, side] of [["Warp yarn", "warp"], ["Weft yarn", "weft"]]) { const ne = checkNe(c.res, side); fill(counts[name], ne ? `Costed as Ne ${Number(ne.toFixed(2))}` : ""); }
+    if (c.err) return fill(result, h("span", { class: "chk-err" }, "Not costed: " + c.err));
+    const now = h("span", { class: "chk-fig" }, h("span", { class: "chk-l" }, "Should-cost"), h("b", {}, `Rs ${n2(r.should)}`), bandPill(r.band), r.gap_pct != null ? h("span", { class: "chk-gap" }, pc(r.gap_pct)) : null);
+    if (!moved || !a) return fill(result, now, moved && !a ? h("span", { class: "chk-l" }, "Working it out…") : null);
+    fill(result, now, h("span", { class: "chk-arrow", "aria-hidden": "true" }, "→"),
+      h("span", { class: "chk-fig chk-new" }, h("span", { class: "chk-l" }, "With your change"), h("b", {}, `Rs ${n2(a.should)}`), bandPill(a.band), a.gap_pct != null ? h("span", { class: "chk-gap" }, pc(a.gap_pct)) : null));
+  };
+  const recost = (wait) => {
+    clearTimeout(c.t); const n = ++c.n;
+    c.t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(checkSel(r, c)) });
+        const d = await res.json(); if (n !== c.n) return;
+        if (!res.ok) { c.err = d.detail || res.statusText; c.res = null; } else { c.err = null; c.res = d; }
+      } catch (e) { if (n !== c.n) return; c.err = e.message; c.res = null; }
+      if (result.isConnected) { showRes(); saveBtn.disabled = ro || !Object.keys(c.changes).length || !!c.err || null; }
+    }, wait);
+  };
+  const changed = (name, v) => {
+    const was = (r.choices || {})[name] ?? "";
+    if (String(v) === String(was)) delete c.changes[name]; else c.changes[name] = v;
+    recost(350); if (result.isConnected) showRes();
+  };
+  const control = ([name, kind]) => {
+    const id = "chk-" + name.replace(/\W+/g, "-").toLowerCase(), v = choice(name);
+    let el;
+    if (kind === "num") el = h("input", { type: "text", inputmode: "decimal", id, class: "chk-in", value: v === "" ? "" : String(v), "aria-label": name, disabled: ro || null });
+    else {
+      const opts = ((meta && meta.lists && meta.lists[kind]) || []).slice();
+      if (v !== "" && !opts.includes(v)) opts.unshift(v);
+      el = h("select", { id, class: "chk-in", "aria-label": name, disabled: ro || null }, (v === "" ? [""] : []).concat(opts).map(o => h("option", { value: o }, o || "(none)")));
+      el.value = v;
+    }
+    el.addEventListener(kind === "num" ? "input" : "change", () => changed(name, el.value.trim()));
+    return el;
+  };
+  const rows = CHECK_INPUTS.map(x => h("div", { class: "chk-row" + (x[0] in c.changes ? " chk-moved" : "") },
+    h("label", { class: "chk-name", for: "chk-" + x[0].replace(/\W+/g, "-").toLowerCase() }, x[0]),
+    h("div", { class: "chk-ours" }, control(x), counts[x[0]] || null),
+    hasMill ? h("div", { class: "chk-mill" }, mill[x[0]] !== undefined ? [h("span", { class: "chk-l" }, "Mill sheet "), mill[x[0]]] : "") : null));
+  const saveBtn = fpButton("Save", () => checkSave(r, c), { primary: true, cls: "chk-save", disabled: ro || !Object.keys(c.changes).length || !!c.err });
+  const closed = info && info.closed;
+  const reasons = (info && info.reasons) || ["Input corrected", "Mill is high", "Agreed"];
+  const reasonSel = h("select", { class: "chk-reason", "aria-label": "Why it is closed", disabled: ro || null }, reasons.map(x => h("option", { value: x }, x)));
+  if (c.reason) reasonSel.value = c.reason;
+  reasonSel.addEventListener("change", () => { c.reason = reasonSel.value; });
+  const acts = ro ? null : h("div", { class: "chk-acts" }, saveBtn,
+    Object.keys(c.changes).length ? fpButton("Discard", () => { c.changes = {}; c.res = null; c.err = null; render(); recost(0); }) : null,
+    h("span", { class: "chk-sp" }),
+    closed ? fpButton("Open again", () => checkClose(r, null)) : [reasonSel, fpButton("Close", () => checkClose(r, reasonSel.value), { cls: "chk-close" })]);
+  const line = !info ? "Loading…" : info.failed ? "Could not be read: " + info.failed
+    : closed ? `Closed: ${closed.reason}, by ${closed.by || "someone"} on ${whenOf(closed.at)}.`
+    : ro ? "Only the line's owner or an Admin may change it." : "Change an input: the should-cost is worked out again at once.";
+  const box = h("section", { class: "chk-panel", "aria-label": "Check the inputs" },
+    h("div", { class: "chk-head" }, h("h3", {}, "Check the inputs", RP.kit.infoBtn([
+      "The inputs that move the cost most. Change one and the should-cost and verdict are worked out again at once, on today's rates.",
+      "Save keeps the change on this same line: its Log tab names each change, with who and when.",
+      "Close marks the line checked, with why: Input corrected, Mill is high or Agreed. A line whose quote is more than 10% above or below should-cost is marked Check first in the list until it is closed.",
+      "Where the line came from a mill's own sheet, the mill's figure is shown beside ours."], "About Check the inputs")),
+      ib0("x", "Close the panel", () => { state.checkOpen = null; render(); })),
+    h("p", { class: "chk-line" }, line), result, h("div", { class: "chk-grid" + (hasMill ? " chk-has-mill" : "") }, rows), acts);
+  showRes();
+  if (!c.res && !c.err) recost(0);
+  return box;
+}
+const ib0 = (icon, label, run) => ibIcon(icon, label, run);
+async function checkSave(r, c) {
+  const body = Object.assign(checkSel(r, c), { _id: r.id, _via: "Check the inputs" });
+  try {
+    const res = await fetch("/api/list/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await res.json(); if (!res.ok) throw new Error(d.detail || res.statusText);
+    toast(d.updated && d.before != null && d.after != null ? `Saved: should-cost Rs ${n2(d.before)} → Rs ${n2(d.after)}` : "Saved");
+    c.changes = {}; c.res = null; c.err = null; c.asked = false;
+    if (state.itemLog) delete state.itemLog[c.key];
+    RP.shell.listChanged();          // the list and this page read the line again: its new figure, without a reload
+  } catch (e) { toast("Not saved: " + e.message, false); }
+}
+async function checkClose(r, reason) {
+  const c = state.check;
+  try {
+    const res = await fetch("/api/check-inputs/close", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: keyOf(r), reason }) });
+    const d = await res.json(); if (!res.ok) throw new Error(d.detail || res.statusText);
+    if (typeof chkTake === "function") chkTake(d);
+    if (c && c.line) c.line.closed = (d.closed || {})[keyOf(r)] || null;
+    if (state.itemLog) delete state.itemLog[keyOf(r)];
+    toast(reason ? `Closed: ${reason}` : "Opened again: to check"); render();
+  } catch (e) { toast("Not closed: " + e.message, false); }
 }

@@ -144,7 +144,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -174,7 +174,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -220,7 +220,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, ordergroups, localtable, fabgroups, g-rc, uploads, speed
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, per_person, check_inputs, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, ordergroups, localtable, fabgroups, check-inputs, g-rc, uploads, speed
 
 ### FE-Suppliers
 
@@ -277,7 +277,7 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, check_inputs, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b, check-inputs
 
 ### FE-CreateCost
 
@@ -1236,9 +1236,10 @@ tracker; each fabric's status and remarks.
 - `rules/tracker.py`
 - `rules/items.py`
 - `mill_sheet.py`
+- `rules/check_inputs.py` (Check the inputs, GP 16 Dec 2026 Stage 2: the lines more than 10% off should-cost to check first, each line's panel facts, Close with a reason; a part's Router)
 - `rules/fabric_detail.py` (part P2: a fabric's cost lines, every mill's quote side by side, the list's cost-group columns, List view's quote template values (IA v3), Download Excel's Cost lines and Rate card sheets, the spec GSM check; a part's Router, put on the app by one line of `server.py`)
 
-**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/costs/groups`, `GET /api/costs/template` (IA v3: List view's quote template values, read only).
+**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/costs/groups`, `GET /api/costs/template` (IA v3: List view's quote template values, read only), `GET /api/check-inputs`, `GET /api/check-inputs/line`, `POST /api/check-inputs/close` (Check the inputs, 16 Dec 2026).
 
 **Tables:** DB-RightCost's (quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change).
 
@@ -1246,7 +1247,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, per_person, millcards, yarnlist, same_line, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, per_person, millcards, yarnlist, same_line, check_inputs, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, check-inputs, g-rc
 
 ### BE-Calculator
 
@@ -1935,6 +1936,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/p1_checks.py` (check_server.py's part "p1", part P1)
 - `checks/p1_browser.py` (check_browser.py's section "p1", part P1)
 - `checks/rcviews_browser.py` (check_browser.py's section "g-rc": Right cost's Costing and List views, phone cards and new places, IA v3 part G)
+- `checks/check_inputs_browser.py` (check_browser.py's section "check-inputs", 16 Dec 2026: Check the inputs: the Check first marks, the panel's change, Save and Close, a Viewer read only, the pictures)
 - `checks/f3_checks.py` (check_server.py's part "f3": the big lists' paging, sort, filters and downloads as shown, part F3)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
@@ -1958,6 +1960,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)
 - `checks/same_line_checks.py` (check_server.py's part "same_line", 16 Dec 2026: a Right cost line saved again from New cost is that same line, on its own choices, its Log naming each choice changed)
+- `checks/check_inputs_checks.py` (check_server.py's part "check_inputs", 16 Dec 2026: Check the inputs of a Right cost line: the marks, Save, Close with a reason, who may)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
