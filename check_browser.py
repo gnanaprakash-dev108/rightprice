@@ -1569,9 +1569,9 @@ def look14_de(browser, p, app, check):
     page.context.close()
     labels = [k for k, _ in (first or {}).get("strip", [])]
     check("Look review E: a fabric's page on an iPhone 13 shows the mill's quote, should-cost and the gap under the verdict on its first screen, the same words "
-          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in Create cost; 44 px rows) and Remarks works",
+          "and figures as its Item tab; its actions are one Actions menu (Show in the list, Print this page, Remarks, Open in New cost; 44 px rows) and Remarks works",
           bool(first) and labels == ["Mill's quote Rs/m", "Should-cost Rs/m", "Against should-cost"] and first["same"] and first["inView"] and first["acts"] == ["Actions"]
-          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in Create cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
+          and [t for t, _ in items] == ["Show in the list", "Print this page", "Remarks", "Open in New cost"] and min(hh for _, hh in items) >= 44 and remarks and not errs,
           f"{first} {items} remarks {remarks} {errs}")
     # E, a fabric whose gap is against should-cost + freight: the strip shows that row too, as the Item tab, so its figures add
     # up. The freight is made up in the browser only (the made-up data sets no freight): Rs 3.50 a metre on this row
@@ -1597,7 +1597,7 @@ def look14_de(browser, p, app, check):
         [...document.querySelectorAll('.dhead .dicons .ib')].filter(b => b.getClientRects().length).map(b => b.getAttribute('aria-label'))]""")
     page.context.close()
     check("Look review E: on a computer a fabric's page shows no money strip in its head and keeps its four icon buttons (no Actions menu)",
-          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in Create cost"]], str(desk_e))
+          desk_e == [False, ["Show in the list", "Print this page", "Remarks", "Open in New cost"]], str(desk_e))
     # D3: the avatar's letters, on a computer and a phone
     got = {}
     for device in (None, "iPhone 13"):
@@ -3725,10 +3725,10 @@ def main():
                 fabric_page = page.url
                 where["item"] = fabric_page.split("#", 1)[1]
                 should = float(page.locator(".form2 .f", has_text="Should-cost Rs/m").locator("span").nth(1).inner_text().replace(",", ""))
-                page.click(".dicons button[aria-label='Open in Create cost']")
+                page.click(".dicons button[aria-label='Open in New cost']")
                 page.wait_for_selector(".popup .hero .big")
                 got = float(page.inner_text(".popup .hero .big").replace("Rs", "").replace("/ m", "").replace(",", ""))
-                check("Right cost: Open in Create cost, on a first load, costs the row in the popup at its should-cost",
+                check("Right cost: Open in New cost, on a first load, costs the row in the popup at its should-cost",
                       page.get_attribute(".scrim[data-popup]", "data-tab") == "cost" and abs(got - should) < 0.02, f"{got} against {should}")
                 page.context.close()
                 page = tab()

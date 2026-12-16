@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## "Open in New cost" (16 Dec 2026, branch claude/project-thread-xn4h4t)
+
+- GP (16 Dec 2026): the fabric page's "Open in Create cost" icon is renamed "Open in New cost" and opens the fabric in New cost (the S1-S64 page). On the fabric page only: the icon and its phone Actions menu item, the Costing and Negotiation tabs' buttons ("Open in New cost", "Full brief in New cost") and the notes that named Create cost. The list's quick view (drawn from this file) and other pages keep their words' words are unchanged.
+- Checked: check_browser.py with RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page, all OK (the icon opens the popup on its New cost tab at the row's should-cost; the four actions on a computer and a phone).
+
 ## The phone's money strip with freight (13 Dec 2026, branch look14-de, fix after the cold review)
 
 - A fabric whose gap is against should-cost + freight also shows the "Should-cost + freight Rs/m" row (with its freight) in the phone's strip, as the Item tab does (the row now in moneyFields, shared by both), so the strip's figures add up. No figure or rule changed.
