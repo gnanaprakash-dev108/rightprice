@@ -862,7 +862,10 @@
     // (its "<side> yarn dyeing" lines at Rs 0, e.g. a stripe's weft) opens unticked, Undyed
     const dyeLines = side => res.buckets.flatMap(b => b.lines).filter(l => l.name === side + " yarn dyeing" || l.name.startsWith(side + " yarn dyeing:"));
     const costedOn = side => { const ls = dyeLines(side); return ls.length ? ls.some(l => Math.abs(l.amount) >= 0.005) : null; };
-    const on = { Warp: costedOn("Warp") ?? sides.Warp.some(x => x.shade !== "Undyed"), Weft: costedOn("Weft") ?? (sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed") };
+    // a shade the person chose for a side keeps it ticked, whatever the line came to (a missing dye rate never turns it Undyed)
+    const chosen = side => { const v = sel[side === "Warp" ? "Warp yarn dyeing" : "Weft (yarn dyed)"]; return !blank(v) && v !== "Undyed"; };
+    const on = { Warp: chosen("Warp") || (costedOn("Warp") ?? sides.Warp.some(x => x.shade !== "Undyed")),
+      Weft: chosen("Weft") || (costedOn("Weft") ?? (sides.Weft.some(x => x.shade !== "Undyed") && sel["Weft (yarn dyed)"] !== "Undyed")) };
     // the dye rate the costing used for a side's shade (its rates used), shown in place of "after you press Apply and recost"
     const dyeRate = (side, shade) => { const u = (res.rates_used || []).find(x => x.Item === side + " yarn dyeing" && String(x.Choice) === shade && /^Rs\/kg/.test(String(x.Unit || ""))); return u ? Number(u.Value) : null; };
     const rows = {};
