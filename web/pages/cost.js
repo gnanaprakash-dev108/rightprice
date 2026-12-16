@@ -635,7 +635,7 @@
       h("div", { class: "pr-strip", role: "img", "aria-label": "Share of the price by cost group" }, pos.map((g, i) => h("span", { style: `width:${g.sum / posSum * 100}%;background-color:${blue(i, pos.length)}` }))),
       h("div", { class: "pr-legend" }, pos.map((g, i) => h("span", {}, h("i", { style: `background-color:${blue(i, pos.length)}` }), g.name, " ", h("b", {}, share(g.sum))))));
     const lines = prSection("pr-lines", "Cost lines (Rs per metre)", strip,
-      prTable("pr-lines-t", [["Group", 20.5], ["#", 3.5], ["Line", 18], ["Calculation", 27], ["Rs/m", 10, "n"], ["Running total", 12, "n"], ["Share", 9, "n"]], bodies));
+      prTable("pr-lines-t", [["Group", 20.5], ["#", 3.5], ["Line", 19.5], ["Calculation", 27], ["Rs/m", 10, "n"], ["Running total", 11.5, "n"], ["Share", 8, "n"]], bodies));
 
     // 6. the rates used and where each came from (no basis or date, GP's decision of 9 Dec 2026); a warp rate and its weft
     //    rate print as one row when they have the same choice, value, unit and table; a placeholder rate marked in red
