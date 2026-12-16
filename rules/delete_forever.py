@@ -112,7 +112,10 @@ def _uploads(ids):
         got = dict(c.all(f"SELECT id, status FROM upload_log WHERE id IN {store._in(len(ids))}", ids))
         if not got:
             raise common.Refused(404, "Those uploads are no longer there. Nothing was deleted.")
-        busy = sorted(i for i, s in got.items() if s in BUSY)
+        # a purchase file's batch keeps its status on the job's own upload row (db/100_uploads.sql): read there too (cold review)
+        job = c.all(f"SELECT l.id FROM upload_log l JOIN upload u ON l.ref_kind = 'purchase' AND u.id = l.ref_id "
+                    f"WHERE l.id IN {store._in(len(got))} AND u.status IN ({', '.join(['%s'] * len(BUSY))})", [*sorted(got), *BUSY])
+        busy = sorted({i for i, s in got.items() if s in BUSY} | {r[0] for r in job})
         if busy:
             raise common.Refused(409, f"{', '.join(f'U-{i:04d}' for i in busy)} {'is' if len(busy) == 1 else 'are'} still being read: wait "
                                       "until it ends. Nothing was deleted.")
