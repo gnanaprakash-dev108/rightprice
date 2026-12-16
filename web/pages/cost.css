@@ -351,6 +351,10 @@
 .pg .nc-ct small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
 .pg .nc-ct .mx { font-variant-numeric: tabular-nums; }
 .pg .nc-ct .mx small { max-width: 46ch; }
+/* Stage 4 (GP, 16 Dec 2026): a yarn's weight chain folded behind "Show maths" under the Maths column's first line */
+.pg .nc-ct .nc-mxmore { margin-top: 2px; }
+.pg .nc-ct .nc-mxmore summary { cursor: pointer; font-size: 12px; color: var(--link); width: max-content; }
+.pg .nc-ct .nc-mxmore summary:focus-visible { outline: 2px solid var(--accent, #2bb9bd); outline-offset: 2px; border-radius: 4px; }
 .pg .nc-ct tr.grp td { background: var(--rp-aqua-band, #e6f6f6); font-weight: 600; font-size: 13px; padding: 6px 10px; }
 .pg .nc-ct tr.sub td { font-weight: 600; background: var(--panel2); }
 .pg .nc-ct tr.tot td { font-weight: 600; font-size: 16px; border-bottom: 0; }

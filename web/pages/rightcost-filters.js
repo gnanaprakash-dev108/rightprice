@@ -66,8 +66,8 @@ function sortSheet() {
   RP.table.sortSheet({ views: () => items ? { view: state.view, set: setView } : null, mode: () => state.search.mode,
     setMode: v => { state.search.mode = v; store.set("searchMode", v); if (state.search.active) runSearch(v); }, exactWord: "Exact code",
     // IA v3 part G5: Costing view and List view first (the built-in Default under its two names), then the saved views
-    saved: () => items ? { names: [RC_VIEWS.costing, RC_VIEWS.list, ...all().slice(1).map(x => x.name)], current: rcViewName(),
-      apply: v => v === RC_VIEWS.costing ? rcPickView("costing") : v === RC_VIEWS.list ? rcPickView("list") : applySaved(all().find(x => x.name === v)) } : null,
+    saved: () => items ? { names: [RC_VIEWS.costing, RC_VIEWS.list, ...all().slice(1).map(rcViewLabel)], current: rcViewName(),
+      apply: v => v === RC_VIEWS.costing ? rcPickView("costing") : v === RC_VIEWS.list ? rcPickView("list") : applySaved(all().find(x => rcViewLabel(x) === v)) } : null,
     sortFields, sortField: () => sortState().field, sortName, dir: () => sortState().dir, setSort, flip: flipSort,
     filtersOn, unapplied: unappliedWords, openFilters: openDrawer, canSave: () => canSave(filtered().length), save: saveSearchPrompt });
 }
@@ -114,7 +114,7 @@ function openDrawer() {
   RP.table.filterDrawer({ attrs: CONFIG.modules.costs.filterAttrs, current: state.filters, memo: openDrawer,
     values: (a, draft) => { const counts = {}; for (const r of poolFor(a.id, draft)) { const v = String(val(r, a.id) ?? ""); if (v) counts[v] = (counts[v] || 0) + 1; }
       if (a.id === "uploaded_by_who") return ownerValues(counts);
-      return Object.keys(counts).sort((x, y) => counts[y] - counts[x]).map(v => [v, a.id === "order_size" ? RP.kit.sizeLabel(v) : v, counts[v]]); },
+      return Object.keys(counts).sort((x, y) => counts[y] - counts[x]).map(v => [v, a.id === "order_size" ? RP.kit.sizeLabel(v) : a.id === "trust" ? plainTrust(v) : a.id === "upload" ? plainUpload(v) : v, counts[v]]); },
     extras: [{ label: "Costed only (leave out rows not costed)", value: state.costedOnly }],
     apply: (draft, x) => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = x[0]; state.saved = "Default"; rerunWithSkeleton(); } });
 }

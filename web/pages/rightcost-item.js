@@ -68,6 +68,19 @@ function moneyStrip(r) {
   const m = moneyFields(r), rows = [m.price, m.should, m.delivered, m.gap].filter(([, v]) => v !== "" && v !== null && v !== undefined);
   return rows.length ? h("dl", { class: "dmoney", "aria-label": "Price, should-cost and gap" }, rows.map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))])) : null;
 }
+// Stage 4, plain words (GP, 16 Dec 2026): the server's "Today's rates: the rate master in use" (and "(the rate master in use)")
+// reads "Today's rates"; the server's words, which the assistant reads too, stay as they are
+const plainRatesWords = t => String(t || "").replace(/^Today's rates: the rate master in use\b/, "Today's rates").replace(/ \(the rate master in use\)/g, "");
+// Stage 4 (GP, 16 Dec 2026, the buyer walk-through): one line of what to do under the verdict, on the fabric's page
+const VERDICT_TODO = {
+  "Push": "Counter at should-cost; the mill is above the fair range.",
+  "Fair": "Inside the fair range; aim at should-cost.",
+  "Below": "Below the fair range; check the quote is complete.",
+  "Ask break-up": "The tool is not sure of this fabric: ask the mill for its cost sheet before you counter.",
+  "Check quote": "More than 30% under should-cost: probably a mistake; check the quote.",
+  "Not costed": "Something is missing: open Check the inputs." };
+VERDICT_TODO["Ask break-up, above range"] = VERDICT_TODO["Ask break-up"];
+const verdictTodo = r => VERDICT_TODO[r.band] && !r.duplicate_of && !r.replaced_words ? h("p", { class: "fp-todo" }, VERDICT_TODO[r.band]) : null;
 function fields(r) {
   const fair = fairRs(r), po = r.source === "Purchase orders", money = moneyFields(r);
   return [["Fabric code", r.code], ["Source", r.source],
@@ -76,15 +89,15 @@ function fields(r) {
     money.should,
     money.delivered,
     money.gap,
-    r.open_at !== null && r.open_at !== undefined && r.band === "Push" ? ["Opening and aim", `Open at Rs ${n2(r.open_at)}; aim Rs ${n2(r.top_of_range)} (the top of the range against ${r.basis_label || "should-cost"}; the counter ladder's)`] : ["", ""],
+    r.open_at !== null && r.open_at !== undefined && r.band === "Push" ? ["Opening and aim", `Open at Rs ${n2(r.open_at)}; aim Rs ${n2(r.top_of_range)} (the top of the range against ${r.basis_label || "should-cost"}; as in Counter offers, step by step)`] : ["", ""],
     ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
     ["Fab group price range", groupRangeCell(r)],
-    ["Is the tool sure", r.trust ? [r.trust.label + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". ") : (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
-    [po ? `Paid against ${r.basis_label || "should-cost"}, Rs (total)` : `Quote against ${r.basis_label || "should-cost"}, Rs (total, not paid)`, r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
+    ["How sure is the figure", r.trust ? [plainTrust(r.trust.label) + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". ") : (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
+    [po ? `Paid against ${r.basis_label || "should-cost"}, Rs (total)` : `Quote ${r.excess < 0 ? "below" : "above"} ${r.basis_label || "should-cost"}, Rs on the order`, r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
     [po ? "Paid above the top of the range, Rs (total)" : "Quote above the top of the range, Rs (total)", r.above_range_rs ? n0(r.above_range_rs) : ""],
     ["Supplier", millButton(r)],
-    ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
-    ["Description", r.description], ["Route", r.route_note ? `${r.route}. ${r.route_note}` : r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
+    ["Similar fabrics", r.fab_group ? h("span", {}, "(group ", can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `)${r.fab_group_name ? ": " + r.fab_group_name : ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
+    ["Description", r.description], ["Process", r.route_note ? `${r.route}. ${r.route_note}` : r.route], ["Weave", r.weave], ["Weave type", r.weave_group],
     ["Finish", r.finish], ["Pattern", r.pattern_costed && r.pattern && String(r.pattern_costed).toLowerCase() !== String(r.pattern).toLowerCase() ? `${r.pattern} (the PLM's pattern; costed as ${r.pattern_costed}, as it is not on the tool's list of patterns)` : r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["Fibres costed", r.fibres || ""], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
     [r.replaced_words ? "Older quote" : "Duplicate of", r.replaced_words || r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
@@ -127,7 +140,7 @@ function renderDetail(main) {
   const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
   actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
   const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, moneyStrip(r)), headIcons);
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, verdictTodo(r), moneyStrip(r)), headIcons);
   const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
   let content;
   if (d.tab === "item") {
@@ -150,7 +163,7 @@ function renderDetail(main) {
     const brief = h("div", { class: "brief" }, "Working it out\u2026"), slot = h("div", {}, trackerCard(r));
     const al = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null;
     const flagged = al ? h("div", { class: "brief flagged" }, h("h3", {}, "Flagged on this quote" + (al.state === "seen" ? " (marked seen)" : al.state === "agreed" ? " (agreed since)" : "")),
-      h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
+      h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, alertKindWord(f.kind) + ": "), f.text))),
       !can("do:mark_seen") ? null : al.state === "live" ? fpButton("Mark seen (for everyone)", () => markSeen([r.id])) : al.state === "seen" ? fpButton("Bring the alert back", () => markSeen([r.id], true)) : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
     content = [flagged, brief, typeof negoLadderCard === "function" ? negoLadderCard(r) : null,          // part F2.5: the counter ladder
@@ -191,7 +204,7 @@ function costingTab(r, when) {
     r.freight_line && when !== "today" ? h("div", { class: "bk tot" }, h("span", {}, "Should-cost delivered (with freight)"), h("span"), h("span", { style: "text-align:right" }, n2(r.should + r.freight_line.amount)), h("span")) : null,
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
     h("p", { class: "d-note" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. New cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and New cost give the same should-cost."),
-    when !== "today" && r.rates ? h("p", { class: "rates-note d-note" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
+    when !== "today" && r.rates ? h("p", { class: "rates-note d-note" }, "Rates: " + plainRatesWords(r.rates.note)) : null,         // stage 5: which month's rates
     fpButton("Open in New cost", () => openCostPopup(r), { primary: true }),
     costLines(r));
 }
@@ -219,7 +232,7 @@ function costLines(r) {
         g ? [h("dt", {}, g.source === "plm" ? "Weight in the Fab library" : "GSM on the spec sheet"), h("dd", { class: g.warn ? "gsmwarn" : null }, `${Number(g.spec).toFixed(0)} g/m²: worked out ${pc(g.gap_pct)} against it`)] : null,
         h("dt", {}, "Yarn a metre"), h("dd", {}, yarn)),
       g && g.warn ? h("p", { class: "p2note gsmnote", role: "note" }, g.words) : null,
-      h("p", { class: "clsub" }, d.rates));
+      h("p", { class: "clsub" }, plainRatesWords(d.rates)));
   };
   const memo = linesKept[k];
   if (memo && memo.should === r.should) show(memo.d);
@@ -233,13 +246,13 @@ function quotesCard(r) {
   const box = h("section", { class: "brief qside", "aria-label": "Every mill's quote" }, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Working it out…"));
   fetch("/api/costs/quotes?key=" + encodeURIComponent(keyOf(r))).then(async x => { const d = await x.json().catch(() => null); if (!x.ok) throw new Error((d && d.detail) || x.statusText); return d; }).then(d => {
     const qs = d.quotes || [];
-    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Quote uploads or New cost's Add to list."));
+    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Upload group yet. Quotes come in from Right cost > Quote uploads or New cost's Add to list."));
     const gapTxt = q => q.gap === null || q.gap === undefined ? "" : `Rs ${n2(Math.abs(q.gap))} ${q.gap >= 0 ? "above" : "below"} (${pc(q.gap_pct)})`;
     // part P1 (4 Dec 2026): the quotes that count first, the ones set aside (unsure, stale) apart under their own heading; the
     // server's summary says how many of each; "Lowest" only among two or more that count, never on a higher price
     const card = q => h("article", { class: "qcard" + (q.lowest ? " low" : "") + (q.this ? " this" : "") + (q.sure ? "" : " unsure") },
         h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok", title: q.lowest_words || null }, q.lowest_label || "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : q.stale ? h("span", { class: "p2tag warn" }, "Stale") : null),
-        h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Items group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
+        h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Upload group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
         h("dl", { class: "qfig" },
           h("dt", {}, q.price_label || "Quote, delivered, without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),
           q.written_words ? [h("dt", {}, "As the mill wrote it"), h("dd", {}, q.written_words)] : null,
@@ -488,20 +501,25 @@ const NOT_RELIABLE_BAND = "Not reliable (data conflict)";
 function negoLadderFigs(x) {
   const step = (label, v, sub) => h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, label), h("b", {}, `Rs ${n2(v)}`), sub ? h("small", { class: "muted" }, sub) : null);
   return h("div", { class: "ng-ladder" }, step("Opening", x.opening, "the tool's counter"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
-    step("Aim", x.aim, x.capped.includes("aim") ? "held at the walk-away" : "top of the range"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
-    step("Walk-away", x.walk_away, x.walk_from.kind === "other mill" ? (x.walk_from.over_range ? `top of the range: ${x.walk_from.mill}'s quote is itself above its range` : `${x.walk_from.mill}'s ${x.walk_from.same === "code" ? "quote" : "quote, same group"}`) : "no other quote the tool is sure of: top of the range"));
+    step("Aim", x.aim, x.capped.includes("aim") ? "held at the highest you should pay" : "top of the range"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
+    step("Highest you should pay", x.walk_away, x.walk_from.kind === "other mill" ? (x.walk_from.over_range ? `top of the range: ${x.walk_from.mill}'s quote is itself above its range` : `${x.walk_from.mill}'s ${x.walk_from.same === "code" ? "quote" : "quote, same group"}`) : "no other quote the tool is sure of: top of the range"));
 }
+// Stage 4, plain words (GP, 16 Dec 2026): the counter ladder reads "Counter offers, step by step" and its walk-away "Highest you
+// should pay"; the server's words (rules/walkaway.py, which the assistant reads too) are shown with the same word
+const LADDER_TITLE = "Counter offers, step by step";
+const plainWalk = s => String(s || "").replace(/\bwalk-away\b/g, "highest you should pay").replace(/\bWalk-away\b/g, "Highest you should pay")
+  .replace(/\bwalk away above\b/g, "pay no more than").replace(/\bItems group\b/g, "Upload group");
 function negoLadderCard(r) {
   if (r.source !== "Fabric list") return null;
   return negoWhenShown(() => negoLadder(r));
 }
 function negoLadder(r) {
-  const box = h("section", { class: "brief ng-card" }, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, "Loading…"));
+  const box = h("section", { class: "brief ng-card" }, h("h3", {}, LADDER_TITLE), h("p", { class: "muted" }, "Loading…"));
   calcJSON("/api/walkaway?key=" + encodeURIComponent(keyOf(r))).then(v => {
     const x = v.rows[0];
-    fill(box, h("h3", {}, "Counter ladder"), x.none ? h("p", { class: "muted" }, `No ladder: ${x.none}.`) : [negoRival(x), negoLadderFigs(x), h("p", { class: "ng-words" }, negoWordsAfterRival(x)), negoApart(x),
+    fill(box, h("h3", {}, LADDER_TITLE), x.none ? h("p", { class: "muted" }, `No counter offers: ${x.none}.`) : [negoRival(x), negoLadderFigs(x), h("p", { class: "ng-words" }, plainWalk(negoWordsAfterRival(x))), negoApart(x),
       h("p", { class: "muted" }, `Rs a metre, delivered, before GST, as the quote; against ${x.basis_label || "should-cost + freight"} Rs ${n2(x.should_delivered)}. ` + (x.sure ? "" : "The tool is unsure of this fabric's verdict: its rupees are kept apart from the sure ones."))]);
-  }).catch(e => fill(box, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, e.message)));
+  }).catch(e => fill(box, h("h3", {}, LADDER_TITLE), h("p", { class: "muted" }, e.message)));
   return box;
 }
 
@@ -528,7 +546,7 @@ function negoHistory(r) {
         { id: "should_delivered", head: "Should-cost + freight Rs/m", num: true, cell: x => fig(x, "should_delivered") },
         { id: "gap", head: "Gap Rs/m", num: true, cell: x => fig(x, "gap") },
         { id: "metres", head: "Metres", num: true, value: x => x.metres || null, cell: x => x.metres ? n0(x.metres) : "" },
-        { id: "upload", head: "Upload", cell: x => h("span", { class: "muted" }, x.upload || "") },
+        { id: "upload", head: "Upload", cell: x => h("span", { class: "muted" }, plainUpload(x.upload || "")) },
         { id: "flag", head: "Flag", value: x => x.requote ? "Re-quote" : x.latest ? "Latest" : !x.in_right_cost ? "cleared" : null, cell: x => [flag(x), why(x)] }],
       rowClass: x => x.key === keyOf(r) ? "on" : null,
       card: x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
@@ -547,7 +565,7 @@ function negoHistory(r) {
    choices with the change), Save on this same line (POST /api/list/add with _id: its Log names each change) and Close with a
    reason (POST /api/check-inputs/close). Its owner and Admin may change it; anyone else sees it read only. */
 const CHECK_INPUTS = [["EPI", "num"], ["PPI", "num"], ["Finished width (in)", "num"], ["Reed space (in)", "num"],
-  ["Warp yarn", "Yarn"], ["Weft yarn", "Yarn"], ["Weave", "Weave"], ["Route", "Route"], ["Finish", "Finish"], ["Quoted price (Rs/m)", "num"]];
+  ["Warp yarn", "Yarn"], ["Weft yarn", "Yarn"], ["Weave", "Weave"], ["Route", "Route", "Process"], ["Finish", "Finish"], ["Quoted price (Rs/m)", "num"]];
 const CHECK_STANCE = { push: "Push", fair: "Fair", below: "Below", ask: "Ask break-up", error: "Not costed" };
 function openCheck(r) {
   state.checkOpen = keyOf(r);
@@ -633,7 +651,7 @@ function checkPanel(r) {
     return el;
   };
   const rows = CHECK_INPUTS.map(x => h("div", { class: "chk-row" + (x[0] in c.changes ? " chk-moved" : "") },
-    h("label", { class: "chk-name", for: "chk-" + x[0].replace(/\W+/g, "-").toLowerCase() }, x[0]),
+    h("label", { class: "chk-name", for: "chk-" + x[0].replace(/\W+/g, "-").toLowerCase() }, x[2] || x[0]),          // x[2]: the word shown (Stage 4: Route reads Process)
     h("div", { class: "chk-ours" }, control(x), counts[x[0]] || null),
     hasMill ? h("div", { class: "chk-mill" }, mill[x[0]] !== undefined ? [h("span", { class: "chk-l" }, "Mill sheet "), mill[x[0]]] : "") : null));
   const saveBtn = fpButton("Save", () => checkSave(r, c), { primary: true, cls: "chk-save", disabled: ro || !Object.keys(c.changes).length || !!c.err });

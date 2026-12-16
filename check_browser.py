@@ -1934,14 +1934,15 @@ def package_e(browser, p, app, check):
     for dev in ("iPhone SE", "iPhone 13"):
         page = ctx_page(dev)
         page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
-        page.evaluate("state.filters = { trust: ['Tool unsure'] }; render();"); page.wait_for_timeout(500)
-        why = page.evaluate("""() => { const want = {}; for (const r of state.rows) want[r.code] = r.trust ? r.trust.label : '';
+        page.evaluate("state.filters = { trust: ['Tool unsure'] }; render();"); page.wait_for_timeout(500)          # the filter's value (the server's word)
+        # Stage 4 (GP, 16 Dec 2026): the card says the server's reason with "Not sure" for "Tool unsure"
+        why = page.evaluate("""() => { const want = {}; for (const r of state.rows) want[r.code] = r.trust ? r.trust.label.replace(/^Tool unsure/, 'Not sure') : '';
             return [...document.querySelectorAll('.crows .crow')].slice(0, 20).map(row => { const code = row.querySelector('.ccode').textContent, c4 = row.querySelector('.c4'), pt = row.querySelector('.c3 .pill .pt');
               return [code, c4 ? c4.textContent : '', want[code], !pt || pt.scrollWidth <= pt.clientWidth + 1, row.getBoundingClientRect().right <= innerWidth]; }) }""")
         page.evaluate("state.filters = { trust: ['Firm'] }; render();"); page.wait_for_timeout(500)
         firm4 = page.locator(".crows .crow .c4").count()
-        check(f"Package E, combined review: on {dev} a compact row the tool is unsure of says why (\"Tool unsure: placeholder rates\"), its verdict whole; a firm row has no such line",
-              why and all(c4 == w and w.startswith("Tool unsure") and whole and inside for _, c4, w, whole, inside in why) and firm4 == 0 and not page.errors,
+        check(f"Package E, combined review: on {dev} a compact row the tool is unsure of says why (\"Not sure: placeholder rates\", Stage 4's words), its verdict whole; a firm row has no such line",
+              why and all(c4 == w and w.startswith("Not sure") and whole and inside for _, c4, w, whole, inside in why) and firm4 == 0 and not page.errors,
               f"{why[:4]} firm lines {firm4} {page.errors[:3]}")
         page.context.close()
     for vp in ({"width": 664, "height": 390}, {"width": 844, "height": 390}):
@@ -3186,7 +3187,7 @@ def main():
                 offers = page.locator(".main .empty .offers button").all_inner_texts()
                 spill = page.evaluate("() => { const t = document.querySelector('.rctool').getBoundingClientRect(); return [...document.querySelectorAll('.rctool > *')].filter(e => e.getBoundingClientRect().right > t.right + 1).length }")
                 save_over_none = page.locator(".chips .chiplink").count()
-                page.locator(".main .empty .offers button", has_text=f"Route = {route}").click()
+                page.locator(".main .empty .offers button", has_text=f"Process = {route}").click()          # "Route" until Stage 4 (GP, 16 Dec 2026)
                 page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 page.click(".rctool button[aria-label=Filters]")
                 page.click("#drawer button:has-text('Apply')")
@@ -3196,8 +3197,8 @@ def main():
                 check("Right cost at 1280 px: a header click names its column in the sort (\"Weave\", not a key) and sorts figures largest first; a search finding "
                       "nothing offers the filters whose values hold its words; the toolbar keeps everything inside it; Apply in Filters asks nothing and "
                       "\"Save this search\" is offered as a link",
-                      weave_label == "Weave" and metres_dir == {"field": "metres", "dir": "desc"} and any(o.startswith(f"Route = {route}") for o in offers) and spill == 0
-                      and asked == 0 and link == 1 and save_over_none == 0 and page.locator(".chips .chip", has_text=f"Route: {route}").count() == 1,
+                      weave_label == "Weave" and metres_dir == {"field": "metres", "dir": "desc"} and any(o.startswith(f"Process = {route}") for o in offers) and spill == 0
+                      and asked == 0 and link == 1 and save_over_none == 0 and page.locator(".chips .chip", has_text=f"Process: {route}").count() == 1,
                       f"{weave_label!r} {metres_dir} {offers[:4]} spill {spill} asked {asked} link {link}")
                 page.locator(".grid :is(tbody tr, .ag-row) td .cb").nth(0).check()
                 page.locator(".grid :is(tbody tr, .ag-row) td .cb").nth(1).check()
@@ -3244,16 +3245,16 @@ def main():
                 labels = [x.split("\n")[0].strip() for x in f]
                 verdict = next((x for x in f if x.startswith("Verdict (range against should-cost)")), "")
                 check("A fabric's page: Paid and Should-cost come first (after the code and source), the verdict gives its range against should-cost in rupees "
-                      "(\"fair from Rs\"), the Fab group price range is shown apart under its own name, and the supplier and the Fab group are links",
+                      "(\"fair from Rs\"), the Fab group price range is shown apart under its own name, and the supplier and the Fab group (\"Similar fabrics\", Stage 4) are links",
                       labels[2:6] == ["Fabric code", "Source", "Price paid Rs/m", "Should-cost Rs/m"] and "fair from Rs" in verdict and "Fab group price range" in labels
-                      and page.locator(".form2 .f", has_text="Supplier").locator("button.code").count() == 1 and page.locator(".form2 .f", has_text="Fab group").locator("button.code").count() >= 1
+                      and page.locator(".form2 .f", has_text="Supplier").locator("button.code").count() == 1 and page.locator(".form2 .f", has_text="Similar fabrics").locator("button.code").count() >= 1
                       and not page.errors, f"{labels[:8]} {verdict!r} {page.errors[:3]}")
                 # GP's decision of 30 Nov 2026: a purchase order whose PLM pattern says print, costed as Printed, says why on its page
                 pcode = next((r["code"] for r in po_all if r.get("route_note")), None)
                 if pcode:
                     open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + pcode), None)
                     page.wait_for_selector(".form2 .f")
-                route_f = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Route")), "") if pcode else ""
+                route_f = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Process")), "") if pcode else ""          # "Route" until Stage 4
                 check("A purchase order whose PLM pattern says print is costed with printing and its page says why (\"Costed as Printed: the order's pattern is ...\")",
                       bool(pcode) and re.search(r"Costed as (Printed|Yarn Dyed with printing): the order's pattern is", route_f) is not None and not page.errors, f"{pcode} {route_f!r} {page.errors[:3]}")
                 # the cold review of 9aa559a: the list's route cell is marked (Printed*, Yarn Dyed + print) with the reason as its title; a Yarn Dyed
@@ -3689,6 +3690,8 @@ def main():
                 check("New cost: three columns, Elements · Inputs · Right price at 25 / 25 / 50, the six steps open; an element clicked goes to its "
                       "input and lights it in the other columns; one not built says Coming soon when clicked", laid, f"{cols} open {opened} hot {hot} {soon!r}")
                 line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.e-chip')).map(tr => tr.textContent)")
+                # Stage 4: each yarn line's chain (one yarn a side here, before Count breakup makes the warp two)
+                chains = page.evaluate("""() => [...document.querySelectorAll('.popup .nc-ct td.mx details.nc-mxmore')].map(d => [d.open, d.querySelector('summary').textContent, d.querySelector('small').textContent])""")
                 tab_chip = page.inner_text(".popup .nc-tab[data-tab=map] .nc-cnt")
                 page.click(".popup .nc-tab:has-text('Path map')")
                 page.wait_for_selector(".popup .nc-guide .e-chip")
@@ -3729,6 +3732,31 @@ def main():
                       shares == ["66.7", "33.3"] and [x[:2] for x in lines_] == [["Cotton 40S", 66.7], ["Cotton 30S", 33.3]] and all(x[2] for x in lines_)
                       and big1 != big0 and "Rs " in big1 and len(shaded) == 2 and all(shaded) and not page.errors,
                       f"{shares} {lines_} {big0!r} -> {big1!r} shades {shaded} {page.errors[:3]}")
+                # Stage 4, plain words (GP, 16 Dec 2026): the cost break-up says Today's rates; each yarn line's weight chain is
+                # folded behind "Show maths" (the first line stays), its factors named; Dyed coverage breakup opens on what is
+                # costed (a stripe with the weft "As the pattern": the weft costed undyed, so unticked and Undyed) and shows the
+                # dye rate the costing used, never "on recost"
+                head_rates = page.inner_text(".popup .nc-break .nc-ct-head .nc-sp")
+                big2 = page.inner_text(".popup .hero .big")
+                page.click(".popup .step-head[data-step=colour]")
+                page.select_option("#f-weft-yarn-dyed-", "")
+                page.select_option("#f-pattern", "Stripe")
+                page.wait_for_function("b => document.querySelector('.popup .hero .big').textContent !== b", arg=big2)
+                weft_dye = page.evaluate("RP.state.res.buckets.flatMap(b => b.lines).filter(l => l.name.startsWith('Weft yarn dyeing')).reduce((a, l) => a + l.amount, 0)")
+                page.click(".popup button:has-text('Dyed coverage breakup')")
+                page.wait_for_selector(".nc-dlg .nc-togrow")
+                dyed_ = page.evaluate("""() => { const t = [...document.querySelectorAll('.nc-dlg .nc-tog')].map(l => [l.textContent.trim(), l.querySelector('input').checked]);
+                    const sides = [...document.querySelectorAll('.nc-dlg .nc-side')].map(s => [s.querySelector('h3').textContent, [...s.querySelectorAll('td[data-l="Dye Rs/kg"]')].map(td => td.textContent)]);
+                    return { t, sides, text: document.querySelector('.nc-dlg').textContent } }""")
+                page.keyboard.press("Escape"); page.wait_for_timeout(300)
+                check("New cost, Stage 4's words: the cost break-up is on \"Today's rates\"; each yarn's weight chain sits behind Show maths, folded, with "
+                      "\"yarn constant\", \"crimp\" and \"wastage\" named; Dyed coverage breakup opens a stripe's weft (costed undyed) unticked and "
+                      "Undyed, the warp's dye rate shown, never \"on recost\"",
+                      head_rates.endswith("Today's rates") and len(chains) == 2 and all(not o and sm == "Show maths" and "yarn constant" in t and "wastage" in t for o, sm, t in chains)
+                      and " crimp" in chains[0][2] and abs(weft_dye) < 0.005 and ["Warp", True] in dyed_["t"] and ["Weft", False] in dyed_["t"]
+                      and "Weftnot dyed" in "".join(x[0] for x in dyed_["sides"]) and "on recost" not in dyed_["text"]
+                      and all(c and c != "after you press Apply and recost" for x in dyed_["sides"] if x[0].startswith("Warp") for c in x[1]) and not page.errors,
+                      f"{head_rates!r} {chains[:2]} weft dyeing {weft_dye} {dyed_['t']} {dyed_['sides']} {page.errors[:3]}")
                 page.context.close()
 
             if run_section("2-calc"):
@@ -3743,6 +3771,17 @@ def main():
                 page.wait_for_selector(".dhead h1")
                 fabric_page = page.url
                 where["item"] = fabric_page.split("#", 1)[1]
+                # Stage 4 (GP, 16 Dec 2026, the buyer walk-through): one line of what to do under the verdict, by the verdict
+                todo = page.evaluate("""() => { const r = state.rows.find(x => keyOf(x) === state.detail.key), t = document.querySelector('.dhead .fp-todo');
+                    return [r ? r.band : null, t ? t.textContent : null, document.querySelectorAll('.dhead .fp-todo').length] }""")
+                todo_want = {"Push": "Counter at should-cost; the mill is above the fair range.", "Fair": "Inside the fair range; aim at should-cost.",
+                             "Below": "Below the fair range; check the quote is complete.",
+                             "Ask break-up": "The tool is not sure of this fabric: ask the mill for its cost sheet before you counter.",
+                             "Ask break-up, above range": "The tool is not sure of this fabric: ask the mill for its cost sheet before you counter.",
+                             "Check quote": "More than 30% under should-cost: probably a mistake; check the quote.",
+                             "Not costed": "Something is missing: open Check the inputs."}
+                check("A fabric's page says in one line what to do under its verdict (Stage 4's words: Push, Fair, Below, Ask break-up, Check quote, Not costed)",
+                      todo[0] in todo_want and todo[1] == todo_want[todo[0]] and todo[2] == 1 and not page.errors, f"{todo} {page.errors[:3]}")
                 should = float(page.locator(".form2 .f", has_text="Should-cost Rs/m").locator("span").nth(1).inner_text().replace(",", ""))
                 page.click(".dicons button[aria-label='Open in New cost']")
                 page.wait_for_selector(".popup .hero .big")
@@ -4127,7 +4166,7 @@ def main():
                 page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
                 # IA v3 (part G6): the Costing view says Firm or Tool unsure under each verdict (its reasons on hover)
                 shown_b = page.evaluate("""() => { const at = [...document.querySelectorAll('.grid :is(thead th, .ag-header-cell)')].findIndex(t => t.dataset.col === 'band');
-                    return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on firm')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
+                    return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on sure')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
                              rows: [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].map(tr => [(tr.querySelector('td .code') || {}).textContent || '', (((tr.cells || tr.querySelectorAll('.ag-cell'))[at] || tr).querySelector('.rc-l2') || {}).textContent || '']) } }""")
                 by_code_b = {r["code"]: r for r in rows_b if r["source"] == "Fabric list"}      # Right cost's own page: the fabric list (part F1)
 
@@ -4136,14 +4175,16 @@ def main():
                     t = r.get("trust")
                     return 3 if not t else 2 if t["level"] != "firm" else 0 if r["band"] == "Push" else 1
                 tiers = [tier_b(c) for c, _ in shown_b["rows"]]
-                badges = all(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0] == b for c, b in shown_b["rows"])
+                # Stage 4 (GP, 16 Dec 2026): the server's Firm / Tool unsure read Sure / Not sure
+                plain_b = {"Firm": "Sure", "Tool unsure": "Not sure"}
+                badges = all(plain_b.get(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0], "") == b for c, b in shown_b["rows"])
                 firm_push = [r for r in rows_b if r["source"] == "Fabric list" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
                 unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Fabric list")
-                check("Package B: each Right cost row says whether the tool is sure of its verdict (Firm, or Tool unsure and why), as the server worked it out",
-                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Tool unsure") for _, b in shown_b["rows"])),
+                check("Package B: each Right cost row says whether the tool is sure of its verdict (Sure, or Not sure and why: Stage 4's words), as the server worked it out",
+                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Not sure") for _, b in shown_b["rows"])),
                       f"{shown_b['at']} {shown_b['rows'][:4]}")
-                check("Package B: the default sort is Push on firm verdicts first, then the other firm ones, then the unsure ones, then those with no verdict",
-                      shown_b["sort"].startswith("Push on firm verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,
+                check("Package B: the default sort is Push on sure verdicts first (Stage 4's words), then the other firm ones, then the unsure ones, then those with no verdict",
+                      shown_b["sort"].startswith("Push on sure verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,
                       f"{shown_b['sort']!r} {tiers[:30]} {page.errors[:3]}")
                 page.context.close()
                 # 2. the Fab group page: the cheapest regular mill as a benchmark beside the usual range
@@ -4270,7 +4311,7 @@ def main():
                     ctext = page.inner_text(".cards .card")
                     names = page.evaluate("() => CONFIG.modules.costs.savedSearches.map(x => x.name)")
                     check("Package B: on a phone a row the tool is unsure of shows its gap as \"Gap Rs (total)\", not \"Overpaid\", and its badge whole; each saved search is offered once",
-                          ("Gap Rs (total)" in ctext or "Gap Rs, total (quote)" in ctext) and "Overpaid" not in ctext and uns["trust"]["label"] in ctext and len(names) == len(set(names)) and not page.errors,
+                          ("Gap Rs (total)" in ctext or "Gap Rs, total (quote)" in ctext) and "Overpaid" not in ctext and re.sub(r"^Tool unsure", "Not sure", uns["trust"]["label"]) in ctext and len(names) == len(set(names)) and not page.errors,
                           f"{uns['code']} {ctext[:300]!r} {names}")
                     page.context.close()
                 # 10. the third cold review (9c19945)

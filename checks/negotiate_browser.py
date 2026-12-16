@@ -108,10 +108,15 @@ def run(data, check, cb):
             page.wait_for_selector(".ng-card .ng-ladder")
             figs = page.locator(".ng-card .ng-ladder .ng-step b").all_inner_texts()
             want = [f"Rs {_in(lad[k])}" for k in ("opening", "aim", "walk_away")]
-            check("F2.5 walk-away: a fabric's Negotiation tab shows its counter ladder, opening, aim and walk-away as the server gives them, "
-                  "the walk-away naming the other mill",
-                  figs == want and MILL_B in page.inner_text(".ng-card .ng-ladder") and lad["walk_from"]["kind"] == "other mill" and not page.errors,
-                  f"{figs} {want} {page.errors[:3]}")
+            # Stage 4 (GP, 16 Dec 2026): the card reads "Counter offers, step by step", its walk-away "Highest you should pay"
+            card = page.locator(".ng-card", has=page.locator(".ng-ladder"))
+            steps = card.locator(".ng-ladder .ng-step .ng-l").all_inner_texts()
+            check("F2.5 walk-away: a fabric's Negotiation tab shows its counter ladder (\"Counter offers, step by step\"), opening, aim and walk-away "
+                  "(\"Highest you should pay\") as the server gives them, the walk-away naming the other mill, no \"walk-away\" word left",
+                  figs == want and MILL_B in page.inner_text(".ng-card .ng-ladder") and lad["walk_from"]["kind"] == "other mill"
+                  and card.locator("h3").first.inner_text() == "Counter offers, step by step" and steps == ["Opening", "Aim", "Highest you should pay"]
+                  and "walk-away" not in card.inner_text().lower() and not page.errors,
+                  f"{figs} {want} {steps} {page.errors[:3]}")
             page.wait_for_selector(".ng-htable :is(tbody tr, .ag-row)")
             hrows = page.locator(".ng-htable :is(tbody tr, .ag-row)").count()
             check("F2.5 quote history: the Negotiation tab lists every quote of the code from every mill, newest first, this quote marked",

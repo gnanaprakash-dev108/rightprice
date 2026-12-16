@@ -5,6 +5,13 @@
 "use strict";
 
 // ================================================================== CONFIG
+// Stage 4, plain words (GP, 16 Dec 2026): on Right cost and its fabric page "Firm" reads "Sure" and "Tool unsure" reads "Not sure";
+// the server's words (r.trust.label, the filter's values Firm and Tool unsure, the assistant's answers) stay as they are
+const TRUST_WORDS = { "Firm": "Sure", "Tool unsure": "Not sure" };
+const plainTrust = s => String(s ?? "").replace(/^(Firm|Tool unsure)\b/, w => TRUST_WORDS[w]);
+// a line added from New cost: its upload is stored as "Added from Create cost · <day>" (rules/calculator.py ONE_AT_A_TIME, also
+// its kind and the Upload filter's value); shown as "Added from New cost · <day>"
+const plainUpload = s => String(s ?? "").replace(/^Added from Create cost\b/, "Added from New cost");
 const BAND_COLOR = { "Fair": "#2E9E5B", "Below": "#3D8BFD", "Ask break-up": "#F5C542", "Ask break-up, above range": "#EF7D32", "Push": "#E5484D", "Not costed": "#B9BEC7", "No price": "#B9BEC7", "Check quote": "#B98900", "Working it out": "#DADADA", "Not reliable (data conflict)": "#B98900" };
 const ROUTE_COLOR = { "Yarn Dyed": "#3F6E9E", "Piece Dyed": "#25744F", "Printed": "#A35A17", "RFD / Bleached": "#5F6B65" };          // white tag text on each at 4.5:1 or more
 const STATUS = ["Not started", "To negotiate", "In negotiation", "Agreed", "Dropped"];
@@ -18,7 +25,7 @@ const pc = v => v === null || v === undefined || v === "" ? "" : (v > 0 ? "+" : 
 // part P2 (gap study row 10): the should-cost's cost groups (rules/dashboard.py BUCKETS, in its order) as Right cost's optional
 // columns. GET /api/costs/groups is asked for once a column of them is ticked, and again when the list is read again
 const COST_GROUPS = [["Yarn", "Yarn Rs/m"], ["Yarn dyeing", "Yarn dyeing Rs/m"], ["Sizing and weaving", "Sizing and weaving Rs/m"], ["Dyeing and finishing", "Dyeing and finishing Rs/m"],
-  ["Process wastage", "Process wastage Rs/m"], ["Overhead", "Overhead Rs/m"], ["Margin", "Margin Rs/m"], ["Upcharges and quantity terms", "Upcharges Rs/m"]];
+  ["Process wastage", "Wastage Rs/m"], ["Overhead", "Overhead Rs/m"], ["Margin", "Margin Rs/m"], ["Upcharges and quantity terms", "Upcharges Rs/m"]];
 const cgMemo = { rows: null, data: null, asking: false };
 function costGroup(r, i) {
   if (cgMemo.rows !== state.rows && !cgMemo.asking && COST_GROUPS.some((_, j) => state.colShown.has("cg" + j))) {
@@ -58,12 +65,12 @@ const CONFIG = {
         { id: "gap_pct", header: "Gap %", width: 90, type: "num", fmt: pc, help: "Gap to should-cost + freight: the price above (+) or below (\u2212) should-cost + freight, as a share of it" },
         { id: "excess", header: "Gap Rs (total)", width: 110, type: "num", fmt: n0, help: "Gap to should-cost in rupees: price minus should-cost, times the metres. Purchase orders: money paid above should-cost. Fabric list: on a quote, not yet paid" },
         { id: "band", header: "Verdict (range against should-cost)", width: 200, type: "band", help: "The price on the row (the mill's quote, or the price paid) against the range against should-cost for this fabric type (a band of percentages around should-cost, not the Fab group's price range in rupees) (measured on today's rates; a quote is costed on today's rates, a purchase order on the yarn rates of its order month where a dated rate exists, see Rates of): in it, above it, below it, or unsure (a type the tool fits poorly, or placeholder rates). Where the talks have reached since is in the Negotiation column" },
-        { id: "trust", header: "Tool sure?", width: 290, type: "trust", help: "Is the tool sure of the verdict? Firm, or Tool unsure and why: placeholder rates, a fabric type it fits poorly or has too few purchases of, a placeholder that could change the advice, a quote far below should-cost, a Fab group whose every purchase was far above the should-cost, or a price far above should-cost with few purchases of its Fab group behind it (the two Fab group rules' thresholds are settings: Rates and settings > Calculation settings). Unsure rows are ranked after the firm ones by default, and their rupees are kept apart on the supplier pages and the Suppliers tab" },
+        { id: "trust", header: "How sure is the figure", width: 290, type: "trust", help: "How sure is the figure? Sure, or Not sure and why: placeholder rates, a fabric type it fits poorly or has too few purchases of, a placeholder that could change the advice, a quote far below should-cost, a Fab group whose every purchase was far above the should-cost, or a price far above should-cost with few purchases of its Fab group behind it (the two Fab group rules' thresholds are settings: Rates and settings > Calculation settings). Unsure rows are ranked after the firm ones by default, and their rupees are kept apart on the supplier pages and the Suppliers tab" },
         { id: "metres", header: "Metres", width: 80, type: "num", fmt: n0, help: "Purchase orders: the metres bought in the last 12 months ending today (ZLOI left out). Fabric list: as the list gives it" },
         { id: "description", header: "Description", width: 230, wrap: true },
         { id: "nego", header: "Negotiation", width: 270, help: "From the tracker on the fabric's Negotiation tab: the agreed price, or while it is open the mill's latest price (our counter if the mill has not quoted)" },
-        { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its range against should-cost, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
-        { id: "items_group", header: "Items group", width: 130, type: "itemsgroup", help: "The fabric's Fab group (F0001 ...): the same construction in any colour, across mills, grouped as the purchase history is. A code bought before is in its own group; any other is placed by its construction, or given a new group. The Negotiation desk has one row per Items group and mill" },
+        { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its range against should-cost, the mill's figures don't add up, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
+        { id: "items_group", header: "Upload group", width: 130, type: "itemsgroup", help: "The fabric's Fab group (F0001 ...): the same construction in any colour, across mills, grouped as the purchase history is. A code bought before is in its own group; any other is placed by its construction, or given a new group. The Negotiation desk has one row per Upload group and mill" },
         { id: "c2fo", header: "C2FO price Rs/m", width: 100, type: "num", fmt: n2, help: "The price on the mill's payment terms (C2FO): as the mill's sheet gives it, else ex-mill + the C2FO % (Right cost › Quote uploads › Settings). Its own column: never in the gap, unless the price basis is set to C2FO (the page says which basis is in use)" },
         { id: "sheet_info", header: "From the mill's sheet", width: 240, wrap: true, help: "The mill sheet's own notes on the row: its status, quality comment, the merchandiser's comment, the delivery date, and any column no field took. Shown, never costed; carried into the Negotiation desk's remarks" },
         { id: "freight", header: "Freight Rs/m", width: 96, type: "num", fmt: n2, help: "The lane's freight a metre (Rates and settings › Freight charges: the mill to the receiving plant, Rs a kg times the cloth's kg a metre), added to should-cost before the quote is set against it. Blank: freight not set, so the difference includes freight" },
@@ -71,11 +78,11 @@ const CONFIG = {
         // of the list and the Columns panel for anyone else, web/pages/rightcost-table.js colOrder)
         { id: "uploaded_by", header: "Uploaded by", width: 160, hidden: true, need: "do:see_everyone", value: r => r.owner_name || r.owner_email || "Nobody's",
           help: "Who brought the row in: the person's name as Users and roles has it, else their e-mail; Nobody's for rows no one owns" },
-        { id: "upload", header: "Upload", width: 200, wrap: true, hidden: true, help: "The quote sheet the row came in with, and the terms its prices were written on (Right cost › Quote uploads)" },
+        { id: "upload", header: "Upload", width: 200, wrap: true, hidden: true, fmt: plainUpload, help: "The quote sheet the row came in with, and the terms its prices were written on (Right cost › Quote uploads)" },
         { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
         { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
         { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "A note on the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
-        { id: "route", header: "Route", width: 90 },
+        { id: "route", header: "Process", width: 90 },
         { id: "weave", header: "Weave", width: 90 },
         { id: "finish", header: "Finish", width: 140 },
         { id: "pattern", header: "Pattern", width: 80 },
@@ -85,7 +92,7 @@ const CONFIG = {
         { id: "width", header: "Width (in)", width: 70, type: "num", fmt: v => v ? Number(v).toFixed(1) : "" },
         { id: "order_size", header: "Order size", width: 110, wrap: true, fmt: v => v === null || v === undefined ? "" : RP.kit.sizeLabel(v) },          // the slab ending at 3,000 m said as 2,999 (package D)
         { id: "source", header: "Source", width: 110, wrap: true },
-        { id: "image", header: "Route tag", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag (there is no picture of the cloth). Hidden at first; never on a phone" },
+        { id: "image", header: "Process tag", width: 60, type: "thumb", hidden: true, help: "The process, as a coloured tag (there is no picture of the cloth). Hidden at first; never on a phone" },
         // part P2 (gap study row 10): the should-cost's eight cost groups, Rs a metre each, hidden at first (tick them under
         // Columns); asked for from the server only once one is shown, so the list stays as quick as before
         ...COST_GROUPS.map((g, i) => ({ id: "cg" + i, header: g[1], width: 100, type: "num", fmt: n2, hidden: true, value: r => costGroup(r, i),
@@ -96,20 +103,20 @@ const CONFIG = {
         // part G5 (IA v3): the view menu names this "Costing view" on Right cost only; "Default" stays its name inside (kept views and
         // filters refer to it). viewLabel is the hook the view menu reads (web/pages/rightcost-list.js, track 5); List view is part G's
         { name: "Default", viewLabel: "Costing view", filters: {} },
-        { name: "Firm verdicts only", filters: { trust: ["Firm"] } },
+        { name: "Firm verdicts only", viewLabel: "Sure verdicts only", filters: { trust: ["Firm"] } },
         { name: "Above the range against should-cost", filters: { band: ["Push", "Ask break-up, above range"] } },
         { name: "Ask for the break-up", filters: { band: ["Ask break-up"] } },
         { name: "More than 20% above should-cost (any verdict)", filters: { gap_pct: { min: "20", max: "" } } },
         { name: "Third kept aside (fair test)", filters: { held_back: ["Yes"] } },
         { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
       ],
-      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap % (any verdict)"], ["push_first", "Push on firm verdicts first"], ["excess", "Gap Rs (total, firm first)"], ["excess_all", "Gap Rs (total, firm and unsure together)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
+      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap % (any verdict)"], ["push_first", "Push on sure verdicts first"], ["excess", "Gap Rs (total, sure first)"], ["excess_all", "Gap Rs (total, sure and not sure together)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
       // an attribute with need is offered only to whoever has that permission (dec11 H11: Uploaded by)
       get filterAttrs() { return this._filterAttrs.filter(a => !a.need || typeof can !== "function" || can(a.need)); },
       _filterAttrs: [
-        { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
+        { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Process" }, { id: "weave_group", label: "Weave type" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
-        { id: "order_size", label: "Order size" }, { id: "items_group", label: "Items group" }, { id: "upload", label: "Upload" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "tally", label: "In the totals" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
+        { id: "order_size", label: "Order size" }, { id: "items_group", label: "Upload group" }, { id: "upload", label: "Upload" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "How sure is the figure" }, { id: "tally", label: "In the totals" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
         { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
         { id: "uploaded_by_who", label: "Uploaded by", need: "do:see_everyone" },          // Mine, each person with rows, Nobody's (dec11 H11)
@@ -342,7 +349,7 @@ const val = (r, id) => {
     return chk + (s_.reopened !== null ? "Open again, " : "Open, ") + (s_.latest !== null ? `mill at Rs ${n2(s_.latest)}` : `our counter Rs ${n2(s_.counter)}`); }
   if (id === "alert" || id === "has_alert") { const a = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null, live = a && a.state === "live";
     if (id === "has_alert") return live ? "Yes" : a ? (a.state === "seen" ? "Seen" : "Agreed since") : "No";
-    return a ? (live ? "" : a.state === "seen" ? "Seen \u00B7 " : "Agreed since \u00B7 ") + [...new Set(a.flags.map(f => (state.alerts.kinds || {})[f.kind] || f.kind))].join("; ") : ""; }
+    return a ? (live ? "" : a.state === "seen" ? "Seen \u00B7 " : "Agreed since \u00B7 ") + [...new Set(a.flags.map(f => alertKindWord(f.kind)))].join("; ") : ""; }
   if (id === "band_rank") return { "Push": 0, "Ask break-up, above range": 1, "Check quote": 2, "Ask break-up": 3, "Below": 4, "Fair": 5 }[r.band] ?? 6;
   if (col && col.value) return col.value(r);
   return r[id];
@@ -558,11 +565,15 @@ function confirmBox(title, body, yes, opts) {
 }
 function addLog(text, server) { state.log.unshift(Object.assign({ at: new Date().toISOString(), text }, server ? { server: true } : {})); state.log = state.log.slice(0, 300); store.set("log", state.log); }
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} minutes ago` : s < 86400 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+// a quote alert's kind in words: the server's (rules/alerts.py ALERT_KINDS), but "Mill's sums off" reads "Mill's figures don't add
+// up" on Right cost and the fabric page (Stage 4, GP, 16 Dec 2026); the kinds the assistant reads stay as they are
+const alertKindWord = k => k === "sums" ? "Mill's figures don't add up" : (state.alerts.kinds || {})[k] || k;
 // is the tool sure of the verdict (rules/rightcost.py trust): a badge for the row, the card and the supplier page
 // part P1: a firm verdict on a placeholder rate says why it is still firm ("Firm · 1 placeholder rate, does not change the advice")
-const trustBadge = (r, full, wrap) => !r.trust ? null : h("span", { class: "trust " + r.trust.level, title: [r.trust.label + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". "),
+// plain: Right cost's words (Sure / Not sure); without it (the supplier page) the words as before
+const trustBadge = (r, full, wrap, plain) => !r.trust ? null : h("span", { class: "trust " + r.trust.level, title: [(plain ? plainTrust : String)(r.trust.label) + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". "),
   style: `display:inline-block;max-width:100%;overflow:hidden;${wrap ? "white-space:normal;" : "text-overflow:ellipsis;white-space:nowrap;"}vertical-align:middle;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;line-height:18px;border:1px solid currentColor;color:${r.trust.level === "firm" ? "var(--link)" : "var(--amber)"}` },
-  r.trust.level === "firm" ? (full && r.trust.note ? "Firm · " + r.trust.note : "Firm") : full ? r.trust.label : "Tool unsure");
+  (plain ? plainTrust : String)(r.trust.level === "firm" ? (full && r.trust.note ? "Firm · " + r.trust.note : "Firm") : full ? r.trust.label : "Tool unsure"));
 const extras = rows => Object.fromEntries(rows.map(r => [keyOf(r), { status: val(r, "status"), remarks: val(r, "remarks") }]));
 async function download(path, body, name) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

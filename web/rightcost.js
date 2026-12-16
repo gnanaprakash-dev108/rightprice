@@ -509,7 +509,7 @@ function paintBadge() {
   b.querySelectorAll(".badge").forEach(e => e.remove());
   const n = state.alerts.count;
   b.setAttribute("aria-label", n ? `Right cost, ${n} quote ${n === 1 ? "alert" : "alerts"} to look at` : "Right cost");
-  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the range against should-cost, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
+  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the range against should-cost, the mill's figures don't add up, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
 }
 // the latest ask of the alerts: Home shows the same answer (RP.shell.alerts, and the event "rp-alerts" for each new one) and
 // asks for none of its own (track 5, 10 Dec 2026)

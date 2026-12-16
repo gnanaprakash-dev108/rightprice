@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The cost break-up's head says Today's rates (the server's "Standard rates"; a mill's card keeps its name) and the hero's rates line "Today's rates"; each yarn line's weight chain is folded behind "Show maths" (the first line stays), its factors named from the engine's steps ("x 0.00059 yarn constant", "x 1.05 crimp", "x 1.03 wastage"; .nc-mxmore in cost.css); a rate's pop-up and the print's rates name the rate table as the rate card titles it (Warp crimp, not Warp_Crimp). Dyed coverage breakup opens on what is costed (a side whose yarn dyeing the costing gives at Rs 0, e.g. a stripe's weft, opens unticked, Undyed) and shows the dye rate the costing used for the shade; one not costed yet says "after you press Apply and recost" (was "on recost"). Checked: the browser checks of these blocks.
+
 ## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
 
 New cost: the "Construction is" (Finished / Grey) row is gone; the print's constants are always 7 tiles. S1 (in E1) is set by EPI and PPI.

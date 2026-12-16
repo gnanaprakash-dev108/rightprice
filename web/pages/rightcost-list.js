@@ -91,7 +91,7 @@ function chipsRow(rows) {
   for (const m of missingCodes()) chips.push(m.elsewhere ? h("span", { class: "chip" }, `${m.t} is under ${m.elsewhere === "Fabric list" ? "Fabric list" : "Purchase-order costings"}`, h("button", { type: "button", title: "Show all costings", onclick: () => { state.cls = "*"; store.set("cls", "*"); rerunWithSkeleton(); } }, "\u2192")) : h("span", { class: "chip bad" }, `No Results For: ${m.t}`));
   for (const [id, f] of Object.entries(state.filters)) {
     const a = CONFIG.modules.costs.filterAttrs.find(x => x.id === id);
-    const text = id === "_codes" ? `${state.saved}: ${f.length} items` : Array.isArray(f) ? `${a.label}: ${(id === "order_size" ? f.map(RP.kit.sizeLabel) : id === "uploaded_by_who" ? f.map(whoLabel) : f).join(", ")}` : f.date ? `${a.label}: ${f.from || "…"} to ${f.to || "…"}` : `${a.label}: ${f.min === "" || f.min === undefined ? "…" : f.min} to ${f.max === "" || f.max === undefined ? "…" : f.max}`;
+    const text = id === "_codes" ? `${state.saved}: ${f.length} items` : Array.isArray(f) ? `${a.label}: ${(id === "order_size" ? f.map(RP.kit.sizeLabel) : id === "uploaded_by_who" ? f.map(whoLabel) : id === "trust" ? f.map(plainTrust) : id === "upload" ? f.map(plainUpload) : f).join(", ")}` : f.date ? `${a.label}: ${f.from || "…"} to ${f.to || "…"}` : `${a.label}: ${f.min === "" || f.min === undefined ? "…" : f.min} to ${f.max === "" || f.max === undefined ? "…" : f.max}`;
     chips.push(h("span", { class: "chip" }, text.length > 70 ? text.slice(0, 70) + "…" : text, tipOn(h("button", { type: "button", onclick: () => { delete state.filters[id]; state.saved = "Default"; rerunWithSkeleton(); } }, "✕"), "Remove this filter")));
   }
   if (state.alerts.count && !state.filters.has_alert) chips.push(tipOn(h("button", { type: "button", class: "chip alertchip", onclick: showAlerts }, `${state.alerts.count} quote ${state.alerts.count === 1 ? "alert" : "alerts"} to look at \u2192`), "Show only the fabrics with a quote alert"));
@@ -207,10 +207,10 @@ function cardView(rows) {
           fig(r.source === "Purchase orders" ? (r.excess > 0 && isFirm(r) ? "Overpaid, Rs total" : "Gap Rs (total)") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null)),
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
         working ? null : h("div", { class: "fig range" }, r.replaced_words || r.duplicate_of ? r.replaced_words || "Duplicate of " + r.duplicate_of : [bandPill(r.band), chkTag(r), fair ? h("div", { class: "fairw" }, fair) : null]),
-        r.trust && !working && !r.duplicate_of && !r.replaced_words ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
+        r.trust && !working && !r.duplicate_of && !r.replaced_words ? h("div", { class: "fig trustl" }, trustBadge(r, true, true, true)) : null,
         r.route_note ? h("div", { class: "fig croute", title: r.route_note }, routeShort(r)) : null,
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
-        r.source === "Fabric list" && (r.items_group || r.fab_group) ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Items group "), h("span", { class: "fgcell" }, itemsGroupCell(r))) : null,
+        r.source === "Fabric list" && (r.items_group || r.fab_group) ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Upload group "), h("span", { class: "fgcell" }, itemsGroupCell(r))) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
     return card;
@@ -368,7 +368,8 @@ const RC_VIEWS = { costing: "Costing view", list: "List view" };
 const rcView = () => state.rcView === "list" ? "list" : "costing";
 const rcColKey = k => `${k}:${rcView()}`;
 // the cost groups' words on the table (GET /api/costs/groups gives them in COST_GROUPS' order)
-const RC_GROUP_HEADS = ["Yarn", "Yarn dyeing", "Sizing & weaving", "Dyeing & finishing", "Process wastage", "Overhead", "Margin", "Upcharges"];
+// Stage 4 (GP, 16 Dec 2026): the wastage group (weaving and final process wastage) reads "Wastage"
+const RC_GROUP_HEADS = ["Yarn", "Yarn dyeing", "Sizing & weaving", "Dyeing & finishing", "Wastage", "Overhead", "Margin", "Upcharges"];
 const RC_GROUP_WIDTHS = [52, 52, 64, 66, 66, 70, 56, 78];          // each header's longest word whole at 1366 x 900 (part G8)
 // the quote template's columns in its order after the fabric code (masters.TEMPLATE_COLUMNS, then rules/calculator.py
 // TEMPLATE_EXTRA; the code and the quoted price are the list's own columns): rules/fabric_detail.py template_columns
@@ -409,7 +410,7 @@ function rcTemplate(r, col) {
 // "Cotton 40S" -> "40S", "Cotton 2/80" -> "2/80", "Linen 40 Lea" -> "40 Lea": the count in a yarn's name
 const rcCount = y => { const m = /(\d+(?:\/\d+)?(?:\s*(?:S|D|Lea|Nm|Ne))?)\s*$/i.exec(String(y || "").trim()); return m ? m[1] : String(y || ""); };
 const rcConstruction = r => [r.warp || r.weft ? `${rcCount(r.warp)} × ${rcCount(r.weft)}` : "", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""].filter(Boolean).join(" · ");
-const rcTrustWord = r => !r.trust || r.band === "Working it out" || r.duplicate_of || r.replaced_words ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
+const rcTrustWord = r => !r.trust || r.band === "Working it out" || r.duplicate_of || r.replaced_words ? "" : r.trust.level === "firm" ? "Sure" : "Not sure";          // Stage 4: plain words
 // the gap's colour: above in red only where the tool is sure (as the cards: an unsure row's gap is just a gap)
 const rcGapClass = r => r.gap_pct === null || r.gap_pct === undefined ? "" : !isFirm(r) ? " rc-soft" : r.gap_pct > 0 ? " rc-up" : r.gap_pct < 0 ? " rc-down" : "";
 
@@ -439,7 +440,7 @@ function rcVerdictCell(r, c, cls, st) {
   const pill = h("span", { class: "pill", title: off ? (r.replaced_words || "Same order as " + r.duplicate_of) + ": in no total (part P1: each mill's latest quote of a code counts)" : r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null },
     h("i", { style: { background: off ? "#B9BEC7" : BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, off ? r.replaced_words || "Duplicate of " + r.duplicate_of : r.band));
   const w = rcTrustWord(r);
-  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" + (chkFirst(r) ? " rc-chkl" : "") }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null);          // "Check first" ahead of the trust word; the two on two lines where they do not fit the 132 px side by side (nothing cut)
+  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [plainTrust(r.trust.label)].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" + (chkFirst(r) ? " rc-chkl" : "") }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null);          // "Check first" ahead of the trust word; the two on two lines where they do not fit the 132 px side by side (nothing cut)
 }
 // a header's words wrap only at a space (part G8): each word kept whole
 const rcHead = c => { const t = headOf(c); const words = typeof t === "string" ? t.split(" ").map((w, i) => [i ? " " : null, h("span", { class: "rc-w" }, w)]) : t;
@@ -472,7 +473,7 @@ function rcColumns(view) {
       Object.assign({}, rcBase("price"), { width: 84, keep: true }), ...rcGapCols(), rcVerdictCol()];
   } else {
     own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 162, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
-        help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the route. A click on the code opens the fabric" },
+        help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the process. A click on the code opens the fabric" },
       ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, cap: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
     Object.defineProperty(own[1], "width", { get: () => phone() ? 136 : 162, enumerable: true });          // a phone's frozen Fabric column stays narrow (package E)
   }
@@ -507,12 +508,14 @@ function rcPickView(v) {
   applySaved(CONFIG.modules.costs.savedSearches[0]);
 }
 // the view menu (picture 05): Costing view, List view, a line, then the saved views and the person's own
-const rcViewName = () => state.saved === "Default" ? RC_VIEWS[rcView()] : state.saved;
+// a built-in view shows its viewLabel where it has one (Stage 4: "Firm verdicts only" reads "Sure verdicts only"); its name stays its key
+const rcViewLabel = x => x.viewLabel || x.name;
+const rcViewName = () => { if (state.saved === "Default") return RC_VIEWS[rcView()]; const x = CONFIG.modules.costs.savedSearches.find(v => v.name === state.saved); return x ? rcViewLabel(x) : state.saved; };
 function rcViewMenu(anchor) {
   const mod = CONFIG.modules.costs, plain = state.saved === "Default";
   menu(anchor, [{ label: RC_VIEWS.costing, on: plain && rcView() === "costing", run: () => rcPickView("costing") },
     { label: RC_VIEWS.list, on: plain && rcView() === "list", run: () => rcPickView("list") }, "-",
-    ...[...mod.savedSearches.slice(1), ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })),
+    ...[...mod.savedSearches.slice(1), ...state.userSearches].map(x => ({ label: rcViewLabel(x), on: state.saved === x.name, run: () => applySaved(x) })),
     ...(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])], { title: "Views" });
 }
 
@@ -544,7 +547,7 @@ function rcPhoneCards(rows) {
         h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
           costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
         h("div", { class: "c3 rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
-        unsure ? h("div", { class: "c4 rc-c4" }, r.trust.label || "Tool unsure") : null,          // GP's answer 11: "Tool unsure: why"
+        unsure ? h("div", { class: "c4 rc-c4" }, plainTrust(r.trust.label || "Tool unsure")) : null,          // GP's answer 11: "Not sure: why" (Stage 4's words)
         r.route_note ? h("div", { class: "rc-c4 rc-route", title: r.route_note }, routeShort(r)) : null,
         rcGroupBar(r)));
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`)));

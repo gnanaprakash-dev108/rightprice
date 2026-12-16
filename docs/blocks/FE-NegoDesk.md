@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The desk: Upload group (heading, search words, empty state), "Not sure: ..." for "Tool unsure: ...", each code's "highest you should pay" for walk-away. Checked: the browser checks of these blocks.
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 Last changed (table and card) and each change in History: the name, the e-mail in its hover (RP.kit.byWho); "someone" as before when the viewer may not see who. Look only on the pages: no figure, rate or costing rule changed.

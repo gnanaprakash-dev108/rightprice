@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. Quote uploads: "Rows now" reads "Lines added" (the column and the card); the kind and label "Added from Create cost" read "Added from New cost" (the Kind filter keeps the stored value). Checked: the browser checks of these blocks.
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 Uploaded by, Saved by (layouts kept), each upload's card and the settings' Last changed: the name, the e-mail in its hover (RP.kit.byWho); search, sort and export by the name. Look only on the pages: no figure, rate or costing rule changed.

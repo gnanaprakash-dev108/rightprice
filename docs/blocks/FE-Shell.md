@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
+
+GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. Right cost's columns and Filters (web/shell-base.js CONFIG): Route reads Process (Process tag), Weave group Weave type, Items group Upload group, "Tool sure?" "How sure is the figure" (Sure, or Not sure and why), the cost group Process wastage reads Wastage (it holds the weaving and the final process wastage), the sorts "Push on sure verdicts first" and "Gap Rs (total, sure first)", the saved view "Firm verdicts only" shown as "Sure verdicts only" (viewLabel; its name stays its key). New helpers here, before CONFIG: plainTrust (Firm → Sure, Tool unsure → Not sure, display only), plainUpload ("Added from Create cost" → "Added from New cost", display only; the Upload column's fmt) and alertKindWord (the quote alert "Mill's sums off" reads "Mill's figures don't add up"). trustBadge takes a fourth argument plain: Right cost's callers pass it; the supplier page keeps the old words. web/rightcost.js: the alerts badge's hover says "the mill's figures don't add up". Checked: the browser checks of these blocks.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 The Rate card's tables for old addresses: the new tables.
