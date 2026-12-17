@@ -188,6 +188,12 @@ def fx_pages(browser, app, check, cb):
                              "ON CONFLICT DO NOTHING", (cur, d, r))
             conn.execute("INSERT INTO fx_fetch (at, trigger, status, ok, day, usd, eur, source) VALUES (%s, 'Every day, 1:45 PM', 'OK', TRUE, %s, %s, %s, 'FBIL')",
                          (d + "T08:15:00", d, u, e))
+        # the month table's own rates (made up, 2019): it must not rest on the rates another section leaves (2-prices enters one, in
+        # another shard of GitHub's run; with none the card says "No rate yet." and has no table)
+        for m, u, e in (("2019-03-01", 69.20, 78.50), ("2019-04-01", 69.58, 78.95)):
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_rate (currency, month, rate, source, note, entered_by, entered_at) VALUES (%s, %s, %s, %s, 'made up', %s, '2019-04-03T08:15:00')",
+                             (cur, m, r, "RBI reference rate (average of 3 daily FBIL rates)", "market.check@example.com"))
         conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
     seen = {}
     try:
@@ -223,6 +229,7 @@ def fx_pages(browser, app, check, cb):
         with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
             conn.execute("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
             conn.execute("DELETE FROM fx_fetch WHERE day LIKE '2019-%%'")
+            conn.execute("DELETE FROM fx_rate WHERE entered_by = 'market.check@example.com'")
             conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
     a, ph, v = seen.get(f"{ADMIN} {cb.DESK['width']}", {}), seen.get(f"{ADMIN} {cb.PHONE['width']}", {}), seen.get(f"{VIEWER} {cb.DESK['width']}", {})
     try:

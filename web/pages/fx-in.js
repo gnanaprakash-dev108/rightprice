@@ -58,7 +58,7 @@
       rows.length ? h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Last 7 fetches" },
         h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Date"), h("th", { class: "n", scope: "col" }, "USD"), h("th", { class: "n", scope: "col" }, "EUR"), h("th", { scope: "col" }, "Status"))),
           h("tbody", {}, rows.map(f => h("tr", {}, h("td", {}, when(f.at)), h("td", { class: "n" }, f.usd === null ? "—" : fmt(f.usd, 2)), h("td", { class: "n" }, f.eur === null ? "—" : fmt(f.eur, 2)),
-            h("td", { class: good(f) ? "fx-ok" : "fx-bad", title: f.trigger + (f.by ? ` · ${f.by}` : "") }, f.status))))))
+            h("td", { class: good(f) ? "fx-ok" : "fx-bad", title: f.trigger + ((f.by_name || f.by) ? ` · ${f.by_name || f.by}` : "") }, f.status))))))
         : h("p", { class: "empty" }, "No fetch yet."));
   }
 
