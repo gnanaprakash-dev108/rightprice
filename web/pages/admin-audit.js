@@ -15,7 +15,7 @@
   const what = r => (D.entities.find(e => e.entity === r.entity) || {}).label || r.entity;
   const who = r => r.who || "(not signed in)";
   const table = () => T.audit || (T.audit = RP.table({ id: "change-record", label: "Change record", code: "entity_id", key: r => r.id ?? `${r.at}|${r.entity}|${r.entity_id}|${r.action}`, title: r => `${what(r)} ${r.entity_id || ""}`.trim(),
-    local: { rows: () => D.rows }, sort: { field: "at", dir: "desc" },
+    local: { rows: () => D.rows }, sort: { field: "at", dir: "desc" }, fillPage: true,
     search: { placeholder: "Search a change, a person or a name", label: "Search the change record", like: "Search: contains the words", exact: "Exact search: which is one of those typed", exactWord: "Exact which" },
     filters: [{ id: "what", label: "What", value: what }, { id: "action", label: "Change" }, { id: "who", label: "Who", value: r => RP_ADM.whoText(who(r), NAMES) }],
     columns: [
@@ -45,6 +45,7 @@
     ctx.info(full, d.entities.length ? "Kept so far: " + d.entities.map(e => `${e.label}: ${fmt(e.rows, 0)}`).join(" · ") + "." : null,
       d.more ? "The newest 500 are shown." : null,
       "Rate tables need no row here: every save of the rate master is a version of its own (Rates and settings > Mill rate card). Dated yarn rates, exchange rates and Fab group merges keep who and when in their own lists.");
-    return [...pageHead("Change record", lead), d.rows.length ? table().node() : h("p", { class: "empty" }, "No change has been recorded yet.")];
+    // GP, 17 Dec 2026 ("no explanation text"): no line under the title (it is the ⓘ's first); the list to the screen's foot
+    return [table().node()];
   });
 })();

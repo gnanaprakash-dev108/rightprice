@@ -1125,7 +1125,7 @@ def frame_pass(tab, open_at, app, rich, check):
         want = ["Order", "Fabric", "Supplier"]
         got = {}
         for size, look in ((DESK, "computer"), (PHONE, "phone")):
-            for addr, lit, chip, upload in (("purchase-lines", "Order", "Order", True), ("purchase-files", "Order", None, False), ("plan", "Order", None, False),
+            for addr, lit, chip, upload in (("purchase-lines", "Order", "Order", True), ("purchase-files", "Order", None, True), ("plan", "Order", None, False),
                                             ("samples", "Fabric", None, False), ("fab-library", "Fabric", "Fabric list", False),
                                             (f"group/{rich['group']}" if rich else "groups", "Fabric", "Fabric group", False), ("suppliers", "Supplier", "Suppliers", False)):
                 page = tab("light", size)
@@ -1150,7 +1150,7 @@ def frame_pass(tab, open_at, app, rich, check):
         check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row (Order · Fabric · Supplier) and the picked tab's sub-tabs as one switch (GP, 17 Dec 2026): "
               "at the left of the table's toolbar on Order, Fabric list and Fabric group, in the head beside the tabs on a page with no toolbar, never a row "
               "of chips (Order, Order group once its page is there; Fabric list, Fabric group; Supplier's one chip: no switch); a page under a chip lights it (a Fab group's page: Fabric group), "
-              "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
+              "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order and on Purchase files (its head row, GP 17 Dec 2026); in view on a phone, "
               "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
 
@@ -1178,6 +1178,36 @@ def frame_pass(tab, open_at, app, rich, check):
               said == "You're offline: this list shows when you're back online" and clear == 0 and back > 0,
               f"said {said!r} clear {clear} rows back {back} {[e for e in page.errors if 'Failed to load resource' not in e and 'ERR_INTERNET' not in e][:3]}")
         page.context.close()
+
+    # the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): on each list page at 1366 x 800 the first table
+    # starts high (its top at 160 px or less) and no paragraph of more than one line stands between the title and it
+    SPACE = """() => { const seen = e => e.getClientRects().length && e.getBoundingClientRect().height > 0;
+      const t = [...document.querySelectorAll('.main :is(.ag-root-wrapper, table)')].find(seen) || [...document.querySelectorAll('.main .rpt')].find(seen);
+      const h1 = document.querySelector('.main h1'), top = t ? Math.round(t.getBoundingClientRect().top) : null;
+      const tall = [...document.querySelectorAll('.main p')].filter(p => seen(p) && h1 && !p.closest('.pginfo-pop, .ag-root-wrapper, table, .menu')
+          && p.getBoundingClientRect().top >= h1.getBoundingClientRect().bottom - 1 && (top === null || p.getBoundingClientRect().bottom <= top + 1))
+        .filter(p => { const cs = getComputedStyle(p), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5; return p.getBoundingClientRect().height > lh * 1.5; })
+        .map(p => p.textContent.trim().slice(0, 60));
+      return { top, tall }; }"""
+    space = {}
+    for addr in ("rightcost", "purchase-lines", "fab-library", "groups", "suppliers", "all-uploads", "uploads", "audit", "switches", "health", "errors"):
+        if not page_wanted(addr):
+            continue
+        page = tab("light", {"width": 1366, "height": 800})
+        open_at(page, addr, None)
+        try:          # a page that asks the server first (Health's own checks) draws its list a moment later
+            page.wait_for_function("() => [...document.querySelectorAll('.main :is(.ag-root-wrapper, table, .rpt)')].some(e => e.getClientRects().length && e.getBoundingClientRect().height > 0)", timeout=30000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+        page.wait_for_timeout(1200)
+        got = page.evaluate(SPACE)
+        space[addr] = [got["top"] is not None and got["top"] <= 160 and not got["tall"], got, page.errors[:2]]
+        page.context.close()
+    if space:
+        check("The space rule (GP, 17 Dec 2026): on each list page at 1366 x 800 (Right cost, Order, Fabric list, Fabric group, Suppliers, "
+              "Uploads, Quote uploads, Change record, Switches, Health, Errors) the first table starts at 160 px or higher, with no paragraph "
+              "of more than one line between the title and it",
+              all(v[0] and not v[2] for v in space.values()), f"{ {k: v for k, v in space.items() if not v[0] or v[2]} }")
 
 
 def package_d(browser, p, app, check):
@@ -1487,7 +1517,7 @@ def package_d(browser, p, app, check):
     folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].length")
     heads = page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].filter(k => k.querySelector('.pginfo-btn')).map(k => (k.querySelector('h2, h3') || {}).textContent || '')")
     asks = page.evaluate("[...document.querySelectorAll('.pg details.ask')].map(d => d.open)")
-    lead = page.evaluate("document.querySelector('.pg .db-lead').textContent")          # look v2 (10 Dec 2026): one line; the rest behind the ⓘ
+    lead = page.evaluate("(document.querySelector('.pg .db-lead') || {}).textContent || ''")          # GP, 17 Dec 2026: no line under the title; all behind the ⓘ
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
     page.evaluate("document.querySelector('.pgbox').scrollTop = document.querySelector('.pg table.sticky').getBoundingClientRect().top - document.querySelector('.pgbox').getBoundingClientRect().top + 60"); page.wait_for_timeout(300)      # (part F1: the made-up data's table is short)
@@ -1499,10 +1529,10 @@ def package_d(browser, p, app, check):
     page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].find(k => (k.querySelector('h2') || {}).textContent === 'If yarn prices move').querySelector('.pginfo-btn').click()"); page.wait_for_timeout(300)
     wi = page.evaluate("(document.querySelector('.pg .card-head .pginfo-pop:not([hidden])') || {}).textContent || ''")
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
-    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's line and "
+    check("Package D: the Dashboard opens with no line under the title (GP, 17 Dec 2026: the lead and the method behind the ⓘ), each panel's line and "
           "method behind the ⓘ beside its heading (GP, 17 Dec 2026: no fold of its own), panel 4's questions all folded; panel 2's labels at 4.5:1 or more; "
           "panel 1's headers stay in view as the page scrolls",
-          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info
+          lead == "" and "What you pay against what it should cost" in info and "where the money goes" in info and "Panels 1, 2 and 4" in info
           and folds == 0 and len(heads) >= 4 and any(t.startswith("1. ") for t in heads) and "4. Ask before you negotiate" in heads
           and "A yarn price move does not reach the fabric in full" in wi and "reference shirting" in wi
           and asks and not any(asks) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
@@ -3041,7 +3071,7 @@ def main():
                         check(f"The Fab library: a code's page, its 26 values and its Fab group ({look})", good,
                               "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
-                    for addr, title, sel in (("groups", "Fab groups", ".main .rpt[data-table='groups'] .rctool"), ("purchase-files", "Purchase files", ".main .stiles"),
+                    for addr, title, sel in (("groups", "Fab groups", ".main .rpt[data-table='groups'] .rctool"), ("purchase-files", "Purchase files", ".main .kpistrip"),
                                              ("purchase-lines", "Purchase lines", ".main .rpt[data-table='purchase-lines'] .rctool")):
                         if not page_wanted(addr):
                             continue
@@ -4779,11 +4809,13 @@ def main():
                 check("Purchase files: an upload opens to what it held; no file that came with the code is offered (part F1: retired); the same file uploaded again is read in the background and changes nothing",
                       detail.startswith(f"Upload #{shipped['id']}: ") and offered == 0 and "already in" in newest
                       and after == before and not page.errors, f"{detail!r} offered {offered} {newest[:160]!r} {page.errors[:3]}")
-                # the page's own upload: choose a purchase-order file, press Upload, the job is read in the background, its counts show
+                # the page's own upload: Upload purchase file in the head row (GP, 17 Dec 2026, the space rule) opens the chooser and
+                # sends the file chosen at once; the job is read in the background, its counts show
                 with open(files["orders"], "wb") as f:
                     f.write(purchase_file(rich["code"]))
-                page.set_input_files(".main .uprow input[type=file]", files["orders"])
-                page.click(".main .uprow :is(button, wa-button):has-text('Upload')")          # a wa-button since the look of 13 Dec 2026
+                with page.expect_file_chooser() as fc:
+                    page.click(".main .pf-acts .purchup")
+                fc.value.set_files(files["orders"])
                 # read (three uploads, all read), or the page said why not (a refusal on the page, or a toast that nothing was sent)
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')
@@ -4877,7 +4909,7 @@ def main():
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["add cotton"] = page.locator(".pg #cot-price").count() > 0
                     box = at("costsheets")
-                    seen["cost sheet upload"] = box.locator("#cs-file").count() > 0
+                    seen["cost sheet upload"] = page.locator(".main #cs-file").count() > 0          # GP, 17 Dec 2026: the upload on the title row
                     seen["apply drafts"] = box.locator(".card-head .cs-apply").count() > 0
                     box = at("dashboard")
                     seen["mark seen"] = box.locator(".alert-head .btn").count() > 0
@@ -4887,8 +4919,15 @@ def main():
                         seen["list upload"] = True
                     except Exception:
                         seen["list upload"] = False
-                    box = at("uploads", ".main .calc-acts, .main p:has(> a[href='#rightcost']), .main .ua-nopage")            # the notice: shown to admins first (the feature switch)
-                    seen["clear uploads"] = box.locator("button:has-text('Clear all')").count() > 0            # an admin's only (fixed)
+                    # GP, 17 Dec 2026 (the space rule): Quote uploads' buttons in its table's toolbar, Clear all in the table's ⋮ (no
+                    # upload yet: no table, the buttons on the title row and nothing to clear)
+                    at("uploads", ".main .rpt[data-table='uploads'] .rctool, .main .estate, .main .notice, .main .ua-nopage")            # the notice: shown to admins first (the feature switch)
+                    seen["clear uploads"] = False
+                    if page.locator(".main .rpt[data-table='uploads'] .rctool").count():
+                        page.locator(".main .rpt[data-table='uploads'] .rctool button[aria-label='More']").first.click()
+                        page.wait_for_selector(".menu", timeout=5000)
+                        seen["clear uploads"] = page.locator(".menu :is(button, wa-dropdown-item)", has_text="Clear all").count() > 0            # an admin's only (fixed)
+                        page.keyboard.press("Escape")
                     box = at("dashboard?new=cost", ".popup .pgbox > .pg")
                     page.click(".popup button:has-text('Load the example')")
                     page.wait_for_selector(".popup .hero .big")
@@ -4898,8 +4937,8 @@ def main():
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
                     seen["bring in prices"] = page.locator(".pg .ib-way").count() == 3          # IA v3 D8: the three ways in (a file, a web page, a price service)
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
-                    seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
-                    seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
+                    seen["purchase upload"] = at("purchase-files", ".main .kpistrip").locator("xpath=..").locator(".pf-acts input[type=file]").count() > 0          # GP, 17 Dec 2026: Upload purchase file in the head row
+                    seen["library upload"] = at("fab-library", ".main .rp-lib .kpistrip").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
                     seen["order types"] = at("purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
                     page.goto(f"{app.base}/?at={time.time()}#fx-in")          # IA v3 D6: Exchange rates > Bring in exchange rates
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
@@ -4911,7 +4950,7 @@ def main():
                 addresses = [(a, a, ".pgbox > .pg") for a, _ in PAGES] + [("rightcost", "rightcost", ".grid :is(tbody tr, .ag-row) td .code"),
                              ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"),
                              ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
-                             ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
+                             ("purchase-files", "purchase-files", ".main .kpistrip"), ("fab-library", "fab-library", ".main .rp-lib .kpistrip"),          # GP, 17 Dec 2026: the key figures one slim strip
                              ("purchase-lines", "purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
 
                 def walk(who):

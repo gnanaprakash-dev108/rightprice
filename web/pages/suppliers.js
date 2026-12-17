@@ -56,7 +56,7 @@ function supCard(x) {
 }
 const SUP_AGAINST = [["above", "Above its own band"], ["inside", "Inside its own band"], ["below", "Below its own band"]];
 const suppliersList = () => supList.L || (supList.L = RP.table({
-  id: "suppliers", label: "Suppliers", code: "name", exactWhole: true, exactKey: true, tableClass: "suptab",
+  id: "suppliers", label: "Suppliers", code: "name", exactWhole: true, exactKey: true, tableClass: "suptab", fillPage: true,          // the list to the screen's foot (GP, 17 Dec 2026)
   key: x => x.key, title: x => x.name,
   open: x => { location.hash = "#supplier/" + encodeURIComponent(x.key); },
   columns: SUP_COLS.map(c => c.id === "name"

@@ -131,7 +131,7 @@
         ctx.reload();
       } });
 
-    const page = [h("div", { class: "rs-line" }, RPRates.bar(h("span", { class: "st-lead" }, saved, h("span", { class: "st-one" }, "One set for every mill")),
+    const page = [RPRates.headLine(ctx, RPRates.bar(h("span", { class: "st-lead" }, saved, h("span", { class: "st-one" }, "One set for every mill")),
         ["The costing's own settings (reed space, the yarn weight constant, how overhead is read), the supplier cost ratios, the weave list and the content groups.",
           "Should-cost is ex-mill; a price paid (with freight, without GST) is set against it plus the freight of its lane (Rates and settings › Freight charges). The arithmetic is that of the first costing workbook, corrected."]), acts.node),
       acts.line,

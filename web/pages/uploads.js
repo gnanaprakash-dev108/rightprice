@@ -52,6 +52,10 @@
       { id: "uploaded_by", header: "Uploaded by", width: 130, value: u => whoText(u.uploaded_by, u.uploaded_by_name), cell: u => who(u.uploaded_by, u.uploaded_by_name) },
       { id: "uploaded_at", header: "Uploaded", width: 140, value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
       { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
+    // the page's buttons in the table's toolbar (GP, 17 Dec 2026, "Right cost is the model for space"): Bulk upload beside the
+    // search, the downloads and Clear all in the ⋮
+    toolChips: () => P.bulk ? P.bulk() : null,
+    more: () => P.more ? P.more() : [],
     card: uplCard, empty: () => "No upload yet." }));
   const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' sheet terms read", code: "mill", exactWhole: true, key: c => c.id, title: c => c.mill,
     local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' sheet terms read"), cardMin: 300, sort: { field: "at", dir: "desc" },
@@ -91,11 +95,16 @@
     const stRead = stAsk ? await stAsk : null;
     P.ctx = ctx; D = d;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // the page drawn again (a Clear): each list's rows read again in place
-    const acts = h("div", { class: "calc-acts" },
-      can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Bulk upload") : null,
-      h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
-      h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
-      can("do:clear_uploads") && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
+    const bulk = () => can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill upl-bulk", onclick: () => calcUpload() }, "Bulk upload") : null;
+    const template = () => save("/api/calculator/template", "RightPrice_quote_template.xlsx");
+    const fabricList = async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } };
+    P.bulk = bulk;
+    P.more = () => [{ label: "Download the template", run: template }, { label: "Download the fabric list", run: fabricList },
+      can("do:clear_uploads") && D.uploads.length ? { label: `Clear all ${D.uploads.length} uploads…`, run: () => clear({ all: true }, `all ${D.uploads.length} uploads`) } : null];
+    // no upload yet (no table, so no toolbar): the buttons on the title row
+    if (!d.uploads.length) ctx.headActs(bulk(), h("button", { type: "button", class: "btn", onclick: template }, "Download the template"),
+      h("button", { type: "button", class: "btn", onclick: fabricList }, "Download the fabric list"));
+    else ctx.headActs();
     const list = d.uploads.length ? h("div", { class: "upl-kept" }, uploadsTable().node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
     // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
@@ -134,7 +143,7 @@
     ctx.info("Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
       "Quotes are put on one footing before they are compared: delivered (freight included) and before GST. A sheet with other terms says so when it is uploaded, and its prices are put on that footing; each row in Right cost says how.",
       "Clear (an admin's, with user roles on) removes an upload's rows for good. The Negotiation desk keeps its rows, with the figures last seen.");
-    return [h("p", { class: "sub" }, "The quote sheets kept for Right cost."),
-      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost")), acts, list, cards, tpls, settingsCard].filter(Boolean);
+    // no line under the title (it is the ⓘ's first line) and no "← Right cost" (the crumb is the way back): GP, 17 Dec 2026
+    return [list, cards, tpls, settingsCard].filter(Boolean);
   });
 })();

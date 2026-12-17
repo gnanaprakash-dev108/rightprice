@@ -68,10 +68,19 @@
         h("td", { class: "w" }, counts, u.status === "done" ? h("div", { class: "muted" }, `${n0(u.fabrics_new || 0)} new fabric codes, ${n0(u.groups_new || 0)} new Fab groups, ${n0(u.mills_new || 0)} new mills`) : null));
     };
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
+    // the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): Upload a purchase file is the head row's button
+    // (it opens the file chooser and sends the file chosen at once); "Series not kept" in the head row's ⋮; the key figures
+    // one slim strip (FE-Kit)
+    const mayUpload = may("do:upload_purchases"), mayPurge = !!purgeSection.allowed();
+    input.classList.add("pf-file");
+    if (!input.rpSends) { input.rpSends = true; input.addEventListener("change", async () => { if (!input.files.length) return; if (!files.uploadError) await send(); render(); }); }
+    const acts = h("div", { class: "pf-acts noprint" }, mayUpload ? [input, h("button", { type: "button", class: "fab purchup", onclick: () => input.click() }, h("span", { html: svg("upload") }), "Upload purchase file")] : null,
+      mayPurge ? ib("dots", "More", e => menu(e.currentTarget, [{ label: "Series not kept…", run: () => { purge.open = true; render(); requestAnimationFrame(() => { const el = document.querySelector(".pf-page .purge"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }); } }], { right: true })) : null);
+    const headEl = title[0];
+    if (headEl && headEl.classList && headEl.classList.contains("tabsrow")) headEl.append(acts); else title.push(acts);
     fillP(main, top, title,
-
-      // one key figure and one short line a tile, the rest behind the ⓘ beside its label (the look of 13 Dec 2026)
-      h("div", { class: "stiles" }, keyTile("Purchase lines that count", n0(c.lines), c.first ? `bought ${day(c.first)} to ${day(c.last)}` : "none yet", "",
+      mayUpload && files.uploadError ? fileNote : null,
+      RP.kit.kpiStrip(keyTile("Purchase lines that count", n0(c.lines), c.first ? `bought ${day(c.first)} to ${day(c.last)}` : "none yet", "",
           (c.first ? `Bought ${day(c.first)} to ${day(c.last)}; the figures use the 12 months ${d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "to today"}; ` : "None yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent in force, kept apart, and the other lines in no figure: see Purchase lines.`),
         keyTile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         keyTile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""),
@@ -83,24 +92,21 @@
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
         may("do:upload_purchases") ? waBtn("Read them again with every line", readAgain, { appearance: "accent", variant: "brand" }) : null) : null,
-      !may("do:upload_purchases") ? h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the uploads but not upload: that is an admin action.`) :
-      h("section", { class: "sec" }, h("h2", {}, "Upload a purchase-order file"), h("div", { class: "uprow" }, input, waBtn("Upload", send, { appearance: "accent", variant: "brand", icon: "upload" })),
-        fileNote,
-        null),
+      !mayUpload ? h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the uploads but not upload: that is an admin action.`) : null,
       h("section", { class: "sec" }, h("h2", {}, "Uploads"), c.disagreements ? h("p", { class: "note" }, `${n0(c.disagreements)} ${c.disagreements === 1 ? "disagreement" : "disagreements"} between a file and the history ${c.disagreements === 1 ? "is" : "are"} open, for an admin: the uploads with them are listed below, however old.`) : null,
         d.uploads.length ? h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(row))))
           : h("p", { class: "muted" }, "No file uploaded yet."),
         det ? skippedView(det) : null),
-      purgeSection());
+      purge.open || purge.plan || purge.done ? purgeSection() : null);
   }
   // how the files are read, and which file wins: behind the page's ⓘ (look v2, 10 Dec 2026; it was folded at the page's foot)
   const HOW_READ = "Every row of a file is stored and shown in the price history by its type; what counts in prices, ranges and verdicts is as the first test of the tool kept it: bulk orders (BO, BF), priced, in rupees, per metre, not deleted or blocked in SAP; letters of intent are kept apart and left out of every figure. The newest file wins. Which is newer is read first from what a file covers: a file was taken no earlier than its latest document date (or the report date it carries in a column of its own) and no later than it was saved; one file taken after the other for certain is newer, and that decides. Where what they cover cannot tell (a correction of the same orders, the same file saved again), the file saved later wins, exactly as a newer file does. A saved date after the upload (a clock set wrong) is not used: such a file, or one with no saved date, is taken by its upload at the latest and never wins by a saved date. A row dated after the file was saved (a forward-dated order, or a typo) is left out, listed with why, so the file keeps its saved date; a report date counts only between its latest order and its saved date. Document dates are days in India; saved times are UTC. The upload's page says which file won and why, with both saved times, and every date it did not use. Every order line keeps the word of the newest file that covered it: its figures, or that it was deleted, blocked, no longer bulk, not in rupees or not per metre; an older or earlier-saved file never changes it or brings it back. A line simply not in a newer file is never taken as cancelled: the history keeps it, so a later download covering a longer span takes each line once. Only where nothing can tell (saved at the very same moment, or either file without a saved date it can be dated by) and a file disagrees with the history, the history stands and the upload lists the disagreement, for an admin to keep or to take the file's figures. Dates in a file may be date cells or text; text is read year first, as year-month-day (2026-04-03 is 3 Apr 2026), and a date that could be read two ways is left out with why. Fabric codes are matched to their PLM specification and Fab group; a code whose specification is missing or incomplete is not grouped. The PLM specifications come from the Fab library once the PLM fabric code list is uploaded there (a list that corrects a code moves it to its Fab group and costs it again at once); before that, from the fabric list that came with RightPrice.";
   // the series not kept, deleted for good (GP, 1 Dec 2026): an admin's alone, and only with user roles on (with them off the
   // server refuses it and the owner asks Claude to run it, 2 Dec 2026): the dry run first, then the word DELETE with its plan
-  const purge = { plan: null, error: null, done: null };
+  const purge = { plan: null, error: null, done: null, open: false };
+  purgeSection.allowed = () => typeof RPA !== "undefined" && RPA.me && RPA.me.permissions_on && may("do:purge_purchases");
   function purgeSection() {
-    const on = typeof RPA !== "undefined" && RPA.me && RPA.me.permissions_on;
-    if (!on || !may("do:purge_purchases")) return null;
+    if (!purgeSection.allowed()) return null;
     const look = async () => { try { purge.plan = await api("/api/purchases/purge"); purge.error = null; } catch (e) { purge.error = e.message; } render(); };
     // a Web Awesome box once its components are in (13 Dec 2026; a plain box until then, or if they never come), named by
     // its own label (out of sight: the placeholder says it); its .value read as a text box's

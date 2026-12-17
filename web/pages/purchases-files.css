@@ -11,3 +11,8 @@
 .pf-page input[type=file] { font: inherit; }
 .pf-page input[type=file]::file-selector-button { font: inherit; font-weight: 600; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: var(--rp-radius-ctl); padding: 5px 14px; margin-right: 10px; cursor: pointer; min-height: var(--rp-btn-h2); }
 @media (max-width: 699.98px), (max-height: 499.98px) { .pf-page input[type=file]::file-selector-button { min-height: 44px; } }
+/* the head row's Upload purchase file and ⋮ (GP, 17 Dec 2026, "Right cost is the model for space"): the file box itself out
+   of sight, opened by the button; the key figures one slim strip (FE-Kit's .kpistrip); the uploads' table straight under it */
+.pf-page .pf-acts { display: flex; flex: none; align-items: center; gap: 6px; }
+.pf-page .pf-file { display: none; }
+.pf-page > .err { margin: 0 0 8px; }

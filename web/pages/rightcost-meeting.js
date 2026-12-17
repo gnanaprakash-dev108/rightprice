@@ -33,7 +33,9 @@ function noMetres(n) {
     // look v2 (10 Dec 2026): one line under the title, the rest behind the ⓘ beside it
     ctx.info("One page per mill to take into the meeting: each fabric's quote, should-cost, the counter ladder and what to ask, with a blank for the price agreed.",
       "The fabrics are in the order of the rupees above the range against should-cost. Print it (A4) or download it; after the meeting, type the agreed prices back on the sheet and save them: each goes to the negotiation tracker and the Negotiation desk.");
-    return [h("p", { class: "sub" }, "One page per mill to take into the meeting."),
+    // GP, 17 Dec 2026 (use the whole page): no line under the title (it is in the ⓘ); the mills' 2-column table and the
+    // quotes to re-quote side by side on a wide screen, stacked on a narrow one
+    return [h("div", { class: "ng-meetpair" }, h("div", { class: "ng-meetmills" },
     // part F3-B: the mills and the quotes to re-quote in RP.grid held in the browser (these answers): sort, search,
     // Columns…, Export as shown (POST /api/lists/rightcost/download), a phone's cards, the view kept
     !m.mills.length ? emptyState({ icon: "inbox", title: "No quotes yet", line: "A mill's sheet comes once its quotes are uploaded to Right cost." })
@@ -43,8 +45,9 @@ function noMetres(n) {
         columns: [{ id: "mill", head: "Mill", pin: true, cell: x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill)) },
           { id: "fabrics", head: "Fabrics", num: true, cell: x => `${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}` }],
         onRow: x => { location.hash = "#meeting/" + encodeURIComponent(x.mill_key); },
-        card: x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill), h("span", { class: "muted" }, ` ${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}`)) }).node(),
-    h("h2", { class: "ng-h2" }, `Quotes to re-quote (${fmt(q.count, 0)})`), h("p", { class: "sub" }, q.line),
+        card: x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill), h("span", { class: "muted" }, ` ${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}`)) }).node()),
+    h("div", { class: "ng-meetreq" },
+    h("div", { class: "ng-h2row" }, h("h2", { class: "ng-h2" }, `Quotes to re-quote (${fmt(q.count, 0)})`), q.line ? RP.kit.infoBtn([q.line], "About the quotes to re-quote") : null),
     reqs.length ? RP.grid({ id: "requote", label: "Quotes to re-quote", unit: ["quote", "quotes"], local: { rows: () => reqs },
         export: { url: "/api/lists/rightcost/download", method: "POST", name: "Quotes to re-quote" }, classes: { cards: "ng-reqs" },
         search: { placeholder: "Search a code or mill", label: "Search the quotes to re-quote" },
@@ -53,7 +56,7 @@ function noMetres(n) {
           { id: "quoted_on", head: "Quoted on", cell: x => x.quoted_on ? day(x.quoted_on) : "no date" },
           { id: "quote", head: "Quote Rs/m", num: true, cell: x => fmt(x.quote) }, { id: "why", head: "Why", wide: true }],
         card: x => h("div", { class: "ng-req" }, h("div", {}, h("b", {}, x.code), ` · ${x.mill} · quoted ${x.quoted_on ? day(x.quoted_on) : "on no date"} · Rs ${fmt(x.quote)}`), h("div", { class: "muted" }, x.why)) }).node()
-      : h("p", { class: "muted" }, "None: every mill's latest quote is recent and its yarn has not moved beyond the band.")];
+      : h("p", { class: "muted" }, "None: every mill's latest quote is recent and its yarn has not moved beyond the band.")))];
   }
 
   function fabric(x, typed) {

@@ -256,7 +256,10 @@
 .pg .nc-head { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 2px 0 8px; }
 .pg .nc-head h1 { font-size: var(--rp-fs-title, 24px); font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; }
 .pg .nc-info { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font-size: 12px; font-weight: 600; cursor: help; }
-.pg .nc-head h1 { flex: 1 1 0; min-width: 0; }
+.pg .nc-head h1 { flex: 0 1 auto; min-width: 0; }
+/* GP, 17 Dec 2026: the tabs on the title's row (one line under the whole head), the buttons pushed right */
+.pg .nc-head { border-bottom: 1px solid var(--border); padding-bottom: 0; margin-bottom: 8px; }
+.pg .nc-head > .nc-tabs { border-bottom: 0; margin: 0 auto 0 12px; align-self: stretch; align-items: flex-end; }
 .pg .nc-fab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
 .pg .nc-sp { margin-left: auto; }
 .pg .nc-head .pr-with { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
@@ -443,6 +446,7 @@
   .pg .nc-head .nc-save { display: none; }
   .pg .nc-head h1 { font-size: 20px; max-width: 100%; }
   .pg .nc-tabs { gap: 18px; }
+  .pg .nc-head > .nc-tabs { order: 9; flex: 1 1 100%; margin: 0; }
   .pg .nc-ct thead { display: none; }
   .pg table.nc-ct, .pg table.nc-ct tbody { display: block; }
   .pg .nc-ct tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }

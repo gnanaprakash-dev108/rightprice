@@ -115,8 +115,10 @@ def run(browser, app, p, check, cb):
               sort_label == f"Sort by: {name}" and aria == "descending" and _ist_day(newest) in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
         bar = page.evaluate(TOOLBAR, t)
         count = page.inner_text(f".rpt[data-table='{t}'] .rctool .count")
-        ok_bar = bar is not None and len(bar) == len(want) and all(w is None or b == w for b, w in zip(bar, want)) and bar[1].startswith("Exact search")
-        check(f"Uploads, {t} (1366 px): Right cost's toolbar in its order (like and exact search, the search, Showing X of Y, card and list, saved views, sort, filters, ⋮), "
+        # GP, 17 Dec 2026 (the space rule): the quote uploads' Bulk upload button sits in their toolbar, after the search
+        w_t = want[:5] + ["btn.fill.upl-bulk"] + want[5:] if t == "uploads" else want
+        ok_bar = bar is not None and len(bar) == len(w_t) and all(w is None or b == w for b, w in zip(bar, w_t)) and bar[1].startswith("Exact search")
+        check(f"Uploads, {t} (1366 px): Right cost's toolbar in its order (like and exact search, the search, the quote uploads' Bulk upload, Showing X of Y, card and list, saved views, sort, filters, ⋮), "
               "the header's tick box, the Columns rail, every row",
               ok_bar and count == (f"Showing {n[t]} of {n[t]} records" if n[t] > 1 else "1 record") and page.locator(f".rpt[data-table='{t}'] :is(thead, .ag-header) input.cb").count() == 1
               and page.locator(f".rpt[data-table='{t}'] .colside button").count() == 1 and _rows(page, t) == n[t] > 0, f"{bar} {count!r} {_rows(page, t)} of {n[t]}")

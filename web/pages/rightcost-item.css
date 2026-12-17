@@ -102,3 +102,11 @@ wa-select.fp-ql::part(form-control-label), wa-input.fp-ql::part(form-control-lab
 .fp-shared-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--rp-aqua); background: var(--rp-card);
   color: var(--rp-text); font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fp-share-with { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-text2); }
+/* the space rule (GP, 17 Dec 2026): the tabs and the Item tab's buttons on one row; the detail card the page's full width, in
+   three columns where there is room (two on a narrower computer, one on a phone) */
+.main .dtabrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 12px; }
+.main .dtabrow > .dtabs { margin-top: 0; flex: 0 1 auto; min-width: 0; }
+.main .dtabrow > .d-acts { margin: 0 0 4px; }
+.main .form2 { max-width: none; margin-top: 10px; }
+@media (min-width: 1280px) { .main .form2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; } .main .form2 .f { grid-template-columns: minmax(120px, 40%) minmax(0, 1fr); } }
+@media (max-width: 699.98px), (max-height: 499.98px) { .main .dtabrow > .d-acts { width: 100%; margin: 4px 0 0; } }

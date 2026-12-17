@@ -32,7 +32,8 @@
 .nt-msg { margin: 10px 0 0; color: var(--rp-text2); }
 
 /* the message, as a phone's lock screen shows it (picture 08) */
-.nt-prev { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--rp-card2); border: 1px solid var(--rp-line); margin-top: 6px; }
+/* GP, 17 Dec 2026 (flat, no box in a box): the message and the list sit on the sheet itself */
+.nt-prev { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; margin-top: 6px; }
 .nt-logo { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 700; }
 .nt-ptext { min-width: 0; flex: 1; }
 .nt-ptop { display: flex; justify-content: space-between; gap: 8px; }
@@ -47,7 +48,11 @@
 .nt-find { width: 100%; box-sizing: border-box; height: 36px; margin: 8px 0 6px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--rp-line);
   background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: 13px; }
 .nt-find:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 0; }
-.nt-list { max-height: 220px; overflow: auto; border: 1px solid var(--rp-line); border-radius: 10px; padding: 4px 0; }
+.nt-list { max-height: 220px; overflow: auto; border-top: 1px solid var(--rp-line); border-bottom: 1px solid var(--rp-line); padding: 4px 0; }
+.nt-list .nt-pick { padding-left: 2px; padding-right: 2px; }
+.nt-list .nt-g { padding-left: 2px; }
+.nt-shead h3 { margin-bottom: 0; }
+.nt-first .nt-shead { margin-bottom: 6px; align-items: center; }
 .nt-g { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--rp-text2); padding: 8px 12px 2px; }
 .nt-pick { display: flex; align-items: center; gap: 10px; padding: 6px 12px; cursor: pointer; }
 .nt-pick:hover { background: var(--rp-hover); }

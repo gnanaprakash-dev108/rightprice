@@ -45,7 +45,7 @@
     h("div", { class: "cn-sub" }, `Allowed ${when(row.allowed_at)} · last used ${when(row.last_used_at)} · ends by ${ends(row)}`), out(row));
   const list = others => T[others ? "all" : "mine"] || (T[others ? "all" : "mine"] = RP.table({ id: others ? "connections-others" : "connections-mine", label: others ? "Everyone else's connections" : "Your connections",
     code: "app", key: r => r.id, title: r => `${r.app}, allowed ${when(r.allowed_at)}`, rowClass: () => "cn-item",
-    local: { rows: () => D.connections.filter(x => others ? !x.mine : x.mine) }, sort: { field: "allowed_at", dir: "desc" },
+    local: { rows: () => D.connections.filter(x => others ? !x.mine : x.mine) }, sort: { field: "allowed_at", dir: "desc" }, fillPage: others || !D.admin,          // the page's last list to the screen's foot (GP, 17 Dec 2026)
     search: { placeholder: others ? "Search an app or a person" : "Search an app", label: "Search the connections", like: "Search: contains the words", exact: "Exact search: the app is one of those typed", exactWord: "Exact app" },
     filters: [{ id: "app", label: "App" }],
     columns: [
@@ -57,7 +57,7 @@
       { id: "last_used_at", header: "Last used", width: 150, keepEmpty: true, value: r => String(r.last_used_at || "") || null, cell: r => when(r.last_used_at) },
       { id: "until", header: "Ends by", width: 120, value: r => String(r.until || "") || null, cell: ends },
       { id: "acts", header: "Actions", width: 120, cap: 0, sort: false, export: false, cell: out }],
-    card: r => card(r, others), empty: () => "No connection here." }));
+    card: r => card(r, others), empty: () => others ? "Nobody else has allowed Claude." : "You have not allowed Claude yet." }));
 
   RP.page("connections", { title: "Claude connections" }, async (arg, ctx) => {
     // look v2 (GP, 10 Dec 2026): one line under the title; the full lead behind the ⓘ (FE-Kit's ctx.info)
@@ -66,9 +66,9 @@
     let d;
     try { d = await getJSON("/api/connections"); }
     catch (e) { return [...pageHead("Claude connections", line), h("div", { class: "notice err", role: "alert" }, e.message)]; }
-    const head = pageHead("Claude connections", line);
+    const head = [];          // GP, 17 Dec 2026 ("no explanation text"): no line under the title; it is the ⓘ's first
     if (!d.on) return [...head, h("div", { class: "notice info" }, d.why)];
-    const fold = [LEAD, "In Claude, open Settings, then Connectors, add RightPrice's address and press Connect."];
+    const fold = [line, LEAD, "In Claude, open Settings, then Connectors, add RightPrice's address and press Connect."];
     if (d.admin) fold.push("As an admin you see everyone's connections and may withdraw any.");
     ctx.info(...fold);
     // Web Awesome's buttons in before the table fits its columns (a first visit: a few seconds at most)
@@ -79,8 +79,8 @@
     const mine = d.connections.filter(x => x.mine), others = d.connections.filter(x => !x.mine);
     return [...head, off,
       h("section", { class: "cn-sec", "aria-labelledby": "cn-mine" }, h("h2", { id: "cn-mine" }, "Yours"),
-        mine.length ? list(false).node() : h("p", { class: "cn-none" }, "You have not allowed Claude yet.")),
-      d.admin ? h("section", { class: "cn-sec", "aria-labelledby": "cn-all" }, h("h2", { id: "cn-all" }, "Everyone else's"),
-        others.length ? list(true).node() : h("p", { class: "cn-none" }, "Nobody else has allowed Claude.")) : null];
+        mine.length || !d.admin ? list(false).node() : h("p", { class: "cn-none" }, "You have not allowed Claude yet.")),
+      // the lists always drawn (their empty line inside), the last to the screen's foot: no empty band under the words (GP, 17 Dec 2026)
+      d.admin ? h("section", { class: "cn-sec", "aria-labelledby": "cn-all" }, h("h2", { id: "cn-all" }, "Everyone else's"), list(true).node()) : null];
   });
 })();

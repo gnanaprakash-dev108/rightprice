@@ -26,3 +26,13 @@
 /* freight not set: a small warning tag beside the title (its words behind the ⓘ); on paper the whole note under it */
 .sp-page .sp-warn { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: var(--rp-fs-label); font-weight: 600; white-space: nowrap; background: var(--rp-amber-soft); color: var(--rp-amber); }
 .sp-page .sp-about p { margin: 2px 0; font-size: var(--rp-fs-caption); }
+/* the space rule (GP, 17 Dec 2026): a computer shows the actions; a phone folds them into one ⋮ at the title's right, the
+   title, Purchases' tabs and the ⋮ in two short lines */
+.sp-page .sp-more { display: none; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .sp-page .dhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; margin-top: 4px; }
+  .sp-page .dhead > .purchtabs { grid-column: 1 / -1; grid-row: 2; }
+  .sp-page .dhead > .sp-icons { grid-column: 2; grid-row: 1; margin: 0; }
+  .sp-page .sp-icons > :not(.sp-more) { display: none; }
+  .sp-page .sp-icons > .sp-more { display: inline-grid; place-items: center; }
+}

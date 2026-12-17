@@ -256,8 +256,8 @@
     const act = document.activeElement, focusSel = act && S.body.contains(act) ? (act.dataset.pick ? `[data-pick="${CSS.escape(act.dataset.pick)}"]` : act.dataset.nt ? `[data-nt="${act.dataset.nt}"]` : act.classList.contains("nt-find") ? ".nt-find" : null) : null;
     fill(S.body,
       h("div", { class: "nt-sec nt-first" },
-        h("h3", {}, "Yarn prices at 7 AM"),
-        h("p", { class: "nt-line" }, (d && d.window) || "Every day at 7:00 India time", ", on each device you turn it on."),
+        // GP, 17 Dec 2026 (no explanation text): when it comes behind the ⓘ beside the heading
+        h("div", { class: "nt-shead" }, h("h3", {}, "Yarn prices at 7 AM"), RP.kit.infoBtn([`${(d && d.window) || "Every day at 7:00 India time"}, on each device you turn it on.`], "About the 7 AM message")),
         S.err ? h("p", { class: "nt-line nt-warn", role: "alert" }, S.err) : !d ? h("p", { class: "nt-line" }, "Loading…") : deviceBlock(),
         S.msg ? h("p", { class: "nt-msg" + (S.msgBad ? " nt-warn" : ""), role: "status" }, S.msg) : null),
       d ? [preview(), picker(), devices()] : null);

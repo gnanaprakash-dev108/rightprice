@@ -522,7 +522,7 @@ function renderPage(main) {
     h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
-  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); }      // the page's ⓘ and its switch kept (FE-Kit)
+  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); RP.kit.placeActs(old); }      // the page's ⓘ and its switch kept (FE-Kit)
   else {
     const box = h("div", { class: "pgbox", "data-address": state.frame });
     fill(main, head, box);

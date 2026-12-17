@@ -489,3 +489,37 @@ wa-checkbox { --checked-icon-color: var(--rp-on-aqua); }
 /* a card's heading with its ⓘ beside it (RP.kit.cardHead, GP 17 Dec 2026: no explanation text on a page) */
 .kit-head { display: flex; align-items: center; gap: 4px; }
 .kit-head > h2, .kit-head > h3 { margin: 0; }
+/* the page's status and buttons on the title row (RP.kit / ctx.headActs; GP, 17 Dec 2026): at the row's right, one line,
+   the status words cut with "…" before a button leaves the row; a phone puts them under the title, at the left */
+.tabsrow > .headacts { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+.headacts > * { flex: none; margin: 0; }
+.headacts .savedat, .headacts .headsays { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rp-text2); font-size: var(--rp-fs-label); }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .framehead .tabsrow > .headacts { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+}
+/* a slim strip of key figures (RP.kit.kpiStrip; GP, 17 Dec 2026; doubled to win over the tiles' .stiles grid it keeps the class of): one bordered row, each figure its label, value and short
+   line on one line, divided by a thin line; tiles' own boxes, shadows and big figures gone; a phone: two to a row */
+.kpistrip.kpistrip { display: flex; flex-wrap: wrap; align-items: stretch; margin: 0 0 8px; border: 1px solid var(--border); border-radius: var(--rp-radius-card);
+  background: var(--panel); overflow: hidden; }
+.kpistrip.kpistrip > .stile, .kpistrip.kpistrip > * { flex: 1 1 0; min-width: 150px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0;
+  margin: 0; padding: 6px 12px; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: var(--panel); box-shadow: none; overflow: hidden; }
+.kpistrip.kpistrip > :first-child { border-left: 0; }
+.kpistrip.kpistrip .sl { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 2px; font-size: var(--rp-fs-label); font-weight: 500; color: var(--rp-label); }
+.kpistrip.kpistrip .sl .pginfo-btn { width: 22px; height: 22px; font-size: 14px; }
+.kpistrip.kpistrip .sb, .kpistrip.kpistrip .ktile .sb { flex: none; margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpistrip.kpistrip .ss:not(.printonly) { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--rp-text2); }
+.kpistrip.kpistrip .ss.printonly { display: none; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .kpistrip.kpistrip > .stile, .kpistrip.kpistrip > * { flex: 1 1 calc(50% - 1px); min-width: 0; border-left: 0; border-top: 1px solid var(--border); padding: 6px 10px; }
+  .kpistrip.kpistrip > :nth-child(even) { border-left: 1px solid var(--border); }
+  .kpistrip.kpistrip > :nth-child(-n+2) { border-top: 0; }
+  .kpistrip.kpistrip .ss:not(.printonly) { flex-basis: 100%; }
+  .kpistrip.kpistrip .sb, .kpistrip.kpistrip .ktile .sb { font-size: 16px; }
+}
+@media print { .kpistrip.kpistrip .ss.printonly { display: block; flex-basis: 100%; white-space: normal; } }
+/* the strip in a page's head row, beside the tabs (GP, 17 Dec 2026: the table starts high): its own row under 1200 px */
+.tabsrow > .kpistrip.kpistrip.inhead { flex: 1 1 0; min-width: 0; margin: 0 0 0 16px; flex-wrap: nowrap; align-self: center; }
+.tabsrow > .kpistrip.inhead > .stile { flex: 1 1 auto; min-width: 0; padding-top: 5px; padding-bottom: 5px; flex-wrap: nowrap; }
+.tabsrow > .kpistrip.inhead .sb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tabsrow > .kpistrip.inhead .sl { flex: none; white-space: nowrap; }
+@media (max-width: 1199.98px) { .tabsrow > .kpistrip.kpistrip.inhead { flex: 1 1 100%; margin: 8px 0 0; flex-wrap: wrap; } }

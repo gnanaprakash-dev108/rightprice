@@ -35,3 +35,10 @@
   .pg table.freight-lanes td:nth-child(6)::before { content: "From"; }
   .pg table.freight-lanes td:nth-child(3) input.rs-in { width: 100%; }
 }
+/* the tables fill their cards (GP, 17 Dec 2026, "use the whole page": replaces 12 Dec's hug here), the words columns taking
+   the spare room, the figure columns narrow (as the Rate card's) */
+@media screen {
+  .pg .fr-sheet .rs-wrap { width: auto; }
+  .pg .fr-sheet table.rs-grid { width: 100%; }
+  .pg .fr-sheet table.rs-grid td.rs-fig { width: 1%; }
+}

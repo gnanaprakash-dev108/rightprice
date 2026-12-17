@@ -525,7 +525,7 @@ function itemsGroupCell(r) {
       search: { text: "", mode: kept.mode || "like", active: null }, filters: kept.filters || {}, sort: kept.sort || Object.assign({}, cfg.sort),
       saved: kept.saved || "Default", selection: new Map(), cols: { order: kept.order && kept.order.length ? kept.order : null, hidden: new Set(kept.hidden || []), shown: new Set(kept.shown || []), widths: kept.widths || {} },
       view: kept.view || "list", viewPhone: kept.viewPhone || "card", density: kept.density || "compact", cardSize: kept.cardSize || 115, searches: kept.searches || [], memo: {},
-      el: h("div", { class: "rpt", "data-table": cfg.id }) };
+      el: h("div", { class: "rpt" + (cfg.fillPage ? " rpt-fill" : ""), "data-table": cfg.id }) };          // fillPage: the list is the page, its card to the screen's foot (GP, 17 Dec 2026)
     const save = () => write({ order: L.cols.order, hidden: [...L.cols.hidden], shown: [...L.cols.shown], widths: L.cols.widths, view: L.view, viewPhone: L.viewPhone, density: L.density, cardSize: L.cardSize,
       mode: L.search.mode, sort: L.sort, filters: L.filters, saved: L.saved, searches: L.searches });
     L.keep = save;

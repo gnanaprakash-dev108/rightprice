@@ -145,13 +145,13 @@ def run(data, check, cb):
             k_held = next(r for r in api("/api/table/Settings")["rows"] if r[0] == "Yarn weight constant K")[1]
             picks = page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
             new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            fit["settings"] = page.evaluate(FIT, False)
+            fit["settings"] = page.evaluate(FIT, True)          # GP, 17 Dec 2026 ("use the whole page"): its tables fill their cards
             at(page, "freight")
             fr = page.evaluate("() => [...document.querySelectorAll('.pg .rs-cols > .rs-col')].map(c => [...c.querySelectorAll(':scope > section')].map(s => s.dataset.table || s.className))")
             fr_boxes = page.locator(".pg table.freight-lanes input.rs-in").count()
             picks += page.locator(".pg .rs-pick").count() + page.locator(".pg .rs-sheettabs").count()
             new_cost += page.locator(".main .fab:visible, .main button:has-text('New cost'):visible").count()
-            fit["freight"] = page.evaluate(FIT, False)
+            fit["freight"] = page.evaluate(FIT, True)
             check(f"{k} Calculation settings in 3 columns (General and Tool unsure with its 7 boxes, then the Create cost checks line; Weave list; "
                   "Content groups) and Supplier cost ratios below; K shows every digit as held; Freight charges' lanes (boxes) on the left, "
                   "the Default, Excel template and History on the right; neither has a Mill picker or sheet tabs; no New cost button",
@@ -162,7 +162,7 @@ def run(data, check, cb):
                   f"{calc} {full} {unsure} {cc_line!r} {k_shown} {k_held} {fr} {fr_boxes} {picks} {new_cost} {page.errors[:3]}")
             check(f"{k} check 17 at 1366 x 900: on the three sheets no cell or box is cut (a capped words column ends in … with the whole "
                   "text in the hover), no card scrolls sideways, no column wider than its widest cell or heading line plus padding and 8 px, "
-                  "headings on two lines at most, each table's box no wider than the table; on the Rate card each table fills its card (C8: 24 px at most)", not any(fit.values()), str(fit)[:900])
+                  "headings on two lines at most, each table's box no wider than the table; each table fills its card (C8: 24 px at most; on Calculation settings and Freight charges too since GP's 17 Dec 2026 'use the whole page')", not any(fit.values()), str(fit)[:900])
             # E9: the rate master's 28 sheets each shown once: 23 here, 4 on Market prices; Weaving_Uplifts off the screen (GP, 14 Dec 2026)
             here = sorted({t for c in COLUMNS for t, _ in c} | {"Settings", "Weaves", "Content_Groups", "Supplier_Benchmarks"})
             check(f"{k} E9: the rate master's 28 sheets each shown once: 19 on the Rate card (Final process wastage, GP 15 Dec 2026), 4 on Calculation settings, 4 Market prices'; "

@@ -114,15 +114,16 @@ function deskBody() {
   const rows = DESK.data.rows;
   if (!rows.length) return RP.kit.emptyState({ icon: "inbox", title: "Nothing on the desk yet", line: "Each Upload group and mill an upload brings gets a row here, kept for good." });
   const c = DESK.data.counts;
-  const head = h("p", { class: "sub desk-sum" }, `${n0(rows.length)} ${rows.length === 1 ? "row" : "rows"}: ${n0(c.Open)} open, ${n0(c["Negotiation completed"])} negotiation completed, ${n0(c.Agreed)} agreed. ` +
-    "The quote is delivered, before GST; it is set against should-cost + freight. Only an admin marks a row Agreed; it then moves to Purchases › Plan purchases.");
+  // GP, 17 Dec 2026 (no explanation text on a page): the counts on one row with the links, the rest behind the ⓘ
   const bar = typeof negoDeskHead === "function" ? negoDeskHead() : null;     // part F2.5
+  const head = h("div", { class: "desk-top" }, h("span", { class: "sub desk-sum" }, `${n0(rows.length)} ${rows.length === 1 ? "row" : "rows"}: ${n0(c.Open)} open, ${n0(c["Negotiation completed"])} negotiation completed, ${n0(c.Agreed)} agreed`),
+    RP.kit.infoBtn(["The quote is delivered, before GST; it is set against should-cost + freight. Only an admin marks a row Agreed; it then moves to Purchases › Plan purchases."], "About the Negotiation desk"), bar);
   const g = deskGrid();
   // the desk's answer changed (a change saved, the ladders come): its rows read again in place (the rows drawn, the ticks and the scroll kept)
   if (DESK_GRID.data !== DESK.data || DESK_GRID.ladders !== (typeof NEGO === "object" ? NEGO.ladders : null)) {
     DESK_GRID.data = DESK.data; DESK_GRID.ladders = typeof NEGO === "object" ? NEGO.ladders : null; g.refresh();
   }
-  return h("div", {}, head, bar, g.node());
+  return h("div", {}, head, g.node());
 }
 
 async function deskDraft(r) {

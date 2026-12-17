@@ -9,8 +9,13 @@
   .smpbar wa-select.smpsel, .smpbar wa-select.smpsel + wa-select.smpsel { width: 100%; }
   .smpbar wa-select.smpsel::part(combobox) { min-height: 44px; }
 }
-/* the tables fit their content and hug it (CLAUDE.md, tables 12 Dec 2026): this page is the one with .smpbar */
+/* the tables fill the page's width (GP, 17 Dec 2026, "use the whole page"; replaces 12 Dec's hug): this page is the one with .smpbar */
 .rp-purch:has(> .smpbar) .gridscroll.sup { min-height: 0; }
-.rp-purch:has(> .smpbar) .gridscroll.sup table.grid { width: auto !important; max-width: 100%; }
+.rp-purch:has(> .smpbar) .gridscroll.sup table.grid { width: 100% !important; }
+/* the chart and the mills' table side by side on a wide screen (GP, 17 Dec 2026); one under the other below 1100 px */
+.smp-pair { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(0, auto); gap: 12px; align-items: start; }          /* the mills' table its own width, the chart the rest */
+.smp-pair > * { min-width: 0; }
+.smp-pair > .smp-mills { margin-top: 0; }
+@media (max-width: 1099.98px) { .smp-pair { grid-template-columns: minmax(0, 1fr); } }
 /* a picker's name is its own label (read out with the box), kept out of sight: the toolbar says what each is */
 .smpbar wa-select.smpsel::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

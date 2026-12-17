@@ -27,3 +27,10 @@
   .pg .st-sheet .rs-unit { white-space: normal; min-width: 5em; max-width: 8.5em; }
   .pg .st-sheet td.rs-word:has(.rs-infow) .rs-cut { max-width: none; }
 }
+/* the tables fill their cards (GP, 17 Dec 2026, "use the whole page": replaces 12 Dec's hug here), the words columns taking
+   the spare room, the figure columns narrow (as the Rate card's) */
+@media screen {
+  .pg .st-sheet .rs-wrap { width: auto; }
+  .pg .st-sheet table.rs-grid { width: 100%; }
+  .pg .st-sheet table.rs-grid td.rs-fig { width: 1%; }
+}

@@ -12,7 +12,7 @@
   const T = {};
   const tag = st => h("wa-tag", { size: "small", variant: st === "Well" || st === "On" ? "success" : st === "Off" ? "neutral" : "danger", appearance: "filled-outlined" }, st);
   const table = () => T.parts || (T.parts = RP.table({ id: "database-health", label: "Database health", code: "part", key: r => r.part, title: r => r.part,
-    local: { rows: () => ROWS },
+    local: { rows: () => ROWS }, fillPage: true,
     search: { placeholder: "Search a part", label: "Search the parts", like: "Search: contains the words", exact: "Exact search: the part is one of those typed", exactWord: "Exact part" },
     filters: [{ id: "state", label: "State" }],
     columns: [
@@ -40,7 +40,8 @@
     ].filter(Boolean);
     ROWS = rows.map(([part, state, detail]) => ({ part, state, detail: detail || "" }));
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // drawn again: the rows read again in place
-    return [...pageHead("Database health", lead), h("div", { class: d.ok ? "notice info" : "notice err" }, d.ok ? "All well." : "Something needs a look: see below."),
-      table().node()];
+    // GP, 17 Dec 2026 ("no explanation text"): no line under the title (it is the ⓘ's first); the list to the screen's foot; "All well." a small tag on the title row
+    ctx.headActs(h("wa-tag", { size: "small", variant: d.ok ? "success" : "danger", appearance: "filled-outlined", class: "hl-state", role: "status" }, d.ok ? "All well" : "Something needs a look"));
+    return [table().node()];
   });
 })();

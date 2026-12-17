@@ -64,28 +64,30 @@
     const vsShould = sh.median && r.median && !conflict ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
     const zlIn = d.outliers.filter(o => o.date >= d.period.from && o.date <= d.period.to).length;     // ZLOI follows the period too
     const aboutG = () => [`Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "") + ".", basisNote(), `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`];
+    // the merge and the printing notes (GP, 17 Dec 2026, "no explanation text"): a small tag beside the title each, the whole
+    // sentence behind the tag's ⓘ (on paper, printed under the title); a conflict stays a red tag
+    const asked = d.asked ? `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.` : null;
+    const printSaid = (() => { const pr = d.fabrics.filter(f => f.route_note && /^Costed as Printed/.test(f.route_note)).length, yd = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length;
+      return pr || yd ? { n: pr + yd, words: (conflict ? "Should-cost not reliable: the data conflicts. " : "") + [pr ? `${n0(pr)} ${pr === 1 ? "code is" : "codes are"} costed as Printed` : "", yd ? `${n0(yd)} ${yd === 1 ? "code is" : "codes are"} costed with a print added to the yarn dyeing` : ""].filter(Boolean).join("; ")
+        + ` because ${pr + yd === 1 ? "its" : "their"} Fab library pattern says print, though the group's dye method is ${d.fields.route}. ${pr + yd === 1 ? "Its" : "Their"} should-cost includes the printing, so it is above the other codes'.` } : null; })();
+    const tagged = (cls, words, about, role) => h("span", { class: "fg-tag " + cls + " printnote", role: role || null }, words, info(about, "About: " + words));
     fillP(main, top,
       // the look of 13 Dec 2026: the title first; what the group is, the freight basis and the method behind its ⓘ; the
       // construction the one line under it; the actions as Web Awesome buttons
       h("div", { class: "dhead" }, h("div", {},
         h("div", { class: "headrow" }, h("h1", {}, d.code), info(aboutG(), `About Fab group ${d.code}`),
           // freight not set: said beside the title (its words behind the ⓘ), as the warning it was before
-          FR.words && !FR.set ? h("span", { class: "fg-warn noprint", title: FR.words }, "Freight not set") : null),
+          FR.words && !FR.set ? h("span", { class: "fg-warn noprint", title: FR.words }, "Freight not set") : null,
+          asked ? tagged("fg-merged", `Merged from ${d.asked.code}`, asked) : null,
+          printSaid ? (conflict ? tagged("fg-red", "Should-cost not reliable", printSaid.words, "alert") : tagged("fg-note", `${n0(printSaid.n)} costed with printing`, printSaid.words)) : null),
         h("div", { class: "gname lead1" }, d.name),
         // on paper, what is behind the ⓘ is printed under the title, as before (what the group is, the freight basis, the method)
-        h("div", { class: "printonly fg-about" }, aboutG().map(x => typeof x === "string" ? h("p", { class: "muted" }, x) : x))),
+        h("div", { class: "printonly fg-about" }, aboutG().concat(asked || [], printSaid ? printSaid.words : []).map(x => typeof x === "string" ? h("p", { class: "muted" }, x) : x))),
+        purchTabs(),          // Purchases' one tab row, on the title's row (GP, 17 Dec 2026, "Right cost is the model for space")
         h("div", { class: "dicons noprint" }, may("page:rightcost") ? waBtn("Club orders", null, { href: "#club/" + encodeURIComponent(d.code) }) : null,          // part F2.5: fabrics to order together
           waIcon("pdf", "Print this page", () => print()))),
-      purchTabs(),          // Purchases' one tab row, under the title (FE-Shell)
-      d.asked ? h("p", { class: "note" }, `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.`) : null,
-      // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
-      // only in a hover (the cold review of 9aa559a)
-      (() => { const pr = d.fabrics.filter(f => f.route_note && /^Costed as Printed/.test(f.route_note)).length, yd = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length;
-        return pr || yd ? h("p", { class: (conflict ? "notice warn" : "note") + " printnote", role: conflict ? "alert" : null }, conflict ? h("b", {}, "Should-cost not reliable: the data conflicts. ") : null, [pr ? `${n0(pr)} ${pr === 1 ? "code is" : "codes are"} costed as Printed` : "", yd ? `${n0(yd)} ${yd === 1 ? "code is" : "codes are"} costed with a print added to the yarn dyeing` : ""].filter(Boolean).join("; ")
-          + ` because ${pr + yd === 1 ? "its" : "their"} Fab library pattern says print, though the group's dye method is ${d.fields.route}. ${pr + yd === 1 ? "Its" : "Their"} should-cost includes the printing, so it is above the other codes'.`) : null; })(),
-      periodBar(d, choose),
-      // one key figure and one short line a tile; the rest behind the ⓘ beside its label (the look of 13 Dec 2026)
-      h("div", { class: "stiles" },
+      // one key figure and one short line each, in one slim strip (FE-Kit; GP, 17 Dec 2026); the rest behind each label's ⓘ
+      RP.kit.kpiStrip(
         d.purchases === 0 && d.imports && d.imports.lines ? keyTile("Purchases", "No domestic purchase", "in the period", "", `In the period; the group's ${n0(d.imports.lines)} import ${d.imports.lines === 1 ? "line is" : "lines are"} kept apart, below` + (zlIn ? `; ${zlIn} ${zlIn === 1 ? "letter" : "letters"} of intent in the period left out` : "") + ".") :
         keyTile("Purchases", `${n0(d.purchases)}`, `${n0(d.orders)} ${d.orders === 1 ? "order" : "orders"}, ${n0(d.metres)} m`, "", `${n0(d.orders)} ${d.orders === 1 ? "order" : "orders"}, ${n0(d.metres)} m in the period` + (d.outside_period ? `; ${n0(d.outside_period)} more outside it` : "") + (zlIn ? `; ${zlIn} ${zlIn === 1 ? "letter" : "letters"} of intent in the period left out` : "") + "."),
         (() => { const bought = d.mills.filter(m => m.lines), only = d.mills.length - bought.length;
@@ -100,7 +102,8 @@
           sh.median ? (sh.low !== sh.high ? `Rs ${n2(sh.low)} to ${n2(sh.high)} across its codes (order size, pattern); ` : "") + (d.basis || "") + (vsShould !== null ? `; the median paid is ${pc(vsShould)} against it` : "") : (sh.why_not[0] || "")),
         keyTile("Priced well above the group", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)}` : "None") : "No range yet", r.enough ? (d.above.length ? `on ${n0(d.buckets.well)} ${d.buckets.well === 1 ? "purchase" : "purchases"} well above` : "none well above") : "too few orders to say", d.above.length ? "red" : "",
           r.enough ? [d.above.length ? `On ${n0(d.buckets.well)} ${d.buckets.well === 1 ? "purchase" : "purchases"} well above` : "None well above", d.buckets.slight ? `${n0(d.buckets.slight)} slightly above` : null, d.buckets.under_own ? `${n0(d.buckets.under_own)} above the range, under their own should-cost` : null].filter(Boolean).join("; ") + "." : null)),
-      h("section", { class: "sec" }, secHead("h2", "Price over time, by mill", "One dot per purchase (lines of one order at one price share a dot). " + (matchMedia("(hover: none)").matches ? "Tap" : "Point at") + " a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : "")),
+      // the period chosen in the chart card's own header (GP, 17 Dec 2026)
+      h("section", { class: "sec fg-chart" }, h("div", { class: "fg-charthead" }, secHead("h2", "Price over time, by mill", "One dot per purchase (lines of one order at one price share a dot). " + (matchMedia("(hover: none)").matches ? "Tap" : "Point at") + " a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : "")), periodBar(d, choose)),
         pts.length ? priceChart({ points: pts, series, marks: conflict ? marks.filter(k => k.cls !== "should") : marks, period: d.period, band: r.enough ? { lower: r.lower, upper: r.upper, label: "Fab group price range" } : null, label: `Prices paid for ${d.code} by date and mill`, height: 300 }) : h("p", { class: "muted" }, d.imports && d.imports.lines ? "No domestic purchase on record, and no import line with an exchange rate to show in rupees." : "No purchase on record."),
       ),
       // the two figures side by side, in one line (the recheck of 2 Dec 2026)
