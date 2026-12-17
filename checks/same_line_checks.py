@@ -62,7 +62,27 @@ def run(c, check, ready_costs):
     check(f"{k} saved again with nothing changed: the same line, no new Log entry", again.get("id") == line
           and sum(1 for e in log2 if e.get("change")) == sum(1 for e in log if e.get("change")), str(again)[:200])
 
+    # GP, 17 Dec 2026: a line added one at a time on other choices than its code's purchases (never saved again in New cost)
+    # is costed on its own choices too; its cost lines add up to that figure; the refresh button moves no figure
+    other = dict(sel, PPI=float(sel["PPI"]) - 8)
+    own_fig = round(c.post("/api/cost", json=other).json()["total_per_m"], 2)
+    line2 = c.post("/api/list/add", json=other).json()["id"]
+    d3 = ready_costs(c, until=lambda d_: any(r.get("id") == line2 for r in d_["rows"]))
+    r2 = next(r for r in d3["rows"] if r.get("id") == line2)
+    check(f"{k} a line added one at a time on another PPI than its purchase shows its own figure (Rs {own_fig}), not the brain's",
+          r2["costed_on"] == "today" and abs(r2["should"] - own_fig) < 0.006 and r2.get("own_line") is True,
+          str({x: r2.get(x) for x in ("costed_on", "should", "own_line")}))
+    cl = c.get("/api/costs/lines", params={"key": f"Fabric list|{line2}"}).json()
+    total = sum(b["amount"] for b in cl.get("lines") or [])
+    check(f"{k} that line's cost lines add up to its own figure", cl.get("lines") and abs(total - own_fig) < 0.01, str(cl)[:300])
+    before = {r["id"]: r["should"] for r in d3["rows"] if r["source"] == "Fabric list"}
+    rc = c.post("/api/costs/recalculate")
+    d4 = ready_costs(c)
+    after4 = {r["id"]: r["should"] for r in d4["rows"] if r["source"] == "Fabric list"}
+    check(f"{k} the refresh button answers whether the figures are up to date and moves no figure",
+          rc.status_code == 200 and set(rc.json()) == {"ready", "updating"} and after4 == before, f"{rc.status_code} {rc.text[:200]}")
+
     # Delete forever takes the line with its Log's entries
-    delete_forever._lines([line])
+    delete_forever._lines([line, line2])
     left = audit.rows(limit=10, entity=fabric_list.LOG_ENTITY, entity_id=line)["rows"]
     check(f"{k} Delete forever takes the line's Log entries of choices changed", not left, str(left)[:200])

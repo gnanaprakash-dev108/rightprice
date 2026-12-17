@@ -56,7 +56,7 @@ function toolbar(rows) {
   const slider = items && state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
   // part F3-C: the one table's toolbar (web/pages/rightcost-table.js RP.table.toolbar), handed Right cost's own state
   return RP.table.toolbar({ input, mode: s.mode, run: runSearch, likeTip: "Search: code, description or supplier contains", exactTip: "Exact search: the fabric code matches exactly",
-    count: !items || !state.rows.length ? null : countWords(rows.length, true), afterCount: [sch, rcUpdating()],
+    count: !items || !state.rows.length ? null : countWords(rows.length, true), afterCount: [sch, items && state.rows.length ? rcRefresh() : null, rcUpdating()],
     views: items ? { view: state.view, set: setView } : null, slider,
     saved: { name: rcViewName(), menu: e => rcViewMenu(e.currentTarget) },          // IA v3 part G5: Costing view, List view, then the saved views
     sort: { name: sortName(), tip: st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending", flip: flipSort,
@@ -76,6 +76,25 @@ function searchTyped() {
 // GP's answer 7: while the list is being brought up to date (the brain at work after a change), a small chip by the count
 const rcUpdating = () => state.updating && state.rows.length ? tipOn(h("span", { class: "chip rc-updating" }, "Being brought up to date"),
   "A minute or two after a change: the figures shown are the last worked out") : null;
+/* GP, 17 Dec 2026: the refresh button by the count. The figures follow a rate, a mill's card or a line's mill by themselves (a
+   run a few seconds after the last change, rules/brain.py); the button says whether they are up to date and recalculates now
+   (POST /api/costs/recalculate, then the rows read again; while a run goes the shell keeps looking, as after any change) */
+function rcRefresh() {
+  const busy = !!(state.updating || state.recalcing);
+  return ib("refresh", busy ? "Recalculating: the figures update by themselves in a minute or two" : "Figures are up to date. Click to recalculate now",
+    recalcNow, { class: "ib rc-refresh" + (busy ? " spin" : "") });
+}
+async function recalcNow() {
+  if (state.recalcing) return;
+  state.recalcing = true; render();
+  try {
+    const s = await calcJSON("/api/costs/recalculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    await load();
+    if (state.loadError) throw new Error("The figures could not be read again: try the button once more");
+    toast(s && s.updating ? "Recalculating: the figures update in a minute or two" : "Recalculated: every figure is on today's rates");
+  } catch (e) { toast(e.message || String(e), false); }
+  finally { state.recalcing = false; render(); }
+}
 // "Showing 100 of 1,696 records", "1 record"
 const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
 // filters or a search not yet saved under a name: offered as a link, never asked for
@@ -84,7 +103,7 @@ function chipsRow(rows) {
   const chips = [], s = state.search;
   if (phone()) {
     if (!state.rows.length) { /* no count while the costings come, or when they could not be loaded */ }
-    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)), rcUpdating());
+    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)), rcRefresh(), rcUpdating());
     else chips.push(h("span", { class: "count" }, `Sorted by ${sortName()} ${state.supSort.dir === "asc" ? "\u25B2" : "\u25BC"}`));
     if (s.active) chips.push(h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 24 ? s.active.text.slice(0, 24) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")));
   }

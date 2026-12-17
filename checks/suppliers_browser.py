@@ -135,7 +135,8 @@ def desk(browser, app, check, cb):
     page.wait_for_selector(".main .toolbar.rctool .count")          # the costings read (the count shows once they are)
     page.evaluate("() => { if (typeof setView === 'function') setView('list'); }")
     page.wait_for_timeout(300)
-    rc = page.evaluate(SIG, ".main .toolbar.rctool:has(#search)")
+    # Right cost's own refresh button by its count (GP, 17 Dec 2026) is Right cost's alone: the shared toolbar is the rest
+    rc = [x for x in (page.evaluate(SIG, ".main .toolbar.rctool:has(#search)") or []) if "rc-refresh" not in str(x)]
     open_list(page, app, fresh=True)
     errors0 = len(page.errors)
     sp = page.evaluate(SIG, f"{T} .toolbar.rctool")

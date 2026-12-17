@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The refresh button's route (17 Dec 2026, branch claude/own-figure-recalc)
+
+`POST /api/costs/recalculate` (`rightcost.recalculate`, page:rightcost, changes no data): asks the brain to look now and
+drops the list's kept answer, so the next read prices every line afresh. The automatic run after a change stays.
+
 ## Check the inputs (16 Dec 2026, branch claude/check-inputs; GP's "Stage 2"; not merged)
 
 `rules/check_inputs.py` (a part's Router): GET /api/check-inputs (the viewer's lines more than 10% off should-cost by the

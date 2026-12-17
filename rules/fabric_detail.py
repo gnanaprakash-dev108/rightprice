@@ -133,7 +133,8 @@ def costing_of(rows, m=None):
     from rules import brain, mill_cards, rightcost
     m = m if m is not None else common.get_masters()
     # each row on the card of the mill named on it (IA v3 F5), as its should-cost was worked out
-    want = {rightcost.key_of(r): (_code(r), r.get("choices"), mill_cards.mill_of_row(r)) for r in rows}
+    # a line costed on its own choices (own_line, rules/calculator.py price_items) the same way here, so its lines add up to it
+    want = {rightcost.key_of(r): (_code(r), r.get("choices"), mill_cards.mill_of_row(r), bool(r.get("own_line"))) for r in rows}
     got = brain.quote_costings(want, m) if want else {}
     table, memo, out = None, {}, {}
     for k, g in got.items():

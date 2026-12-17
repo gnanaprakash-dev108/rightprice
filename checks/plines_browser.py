@@ -144,7 +144,8 @@ def toolbar(page, app, check):
     page.goto(f"{app.base}/?at={time.time()}#rightcost")
     page.wait_for_selector(".main .rctool input.search")
     page.wait_for_timeout(800)
-    rc = page.evaluate(SHAPE, ".main .rctool")
+    # Right cost's own refresh button by its count (GP, 17 Dec 2026) is Right cost's alone: the shared toolbar is the rest
+    rc = [x for x in (page.evaluate(SHAPE, ".main .rctool") or []) if "rc-refresh" not in x]
     fresh(page, app)
     errors0 = len(page.errors)
     pl = page.evaluate(SHAPE, f"{T} .rctool")

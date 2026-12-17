@@ -151,7 +151,8 @@ def toolbar(page, app, look, check):
     page.wait_for_selector(".rctool .count", timeout=120000)
     page.evaluate("setView('list')")
     page.wait_for_selector(".grid :is(tbody tr, .ag-row) td .code")
-    rc = page.evaluate(TOOLBAR, ".rctool")
+    # Right cost's own refresh button by its count (GP, 17 Dec 2026) is Right cost's alone: the shared toolbar is the rest
+    rc = [x for x in (page.evaluate(TOOLBAR, ".rctool") or []) if "rc-refresh" not in str(x)]
     fresh(page, app)
     errors0 = len(page.errors)
     fl = page.evaluate(TOOLBAR, f"{T} .rctool")
