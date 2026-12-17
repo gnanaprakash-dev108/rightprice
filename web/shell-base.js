@@ -307,7 +307,9 @@ function purchPlace(first) {
 }
 // a tab's address: its first chip this person may open
 const purchTabHref = t => { const c = purchChips(t)[0]; return c ? "#" + c[0] : null; };
-function purchTabs() {
+// lead (the page's title row, FE-Purchases-Shared's head) and more (a count, e.g. Fab groups'): the compact page head (GP,
+// 17 Dec 2026, "use page efficiently"): the title, the tabs, the picked tab's chips, the count and the page's button in one row
+function purchTabs(lead, more) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];
   const tabs = purchTabsShown();
   if (!tabs.length) return null;
@@ -318,9 +320,13 @@ function purchTabs() {
   const tabRow = RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
     onclick: () => { const to = purchTabHref(t); if (to && location.hash !== to) location.hash = to; } }, t[1]))));          // the one tab row (FE-Kit)
   const chips = on ? purchChips(on) : [];
+  const chipRow = chips.length ? RP.kit.chipRow(h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1])))) : null;          // one row sliding sideways on a phone (FE-Kit)
+  if (lead) {
+    tabRow.classList.add("noprint"); if (chipRow) chipRow.classList.add("noprint"); if (upload) upload.classList.add("noprint");
+    return h("div", { class: "tabsrow pghead purchtabs" }, h("div", {}, lead, tabRow, chipRow, more || null), upload);
+  }
   return h("div", { class: "purchtabs noprint" },
-    h("div", { class: "purchrow" }, tabRow, upload),
-    chips.length ? RP.kit.chipRow(h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1])))) : null);          // one row sliding sideways on a phone (FE-Kit)
+    h("div", { class: "purchrow" }, tabRow, upload), chipRow);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 // "Uploaded by" values are e-mails (val below), lower case; a filter's chip and its list show the person's name, from a row of

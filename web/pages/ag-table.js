@@ -443,7 +443,10 @@
       const n = api.getDisplayedRowCount(), last = n ? api.getDisplayedRowAtIndex(n - 1) : null;
       const head = host.querySelector(".ag-header"), headH = head ? head.offsetHeight : 46;
       const rowsH = last ? (last.rowTop || 0) + (last.rowHeight || 40) : 0;
-      const top = host.getBoundingClientRect().top, foot = host.closest(".main.listpage") ? 12 : 24;
+      // the compact page head (GP, 17 Dec 2026): the table's card (its "Scroll for the next N" line under the rows too) ends
+      // 12 px above the screen's foot, so the table fills the page with no empty band under it
+      const hb = host.getBoundingClientRect(), wrap = host.closest(".gridwrap"), below = wrap ? Math.max(0, wrap.getBoundingClientRect().bottom - hb.bottom) : 0;
+      const top = hb.top, foot = 12 + below;
       const room = Math.max(260, innerHeight - Math.max(top, 0) - foot);
       host.style.height = Math.ceil(Math.min(headH + rowsH + sbX + 2, room)) + "px";
     };

@@ -1111,7 +1111,10 @@ def frame_pass(tab, open_at, app, rich, check):
             chipsUnder: !!r && cr.every(c => c.top >= r.bottom - 1 && c.right <= innerWidth + 1),
             upload: !!document.querySelector('.main .purchtabs .purchup'),
             under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
-            sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+            sideways: document.documentElement.scrollWidth - innerWidth,
+            // the compact page head (GP, 17 Dec 2026): on a computer the tabs and the chips beside the title, in its row
+            compact: !!document.querySelector('.main .pghead'),
+            beside: !!(row && h1) && [row, ...chips].every(e => { const b = e.getBoundingClientRect(), a = h1.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 16; }) }; }"""
         # dec11 J2, J3, J5, J6, J8: the tabs Order · Fabric · Supplier, the picked tab's chips under them (Order group's once
         # its page is registered), a page under a chip lights it, the pages left out of the tabs light their tab and no chip;
         # "Upload purchase file" on Order › Order only
@@ -1128,12 +1131,14 @@ def frame_pass(tab, open_at, app, rich, check):
                 t = page.evaluate(TABS)
                 reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
                 chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
-                row = page.evaluate(TABROW_BTN, [".main .purchrow > .tabs", ".main .purchrow > .purchup"]) if look == "phone" and upload else {}
+                row = page.evaluate(TABROW_BTN, [".main .purchtabs .tabs", ".main .purchtabs .purchup"]) if look == "phone" and upload else {}
+                placed = t["beside"] if look == "computer" and t["compact"] else t["chipsUnder"] and t["under"]
                 t["tabrow"] = row
                 got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
-                                         and t["chipsUnder"] and t["upload"] == upload and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
+                                         and placed and t["upload"] == upload and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
-        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row under the title (Order · Fabric · Supplier) and the picked tab's chips under it "
+        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row (Order · Fabric · Supplier) and the picked tab's chips: beside the title in one row on "
+              "a computer where the page has the compact head (GP, 17 Dec 2026), under it otherwise and on a phone "
               "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
               "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
               "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
@@ -1321,16 +1326,17 @@ def package_d(browser, p, app, check):
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
     page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: Right cost's table's count ("Showing X of Y records") once its rows came
-    first = [page.inner_text(".plshown"), page.inner_text(".main .rpt .count")]
-    page.click(".plshown button:has-text('All lines')")
-    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
+    # the compact page head (GP, 17 Dec 2026): the Bulk chip picked in the table's toolbar says what is shown
+    first = [page.evaluate("() => [...document.querySelectorAll('.rctool .plshown .chip.on')].map(e => e.textContent.trim())"), page.inner_text(".main .rpt .count")]
+    page.click(".plshown .chip[data-type=all]")
+    page.wait_for_function("t => !!document.querySelector('.rctool .plshown .chip.on[data-type=all]') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
     after = [page.inner_text(".main .rpt .count"), page.url.split("#")[1]]
     total_ = lambda t: int(re.search(r"of ([\d,]+) records", t).group(1).replace(",", "")) if re.search(r"of ([\d,]+) records", t) else None
     every_ = app.api("/api/purchases/lines?limit=1")["facets"]["total"]          # every line stored (the filters' counts are over all of them)
     bulk_ = app.api("/api/purchases/lines?order_type=Bulk&limit=1")["total"]          # the bulk orders, as the server counts them
     a, b = total_(first[1]), total_(after[0])
-    check("Package D: Purchase lines opens on the bulk orders (GP, 17 Dec 2026), says so above the list, and \"All lines\" shows every line",
-          "Showing bulk orders" in first[0] and a is not None and a == bulk_ and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
+    check("Package D: Purchase lines opens on the bulk orders (GP, 17 Dec 2026), its Bulk chip picked in the toolbar, and \"All lines\" shows every line",
+          first[0] == ["Bulk"] and a is not None and a == bulk_ and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
           f"{first} {after} bulk {bulk_} of {every_} {page.errors[:3]}")
     page.context.close()
 

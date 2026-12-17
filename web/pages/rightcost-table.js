@@ -177,7 +177,9 @@ function itemsGroupCell(r) {
             sort: { field, dir }, filters: [{ id, label, text, values: L => [[value, words, count]] }], views: [{ name,
             filters, sort }] (the first is "Default"), card: r => { code, side, desc, figs: [[label, value]], lines: [nodes],
             bar, icon }, more: L => [{ label, run }] (the page's own ⋮ entries), params: () => the page's own query,
-            onLoad: L => after each answer, onFilters: L => after the filters or the search changed, empty: L => words }
+            onLoad: L => after each answer, onFilters: L => after the filters or the search changed, empty: L => words,
+            toolChips: L => the page's filter chips, in the toolbar after the search (a phone: the line under it), toolSays:
+            (id, value) => true where those chips already say that filter (no tag for it under the toolbar) }
    RP.table(cfg) with cfg.local instead of cfg.source (GP, 7 Dec 2026, every list page on Right cost's table): a list whose
    rows the page holds in the browser (the Negotiation desk, Uploads), on the same structure and the same code paths; only
    the rows come from the page instead of the server. The search (like or exact, the same words as rules/table_tool.py
@@ -216,7 +218,8 @@ function itemsGroupCell(r) {
   const isPhone = () => typeof phone === "function" && phone();
 
   // ================================================================ the toolbar (Right cost's)
-  // o: { input, mode, run(mode), likeTip, exactTip, count (words or null), afterCount: [nodes], views: { view, set } | null,
+  // o: { input, mode, run(mode), likeTip, exactTip, beforeCount: [nodes] (a page's filter chips, after the search: GP, 17 Dec
+  //      2026), count (words or null), afterCount: [nodes], views: { view, set } | null,
   //      slider, saved: { name, menu(e) }, sort: { name, tip, flip(), menu(e) }, filtersOn, openFilters(), more(e), sheet() }
   function toolbar(o) {
     const more = ib("dots", "More", o.more);
@@ -234,7 +237,7 @@ function itemsGroupCell(r) {
     return h("div", { class: "toolbar rctool" },
       ib("search", o.likeTip, () => o.run("like"), { class: "ib" + (o.mode === "like" ? " on" : "") }),
       ib("exact", o.exactTip, () => o.run("exact"), { class: "ib" + (o.mode === "exact" ? " on" : "") }),
-      h("span", { class: "vdiv" }), o.input, ib("arrow", "Search", () => o.run(o.mode)),
+      h("span", { class: "vdiv" }), o.input, ib("arrow", "Search", () => o.run(o.mode)), ...(o.beforeCount || []),
       o.count === null || o.count === undefined ? null : h("span", { class: "count", "aria-live": "polite" }, o.count), ...(o.afterCount || []),
       h("span", { class: "spacer" }), o.slider || null, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
   }
@@ -1045,6 +1048,7 @@ function itemsGroupCell(r) {
       const s = L.search, clear = () => { s.active = null; s.text = ""; L.input.value = ""; save(); changed(); };
       const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))`; } }) : null;
       return toolbar({ input: L.input, mode: s.mode, run: runSearch, likeTip: cfg.search.like, exactTip: cfg.search.exact,
+        beforeCount: cfg.toolChips && !isPhone() ? [cfg.toolChips(L)].filter(Boolean) : [],
         count: L.rows.length ? countWords(true) : null, afterCount: s.active ? [searchChip(s.active, 40, clear)] : [],
         views: { view: view(), set: setView }, slider,
         saved: { name: L.saved, menu: e => menu(e.currentTarget, views().map(x => ({ label: x.name, on: L.saved === x.name, run: () => applySaved(x) })).concat(L.searches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) },
@@ -1059,6 +1063,7 @@ function itemsGroupCell(r) {
     function chipsRow() {
       const chips = [], s = L.search, clear = () => { s.active = null; s.text = ""; if (L.input) L.input.value = ""; save(); changed(); };
       if (isPhone()) {
+        if (cfg.toolChips) { const tc = cfg.toolChips(L); if (tc) chips.push(tc); }
         if (L.rows.length) chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(false)));
         if (s.active) chips.push(searchChip(s.active, 24, clear));
       }
@@ -1074,12 +1079,18 @@ function itemsGroupCell(r) {
         const ts = cfg.exactWhole && !/[\n,\t]/.test(s.active.text) ? [s.active.text.trim().replace(/\s+/g, " ")] : terms(s.active.text);
         for (const t of ts) if (!have.has(t.toLowerCase())) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
       }
-      for (const [id, f] of Object.entries(L.filters)) {
+      // the compact page head (GP, 17 Dec 2026): the applied filters' tags only when a filter other than the list's default is
+      // on, and none for a filter its toolbar chips already say (cfg.toolSays(id, value))
+      const atDefault = !s.active && sameFilters(L.filters, (views()[0] || {}).filters);
+      let tagged = !!s.active;
+      for (const [id, f] of atDefault ? [] : Object.entries(L.filters)) {
+        if (cfg.toolSays && cfg.toolSays(id, f)) continue;
+        tagged = true;
         const text = filterWords(id, f);
         chips.push(h("span", { class: "chip" }, text.length > 70 ? text.slice(0, 70) + "…" : text, tipOn(h("button", { type: "button", onclick: () => { delete L.filters[id]; L.saved = "Default"; save(); changed(); } }, "✕"), "Remove this filter")));
       }
-      if (canSave()) chips.push(h("button", { type: "button", class: "chiplink", onclick: saveSearchPrompt }, "Save this search"));
-      return chips.length ? h("div", { class: "chips" }, chips) : h("div");
+      if (canSave() && tagged) chips.push(h("button", { type: "button", class: "chiplink", onclick: saveSearchPrompt }, "Save this search"));
+      return chips.length ? h("div", { class: "chips" }, chips) : h("div", { class: "chips none" });
     }
     function body() {
       if (L.error && navigator.onLine === false) {

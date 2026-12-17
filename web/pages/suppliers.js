@@ -92,11 +92,11 @@ function renderSuppliers(main) {
   // the one line under the title; the page's lead and the table's footnote behind its ⓘ (look v2, 10 Dec 2026)
   const head = [crumbs, window.RP_PUR.head("Purchases", "Every mill bought from in the last 12 months; open a mill for its page.",
     "Every mill bought from in the last 12 months (bulk orders, per metre, in rupees), each purchase costed on the yarn rates of its order month; open a mill for its page: the money paid above the range, what the tool is sure of and unsure of, and the questions for the next meeting.",
-    "Push, firm: the purchases above the range against should-cost whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of are counted apart, never added in. Not costed: a fabric whose construction the Fab library lacks, or that the tool does not cost yet (not 100% cotton). Returned to supplier: the order lines sent back, the constructions the mill could not make to standard (a quality flag; never in prices).")];
+    "Push, firm: the purchases above the range against should-cost whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of are counted apart, never added in. Not costed: a fabric whose construction the Fab library lacks, or that the tool does not cost yet (not 100% cotton). Returned to supplier: the order lines sent back, the constructions the mill could not make to standard (a quality flag; never in prices).",
+    L.data ? freightNote(d.freight) : null)];          // the freight words behind the ⓘ: no line of text above the toolbar (GP, 17 Dec 2026)
   const zOnly = d.zloi_only || [];
   fill(main, h("div", { class: "rp-purch suppage" }, head,
     d.updating ? h("p", { class: "note", role: "status" }, "The purchases are being costed again after a change (a minute or two); the figures shown are the last worked out.") : null,
-    L.data ? freightNote(d.freight) : null,
     window.RP_PUR.ticks(L),
     zOnly.length ? h("p", { class: "muted", style: "margin-top:10px" }, "Bought only on letters of intent, so not in the table: ", zOnly.map((x, i) => [i ? ", " : "", h("button", { type: "button", class: "code", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(x.key); } }, x.name), ` (${n0(x.codes)} ${x.codes === 1 ? "fabric" : "fabrics"})`])) : null));
 }

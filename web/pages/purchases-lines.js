@@ -14,7 +14,7 @@
   // panel; "Lines that count" (the default) and "All lines" are its saved views.
   const pl = { types: null, ready: false, table: null, skip: null, noted: false };
   // the filters, their address and the words above the table: what Order and Order group share (purchases-shared.js)
-  const { linesDefault: plIsDefault, linesAddress: plAddress, linesSearch: plSearch, linesParse: plParse, lineFilters, lineViews, linesShown } = window.RP_PUR;
+  const { linesDefault: plIsDefault, linesAddress: plAddress, linesSearch: plSearch, linesParse: plParse, lineFilters, lineViews, linesChips, linesSays } = window.RP_PUR;
   // the filters are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them, and in the
   // table's view in this browser, so the page opens again on the filters last used;
   // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
@@ -71,6 +71,7 @@
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(true),
+      toolChips: L => linesChips(L, true), toolSays: linesSays(true),          // Bulk / Sample / Return / All lines in the toolbar (GP, 17 Dec 2026)
       card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
         figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],
         lines: [isReturn(r) ? orderTypeCell(r) : null, h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
@@ -98,12 +99,12 @@
     try { const k = "rp-table:purchase-lines:v1", v = JSON.parse(localStorage.getItem(k) || "null");
       if (v && v.filters && "po" in v.filters) { delete v.filters.po; localStorage.setItem(k, JSON.stringify(v)); } } catch (e) { /* a private window: nothing kept */ }
   }
-  // what the table's answer or filters change on the page (the words above it), without drawing the table again (its scroll kept)
+  // what the table's answer or filters change on the page: the page drawn again only when it must be (its first answer brings
+  // the ⓘ's note); the chips are in the table's own toolbar, drawn with it (its scroll kept)
   function plRefresh() {
     if (!(state.page && state.page.id === "purchase-lines") || !pl.ready) return;
-    const L = linesTable(), was = document.querySelector(".main .rp-purch .plshown");
-    if (!L.el.isConnected || !was || (L.data && !pl.noted) || (L.error && !L.data && needsDb(L.error))) return render();
-    was.replaceWith(plShown(L));
+    const L = linesTable();
+    if (!L.el.isConnected || (L.data && !pl.noted) || (L.error && !L.data && needsDb(L.error))) return render();
   }
   async function enterLines() {
     await known(); if (!may("page:purchase_lines")) return;
@@ -123,12 +124,6 @@
     if (!sameF(f, L.filters)) L.setFilters(f); else L.reload();
     if (!L.el.isConnected) render();
   }
-  // what is shown, said plainly above the list, with the way to the rest
-  function plShown(L) {
-    const p = linesShown(L, true), cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
-    if (cut) p.append(h("span", { class: "muted plcut" }, cut));
-    return p;
-  }
   function renderLines(main) {
     tip.hidden = true;
     $("#selbar").hidden = true;
@@ -138,8 +133,7 @@
     if (L.error && !d && needsDb(L.error)) return fillP(main, top, title, h("p", { class: "note" }, L.error));
     if (!pl.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     pl.noted = !!d;
-    fillP(main, top, title, plShown(L),
-      window.RP_PUR.ticks(L), orderTypes());
+    fillP(main, top, title, window.RP_PUR.ticks(L), orderTypes());
   }
   function orderTypes() {
     const t = pl.types;

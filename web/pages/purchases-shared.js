@@ -92,8 +92,10 @@ function returnedSection(x, whose) {
   // GP, 17 Dec 2026 ("no explanation text on any page"): a line of words goes behind the ⓘ too, first, unless the ⓘ's words
   // already say it; only a count (a node: Fab groups' "N groups of N fabric codes") stays under the tabs
   const head = (title, line, ...more) => { const said = typeof line === "string" ? line : null;
-    return [h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(said && !more.some(m => typeof m === "string" && m.startsWith(said.replace(/[.:]$/, ""))) ? [said, ...more] : more)), purchTabs(),
-      line && !said ? h("p", { class: "muted lead1" }, line) : null]; };
+    // the compact page head (GP, 17 Dec 2026): the title, Purchases' tabs and chips, a count and the page's button in one row
+    const lead = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(said && !more.some(m => typeof m === "string" && m.startsWith(said.replace(/[.:]$/, ""))) ? [said, ...more] : more));
+    const count = line && !said ? h("span", { class: "muted lead1" }, line) : null;
+    return [purchTabs(lead, count) || [lead, count]]; };
   // a section's heading with its ⓘ: the footnote that sat under its table, moved behind it
   /* a table's node (RP.table) whose tick boxes take a tap anywhere in their cell: on a phone the cell is 44 px
      (purchases-shared.css), the box itself 16 (look v2, 10 Dec 2026). Installed once on the table's own box. */
@@ -437,28 +439,32 @@ function returnedSection(x, whose) {
   const lineViews = order => [{ name: "Default", filters: order ? ORDER_DEFAULT : LINE_DEFAULT }, { name: "Lines that count", filters: LINE_DEFAULT }, { name: "All lines", filters: {} }];
   // Bulk / Sample / Return (Purchases › Order): one click sets the order type, the other filters kept (but "counts in the
   // figures", which only bulk lines do); the chip on, clicked again, takes the order type off
+  const chip = (label, on, data, onclick) => h("button", Object.assign({ type: "button", class: "chip" + (on ? " on" : ""), "aria-pressed": String(on), onclick }, data), label);
   const orderChips = L => {
     const now = (L.filters.order_type || []);
-    return h("span", { class: "plchips", role: "group", "aria-label": "Order type" }, ORDER_CHIPS.map(([label, v]) => {
+    return ORDER_CHIPS.map(([label, v]) => {
       const on = now.length === 1 && now[0] === v;
-      return h("button", { type: "button", class: "chip" + (on ? " on" : ""), "aria-pressed": String(on), "data-type": v, onclick: () => {
+      return chip(label, on, { "data-type": v }, () => {
         const f = Object.assign({}, L.filters); delete f.counts;
         if (on) delete f.order_type; else f.order_type = [v];
-        L.setFilters(f); } }, label); }));
+        L.setFilters(f); }); });
   };
-  // what is shown, said plainly above the list, with the way to the rest (both pages)
-  // order: Purchases › Order (its Bulk / Sample / Return chips beside the words)
-  const linesShown = (L, order) => {
-    const f = L.filters, allBtn = h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("All lines") }, "All lines");
-    const chips = order ? orderChips(L) : null;
-    const words = (k, v) => (Array.isArray(v) ? v : [v]).map(x => k === "counts" ? (x === "counts" ? "yes" : "no (kept apart)") : k === "month" ? monthWords(x) : x).join(", ");
-    const one = ORDER_CHIPS.find(([, v]) => sameLines(f, { order_type: [v] }));
-    if (order && one) return h("p", { class: "plshown" }, h("b", {}, `Showing ${one[0] === "Bulk" ? "bulk orders" : one[0] === "Sample" ? "samples" : "returns to the supplier"}`), chips, allBtn);
-    return sameLines(f, LINE_DEFAULT) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices"), info("Showing the lines that count in prices: domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files.", "About the lines shown"), chips, allBtn)
-      : !Object.keys(f).length ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ", chips,
-        h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("Lines that count") }, "Only the lines that count"))
-      : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(f).map(([k, v]) => `${LINE_LABELS[k] || k} = ${words(k, v)}`).join("; ") + ". ", chips, allBtn);
+  /* The compact page head (GP, 17 Dec 2026, "use page efficiently"): what is shown is said by chips in the table's toolbar,
+     after the search, with no sentence above the table (the chip picked and "Showing X of Y records" say it); any other
+     filter is a tag under the toolbar. order: Purchases › Order (Bulk / Sample / Return, All lines); else Order group
+     (Lines that count, All lines). The list's toolChips. */
+  const linesChips = (L, order) => {
+    const f = L.filters, none = !Object.keys(f).length, counts = sameLines(f, LINE_DEFAULT);
+    const all = chip("All lines", none, { "data-type": "all" }, () => L.applySaved("All lines"));
+    const cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
+    return h("span", { class: "plshown" }, h("span", { class: "plchips", role: "group", "aria-label": order ? "Order type" : "Lines shown" },
+      order ? orderChips(L) : [chip("Lines that count", counts, { "data-type": "counts" }, () => L.applySaved("Lines that count")),
+        info("The lines that count in prices: domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files.", "About the lines that count")],
+      all), cut ? h("span", { class: "muted plcut" }, cut) : null);
   };
+  // the filters those chips already say: no tag for them under the toolbar (the list's toolSays)
+  const linesSays = order => (id, v) => order ? id === "order_type" && Array.isArray(v) && v.length === 1 && ORDER_CHIPS.some(c => c[1] === v[0])
+    : id === "counts" && sameLines({ counts: v }, LINE_DEFAULT);
 
   // what the pages of Purchases read from here (each page's file takes the names it uses)
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
@@ -466,6 +472,6 @@ function returnedSection(x, whose) {
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
     periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, rs0, isReturn, orderTypeCell, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,
-    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, ORDER_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesShown
+    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, ORDER_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesChips, linesSays
   };
 })();

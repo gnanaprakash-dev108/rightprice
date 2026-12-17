@@ -602,6 +602,27 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .tab { color: var(--muted); }
 .tab.on { color: var(--link); }
 .framehead .tabs { flex-wrap: wrap; overflow-x: visible; }
+/* the compact page head (GP, 17 Dec 2026, "still lots of empty space, use page efficiently"): on a computer one row holds the
+   title and its ⓘ, the tab row, the picked tab's chips (Purchases' Order · Order group) and the page's main button at the
+   right; the crumb a short line above it; small gaps, the toolbar straight under the head and the table straight under it.
+   A narrow window wraps the row; a phone keeps its own heading (web/phone.css). */
+@media (min-width: 700px) and (min-height: 500px) {
+  .main { padding-top: 10px; }
+  .main .crumb { line-height: 16px; }
+  .main .tabsrow { align-items: center; gap: 12px; margin: 2px 0 10px; }
+  .main .tabsrow > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; min-width: 0; }
+  .main .tabsrow .headrow { margin: 0; flex: none; gap: 8px; }
+  .main .tabsrow .headrow .title, .main .tabsrow .headrow .ptitle { margin: 0; white-space: nowrap; }
+  .main .tabsrow .tabs { margin-top: 0; }
+  .main .tabsrow .purchchips { margin-top: 0; }
+  .main .tabsrow .lead1 { margin: 0; }
+  .main .tabsrow > .fab { align-self: center; }
+  .main .toolbar.rctool { margin: 0 0 8px; }
+  .main .rpt .chips, .main .chips { margin: -2px 0 8px; }
+  .main.framepage > .pgbox { margin-top: 0; }
+  .main .pgbox > .pg { padding-top: 2px; }
+}
+.chips.none { display: none; }
 /* the account's entry lit on its own page, Users and roles (as package C does on a phone) */
 
 /* ---------- package E (30 Nov 2026): look and feel shared by every screen (phones and computers). The side panel on a
