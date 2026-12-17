@@ -38,6 +38,7 @@ class Viewer(NamedTuple):
     email: str
     all: bool
     shared: frozenset = frozenset()
+    admin: bool = True          # an Admin (GP, 17 Dec 2026: only a line's owner or an Admin changes it); background paths count as one
 
     def sees(self, owner):
         """Whether a line with this owner ('' nobody's) is this viewer's to change (their own; everyone's for whoever sees
@@ -69,11 +70,11 @@ def reset_request(mark):
     _request_headers.reset(mark)
 
 
-def _viewer(email, every):
-    """A person's viewer: their e-mail, whether they see everyone's lines, and the lines shared with them (none when they see
-    everyone's anyway)."""
+def _viewer(email, every, admin=False):
+    """A person's viewer: their e-mail, whether they see everyone's lines, the lines shared with them (none when they see
+    everyone's anyway), and whether they are an Admin."""
     email = str(email or "").lower()
-    return Viewer(email, every, frozenset() if every else frozenset(shared_with(email)))
+    return Viewer(email, every, frozenset() if every else frozenset(shared_with(email)), bool(admin))
 
 
 _shares = {"key": None, "val": {}, "at": 0.0}
@@ -116,6 +117,7 @@ def shared_with(email):
     return shares().get(str(email or "").lower(), {}) if email else {}
 
 
+OWNER_WORDS = "Only this line's owner or an Admin can save changes to it. Nothing was changed."
 SHARED_WORDS = "This line was shared with you to look at; only its owner or an Admin can change it."
 
 
@@ -127,14 +129,15 @@ def viewer_of(headers):
         return EVERYONE
     if not p["let_in"]:
         return NOBODY
-    return _viewer(p.get("email"), SEE_ALL in (p.get("allowed") or []))
+    return _viewer(p.get("email"), SEE_ALL in (p.get("allowed") or []), p.get("role") == access.ADMIN)
 
 
 def viewer_of_caller(c):
     """The viewer of a Claude call: the signed-in person's own lines (or everyone's with do:see_everyone) and those shared
     with them; the fixed key everyone's (it holds Admin's permissions); None when no caller is named."""
     if c["kind"] == "person":
-        return _viewer(c.get("email"), SEE_ALL in c["allowed"])
+        from rules import access
+        return _viewer(c.get("email"), SEE_ALL in c["allowed"], c.get("role") == access.ADMIN)
     if c["kind"] == "token":
         return EVERYONE
     return None
@@ -552,15 +555,20 @@ def line_or_404(key, viewer=None):
     return r
 
 
-def owned_or_404(quote_ids, viewer=None, read=False):
+def owned_or_404(quote_ids, viewer=None, read=False, owner_or_admin=False):
     """Quote line ids a viewer acts on by key (Update, Remove, tracker steps, status and remarks, mark seen: H9): refused 404
     when any one is a line they may not see. For whoever does not see everyone, an id with no owned line (nobody's, or no
     line now) is not theirs either: 404, as reads answer (the review of 12 Dec 2026); a line removed since counts as its
     last known owner's (the quote history), so a person still acts on their own removed lines. A line shared with the viewer
-    to look at (GP, 17 Dec 2026) is refused 403 with SHARED_WORDS; read=True (a read by key, e.g. its Log) lets it pass."""
+    to look at (GP, 17 Dec 2026) is refused 403 with SHARED_WORDS; read=True (a read by key, e.g. its Log) lets it pass.
+    owner_or_admin=True (New cost's Save on a line, GP 17 Dec 2026): only the line's owner or an Admin, even for a role that
+    sees everyone's lines."""
     viewer = viewer_now() if viewer is None else viewer
-    if viewer.all:
+    if viewer.all and (read or viewer.admin or not owner_or_admin):
         return
+    wide = viewer.all
+    if wide:                # owner_or_admin (GP, 17 Dec 2026, New cost's Save): seeing everyone's lines is not changing them
+        viewer = viewer._replace(all=False)
     want = {str(q).split("|", 1)[1] if str(q).startswith("Fabric list|") else str(q) for q in quote_ids
             if not str(q).startswith("Purchase orders|")}
     if not want:
@@ -580,6 +588,8 @@ def owned_or_404(quote_ids, viewer=None, read=False):
         if read:
             return
         raise common.Refused(403, SHARED_WORDS)
+    if wide:
+        raise common.Refused(403, OWNER_WORDS)
     raise common.Refused(404, NOT_FOUND)
 
 

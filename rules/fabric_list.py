@@ -58,7 +58,7 @@ def list_add(sel: dict, who: str = ""):
     via = "Check the inputs" if sel.pop("_via", None) == "Check the inputs" else ""      # the save made there (its Log names it)
     from rules import rightcost
     if replace:
-        rightcost.owned_or_404([replace])
+        rightcost.owned_or_404([replace], owner_or_admin=True)       # GP, 17 Dec 2026: only its owner or an Admin saves it
     m = common.get_masters()
     with masters.costing_run():                      # Create cost's Add to list costs it: a yarn no name finds added at Rs 1 (R4)
         costing.cost_or_400(sel, m)                  # a fabric typed on screen must cost before it is listed
