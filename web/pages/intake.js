@@ -128,8 +128,10 @@
     const target = h("select", { class: "ib-sel", "aria-label": "Into" }, h("option", { value: "" }, "Standard"), t.sheets.map(m => h("option", { value: String(m.id) }, m.name + "'s sheet")));
     const month = h("input", { type: "month", class: "ib-sel", "aria-label": "Month", value: t.this_month, max: t.this_month, min: t.first_month });
     const tpl = h("a", { class: "btn line ib-tpl", download: "" }, "Template");
-    const setTpl = () => { tpl.href = t.template.replace("{month}", month.value || t.this_month); };
-    month.addEventListener("change", setTpl); setTpl();
+    // Standard's template, or the chosen mill's own (its prices of the month, blank where none)
+    const setTpl = () => { const m = month.value || t.this_month;
+      tpl.href = target.value ? t.sheet_template.replace("{sheet}", target.value).replace("{month}", m) : t.template.replace("{month}", m); };
+    month.addEventListener("change", setTpl); target.addEventListener("change", setTpl); setTpl();
     const input = h("input", { type: "file", accept: ".xlsx", class: "ib-file", "aria-label": "The filled yarn price file (Excel)" });
     const msg = h("div", { "aria-live": "polite" });
     const go = h("button", { type: "button", class: "btn fill ib-up", onclick: async () => {
@@ -140,7 +142,8 @@
         const fd = new FormData(); fd.append("file", input.files[0]);
         const r = await fetch(sid ? `/api/yarn-sheets/${sid}/${m}/upload` : `/api/yarn-prices/${m}/upload`, { method: "POST", body: fd }), b = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(b.detail || r.statusText);
-        const said = `${fmt(b.taken, 0)} ${b.taken === 1 ? "row" : "rows"} taken into ${sid ? target.selectedOptions[0].textContent : "Standard"}` + (b.added ? `, ${fmt(b.added, 0)} new ${b.added === 1 ? "yarn" : "yarns"} added` : "");
+        const said = `${fmt(b.taken, 0)} ${b.taken === 1 ? "row" : "rows"} taken into ${sid ? target.selectedOptions[0].textContent : "Standard"}` + (b.added ? `, ${fmt(b.added, 0)} new ${b.added === 1 ? "yarn" : "yarns"} added` : "")
+          + (b.skipped ? `, ${fmt(b.skipped, 0)} blank left as ${b.skipped === 1 ? "it was" : "they were"}` : "");
         RP.kit.toast(said);
         fill(msg, b.rejected.length ? h("div", { class: "notice warn", role: "status" }, h("b", {}, said + ". Not taken:"), h("ul", {}, b.rejected.map(x => h("li", {}, x.text || `Row ${x.row}: ${x.why}`)))) : null);
         input.value = "";

@@ -281,10 +281,12 @@
       n ? h("button", { type: "button", class: "btn line yp-undo", onclick: undo }, "Undo") : null,
       n ? h("button", { type: "button", class: "btn fill yp-save", onclick: save }, "Save") : null,
       h("button", { type: "button", class: "btn line yp-upload", onclick: uploadPopup }, icon(UP), "Upload"),
-      h("a", { class: "btn line yp-template", href: `/api/yarn-prices/${d.month}/template`, download: "" }, icon(DOWN), "Template")] : [];
+      h("a", { class: "btn line yp-template", href: tplHref(d), download: "" }, icon(DOWN), "Template")] : [];
     fill(P.bar, h("div", { class: "yp-left" }, yearMonth(), h("h2", { class: "yp-month" }, d.label), h("span", { class: "yp-count" }, countWords())),
       acts.some(Boolean) ? h("div", { class: "yp-acts" }, acts) : null);
   }
+  // a mill's sheet has its own template (its prices of the month, blank where none), never Standard's
+  function tplHref(d) { return mill() ? `/api/yarn-sheets/${P.sheet}/${d.month}/template` : `/api/yarn-prices/${d.month}/template`; }
   function undo() { P.pending.clear(); P.bad.clear(); drawBar(); P.L.paint(); }
 
   // ------------------------------------------------------------------ Save: the month's changes in one go
@@ -371,7 +373,8 @@
         const fd = new FormData(); fd.append("file", input.files[0]);
         const r = await fetch(mill() ? `/api/yarn-sheets/${P.sheet}/${d.month}/upload` : `/api/yarn-prices/${d.month}/upload`, { method: "POST", body: fd }), b = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(b.detail || r.statusText);
-        const said = `${fmt(b.taken, 0)} ${b.taken === 1 ? "row" : "rows"} taken` + (b.added ? `, ${fmt(b.added, 0)} new ${b.added === 1 ? "yarn" : "yarns"} added` : "");
+        const said = `${fmt(b.taken, 0)} ${b.taken === 1 ? "row" : "rows"} taken` + (b.added ? `, ${fmt(b.added, 0)} new ${b.added === 1 ? "yarn" : "yarns"} added` : "")
+          + (b.skipped ? `, ${fmt(b.skipped, 0)} blank left as ${b.skipped === 1 ? "it was" : "they were"}` : "");
         toast(said + (b.rejected.length ? `; ${b.rejected.length} not taken (listed)` : ""));
         if (b.taken || b.added) await refresh();
         if (!b.rejected.length) { s.remove(); return; }
@@ -382,10 +385,11 @@
       finally { go.disabled = false; }
     } }, "Upload");
     s = dialog(`Upload yarn prices · ${mill() ? d.sheet.name + ", " : ""}${d.label}`, h("div", { class: "yp-pop yp-uploadpop" },
-      h("a", { class: "btn line yp-tpl", href: `/api/yarn-prices/${d.month}/template`, download: "" }, icon(DOWN), "Download template (Excel)"),
+      h("a", { class: "btn line yp-tpl", href: tplHref(d), download: "" }, icon(DOWN), "Download template (Excel)"),
       input,
-      h("p", { class: "sub" }, "Columns as the table: Yarn · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge. All filled except Similar names and Rs/kg (blank = Rs 1, Ask break-up)."),
-      h("p", { class: "sub" }, mill() ? `Each yarn of the list (by Yarn or a similar name) gets the file's Rs/kg in ${d.sheet.name}'s sheet; a yarn not on the list is not taken.` : "A yarn already in the list (by Yarn or a similar name) gets the file's price for this month; a new yarn is added to the list."), msg),
+      mill() ? h("p", { class: "sub" }, `Each yarn of the list (by Yarn or a similar name) gets the file's Rs/kg in ${d.sheet.name}'s sheet; a blank Rs/kg leaves the yarn as it is, 1 is Rs 1 (no price yet); a yarn not on the list is not taken.`)
+        : h("p", { class: "sub" }, "Columns as the table: Yarn · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge. All filled except Similar names and Rs/kg (blank = Rs 1, Ask break-up)."),
+      mill() ? null : h("p", { class: "sub" }, "A yarn already in the list (by Yarn or a similar name) gets the file's price for this month; a new yarn is added to the list."), msg),
       [h("button", { type: "button", class: "btn yp-cancel", onclick: () => s.remove() }, "Cancel"), go]);
     s.classList.add("yp-dialog"); s.dataset.yp = "upload";
     return s;
@@ -476,7 +480,8 @@
       try {
         const b = await (await postJSON("/api/yarn-sheets", { name: inp.value.trim() })).json();
         s.remove();
-        toast(`${b.name}'s yarn sheet made` + (b.copied ? `, ${fmt(b.copied, 0)} prices from Our mills' prices` : ""));
+        toast(`${b.name}'s yarn sheet made` + (b.copied ? `, ${fmt(b.copied, 0)} prices from Our mills' prices` : "")
+          + (b.skipped_gst ? `; ${fmt(b.skipped_gst, 0)} with GST not copied` : ""));
         location.hash = `#yarn/mill/${b.id}/${P.d.month}`;
       } catch (e) { go.disabled = false; fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
     } }, "Create");

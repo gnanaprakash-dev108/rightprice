@@ -405,7 +405,7 @@ PAGE_USES = {
 }
 # stage 4 (GP, 17 Dec 2026; rules/yarn_sheet_routes.py): Yarn prices' mill sheets, From the web and Suggestions (web/pages/yarn.js);
 # Bring in prices > Web sites (web/pages/intake-yarn-data.js, with Data sources)
-PAGE_USES["page:prices"] += ["GET /api/yarn-sheets", "GET /api/yarn-sheets/{sheet_id}", "GET /api/yarn-web", "GET /api/yarn-suggestions"]
+PAGE_USES["page:prices"] += ["GET /api/yarn-sheets", "GET /api/yarn-sheets/{sheet_id}", "GET /api/yarn-sheets/{sheet_id}/{month}/template", "GET /api/yarn-web", "GET /api/yarn-suggestions"]
 PAGE_USES["page:forecast"] += ["GET /api/yarn-web/sites"]
 
 # the AI assistant (the MCP token): a fixed role. Each tool names the address it mirrors (mcp_server.py) and runs only if

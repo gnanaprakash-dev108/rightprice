@@ -4448,6 +4448,12 @@ def front_end_calls(routes):
         hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
         # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
         tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if len(hits) > 1:
+            # the whole path after the start, each ${...} as {} (`/api/yarn-sheets/${s}/${m}/upload` vs .../template)
+            whole = re.match(r"[A-Za-z0-9_/{}-]*", re.sub(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", "{}", after)).group(0)
+            for t in hits:
+                if re.sub(r"\{[^}]*\}", "{}", t[len(literal):]) == whole:
+                    return t
         if tail and len(hits) > 1:
             for t in hits:
                 if "}" in t and t.split("}", 1)[1] == tail.group(1):

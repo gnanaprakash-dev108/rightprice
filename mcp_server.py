@@ -16,7 +16,7 @@ Fab library (GP, 28 Nov 2026), uploads to the fabric list and
 removing its rows, mill cost sheets and their drafts, quote alerts seen, tracker steps, drafts to mills, and users and
 roles. Two things stay with a person (GP, 28 Nov 2026): switching off an admin or taking Admin away (rules/access.py
 change_person), and bringing in prices from a price service, which takes the service's key, and a key is never given in a
-chat (NOT_MIRRORED below; the screen keeps it).
+chat (NOT_MIRRORED below). The price-service card is not on the screen now (Bring in prices > API: Coming soon).
 Every change is recorded as "AI assistant" (or, through Claude's own sign-in, BE-Connect, as "<the person> via Claude",
 with only that person's role: rules/access.py assistant_caller) where the screens record
 the signed-in person (rate versions, list rows added or removed, cost sheet rows, alerts seen, tracker steps, the users'
@@ -92,7 +92,7 @@ mcp = MCPServer(
         "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\" (the fixed key) or as "
         "\"<the person> via Claude\" (Claude's sign-in). "
         "Never ask for or take a key or password in this chat (not in a web address either): prices from a price service, which "
-        "needs its key, are brought in by the person on the screen (Market prices > Yarn prices > Bring in prices)."))
+        "needs its key, are not brought in here; the price-service card is Coming soon, not on the screen now."))
 
 
 MIRRORS = {}        # each tool and the screen's address it mirrors: its permission is that address's (rules/access.py)

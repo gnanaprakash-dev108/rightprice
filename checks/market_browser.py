@@ -496,13 +496,15 @@ def yarn_sheets(browser, app, check, cb):
     page.reload()
     page.wait_for_selector(f".pg input.yp-box.yp-rate[data-key='{key}']")
     saved = page.input_value(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    tpl = page.get_attribute(".pg .yp-template", "href") or ""          # a mill's sheet: its own template, never Standard's
     std_now = next(r["rate"] for r in app.api("/api/yarn-prices", who=ADMIN)["rows"] if r["key"] == key)
     check("Yarn prices, stage 4: the chips In-house (on) · From the web · Suggestions · Yarn forecast · Bring in prices; In-house's tabs "
           "Standard first and + Create new (Admin); a mill's sheet made there opens on its own tab with no price yet, a Rs/kg typed and saved "
-          f"stays ({key} Rs 321.5), Standard's {this} unchanged",
+          f"stays ({key} Rs 321.5), Standard's {this} unchanged; its Template is the mill's own",
           chips == [["In-house", True], ["From the web", False], ["Suggestions", False], ["Yarn forecast", False], ["Bring in prices", False]]
           and tabs[0] == "Standard" and tabs[-1] == "+ Create new" and hash_.endswith("/" + this) and blank == "" and saved == "321.5"
-          and std_now == std_rate and not page.errors, f"{chips} {tabs} {hash_} {blank!r} {saved!r} {std_now} {std_rate} {page.errors[:3]}")
+          and std_now == std_rate and re.fullmatch(rf"/api/yarn-sheets/\d+/{this}/template", tpl) and not page.errors,
+          f"{chips} {tabs} {hash_} {blank!r} {saved!r} {std_now} {std_rate} {tpl} {page.errors[:3]}")
     page.click(".pg .yp-chips .chip[data-chip='web']")
     page.wait_for_selector(".pg .rpt[data-table='yarn-web']")
     on_web = page.evaluate("() => [location.hash, (document.querySelector('.pg .yp-chips .chip.on') || {}).textContent]")

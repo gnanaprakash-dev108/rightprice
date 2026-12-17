@@ -4,7 +4,7 @@ stage 4; rules/yarn_sheets.py, rules/yarn_web.py), a part's Router put on the ap
 import asyncio
 
 from fastapi import Body, File, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from foundation.parts import Router
 from rules import access
@@ -48,6 +48,14 @@ def yarn_sheet_save(sheet_id: str, month: str, payload: dict = Body(...), reques
     return yarn_sheets.save(sheet_id, month, payload, who=_who(request))
 
 
+@router.get("/api/yarn-sheets/{sheet_id}/{month}/template", "page:prices")
+def yarn_sheet_template(sheet_id: str, month: str):
+    """A mill sheet's own template: its prices of the month (blank where none), never Standard's."""
+    from rules import yarn_sheets
+    d = yarn_sheets.template(sheet_id, month)
+    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+
+
 @router.post("/api/yarn-sheets/{sheet_id}/{month}/upload", "do:edit_rates")
 async def yarn_sheet_upload(sheet_id: str, month: str, request: Request, file: UploadFile = File(...)):
     from rules import yarn_sheets
@@ -62,7 +70,7 @@ def yarn_upload_targets():
     """Bring in prices > Upload's targets (an Admin's): Standard and each mill's sheet, this month, and the template's address."""
     from rules import yarn_prices, yarn_sheets
     return {"sheets": yarn_sheets.sheets(), "this_month": yarn_prices.this_month(), "first_month": yarn_prices.FIRST_MONTH,
-            "template": "/api/yarn-prices/{month}/template"}
+            "template": "/api/yarn-prices/{month}/template", "sheet_template": "/api/yarn-sheets/{sheet}/{month}/template"}
 
 
 @router.get("/api/yarn-web", "page:prices")

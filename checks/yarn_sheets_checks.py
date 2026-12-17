@@ -29,12 +29,15 @@ def run(c, check, server):
 
 
 def _run(c, check, k):  # noqa: C901
+    import io
+
     import data_dated
     import data_yarn
+    import pandas as pd
     import masters
     import price_import
     import store
-    from rules import access, forecast, yarn_data, yarn_web
+    from rules import access, forecast, yarn_data, yarn_prices, yarn_web
     st = store.get()
     c.post("/api/users/add", json={"email": BUY, "name": "Ys Buyer", "role": "Buyer"}, headers=h(ADM))
     real_get, reached = price_import._get, []
@@ -45,7 +48,7 @@ def _run(c, check, k):  # noqa: C901
     price_import._get = no_network
     real_start = forecast.start
     forecast.start = lambda *a, **kw: None          # a switch's training: not here
-    wpi_was = yarn_data.source_on("wpi")
+    wpi_was, txc_was = yarn_data.source_on("wpi"), yarn_data.source_on("txc_note")
     q0 = round(c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(ADM)).json()["total_per_m"], 2)
 
     def sheet(sid, month):
@@ -57,7 +60,7 @@ def _run(c, check, k):  # noqa: C901
         routes = {x: v for x, v in access.ROUTES.items() if "/api/yarn-sheets" in x or "/api/yarn-web" in x or "/api/yarn-suggestions" in x}
         check(f"{k} the addresses' permissions: reads with Prices (the web sites' table with page:forecast, as Data sources), every "
               "change and Upload's targets with do:edit_rates (an Admin's alone)",
-              len(routes) == 13 and all(v == ("do:edit_rates" if not x.startswith("GET ") else "page:forecast" if x == "GET /api/yarn-web/sites"
+              len(routes) == 14 and all(v == ("do:edit_rates" if not x.startswith("GET ") else "page:forecast" if x == "GET /api/yarn-web/sites"
                                               else "page:prices") for x, v in routes.items())
               and access.ROUTES.get("GET /api/yarn-upload-targets") == "do:edit_rates"
               and "do:edit_rates" in access.FIXED, str(routes))
@@ -65,6 +68,8 @@ def _run(c, check, k):  # noqa: C901
         # ------------------------------------------------------------ create (M2)
         data_yarn.add_point({"series": f"mills.{YARN}", "month": M1, "value": 288.0, "unit": "Rs/kg", "source": "mills",
                              "detail": {"yarn_key": YARN, "mill": SOUTH, "gst": False, "note": "made up", "via": "typed"}}, "ys.checks")
+        data_yarn.add_point({"series": "mills.Cotton 50S", "month": M1, "value": 350.0, "unit": "Rs/kg", "source": "mills",
+                             "detail": {"yarn_key": "Cotton 50S", "mill": SOUTH, "gst": True, "note": "made up", "via": "typed"}}, "ys.checks")
         no = c.post("/api/yarn-sheets", json={"name": NORTH}, headers=h(BUY))
         a = c.post("/api/yarn-sheets", json={"name": NORTH}, headers=h(ADM))
         b = c.post("/api/yarn-sheets", json={"name": "  mu mill   NORTH "}, headers=h(ADM))
@@ -82,8 +87,10 @@ def _run(c, check, k):  # noqa: C901
               not p0["has_prices"] and p0["rows"] and all(r["rate"] is None and not r["dated"] for r in p0["rows"])
               and {"key", "similar", "composition", "count", "ne", "dye", "change", "trend"} <= set(p0["rows"][0]), str(p0["counts"]))
         ps = sheet(south, M1)
-        check(f"{k} a new sheet of a mill in Our mills' prices takes its prices ({SOUTH}: {YARN} Rs 288 in {M1}); the original stays",
-              s.json().get("copied") == 1 and row(ps)["rate"] == 288.0
+        check(f"{k} a new sheet of a mill in Our mills' prices takes its prices without GST ({SOUTH}: {YARN} Rs 288 in {M1}; "
+              "Cotton 50S's price with GST not copied, counted); the original stays",
+              s.json().get("copied") == 1 and s.json().get("skipped_gst") == 1 and row(ps)["rate"] == 288.0
+              and row(ps, "Cotton 50S")["rate"] is None and not row(ps)["basis"].endswith(" ")
               and any(p["detail"].get("mill") == SOUTH for p in data_yarn.points(sources=["mills"])), f"{s.json()} {row(ps)}")
 
         # ------------------------------------------------------------ save (M3), change % and 12 months (M4)
@@ -108,12 +115,35 @@ def _run(c, check, k):  # noqa: C901
         sv3 = c.post(f"/api/yarn-sheets/{north}/{M2}", json={"based_on": sheet(north, M2)["stamp"], "changes": [{"key": YARN, "rate": 340}]}, headers=h(ADM))
         with st.tx() as tx:
             kept2 = tx.one("SELECT count(*) FROM yarn_mill_price WHERE sheet_id = %s AND yarn_key = %s AND removed_at IS NOT NULL", (north, YARN))[0]
+        # this month's mill price on Qlty-1's own yarn (warp and weft): Qlty-1's cost must not move
+        now = yarn_prices.this_month()
+        svq = c.post(f"/api/yarn-sheets/{north}/{now}", json={"based_on": sheet(north, now)["stamp"], "changes": [{"key": YARN, "rate": 1999}]},
+                     headers=h(ADM))
         q1 = round(c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=h(ADM)).json()["total_per_m"], 2)
         std2 = c.get("/api/yarn-prices", params={"month": M2}, headers=h(ADM)).json()
-        check(f"{k} a changed price keeps the old row, marked removed; mill sheets never feed a costing: Qlty-1 stays Rs {q0}, "
-              f"Standard's {M2} has no price from them",
-              sv3.status_code == 200 and kept2 == kept + 1 and q1 == q0 and row(std2)["rate"] is None and row(std2)["change"] is None,
-              f"{kept} {kept2} {q1} {row(std2)}")
+        check(f"{k} a changed price keeps the old row, marked removed; mill sheets never feed a costing: with {NORTH}'s {YARN} at "
+              f"Rs 1,999 this month, Qlty-1 stays Rs {q0}; Standard's {M2} has no price from them",
+              sv3.status_code == 200 and kept2 == kept + 1 and svq.status_code == 200 and row(sheet(north, now))["rate"] == 1999
+              and q1 == q0 and row(std2)["rate"] is None and row(std2)["change"] is None,
+              f"{kept} {kept2} {svq.status_code} {q1} {row(std2)}")
+
+        # ------------------------------------------------------------ a mill sheet's own template and its upload (M3)
+        tp = c.get(f"/api/yarn-sheets/{north}/{M2}/template", headers=h(BUY))
+        book = pd.read_excel(io.BytesIO(tp.content), sheet_name=None) if tp.status_code == 200 else {}
+        tr = book.get("Yarn prices", pd.DataFrame(columns=["Yarn", "Rs/kg"])).set_index("Yarn")["Rs/kg"].to_dict()
+        notes = " ".join(book.get("How to fill", pd.DataFrame(columns=["How to fill it"]))["How to fill it"].astype(str))
+        check(f"{k} a mill sheet's Template is its own: {NORTH}'s {M2} prices ({YARN} Rs 340, Cotton 50S Rs 1), blank where it has "
+              "none (never Standard's Rs 320); its notes never say a new yarn is added",
+              tp.status_code == 200 and tr.get(YARN) == 340 and tr.get("Cotton 50S") == 1
+              and all(pd.isna(v) for y, v in tr.items() if y not in (YARN, "Cotton 50S")) and "added" not in notes and "Only Rs/kg" in notes,
+              f"{tp.status_code} {tr.get(YARN)} {notes[:200]}")
+        f = io.BytesIO()
+        pd.DataFrame([[YARN, "", "100% Cotton", "40s", 40, None, "To be added"], ["Cotton 50S", "", "100% Cotton", "50s", 50, 1, "To be added"]],
+                     columns=yarn_prices.COLUMNS).to_excel(f, index=False)
+        up = c.post(f"/api/yarn-sheets/{north}/{M2}/upload", files={"file": ("mu.xlsx", f.getvalue())}, headers=h(ADM)).json()
+        check(f"{k} a mill upload: a blank Rs/kg is skipped ({YARN} keeps Rs 340, never Rs 1); a typed 1 is Rs 1, a placeholder",
+              up.get("skipped") == 1 and up.get("taken") == 1 and row(sheet(north, M2))["rate"] == 340
+              and row(sheet(north, M2), "Cotton 50S")["placeholder"], str(up))
 
         # ------------------------------------------------------------ From the web, matched through a Similar name (M5)
         sim = c.post(f"/api/yarn-prices/{M2}", json={"based_on": std2["stamp"], "changes": [{"key": YARN, "similar": "MU40 combed web"}]}, headers=h(ADM))
@@ -149,6 +179,10 @@ def _run(c, check, k):  # noqa: C901
         addp = c.post("/api/yarn-web/sites", json={"name": "MU Local", "url": "http://127.0.0.1/prices"}, headers=h(ADM))
         add = c.post("/api/yarn-web/sites", json={"name": "MU Yarn News", "url": "example-yarn-news.example/prices", "gives": "Cotton yarn 20s-40s"}, headers=h(ADM))
         mine = next((x for x in add.json().get("sites", []) if x["name"] == "MU Yarn News"), {})
+        odd = [u for u in ("http://127.1/", "http://0x7f.1/", "http://0177.0.0.1/", "http://[::ffff:127.0.0.1]/", "http://999.1.1.1/")
+               if yarn_web._not_public(u) is None]
+        check(f"{k} an address written as odd numbers (127.1, 0x7f.1, 0177.0.0.1, ::ffff:127.0.0.1) is not public; a site's name is",
+              not odd and yarn_web._not_public("https://example-yarn-news.example/p") is None, str(odd))
         check(f"{k} Web sites: the built-in yarn readers listed (no cotton site); + Add a web address stores it (Admin; a Buyer 403; "
               "a private address 400), marked \"Reader to be built\", on",
               [x["id"] for x in sp["sites"] if x["reader"]] == ["src:wpi", "src:txc_note"] and addb.status_code == 403 and addp.status_code == 400
@@ -174,9 +208,19 @@ def _run(c, check, k):  # noqa: C901
         t1 = yarn_web.tick(day, start=fake_start)
         t2 = yarn_web.tick(day + dt.timedelta(days=2), start=fake_start)
         t3 = yarn_web.tick(day + dt.timedelta(days=7), start=fake_start)
+        def broken_start(payload, who=""):
+            raise RuntimeError("made-up failure")
+        try:
+            yarn_web.tick(day + dt.timedelta(days=14), start=broken_start)
+            raised = False
+        except RuntimeError:
+            raised = True
+        t4 = yarn_web.tick(day + dt.timedelta(days=15), start=fake_start)
+        check(f"{k} weekly: a reading that fails to start gives the week's claim back; the next wake reads it",
+              raised and t4 == ["wpi"], f"{raised} {t4}")
         check(f"{k} weekly: the readers that are on are read once a week (wpi on, txc_note off), the same week not again; "
               "the network never reached",
-              t1 == ["wpi"] and t2 == [] and t3 == ["wpi"] and started == [("wpi", "Weekly reading")] * 2 and not reached, f"{t1} {t2} {t3} {reached}")
+              t1 == ["wpi"] and t2 == [] and t3 == ["wpi"] and started[:2] == [("wpi", "Weekly reading")] * 2 and not reached, f"{t1} {t2} {t3} {reached}")
         fid = data_yarn.new_fetch("wpi", "web", "ys.checks")
         data_yarn.set_fetch(fid, status="review", finished_at=data_yarn.now(), progress="read",
                             result={"points": [{"series": "wpi.mu_yarn", "month": M2, "value": 101.5, "unit": "index"}],
@@ -190,7 +234,7 @@ def _run(c, check, k):  # noqa: C901
     finally:
         price_import._get = real_get
         forecast.start = real_start
-        yarn_data.change_settings({"sources": {"wpi": wpi_was, "txc_note": yarn_data.ys.SOURCES["txc_note"]["on"]}}, who="ys.checks")
+        yarn_data.change_settings({"sources": {"wpi": wpi_was, "txc_note": txc_was}}, who="ys.checks")
         with st.tx(write="yarn_sheets") as tx:
             tx.run("DELETE FROM yarn_mill_sheet WHERE name LIKE 'MU Mill%%'")
             tx.run("DELETE FROM yarn_web_site WHERE name LIKE 'MU %%'")

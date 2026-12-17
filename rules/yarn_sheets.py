@@ -8,11 +8,13 @@ M1. In-house has a sheet per mill beside Standard. Standard is the month's dated
 M2. + Create new (do:edit_rates, an Admin's alone): a mill's name, picked or typed (one sheet a mill, case and spaces
     ignored). It starts with no prices: every yarn shows "no price" (blank) until a price is saved. When "Our mills' prices"
     (the forecast's typed mill prices, yarn_point source 'mills') holds prices of a mill of that name, they are copied into the
-    new sheet (one a yarn and month: the latest typed, those without GST first); the originals stay where they are.
+    new sheet (one a yarn and month: the latest typed, without GST only; how many with GST were skipped is said); the
+    originals stay where they are.
 M3. A mill sheet's Save (do:edit_rates): {based_on: stamp, changes: [{key, rate}]}; a blank or a 1 is Rs 1, a placeholder (no
     price yet, as on Standard, dec15 P3); a figure above 0 up to Rs 20,000. A change keeps the old row, marked removed. A save
-    against an older stamp is refused (409). Its upload: the yarn prices template, each row's Rs/kg for a yarn the list finds
-    by Yarn or a Similar name; a yarn not on the list is not taken (it is added on Standard).
+    against an older stamp is refused (409). Its upload: the mill's own template (its prices of the month, blank where none),
+    each row's Rs/kg for a yarn the list finds by Yarn or a Similar name; a blank Rs/kg is skipped (no change), a typed 1 is
+    Rs 1; a yarn not on the list is not taken (it is added on Standard).
 M4. Every sheet (Standard too) shows, per yarn, the change % vs last month (both priced, neither Rs 1) and the last 12 months'
     prices (a sparkline).
 M5. From the web: the kept readings of price sites (yarn_point source 'site', series site.<site>.<yarn>), matched to the yarn
@@ -133,26 +135,29 @@ def listing(can_edit=False):
 
 
 def _from_our_mills(c, sid, name, who):
-    """M2: Our mills' prices of a mill of this name copied into its new sheet (the latest typed per yarn and month, without
-    GST first); the yarns of the list only. Returns how many."""
+    """M2: Our mills' prices of a mill of this name copied into its new sheet (the latest typed per yarn and month); the yarns of
+    the list only, and only prices without GST (a price with GST is not copied: the sheet holds ex-GST prices). Returns
+    (how many copied, how many with GST skipped)."""
     import data_yarn
     yarns = {str(k) for k in common.get_masters()["Yarn_Rates"]["Yarn key"]}
-    best = {}
+    best, gst = {}, 0
     for p in data_yarn.points(sources=["mills"]):
         d = p["detail"]
         key = str(d.get("yarn_key") or "")
         if masters.name_key(d.get("mill")) != masters.name_key(name) or key not in yarns:
             continue
+        if d.get("gst"):
+            gst += 1
+            continue
         k = (key, p["month"])
-        rank = (not d.get("gst"), p["entered_at"] or "", p["id"])
+        rank = (p["entered_at"] or "", p["id"])
         if k not in best or rank > best[k][0]:
             best[k] = (rank, p)
     for (key, month), (_, p) in best.items():
         c.run("INSERT INTO yarn_mill_price (sheet_id, yarn_key, month, rate, basis, source, entered_by, entered_at) "
               "VALUES (%s, %s, %s, %s, %s, 'our mills', %s, %s)",
-              (sid, key, month, float(p["value"]), f"Our mills' prices, entered by {p['entered_by']} " + ("(with GST)" if p["detail"].get("gst") else ""),
-               who, _now()))
-    return len(best)
+              (sid, key, month, float(p["value"]), f"Our mills' prices, entered by {p['entered_by']}", who, _now()))
+    return len(best), gst
 
 
 def create(payload, who=""):
@@ -169,9 +174,9 @@ def create(payload, who=""):
         c.run("INSERT INTO yarn_mill_sheet (name, name_key, created_by, created_at) VALUES (%s, %s, %s, %s)",
               (name, masters.name_key(name), who, _now()))
         sid = int(c.one("SELECT id FROM yarn_mill_sheet WHERE name_key = %s", (masters.name_key(name),))[0])
-        copied = _from_our_mills(c, sid, name, who)
-        audit.record(AUDIT, str(sid), "sheet created", None, {"name": name, "copied": copied}, who=who, c=c)
-    return {"id": sid, "name": name, "copied": copied, "sheets": sheets()}
+        copied, gst = _from_our_mills(c, sid, name, who)
+        audit.record(AUDIT, str(sid), "sheet created", None, {"name": name, "copied": copied, "skipped_gst": gst}, who=who, c=c)
+    return {"id": sid, "name": name, "copied": copied, "skipped_gst": gst, "sheets": sheets()}
 
 
 # ------------------------------------------------------------------ a mill sheet's month
@@ -272,15 +277,38 @@ def save(sheet_id, month, payload, who=""):
     return dict(page(sh["id"], month, True), saved=saved)
 
 
+def template(sheet_id, month):
+    """GET /api/yarn-sheets/{id}/{month}/template (M3): the mill's own sheet of the month as an Excel file, in the table's column
+    order: every yarn of the list with this mill's Rs/kg (blank where it has none), never Standard's prices."""
+    import io
+    import pandas as pd
+    pg = page(sheet_id, month)
+    yp = _yp()
+    rows = [[r["key"], r["similar"], r["composition"], r["count"], r["ne"], r["rate"], r["dye"]] for r in pg["rows"]]
+    who = pg["sheet"]["name"]
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(rows, columns=yp.COLUMNS).to_excel(xw, sheet_name="Yarn prices", index=False)
+        pd.DataFrame({"How to fill it": [
+            f"{who}'s yarn prices for {pg['label']}: one row per yarn of the list. Only Rs/kg is read.",
+            "Rs/kg: rupees a kilo, above 0 and at most Rs 20,000. 1 is Rs 1 (no price yet). Left blank, that yarn is left as it is.",
+            "A yarn is found by Yarn or any Similar name; a yarn not on the list is not taken (add it on Standard first).",
+            f"These prices go into {who}'s sheet only; they never feed a costing.",
+            "Rows that break a rule are not taken and are listed by row number; the other rows are taken, in one save."]}).to_excel(
+            xw, sheet_name="How to fill", index=False)
+    return common.Download(buf.getvalue(), re.sub(r"\s+", " ", f"Yarn prices {re.sub(r'[^A-Za-z0-9 ._-]', '', who)} {pg['label']}.xlsx"))     # a safe file name
+
+
 def upload(sheet_id, month, filename, data, who=""):
-    """POST /api/yarn-sheets/{id}/{month}/upload (do:edit_rates, M3): the yarn prices template's Rs/kg into a mill's sheet."""
+    """POST /api/yarn-sheets/{id}/{month}/upload (do:edit_rates, M3): the mill template's Rs/kg into a mill's sheet; a row with a
+    blank Rs/kg is skipped (the held price stays), a typed 1 is Rs 1 (no price yet)."""
     yp = _yp()
     month = yp.month_ok(month)
     rows = yp.read_rows(filename, data)
     if not rows:
         raise common.Refused(400, f"{filename or 'The file'} has the headings but no yarn under them.")
     m = common.get_masters()
-    taken, rejected, seen = 0, [], {}
+    taken, skipped, rejected, seen = 0, 0, [], {}
     with store.get().tx(write=WRITE) as c:
         c.run("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
         sh = _sheet(c, sheet_id)
@@ -298,6 +326,10 @@ def upload(sheet_id, month, filename, data, who=""):
             if key in seen:
                 rejected.append({"row": n, "why": f"{key} is already in row {seen[key]} of this file"})
                 continue
+            if yp._blank(r["Rs/kg"]):
+                seen[key] = n
+                skipped += 1                # a blank Rs/kg: no change (never Rs 1 over a mill's real price)
+                continue
             try:
                 rate = _rate(r["Rs/kg"], "Rs/kg")
             except ValueError as e:
@@ -310,7 +342,7 @@ def upload(sheet_id, month, filename, data, who=""):
             audit.record(AUDIT, str(sh["id"]), "prices uploaded", None, {"month": month, "taken": taken, "file": filename or ""}, who=who, c=c)
     for x in rejected:
         x["text"] = f"Row {x['row']}: {x['why']}"
-    return {"taken": taken, "added": 0, "rejected": rejected, "month": month, "label": yp.label(month), "sheet": sh}
+    return {"taken": taken, "added": 0, "skipped": skipped, "rejected": rejected, "month": month, "label": yp.label(month), "sheet": sh}
 
 
 # ------------------------------------------------------------------ From the web (M5)
@@ -359,7 +391,7 @@ def web_by_yarn(month, m=None):
         out[key] = {"rate": now["value"], "site": _site(now),
                     "date": _day(now), "prev": prev["value"] if prev else None, "prev_month": prev["month"] if prev else None,
                     "change": change_pct(now["value"], prev["value"] if prev else None),
-                    "trend": [latest[x]["value"] if x in latest else None for x in months]}
+                    "trend": [latest[x]["value"] if x in latest and _priced(latest[x]["value"]) else None for x in months]}
     return out
 
 

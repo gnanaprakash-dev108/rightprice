@@ -88,8 +88,8 @@ def sites_page(can_edit=False):
 
 def _not_public(url):
     """W3: an address is stored only when it is a public http(s) one, read as written (no name looked up: nothing reads it until
-    its reader is built, and that reader fetches through price_import's safe fetch, which looks it up and checks it again)."""
-    import ipaddress
+    its reader is built). ANY FUTURE READER OF THESE ADDRESSES MUST FETCH THROUGH price_import's SAFE FETCH (it looks the name up
+    and checks every address again, redirects too): this check alone does not make an address safe to fetch."""
     from urllib.parse import urlsplit
     if any(ch.isspace() or ord(ch) < 32 for ch in url) or "\\" in url:
         return "no spaces or backslashes."
@@ -104,12 +104,30 @@ def _not_public(url):
         return "no user name or password in the address."
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         return f"{host} is not a public address."
-    try:
-        if not ipaddress.ip_address(host.strip("[]")).is_global:
-            return f"{host} is not a public address."
-    except ValueError:
-        pass
+    ip = _as_ip(host)
+    if ip is False or (ip is not None and not ip.is_global):
+        return f"{host} is not a public address."
     return None
+
+
+def _as_ip(host):
+    """The address a host written as numbers stands for, its short and odd forms read as a fetcher would (127.1, 0x7f.1,
+    0177.0.0.1, 2130706433, [::ffff:127.0.0.1]); None for a site's name; False for numbers that are no address."""
+    import ipaddress
+    import socket
+    h = host.strip("[]")
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        if not re.fullmatch(r"(0x[0-9a-f]*|[0-9]+)", h.split(".")[-1]):
+            return None                     # a name (no top-level domain is a number)
+        try:
+            ip = ipaddress.IPv4Address(socket.inet_aton(h))
+        except (OSError, ValueError):
+            return False
+    if ip.version == 6 and (ip.ipv4_mapped or ip.sixtofour):
+        return ip.ipv4_mapped or ip.sixtofour
+    return ip
 
 
 def add_site(payload, who=""):
@@ -194,7 +212,13 @@ def tick(day=None, start=None):
             got = c.run("INSERT INTO yarn_web_run (slot, at) VALUES (%s, %s) ON CONFLICT (slot) DO NOTHING", (slot, _now())).rowcount
         if not got:
             continue
-        r = start({"source": k, "how": "web"}, who="Weekly reading")
+        try:
+            r = start({"source": k, "how": "web"}, who="Weekly reading")
+        except Exception:
+            # not started: the week's claim is given back, so the next wake tries again
+            with store.get().tx(write=yarn_sheets.WRITE) as c:
+                c.run("DELETE FROM yarn_web_run WHERE slot = %s AND fetch_id IS NULL", (slot,))
+            raise
         with store.get().tx(write=yarn_sheets.WRITE) as c:
             c.run("UPDATE yarn_web_run SET fetch_id = %s WHERE slot = %s", (r.get("fetch_id"), slot))
         done.append(k)
