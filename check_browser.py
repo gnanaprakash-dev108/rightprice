@@ -155,7 +155,7 @@ TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slid
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
 # holds Rate card and Mill cost sheets; an old address opens in its new section. GP, 13 Dec 2026: Yarn forecast and Mill cost
 # sheets carry their own titles, and Home's page is titled Home, as its menu)
-PAGES = [("dashboard", "Home"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
+PAGES = [("dashboard", "Home"), ("market", "Market prices"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Yarn forecast"),          # stage 6
          ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
@@ -251,7 +251,7 @@ TYPE = """sels => sels.map(s => { const e = document.querySelector(s); if (!e) r
     return [s, [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), parseFloat(getComputedStyle(e).fontSize)] })"""
 # what each address needs (GP's permissions, rules/access.py): the shell's pages, and the New cost popup's tabs; a page
 # or tab not named here needs nothing. Written out here, not read from web/access.js, so a wrong need there shows.
-NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:rates", "freight": "page:rates", "samples": "page:groups",
+NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "market": "page:prices", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:rates", "freight": "page:rates", "samples": "page:groups",
          "ratecard": "page:rates", "settings": "page:rates", "costsheets": "page:costsheets",           # IA v3 part E7: Rates and settings
          "intake": ("do:edit_rates", "page:forecast"),          # IA v3 D8: the three ways in, or Data sources and Our mills' prices (either opens it)
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
@@ -522,6 +522,7 @@ class App:
         # part F0: the checks upload many files from one address; the limits themselves are checked by check_server.py
         env.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
         env.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
+        env.setdefault("RIGHTPRICE_FX_TIMER", "off")         # the exchange rates' daily fetch: never the real web from a check
         env["RIGHTPRICE_MADE_UP_DATA"] = "allow"      # the made-up market file may be loaded here (paths.made_up_refusal)
         # every request's time, and whether Right cost's background work was running, for a timing check that fails
         self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
@@ -759,19 +760,22 @@ def phones_and_offline(browser, p, app, rich, check):
     page = phone()
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
     sheet_up = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
-    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+    page.click('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
     box = page.locator("#flyout").bounding_box()
     tall = page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(e => e.getBoundingClientRect().height)")
-    page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
-    picked = not sheet_up() and page.url.endswith("#yarn")
+    page.click("#flyout .lnk >> text=Freight charges"); page.wait_for_timeout(600)
+    picked = not sheet_up() and page.url.endswith("#freight")
     lit = {}
     for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].filter(b => b.offsetParent).map(b => b.dataset.id)")
-    check("Phones: Prices opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Purchase lines and the Fab library light Purchases on the bar",
-          picked and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
+    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(600)          # GP 17 Dec 2026 (stage 3): Prices opens Market prices' Dashboard, no sheet
+    prices_dash = not sheet_up() and page.url.endswith("#market")
+    page.evaluate("location.hash = '#dashboard'"); page.wait_for_timeout(400)
+    check("Phones: Rates opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Prices opens the Dashboard; Purchase lines and the Fab library light Purchases on the bar",
+          picked and prices_dash and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
           and lit == {"purchase-lines": ["purchases"], "fab-library": ["purchases"], "dashboard": ["home"]} and not page.errors,
-          f"picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
+          f"picked {picked}, prices {prices_dash}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
     page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
@@ -799,15 +803,15 @@ def phones_and_offline(browser, p, app, rich, check):
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
         acct = "#avatar"            # the account: the avatar at the top right on a phone (the cold review of 2 Dec 2026)
         # a tap on the dimmed page above the sheet folds it and opens nothing beneath (a row lies there)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 24, max(4, fly["y"] / 2)); page.wait_for_timeout(700)
         through = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         x = page.locator("#flyout .flyx").bounding_box()
         page.tap("#flyout .flyx"); page.wait_for_timeout(500)
         by_x = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         page.go_back(); page.wait_for_timeout(600)
         by_back = [sheet_open(), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
         page.tap(acct); page.wait_for_timeout(400)
@@ -822,7 +826,7 @@ def phones_and_offline(browser, p, app, rich, check):
         # the dimmed strip a few px outside the sheet (above it): decided by where the finger is, so a touch Chromium
         # retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
         strip = []
-        for menu in (acct, '.rail .item[data-id="market"]'):
+        for menu in (acct, '.rail .item[data-id="rates"]'):
             page.tap(menu); page.wait_for_timeout(400)
             fly = page.locator("#flyout").bounding_box()
             spots = [("above", fly["x"] + fly["width"] / 2, fly["y"] - 4), ("above, at the edge", 4, fly["y"] - 4)]
@@ -846,12 +850,12 @@ def phones_and_offline(browser, p, app, rich, check):
         # the page; a page picked from the sheet takes its step (Back returns to the page before, no dead step)
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         opened_b = sheet_open()
         page.go_back(); page.wait_for_timeout(600)
         back_sheet = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
-        page.tap("#flyout .lnk >> text=Yarn prices"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
+        page.tap("#flyout .lnk >> text=Freight charges"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
         picked_b = [sheet_open(), page.url.split("#")[1]]
         page.go_back(); page.wait_for_timeout(800)
         back_page = [sheet_open(), page.url.split("#")[1]]
@@ -859,7 +863,7 @@ def phones_and_offline(browser, p, app, rich, check):
         back_before = page.url.split("#")[1]
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
         check(f"Phones: Back with a sheet open closes it and stays on the page; a page picked from the sheet takes its step, so Back returns to the page before it, and once more to the one before that ({device})",
-              opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "yarn"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
+              opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "freight"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
               f"open {opened_b} back {back_sheet} picked {picked_b} back {back_page} then {back_before} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
@@ -919,7 +923,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         sizes = page.evaluate("[...document.querySelectorAll('.pdialog .pcount')].map(e => parseFloat(getComputedStyle(e).fontSize))")
         page.go_back(); page.wait_for_timeout(500)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         cols = page.evaluate("(() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')]; return [new Set(l.map(x => Math.round(x.getBoundingClientRect().left))).size, f.scrollWidth <= f.clientWidth + 1, l.every(x => { const q = x.getBoundingClientRect(); return q.bottom <= innerHeight && q.right <= innerWidth; })]; })()")
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 3, max(3, fly["y"] / 2)); page.wait_for_timeout(500)
@@ -1257,12 +1261,12 @@ def package_d(browser, p, app, check):
             "Show unused setup lists", "Hide unused setup lists"]
     page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
     old_lib = page.url.split("#")[1]
-    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Yarn prices, Cotton prices "
-          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
+    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Dashboard, Yarn prices, Cotton prices "
+          "and Exchange rates (Dashboard first, stage 3), Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
           "nothing else (dec11 J1); no setup lists kept in a browser (deleted), an old "
           "address of one opens the Dashboard; the account menu shows nothing the menus have",
           rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Order", "Fabric", "Supplier"]
-          and prices == ["Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
+          and prices == ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
           and not any(x in prices + account for x in GONE) and old_lib == "dashboard" and not acc_order and not any(x in account for x in prices + rates_)
           and purch_title == "Purchases" and not page.errors,
           f"rail {rail} purchases {purch} market {prices} rates {rates_} old address {old_lib} account {account} {page.errors[:3]}")
@@ -1432,7 +1436,7 @@ def package_d(browser, p, app, check):
         const t = document.querySelector('.framehead .tab:not(.on)'); let e = t.parentElement; while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
         const a = lum(getComputedStyle(t).color), b = lum(e ? getComputedStyle(e).backgroundColor : 'rgb(255, 255, 255)'); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
     strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
-    page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date")          # IA v3 D5: the form is Cotton prices > Bring in prices
+    page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date", state="attached")          # IA v3 D5: the form is Cotton prices > Bring in prices
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
     bad_words = {k: [l[:90] for l in v.splitlines() if re.search(r"V1|Pilot calibration|Pilot-checked|Blend yarn placeholders added|inputs/|came with the code|Held-back|calibration draft|What the pilot", l)] for k, v in texts.items()}
     bad_fc = [l[:90] for l in fc.splitlines() if re.search(r"\bGP\b|Inteli|\d{4}-\d{2}-\d{2}|MAPE|baseline", l)]
@@ -1494,7 +1498,7 @@ def package_d(browser, p, app, check):
     ph.on("console", lambda m: ph.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
     PHONE_TEXT = TEXT.replace("document.querySelector('.main').innerText", "document.body.innerText").replace(".main [title], #flyout [title]", "[title]")
     for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", "#avatar"),
-                         ("yarn", '.rail .item[data-id="market"]'), ("groups", None)):
+                         ("yarn", '.rail .item[data-id="rates"]'), ("groups", None)):
         ph.goto(f"{app.base}/#{addr}"); ready(ph)
         if opener and ph.locator(opener).count():
             ph.tap(opener); ph.wait_for_timeout(800)
@@ -1599,6 +1603,9 @@ def look14_de(browser, p, app, check):
     font, small = {}, {}
     for addr in ("settings", "fx-in", "rightcost"):
         page = open_("iPhone 13", addr)
+        if addr == "fx-in":         # GP, 17 Dec 2026: the boxes are folded behind Upload a file (old months)
+            page.click("[data-fx='upload']")
+            page.wait_for_timeout(300)
         font[addr] = page.evaluate(BOXES)
         small[addr] = page.evaluate(TAPS)
         page.context.close()
@@ -2296,7 +2303,7 @@ def package_e(browser, p, app, check):
         and v["folded"]["items"] == ["home", "costs", "market", "rates", "purchases"] and v["folded"]["foot"] == ["uploads", "downloads", "notifications"]
         and max(v["folded"]["names"]) == 0
         and v["hovered"]["open"] and v["hovered"]["rail"] == [0, 0, 232, 900] and v["hovered"]["main"] == 48 and min(v["hovered"]["names"]) == 1
-        and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
+        and v["hovered"]["fly"] == ["Market prices", ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"], 0]
         and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
         and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1] and v["mouse"] == [True, False, True, False]
         and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
@@ -2308,7 +2315,7 @@ def package_e(browser, p, app, check):
           "open by 390 ms, never on a quick pass) and by keyboard (Escape folds it), no toggle; the page starts at 72 px or more; Downloads' note to the right "
           "of the open panel; no 800 weight on Home or Right cost, nothing under 12 px on Home (Look v2); "
           "hovering Home closes an open pop-up, a click folds it, moving on it opens it again and leaving folds it; "
-          "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
+          "Market prices' pop-up has its four links (Dashboard first, stage 3) and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
           "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
           "Right cost (raised, centre) · Rates · Purchases with New cost on Right cost's page",
           ok_, f"pictures in {shots}; low contrast {bad}; {panel}")
@@ -2620,7 +2627,7 @@ CHECK_TAGS = {
     "rates": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Rates-Freight", "FE-Rates-CostSheets",
               "FE-Rates-CostChecks", "BE-Access", "BE-Rates"],
     # IA v3 part D (checks/market_browser.py): Market prices' pages, with users and roles on (an admin and a Viewer)
-    "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
+    "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Dashboard", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
                "FE-Market-FXIn", "FE-Market-BringIn", "FE-Market-YarnForecast", "FE-Market-CostAhead", "BE-Access"],
     # IA v3 part F's screens (track 4): the Mill picker's cards, a mill's card beside Standard, its Edit and Remove, Freight's picker
     "millcards": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Freight", "BE-Rates"],
@@ -2631,7 +2638,7 @@ CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
 PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "uploads": "FE-RightCost-Uploads",
               "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "compare": "FE-Compare", "pack": "FE-Pack",
-              "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
+              "market": "FE-Market-Dashboard", "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
               "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn",
               "intake": "FE-Market-BringIn", "rates": "FE-Rates-RateCard", "ratecard": "FE-Rates-RateCard", "costsheets": "FE-Rates-CostSheets",
               "settings": "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", "forecast": "FE-Market-YarnForecast", "budget": "FE-Market-CostAhead",
@@ -4125,11 +4132,12 @@ def main():
                 page.context.close()
                 page = tab()
                 open_at(page, "cotton-in")          # IA v3 D5: the form is Cotton prices > Bring in prices; saved, Cotton prices opens
+                page.evaluate("document.querySelector('.cotin-add').open = true")          # GP 17 Dec 2026 (stage 3): the form is folded under Add a price
                 page.fill("#cot-price input", "55800")          # the new look (13 Dec 2026): Web Awesome's boxes (their input inside)
                 page.fill("#cot-source input", "browser check")
                 page.press("#cot-price input", "Enter")
                 page.wait_for_function("() => location.hash === '#cotton'")
-                page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .stat .val') || {}).textContent || '')")
+                page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .cot-big') || {}).textContent || '')")
                 check("Cotton prices: a price added with Enter is saved and shown", app.api("/api/cotton")["points"][-1][1] == 55800
                       and "Cotton price added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
                 page.context.close()
@@ -4137,9 +4145,11 @@ def main():
                 # as a Placeholder, never under the first source (its value attribute); and every box is named for a screen reader
                 page = tab()
                 open_at(page, "cotton-in")
+                page.evaluate("document.querySelector('.cotin-add').open = true")          # GP 17 Dec 2026 (stage 3): the form is folded under Add a price
                 page.wait_for_function("() => !!customElements.get('wa-input') && document.querySelector('#cot-price').matches(':defined')")
                 cot_named = [page.get_by_role(r, name=n).count() for r, n in (("spinbutton", "Rs per candy"), ("textbox", "Source"))]
                 open_at(page, "fx-in")
+                page.click("[data-fx='upload']")         # GP, 17 Dec 2026: the two forms are folded behind Upload a file (old months)
                 page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('#fx-source').matches(':defined')")
                 fx_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Currency"), ("spinbutton", "Rupees per unit"), ("combobox", "Source"),
                                                                             ("textbox", "Where the figure is from"))]
@@ -4548,6 +4558,10 @@ def main():
                 # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
                 page = tab()
                 open_at(page, "forecast/sources")
+                # stage 4 (GP, 17 Dec 2026): Data sources are folded under Bring in prices > Web sites
+                page.wait_for_selector(".pg details.ib-allsrc > summary")
+                if not page.evaluate("() => document.querySelector('.pg details.ib-allsrc').open"):
+                    page.click(".pg details.ib-allsrc > summary")
                 card = page.locator(".pg .yf-src", has_text="World Bank")
                 card.locator("wa-button", has_text="Read the saved copy").click()
                 page.wait_for_selector(".pg wa-button:has-text('Keep these figures')", timeout=120000)
@@ -4941,7 +4955,7 @@ def main():
                     page.goto(f"{app.base}/?at={time.time()}#intake")
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
-                    seen["bring in prices"] = page.locator(".pg .ib-way").count() == 3          # IA v3 D8: the three ways in (a file, a web page, a price service)
+                    seen["bring in prices"] = page.locator(".pg .ib-way").count() + page.locator(".pg .ib-target").count() == 3          # IA v3 D8; stage 4: the yarn prices file's card, a file, a web page (the API on its own switch)
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .kpistrip").locator("xpath=..").locator(".pf-acts input[type=file]").count() > 0          # GP, 17 Dec 2026: Upload purchase file in the head row
                     seen["library upload"] = at("fab-library", ".main .rp-lib .kpistrip").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-lib ')]").locator(".uprow input[type=file]").count() > 0   # the Fab library (on a wide screen its strip sits in the head row: GP, 17 Dec 2026)
@@ -5008,7 +5022,7 @@ def main():
                         if addr == "dashboard":
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
-                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk",
+                            want = {a for a in ["dashboard", "market", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk",
                                                 "cotton-in", "fx-in"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")

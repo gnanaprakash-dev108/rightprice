@@ -14,7 +14,7 @@ const canAny = (...perms) => perms.some(can);
 // (BE-Access); Market prices with page:prices. Written out, as check_server reads it.
 // which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them;
 // { all: [...] }: every one of them
-const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:rates", ratecard: "page:rates",
+const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", market: "page:prices", rates: "page:rates", ratecard: "page:rates",
   settings: "page:rates", costsheets: "page:costsheets", intake: ["do:edit_rates", "page:forecast"], rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:rates",
   // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates: { all: [...] } needs every one of them (they read
   // their list page's addresses and return to it, so page:prices as well as do:edit_rates; the first named is the one

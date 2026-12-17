@@ -1,7 +1,7 @@
 """IA v3 part D (Market prices, picture 02): check_browser.py's section "market", called with one line. On an app of its
 own (users and roles on: an admin and a Viewer), on the run's made-up data:
-- Yarn prices by month (GP, 14 Dec 2026, C1): the page opens on this month with its 7 columns in order (Yarn pinned · Similar
-  names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge); Year lists 2010 to this year; picking a month
+- Yarn prices by month (GP, 14 Dec 2026, C1): the page opens on this month with its columns in order (Yarn pinned · Similar
+  names · Composition · Count · Resultant count in Ne · Rs/kg · vs last month · 12 months (stage 4, GP 17 Dec 2026) · Dye charge); Year lists 2010 to this year; picking a month
   with no prices opens the Migrate popup and Migrate copies every yarn's price; an edit + Save changes that month only; a
   blank Rs/kg saves as 1 with a \u26a0; leaving with unsaved boxes asks first; Upload takes the good rows and lists the bad
   ones by row number; a Similar name finds its yarn in search; a Viewer sees figures and no boxes; a phone shows one card
@@ -11,15 +11,19 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
   (yarn_real): this month's first-filled rows in the 7 columns, one Rs/kg edited and saved (put back after), an empty past
   month migrated from this month, a small made-up file uploaded into it with one bad row listed as "Row N: ...";
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
-- D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
+- D8/D10: a Viewer sees Our mills' prices on Bring in prices (Upload) and Data sources under its Web sites tab (stage 4), none of
+  the ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
-- Q16: the old addresses open where their pieces now live.
+- Q16: the old addresses open where their pieces now live;
+- GP 17 Dec 2026 (stage 3, FE-Market-Dashboard): the Dashboard's four tiles, its watchlist and chart, a row picked changes the
+  price shown; the Cotton prices page's price, chart and list; a phone's list opens a price's own view.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, VIEWER = "gp@example.com", "market.viewer@example.com"
@@ -36,12 +40,15 @@ def run(data, check, cb):
             pass
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
+            dashboard(browser, app, check, cb)
             yarn_months(browser, app, check, cb)
             yarn_real(browser, app, check, cb)
+            yarn_sheets(browser, app, check, cb)          # stage 4 (GP, 17 Dec 2026): the chips and a mill's tab
             cost_ahead(browser, app, check, cb)
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
             fx_names(browser, app, check, cb)
+            fx_pages(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()
@@ -95,18 +102,93 @@ def cost_ahead(browser, app, check, cb):
     page.context.close()
 
 
+def dashboard(browser, app, check, cb):
+    """GP 17 Dec 2026 (stage 3): Market prices > Dashboard and the Cotton prices page, on the run's made-up prices, with two
+    made-up daily USD and EUR rates of made-up days (2019), written straight into the run's database and taken out again."""
+    import psycopg
+    with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+        for day, (u, e) in {"2019-04-01": (69.50, 78.90), "2019-04-02": (69.60, 79.00)}.items():
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_daily (currency, day, rate, source, fetched_at) VALUES (%s, %s, %s, 'FBIL', '2019-04-02T08:15:00') "
+                             "ON CONFLICT DO NOTHING", (cur, day, r))
+        conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    try:
+        _dashboard(browser, app, check, cb)
+    finally:
+        with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+            conn.execute("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
+            conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+
+
+# every row whose sparkline's colour (rp-up/down/flat, and the stroke drawn) differs from its % beside it (the pill, or the phone's coloured %)
+SPARK_VS_PILL = """sel => [...document.querySelectorAll(sel)].map(r => {
+    const dir = el => ((el && el.getAttribute('class') || '').match(/rp-(up|down|flat)(?:-t)?\\b/) || [])[1] || null;
+    const sp = r.querySelector('.rp-spark'), path = sp && sp.querySelector('path'), pill = r.querySelector('.rp-pill') || r.querySelector('.mk-pfig [class*="-t"]');
+    if (sp && !path) return null;                                  // too few points for a line
+    return { id: r.dataset.id || '', line: dir(sp), pct: dir(pill), stroke: path ? getComputedStyle(path).stroke : '', colour: pill ? getComputedStyle(pill).color : '' };
+  }).filter(x => x && (!x.line || x.line !== x.pct || x.stroke !== x.colour))"""
+
+
+def _dashboard(browser, app, check, cb):
+    d = app.api("/api/market", who=ADMIN)
+    page = tab(browser, cb)
+    open_at(page, app, "market")
+    page.wait_for_selector(".pg .mk-row")
+    page.wait_for_function("() => !!document.querySelector('.pg .mk-chart canvas')")
+    first = page.inner_text(".pg .mk-dname")
+    tiles = page.evaluate("() => [...document.querySelectorAll('.pg .mk-tile')].map(t => t.dataset.id)")
+    rows = page.evaluate("() => [...document.querySelectorAll('.pg .mk-row')].map(t => t.dataset.id)")
+    other = rows[1] if len(rows) > 1 else None
+    if other:
+        page.click(f".pg .mk-row[data-id='{other}']")
+        page.wait_for_function("n => document.querySelector('.pg .mk-dname').textContent !== n", arg=first)
+    picked = page.inner_text(".pg .mk-dname")
+    canvas = page.locator(".pg .mk-chart canvas").count()
+    tabs = page.evaluate("() => [...document.querySelectorAll('.main .framehead .tab')].map(t => t.textContent.trim())")
+    yarns = [i["id"] for i in d["groups"]["yarn"]]
+    check("Market prices (GP 17 Dec 2026): the Dashboard is Market prices' first tab and shows four tiles (USD, EUR, Shankar-6, a yarn), the yarn watchlist "
+          "with a chart, and a row picked changes the price shown",
+          tiles == d["today"] and tiles[:3] == ["fx:USD", "fx:EUR", "cotton:Shankar-6"] and len(tiles) == 4 and rows == yarns and other and picked != first and canvas >= 1
+          and tabs[:1] == ["Dashboard"] and not page.errors, f"{tiles} {d['today']} {rows[:4]} {first!r}->{picked!r} canvas {canvas} tabs {tabs} {page.errors[:3]}")
+    odd = page.evaluate(SPARK_VS_PILL, ".pg .mk-tile, .pg .mk-row")
+    open_at(page, app, "cotton")
+    page.wait_for_selector(".pg .cot-row")
+    odd += page.evaluate(SPARK_VS_PILL, ".pg .cot-row")
+    page.wait_for_function("() => !!document.querySelector('.pg .cot-main canvas') || !!document.querySelector('.pg .cot-main .empty')")
+    cot = {"rows": page.locator(".pg .cot-row").count(), "canvas": page.locator(".pg .cot-main canvas").count(),
+           "big": page.inner_text(".pg .cot-big") if page.locator(".pg .cot-big").count() else ""}
+    check("Cotton prices (GP 17 Dec 2026): the picked cotton's price and chart beside the list of cottons",
+          cot["rows"] == len(d["groups"]["cotton"]) >= 1 and cot["canvas"] >= 1 and re.search(r"\d", cot["big"]) and not page.errors, f"{cot} {page.errors[:3]}")
+    page.context.close()
+    page = tab(browser, cb, size=cb.PHONE)
+    open_at(page, app, "market")
+    page.wait_for_selector(".pg .mk-pitem")
+    odd += page.evaluate(SPARK_VS_PILL, ".pg .mk-pitem")
+    check("Market prices (GP 17 Dec 2026): every sparkline (tiles, watchlist, Cotton prices, a phone's list) has its % pill's colour",
+          not odd, f"{odd[:4]}")
+    items = page.locator(".pg .mk-pitem").count()
+    page.click(".pg .mk-pitem >> nth=0")
+    page.wait_for_function("() => !!document.querySelector('.pg .mk-pdetail .mk-chart canvas')")
+    ph = {"items": items, "hash": page.evaluate("location.hash"), "name": page.inner_text(".pg .mk-pdetail .mk-dname")}
+    check("Market prices on a phone (GP 17 Dec 2026): a list of prices; a row opens its own view with the price's chart",
+          items == len(yarns) and ph["hash"] == "#market/" + urllib.parse.quote(yarns[0], safe="") and ph["name"] == d["groups"]["yarn"][0]["name"] and not page.errors,
+          f"{ph} {page.errors[:3]}")
+    page.context.close()
+
+
 def viewer(browser, app, check, cb):
     def tabs(page):
-        return page.evaluate("() => [...document.querySelectorAll('.main .framehead .tab')].map(t => t.textContent.trim())")
+        return page.evaluate("() => [...document.querySelectorAll('.main .framehead :is(.tab, .subseg-b)')].map(t => t.textContent.trim())")
     seen = {}
     for who in (VIEWER, ADMIN):
         page = tab(browser, cb, who)
         open_at(page, app, "intake")
         page.wait_for_selector(".pg #ib-mills h2, .pg #ib-mills .ua-nopage, .pg #ib-mills .notice", timeout=60000)
-        page.wait_for_function("() => !/Loading/.test((document.querySelector('.pg #ib-sources') || {}).textContent || '')")
-        s = {"ways": page.locator(".pg .ib-way").count(), "sources": page.locator(".pg #ib-sources h2:has-text('Data sources')").count(),
-             "source rows": page.locator(".pg #ib-sources .yf-src").count(), "mills": page.locator(".pg #ib-mills:has-text(\"Our mills' prices\")").count(),
+        s = {"ways": page.locator(".pg .ib-way").count() + page.locator(".pg .ib-target").count(), "mills": page.locator(".pg #ib-mills:has-text(\"Our mills' prices\")").count(),
              "sites": page.locator(".pg #ib-mills .ib-sites").count()}
+        open_at(page, app, "intake/web")          # stage 4 (GP, 17 Dec 2026): Data sources folded under Web sites
+        page.wait_for_function("() => !!document.querySelector('.pg #ib-sources .yf-src, .pg #ib-sources .notice')")
+        s.update({"sources": page.locator(".pg details.ib-allsrc #ib-sources").count(), "source rows": page.locator(".pg #ib-sources .yf-src").count()})
         open_at(page, app, "cotton")
         s["cotton tabs"] = tabs(page)
         open_at(page, app, "fx")
@@ -118,8 +200,8 @@ def viewer(browser, app, check, cb):
         seen[who] = s
         page.context.close()
     v, a = seen[VIEWER], seen[ADMIN]
-    check("Market prices (D10): a Viewer sees Data sources and Our mills' prices (with the price sites' data) on Bring in prices, none of the three ways in, "
-          "and no Bring in tab under Cotton prices or Exchange rates; an admin sees the three ways and both tabs",
+    check("Market prices (D10): a Viewer sees Data sources (under Web sites) and Our mills' prices (with the price sites' data) on Bring in prices, none of the ways in, "
+          "and no Bring in tab under Cotton prices or Exchange rates; an admin sees the three ways (the yarn prices file, a file, a web page) and both tabs",
           v["ways"] == 0 and v["sources"] == 1 and v["source rows"] >= 1 and v["mills"] == 1 and v["sites"] == 1
           and "Bring in prices" not in v["cotton tabs"] and "Bring in exchange rates" not in v["fx tabs"] and v["cotton-in"] == 0
           and a["ways"] == 3 and a["sources"] == 1 and "Bring in prices" in a["cotton tabs"] and "Bring in exchange rates" in a["fx tabs"] and a["cotton-in"] == 1
@@ -149,7 +231,7 @@ def fx_names(browser, app, check, cb):
         for who in (VIEWER, ADMIN):
             page = tab(browser, cb, who)
             open_at(page, app, "fx")
-            page.wait_for_selector(".fx-page .bywho")
+            page.wait_for_selector(".fx-page .bywho", state="attached")      # folded under the month table (GP, 17 Dec 2026)
             seen[who] = {"hover": page.locator(".fx-page .bywho").evaluate_all("els => els.map(e => [e.textContent, e.title])"),
                          "text": page.inner_text(".fx-page"), "errors": page.errors[:3]}
             page.context.close()
@@ -169,6 +251,90 @@ def fx_names(browser, app, check, cb):
           f"refused {refused} " + json.dumps(seen)[:600])
 
 
+
+
+def fx_pages(browser, app, check, cb):
+    """GP, 17 Dec 2026 ("Market prices like a trading app", pictures 2 and 3): Exchange rates in two columns on a desktop (the
+    USD and EUR tiles with their change, green or red, and the chart with 1M to All on the left, the month table on the right),
+    one column on a phone; Bring in exchange rates' "Fetch every day" (two switches, the source, the fetch time, the last fetch)
+    beside "Last 7 fetches"; Fetch now and Upload a file for an Admin (Upload a file opens the earlier forms); a Viewer reads
+    the same tiles (Bring in exchange rates is an Admin's page). Made-up daily rates of made-up days (2019), written straight into the run's
+    database and taken out again; no fetch reaches the web (Fetch now is not pressed)."""
+    import psycopg
+    days = {"2019-04-01": (69.50, 78.90), "2019-04-02": (69.60, 79.00), "2019-04-03": (69.65, 78.95)}
+    with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+        for d, (u, e) in days.items():
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_daily (currency, day, rate, source, fetched_at) VALUES (%s, %s, %s, 'FBIL', '2019-04-03T08:15:00') "
+                             "ON CONFLICT DO NOTHING", (cur, d, r))
+            conn.execute("INSERT INTO fx_fetch (at, trigger, status, ok, day, usd, eur, source) VALUES (%s, 'Every day, 1:45 PM', 'OK', TRUE, %s, %s, %s, 'FBIL')",
+                         (d + "T08:15:00", d, u, e))
+        # the month table's own rates (made up, 2019): it must not rest on the rates another section leaves (2-prices enters one, in
+        # another shard of GitHub's run; with none the card says "No rate yet." and has no table)
+        for m, u, e in (("2019-03-01", 69.20, 78.50), ("2019-04-01", 69.58, 78.95)):
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_rate (currency, month, rate, source, note, entered_by, entered_at) VALUES (%s, %s, %s, %s, 'made up', %s, '2019-04-03T08:15:00')",
+                             (cur, m, r, "RBI reference rate (average of 3 daily FBIL rates)", "market.check@example.com"))
+        conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    seen = {}
+    try:
+        for who, size in ((ADMIN, cb.DESK), (ADMIN, cb.PHONE), (VIEWER, cb.DESK)):
+            page = tab(browser, cb, who, size)
+            open_at(page, app, "fx")
+            page.wait_for_selector(".fx-page .fx-tile")
+            fx = page.evaluate("""() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.width]; };
+              return { tiles: [...document.querySelectorAll('.fx-tile')].map(t => [t.dataset.fx, t.querySelector('.fx-val').textContent, t.querySelector('.fx-ch').className, t.querySelector('.fx-ch').textContent]),
+                       left: r('.fx-left'), right: r('.fx-right'), lines: document.querySelectorAll('.fx-chart path.fx-l').length,
+                       ranges: [...document.querySelectorAll('.fx-range button')].map(b => b.textContent),
+                       heads: [...document.querySelectorAll('.fx-months th')].map(t => t.textContent), page: document.querySelector('.pg').scrollWidth <= innerWidth + 1 } }""")
+            if who == VIEWER:          # Bring in exchange rates is an Admin's page (page:prices and do:edit_rates, web/access.js)
+                fx["errors"] = page.errors[:3]
+                seen[f"{who} {size['width']}"] = {"fx": fx, "fxin": {}}
+                page.context.close()
+                continue
+            open_at(page, app, "fx-in")
+            page.wait_for_selector(".fxin-page .fxin-fetch")
+            fin = page.evaluate("""() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top]; };
+              return { cards: [r('.fxin-fetch'), r('.fxin-last')], switches: [...document.querySelectorAll('.fxin-switch')].map(x => [x.dataset.fxSwitch, !!x.checked, !!x.disabled]),
+                       rows: [...document.querySelectorAll('.fxin-row > span:first-child')].map(x => x.textContent),
+                       last: [...document.querySelectorAll('.fxin-last tbody tr')].map(tr => [...tr.children].map(td => td.textContent)),
+                       fetchNow: !!document.querySelector("[data-fx='fetch-now']"), forms: document.querySelector('.fxin-forms') ? document.querySelector('.fxin-forms').hidden : null } }""")
+            if who == ADMIN and size == cb.DESK:
+                page.click("[data-fx='upload']")
+                page.wait_for_timeout(300)
+                fin["forms_open"] = page.evaluate("() => !document.querySelector('.fxin-forms').hidden && !!document.querySelector('#fx-file') && !!document.querySelector('#fx-cur')")
+            fin["errors"] = fx["errors"] = page.errors[:3]
+            seen[f"{who} {size['width']}"] = {"fx": fx, "fxin": fin}
+            page.context.close()
+    finally:
+        with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+            conn.execute("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
+            conn.execute("DELETE FROM fx_fetch WHERE day LIKE '2019-%%'")
+            conn.execute("DELETE FROM fx_rate WHERE entered_by = 'market.check@example.com'")
+            conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    a, ph, v = seen.get(f"{ADMIN} {cb.DESK['width']}", {}), seen.get(f"{ADMIN} {cb.PHONE['width']}", {}), seen.get(f"{VIEWER} {cb.DESK['width']}", {})
+    try:
+        ok_fx = (a["fx"]["tiles"] == [["USD", "Rs 69.65", "fx-ch fx-up", "+0.05 (+0.07%) 1D"], ["EUR", "Rs 78.95", "fx-ch fx-down", "−0.05 (−0.06%) 1D"]]
+                 and a["fx"]["right"][0] > a["fx"]["left"][0] + a["fx"]["left"][2] - 1 and abs(a["fx"]["right"][1] - a["fx"]["left"][1]) < 2
+                 and a["fx"]["lines"] == 2 and a["fx"]["ranges"] == ["1M", "6M", "1Y", "5Y", "All"]
+                 and a["fx"]["heads"] == ["Month", "USD (Rs)", "Change", "EUR (Rs)", "Change", "Import lines"]
+                 and ph["fx"]["right"][1] > ph["fx"]["left"][1] and abs(ph["fx"]["right"][0] - ph["fx"]["left"][0]) < 2 and ph["fx"]["page"]
+                 and v["fx"]["tiles"] == a["fx"]["tiles"] and not any(x["fx"]["errors"] for x in (a, ph, v)))
+        ok_in = (a["fxin"]["cards"][1][0] > a["fxin"]["cards"][0][0] and abs(a["fxin"]["cards"][1][1] - a["fxin"]["cards"][0][1]) < 2
+                 and a["fxin"]["switches"] == [["fetch", True, False], ["notify", True, False]]
+                 and a["fxin"]["rows"] == ["Fetch USD and EUR every working day", "Source", "Fetch time", "7 AM notification: USD and EUR", "Last fetch"]
+                 and len(a["fxin"]["last"]) == 3 and a["fxin"]["last"][0][1:] == ["69.65", "78.95", "OK"] and a["fxin"]["fetchNow"] and a["fxin"]["forms"] is True
+                 and a["fxin"].get("forms_open") is True and ph["fxin"]["cards"][1][1] > ph["fxin"]["cards"][0][1]
+                 and not any(x["fxin"]["errors"] for x in (a, ph)))
+    except (KeyError, IndexError, TypeError):
+        ok_fx = ok_in = False
+    check("Exchange rates (GP, 17 Dec 2026, picture 2): two columns on a desktop, the USD and EUR tiles (last FBIL rate, change and % 1D, "
+          "green up, red down) and the chart of both with 1M to All on the left, the month table on the right; one column on a phone",
+          ok_fx, json.dumps({k: x.get("fx") for k, x in seen.items()})[:900])
+    check("Bring in exchange rates (GP, 17 Dec 2026, picture 3): \"Fetch every day\" (two switches, source, fetch time, last fetch) beside "
+          "\"Last 7 fetches\"; an Admin has Fetch now and Upload a file (it opens the earlier forms); one column on a phone "
+          "(a Viewer reads the same tiles on Exchange rates; Bring in exchange rates stays an Admin's page)",
+          ok_in, json.dumps({k: x.get("fxin") for k, x in seen.items()})[:900])
 
 
 def old_addresses(browser, app, check, cb):
@@ -382,6 +548,61 @@ def yarn_open(page, app, address="yarn"):
     page.wait_for_timeout(600)
 
 
+def yarn_sheets(browser, app, check, cb):
+    """Stage 4 (GP, 17 Dec 2026, rules/yarn_sheets.py): Yarn prices' chips (In-house · From the web · Suggestions · Yarn forecast ·
+    Bring in prices) and In-house's sheet tabs (Standard first, + Create new for an Admin); a made-up mill's sheet made from + Create
+    new opens on its own tab with the same yarns, a Rs/kg typed there and saved stays on reload, Standard's month unchanged; the
+    chips lead to From the web and Suggestions (the mill a column there); a Viewer sees the tabs and no + Create new."""
+    d = app.api("/api/yarn-prices", who=ADMIN)
+    this = d["this_month"]
+    key = next(r["key"] for r in d["rows"] if r["rate"] is not None)
+    std_rate = next(r["rate"] for r in d["rows"] if r["key"] == key)
+    page = tab(browser, cb)
+    yarn_open(page, app)
+    chips = page.evaluate("() => [...document.querySelectorAll('.pg .yp-chips .subseg-b')].map(c => [c.textContent.trim(), c.classList.contains('on')])")
+    tabs = page.evaluate("() => [...document.querySelectorAll('.pg .yp-sheettabs .yp-stab, .pg .yp-sheettabs .yp-create')].map(t => t.textContent.trim())")
+    page.click(".pg .yp-create")
+    page.fill(".yp-dialog .yp-name", "MU Mill Browser")
+    page.click(".yp-dialog .yp-go")
+    page.wait_for_function("() => /#yarn\\/mill\\/\\d+\\//.test(location.hash) && !!document.querySelector('.pg .yp-stab.on') && document.querySelector('.pg .yp-stab.on').textContent.trim() === 'MU Mill Browser'")
+    page.wait_for_selector(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    hash_ = page.evaluate("() => location.hash")
+    blank = page.input_value(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    page.fill(f".pg input.yp-box.yp-rate[data-key='{key}']", "321.5")
+    page.click(".pg .yp-save")
+    page.wait_for_function("() => !document.querySelector('.pg .yp-save')")
+    page.reload()
+    page.wait_for_selector(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    saved = page.input_value(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    tpl = page.get_attribute(".pg .yp-template", "href") or ""          # a mill's sheet: its own template, never Standard's
+    std_now = next(r["rate"] for r in app.api("/api/yarn-prices", who=ADMIN)["rows"] if r["key"] == key)
+    check("Yarn prices, stage 4: the chips In-house (on) · From the web · Suggestions · Yarn forecast · Bring in prices; In-house's tabs "
+          "Standard first and + Create new (Admin); a mill's sheet made there opens on its own tab with no price yet, a Rs/kg typed and saved "
+          f"stays ({key} Rs 321.5), Standard's {this} unchanged; its Template is the mill's own",
+          chips == [["In-house", True], ["From the web", False], ["Suggestions", False], ["Yarn forecast", False], ["Bring in prices", False]]
+          and tabs[0] == "Standard" and tabs[-1] == "+ Create new" and hash_.endswith("/" + this) and blank == "" and saved == "321.5"
+          and std_now == std_rate and re.fullmatch(rf"/api/yarn-sheets/\d+/{this}/template", tpl) and not page.errors,
+          f"{chips} {tabs} {hash_} {blank!r} {saved!r} {std_now} {std_rate} {tpl} {page.errors[:3]}")
+    page.click(".pg .yp-chips .subseg-b[data-chip='web']")
+    page.wait_for_selector(".pg .rpt[data-table='yarn-web']")
+    on_web = page.evaluate("() => [location.hash, (document.querySelector('.pg .yp-chips .subseg-b.on') || {}).textContent]")
+    page.click(".pg .yp-chips .subseg-b[data-chip='sug']")
+    page.wait_for_selector(".pg .rpt[data-table='yarn-suggestions']")
+    sug_heads = page.evaluate("() => [...document.querySelectorAll(\".rpt[data-table='yarn-suggestions'] :is(thead th, .ag-header-cell)[data-col]\")].map(t => t.textContent.trim())")
+    check("Yarn prices, stage 4: From the web and Suggestions open from their chips (the month kept); Suggestions sets Standard, the mill's "
+          "sheet and the web side by side",
+          on_web == [f"#yarn/web/{this}", "From the web"] and "MU Mill Browser" in " ".join(sug_heads) and any("Standard" in x for x in sug_heads)
+          and not page.errors, f"{on_web} {sug_heads} {page.errors[:3]}")
+    page.context.close()
+    v = tab(browser, cb, VIEWER)
+    yarn_open(v, app)
+    vt = v.evaluate("() => [...document.querySelectorAll('.pg .yp-sheettabs .yp-stab')].map(t => t.textContent.trim())")
+    check("Yarn prices, stage 4: a Viewer sees the sheet tabs (Standard, the mill) and no + Create new, no boxes",
+          vt[:1] == ["Standard"] and "MU Mill Browser" in vt and v.locator(".pg .yp-create").count() == 0 and v.locator(".pg input.yp-box").count() == 0,
+          f"{vt} {v.errors[:3]}")
+    v.context.close()
+
+
 def yarn_real(browser, app, check, cb):
     """Yarn prices by month end to end, no mock (14 Dec 2026): the page on the real server (rules/yarn_prices.py) and the run's
     made-up yarn master. This month (the server's clock) holds the first fill (today's yarn master); one Rs/kg typed and saved
@@ -404,7 +625,7 @@ def yarn_real(browser, app, check, cb):
     off = [r for r in rows if r.get("key") not in want or float((r.get("rate") or "0").replace(",", "").replace("\u26a0", "")) != float(want[r["key"]]["rate"] or 0)]
     check(f"Yarn prices by month, no mock: the page opens on this month ({label}) with the 7 columns in order and every yarn of the list, "
           "each Rs/kg the month's on the server (the first fill's, from the yarn master)",
-          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "vs last month", "12 months", "Dye charge"]
           and picked == [this[:4], str(int(this[5:]))] and d["has_prices"] and len(rows) == len(want) == len(master) and not off and not page.errors,
           f"heads {[h for _, h, _ in heads]} picked {picked} rows {len(rows)} want {len(want)} master {len(master)} off {off[:3]} {page.errors[:3]}")
     # a search narrows the rows; the table still spans the page's width (Y4: no unused room)
@@ -506,11 +727,11 @@ def yarn_months(browser, app, check, cb):
     bar = page.inner_text(".pg .yp-bar")
     rows = page.evaluate(YROWS)
     ph_ok = all(r.get("ph") == (mock.prices[mock.THIS][r.get("key")]["basis"] == PH) for r in rows)
-    gone = page.locator(".pg .yp-chips, .pg .yp-fold, .pg button:has-text('Edit')").count()
+    gone = page.locator(".pg .yp-fold, .pg button:has-text('Edit')").count()
     check("Yarn prices by month (C1): the page opens on this month (December 2026) with the 7 columns in order, Yarn pinned; Year lists 2010 "
           "to this year, newest first; the bar says how many yarns and how many at Rs 1; a ⚠ before each Rs 1 row's price only; "
-          "no chips, no Edit, no folded cards",
-          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          "no Edit, no folded cards (stage 4, GP 17 Dec 2026: vs last month and 12 months after Rs/kg)",
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "vs last month", "12 months", "Dye charge"]
           and [c for c, _, p in heads if p] == ["key"] and years == [str(y) for y in range(2026, 2009, -1)] and picked == ["2026", "12"]
           and "December 2026" in bar and f"{n_all} yarns · {n_rs1} at Rs 1 (ask price)" in bar and shown_ == (n_all, n_all) and len(rows) == n_all
           and ph_ok and gone == 0 and not page.errors,

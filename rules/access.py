@@ -148,7 +148,8 @@ PERMISSIONS = [
      "'Uploaded by' filter", "see everyone's Right cost", ""),
     # GP, 15-16 Dec 2026: an admin's alone, and only with user roles on; one click, no record kept (rules/delete_forever.py)
     ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
-     "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
+     "files, people, old rate versions, mills' yarn sheets and added yarn web sites (never Standard, never the rates in use, "
+     "never the last admin; an admin's alone, and only with user roles on)",
      "delete anything forever", ""),
     # GP, 17 Dec 2026: an Admin shares chosen Right cost lines with any person, to look at only (rules/line_share.py)
     ("do:share_lines", "Share Right cost lines with people, to look at (an admin's alone)", "share Right cost lines with people", ""),
@@ -296,6 +297,14 @@ ROUTES = {
     "GET /api/fx-rates": "page:prices",
     "POST /api/fx-rates": "do:edit_rates",
     "POST /api/fx-rates/import": "do:edit_rates",        # a table of rates brought in as it is (the RBI monthly averages)
+    "GET /api/fx-daily": "page:prices",                  # GP, 17 Dec 2026: the daily FBIL rates, the switches, the last fetches
+    "POST /api/fx-daily/settings": "do:edit_rates",      # the two switches (an admin's alone, as every rate edit)
+    "POST /api/fx-daily/fetch": "do:edit_rates",         # Fetch now
+    "GET /api/market": "page:prices",                    # GP, 17 Dec 2026 (stage 3): Market prices > Dashboard, the bell's Market today
+    "GET /api/cotton-sites": "page:prices",              # Cotton > Bring in prices: the sites read every day
+    "POST /api/cotton-sites/switch": "do:edit_rates",    # a site's on/off (an admin's alone, as every rate edit)
+    "POST /api/cotton-sites/read": "do:edit_rates",      # Read now
+    "POST /api/cotton-sites/decide": "do:edit_rates",    # a reading kept (into the cotton prices) or discarded
     # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
     # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
     "GET /api/forecast": "page:forecast",
@@ -370,10 +379,12 @@ PAGE_USES = {
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
                   "POST /api/list/download", "GET /api/calculator/settings"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
-    "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/cotton",
+    "page:prices": ["GET /api/meta", "GET /api/table/{sheet}",
                     "GET /api/yarn-prices", "GET /api/yarn-prices/{month}/template",   # Yarn prices by month (GP, 14 Dec 2026)
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/fx-daily",                                            # the daily FBIL rates (GP, 17 Dec 2026)
+                    "GET /api/market", "GET /api/cotton-sites",                     # the Dashboard, Cotton's sites (stage 3)
                     "GET /api/blend-yarns"],      # Blend yarns (3 Dec 2026): the fibre factors, under ⋮ on Yarn prices
     # IA v3 part E7: Rates and settings (web/pages/ratecard.js, freight.js, settings.js and rates-shared.js)
     "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",
@@ -399,6 +410,10 @@ PAGE_USES = {
                       "GET /api/forecast/report/download", "GET /api/budget/choices", "POST /api/budget", "GET /api/yarn-data",
                       "GET /api/yarn-data/settings", "GET /api/yarn-data/fetch/{fetch_id}", "GET /api/yarn-data/prices"],
 }
+# stage 4 (GP, 17 Dec 2026; rules/yarn_sheet_routes.py): Yarn prices' mill sheets, From the web and Suggestions (web/pages/yarn.js);
+# Bring in prices > Web sites (web/pages/intake-yarn-data.js, with Data sources)
+PAGE_USES["page:prices"] += ["GET /api/yarn-sheets", "GET /api/yarn-sheets/{sheet_id}", "GET /api/yarn-sheets/{sheet_id}/{month}/template", "GET /api/yarn-web", "GET /api/yarn-suggestions"]
+PAGE_USES["page:forecast"] += ["GET /api/yarn-web/sites"]
 
 # the AI assistant (the MCP token): a fixed role. Each tool names the address it mirrors (mcp_server.py) and runs only if
 # this role holds that address's permission (assistant_refusal). GP, 27 Nov 2026: "if I ask something through the MCP

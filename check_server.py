@@ -138,6 +138,11 @@ CHECK_TAGS = {
     # Dec 11 J9-J12 (checks/ordergroups_checks.py): Order › Order group against the purchase lines, Order › Order's order filter
     "ordergroups": ["BE-Purchases", "FE-Purchases-OrderGroups", "FE-Purchases-Lines"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
+    # GP, 17 Dec 2026 (checks/fx_daily_checks.py): USD and EUR fetched every working day, the switches, the 7 AM "Market today"
+    "fx_daily": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
+    # GP, 17 Dec 2026, stage 3 (checks/market_today_checks.py): the Dashboard's figures, the bell's strip and the 7 AM message
+    # from one function; Cotton > Bring in prices' sites (CAI's sheet read, a person's first OK)
+    "market_today": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     # parts H and I (checks/per_person_checks.py, 12 Dec 2026): Right cost per person, Bulk upload adding only complete lines
@@ -150,9 +155,11 @@ CHECK_TAGS = {
     "sheets": ["BE-Rates", "DB-Rates"],     # Dec 11 part D (checks/sheets_save_checks.py): the three sheets' one Save each
     # part K (12 Dec 2026, checks/yarn_list_checks.py): a yarn with no price yet, bringing in a yarn list in GP's format
     "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
+    # GP, 17 Dec 2026, stage 4 (checks/yarn_sheets_checks.py): In-house mill sheets, From the web, Suggestions, the yarn web sites
+    "yarnsheets": ["BE-Rates", "DB-Rates", "BE-Forecast", "FE-Market-Yarn", "FE-Market-BringIn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
-    "delete_forever": ["BE-Access", "BE-Server"],
+    "delete_forever": ["BE-Access", "BE-Server", "DB-Rates"],
     # GP, 16 Dec 2026 (Stage 1, checks/same_line_checks.py): a line saved from New cost is that same line, on its own choices
     "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
     # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may
@@ -232,6 +239,7 @@ if STORE:
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
     os.environ.setdefault("RIGHTPRICE_NOTIFY_TIMER", "off")     # the 7 AM yarn prices' timer: the checks run it on their own clock
+    os.environ.setdefault("RIGHTPRICE_FX_TIMER", "off")         # the exchange rates' daily fetch: never the real web from a check
     os.environ.setdefault("RIGHTPRICE_YARN_FIRST_FILL", "off")  # Yarn prices by month's first fill: checks/yarn_month_checks.py runs it itself
     # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
@@ -271,7 +279,7 @@ def _lap(label, since):
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
 # cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
-RATES_PUT_BACK = ("costsheets",)
+RATES_PUT_BACK = ("costsheets", "yarnsheets")
 
 
 def _guard_rates(c, check):
@@ -1173,6 +1181,12 @@ def main():
             import notify_checks
             notify_checks.run(c, check, server)
             lap = _lap("notify_checks", lap)
+        if TAGS.unit("fx_daily"):   # GP, 17 Dec 2026: USD and EUR fetched every working day (a fake web: no network)
+            __import__("checks.fx_daily_checks").fx_daily_checks.run(c, check, server)
+            lap = _lap("fx_daily_checks", lap)
+        if TAGS.unit("market_today"):   # GP, 17 Dec 2026, stage 3: one set of market figures; cotton sites (a fake web: no network)
+            __import__("checks.market_today_checks").market_today_checks.run(c, check, server)
+            lap = _lap("market_today_checks", lap)
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)
@@ -1192,6 +1206,9 @@ def main():
             lap = _lap("yarn_list_checks", lap)
             __import__("checks.yarn_month_checks", fromlist=["*"]).run(c, check, server)      # Yarn prices by month (14 Dec 2026): R1-R6
             lap = _lap("yarn_month_checks", lap)
+        if TAGS.unit("yarnsheets"):     # GP, 17 Dec 2026, stage 4: yarn mill sheets, From the web, Suggestions, Web sites (no network)
+            __import__("checks.yarn_sheets_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("yarn_sheets_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
@@ -4437,6 +4454,12 @@ def front_end_calls(routes):
         hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
         # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
         tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if len(hits) > 1:
+            # the whole path after the start, each ${...} as {} (`/api/yarn-sheets/${s}/${m}/upload` vs .../template)
+            whole = re.match(r"[A-Za-z0-9_/{}-]*", re.sub(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", "{}", after)).group(0)
+            for t in hits:
+                if re.sub(r"\{[^}]*\}", "{}", t[len(literal):]) == whole:
+                    return t
         if tail and len(hits) > 1:
             for t in hits:
                 if "}" in t and t.split("}", 1)[1] == tail.group(1):
@@ -5143,7 +5166,7 @@ def assistant_checks():
                   "fab_library_upload_status": "GET /api/fab-library/uploads/{upload_id}", "upload_fab_library": "POST /api/fab-library/upload",
                   # every purchase line, the order types and the exchange rates (GP, 28 Nov 2026)
                   "purchase_lines": "GET /api/purchases/lines", "order_types": "GET /api/purchases/order-types", "set_order_type": "POST /api/purchases/order-types",
-                  "exchange_rates": "GET /api/fx-rates", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import", "create_cost_checks": "GET /api/cost-checks", "decide_weave_pair": "POST /api/cost-checks/weave", "set_create_cost_limit": "POST /api/cost-checks/limits", "undo_create_cost_check": "POST /api/cost-checks/undo",
+                  "exchange_rates": "GET /api/fx-rates", "exchange_rates_daily": "GET /api/fx-daily", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import", "create_cost_checks": "GET /api/cost-checks", "decide_weave_pair": "POST /api/cost-checks/weave", "set_create_cost_limit": "POST /api/cost-checks/limits", "undo_create_cost_check": "POST /api/cost-checks/undo",
                   # stage 6: the yarn forecast and the budget view
                   "yarn_forecast": "GET /api/forecast", "yarn_forecast_status": "GET /api/forecast/status", "yarn_forecast_series": "GET /api/forecast/series",
                   "yarn_forecast_report": "GET /api/forecast/report", "budget_choices": "GET /api/budget/choices", "budget_costing": "POST /api/budget",
@@ -6149,6 +6172,7 @@ def assistant_checks():
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
         READ.update({"uploads_log": {}, "upload_batch": {"batch": up_batch}})     # IA v3 part H
+        READ.update({"exchange_rates_daily": {}})     # GP, 17 Dec 2026: the daily FBIL rates
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

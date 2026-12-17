@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- `db/211_cotton_sites.sql`: cotton_site (switch, trusted, last read) and cotton_reading (the readings, waiting, kept or dropped).
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+`db/210_fx_daily.sql` (new, additive): fx_daily (one rate a currency and day, its source FBIL or ECB (backup)), fx_fetch (each fetch: when, what started it, its status, the rates it got; its slot claims a timer's try once), fx_daily_setting (the two switches). Checked: check_server part fx_daily.
+
 ## Yarn prices by month (14 Dec 2026, branch yarn-month-rules; not merged)
 
 `data_dated.add_within`: dated rates written in the caller's rates transaction (the dated rates' lock taken after the rates' lock,

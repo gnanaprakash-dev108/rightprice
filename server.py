@@ -72,6 +72,8 @@ async def lifespan(_app):
         threading.Thread(target=_quote_job.resume_at_start, daemon=True).start()
         # Yarn prices by month (GP, 14 Dec 2026): the current month filled once from today's yarn master, while no month has prices
         threading.Thread(target=yarn_prices.first_fill_at_start, daemon=True).start()
+        from rules import yarn_web as _yarn_web        # stage 4 (GP, 17 Dec 2026): the yarn web sites that are on, read once a week into review
+        _yarn_web.start_timer()
     try:
         if _mcp_app is not None:
             async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
@@ -535,6 +537,7 @@ import foundation.parts; foundation.parts.include(app, "rules.connector_routes")
 import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
 import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
 import foundation.parts; foundation.parts.include(app, "rules.delete_forever")  # noqa: E402,E702  Admin may delete anything forever (GP, 15-16 Dec 2026)
+import foundation.parts; foundation.parts.include(app, "rules.yarn_sheet_routes")  # noqa: E402,E702  stage 4 (GP, 17 Dec 2026): yarn mill sheets, From the web, Suggestions, Web sites
 import foundation.parts; foundation.parts.include(app, "rules.check_inputs")  # noqa: E402,E702  Check the inputs of a Right cost line (GP, 16 Dec 2026, Stage 2)
 import foundation.parts; foundation.parts.include(app, "rules.line_share")  # noqa: E402,E702  Admin shares Right cost lines to look at (GP, 17 Dec 2026)
 
@@ -1225,6 +1228,63 @@ def fx_rates():
 @app.post("/api/fx-rates")
 def fx_rate_add(payload: dict = Body(...), request: Request = None):
     return fx_rules.add(payload, who=_who(request))
+
+
+# exchange rates fetched every working day (GP, 17 Dec 2026): FBIL's USD and EUR, ECB as a marked backup (rules/fx_daily.py)
+from rules import fx_daily  # noqa: E402
+
+
+@app.get("/api/fx-daily")
+def fx_daily_page():
+    return fx_daily.page()
+
+
+@app.post("/api/fx-daily/settings")
+def fx_daily_settings(payload: dict = Body(...), request: Request = None):
+    return fx_daily.set_settings(payload, who=_who(request))
+
+
+@app.post("/api/fx-daily/fetch")
+async def fx_daily_fetch(request: Request):
+    return await asyncio.to_thread(fx_daily.fetch_now, _who(request))
+
+
+# Market prices like a trading app (GP, 17 Dec 2026, stage 3): the Dashboard's series, the bell's Market today and the 7 AM
+# message from one set of figures (rules/market.py); Cotton > Bring in prices' sites read every day (rules/cotton_sites.py)
+from rules import market as market_rules  # noqa: E402
+from rules import cotton_sites  # noqa: E402
+
+
+@app.get("/api/market")
+def market_page(view: str = "", request: Request = None):
+    return market_rules.dashboard(_who(request), view=view or None)
+
+
+def _may_edit_rates(request):
+    if request is None:
+        return False
+    p = access.person(request.headers)
+    return bool(p.get("let_in")) and access.opens("do:edit_rates", p.get("allowed") or [])
+
+
+@app.get("/api/cotton-sites")
+def cotton_sites_page(request: Request = None):
+    return cotton_sites.page(can_edit=_may_edit_rates(request))
+
+
+@app.post("/api/cotton-sites/switch")
+def cotton_sites_switch(payload: dict = Body(...), request: Request = None):
+    return cotton_sites.set_switch(payload, who=_who(request))
+
+
+@app.post("/api/cotton-sites/read")
+async def cotton_sites_read(payload: dict = Body(...), request: Request = None):
+    return await asyncio.to_thread(cotton_sites.read_now, payload, _who(request))
+
+
+@app.post("/api/cotton-sites/decide")
+def cotton_sites_decide(payload: dict = Body(...), request: Request = None):
+    return cotton_sites.decide(payload, who=_who(request))
 
 
 # ------------------------------------------------------------------ freight rates by lane (GP, 1 Dec 2026)

@@ -84,12 +84,14 @@ function renderRail() {
       hidden: (it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length) || (it.page && typeof pageOpen === "function" && !pageOpen(it.page)) ? true : null,          // a menu that offers this person nothing, or a page closed to them (part B9)
       onclick: e => {
         if (railTapOpens(e)) return;
-        if (it.hash && onPhone() && sheetStep()) {
-          if (holdFor("#" + it.hash)) return;
+        // a phone's Prices opens Market prices' Dashboard, not its menu (GP, 17 Dec 2026, stage 3: its tab row leads on)
+        const hash = it.hash || (onPhone() && it.phoneHash && (typeof pageOpen !== "function" || pageOpen(it.phoneHash)) ? it.phoneHash : null);
+        if (hash && onPhone() && sheetStep()) {
+          if (holdFor("#" + hash)) return;
           // the page picked takes the open sheet's step in the history, so Back returns to the page before it
-          closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
+          closeLayers(true); history.replaceState(null, "", "#" + hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
         }
-        if (it.hash) { closeLayers(); railFold(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
+        if (hash) { closeLayers(); railFold(); if (location.hash.slice(1) === hash) route(); else location.hash = "#" + hash; }
         else { openFly.event = e; openFly(it.fly, e.currentTarget); }
       },
       onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) railAim(e.currentTarget, () => openFly(it.fly, e.currentTarget, true)); } : null },
@@ -502,24 +504,46 @@ if (!RP.pages["all-uploads"]) {
   RP.page("all-uploads", { title: "Uploads" }, async () => [RP.kit.emptyState({ icon: "inbox", title: "Uploads", line: "Coming soon: every file brought in, from every place that takes one." })]);
   CONFIG.frames["all-uploads"] = [null, "Uploads"];
 }
+// the sections whose tabs are a switch in the head, not a tab row (renderPage)
+const SECTION_SWITCH = ["fx"];
+// the sections whose pages draw their own switch (Yarn prices: In-house · From the web · Suggestions · Yarn forecast · Bring in
+// prices at its table toolbar's left or beside the tabs, web/pages/yarn.js and intake.js; Yarn forecast its own): none from here
+const SECTION_OWN_SWITCH = ["yarn"];
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
-  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
-    const soon = !!(o && o.soon), on = k === place.tab;
-    const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
-      onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
-    return soon ? soonOn(b) : b;
-  })) : null;
+  // Market prices (GP, 17 Dec 2026, stage 3, GP's pictures 1 and 6): one tab row of its sections (Dashboard · Yarn prices ·
+  // Cotton prices · Exchange rates) on each of its pages, beside the title
+  const marketRow = place.menu === "market" && place.key ? Object.entries(CONFIG.sections).filter(([k, sec]) => sec.menu === "market" && sectionHref(k)) : [];
+  /* the section's own tabs (GP, 17 Dec 2026, "Right cost is the model for space"): one small switch beside the tab row
+     (FE-Kit's subSwitch, as Purchases' Order · Order group), never a row of their own; a tab not built says Coming soon
+     only when hovered or clicked */
+  const asSwitch = (marketRow.length > 1 || SECTION_SWITCH.includes(place.key)) && tabsOf.length > 1;
+  const ownSwitch = asSwitch && SECTION_OWN_SWITCH.includes(place.key);
+  const sw = asSwitch && !ownSwitch ? RP.kit.subSwitch(CONFIG.sections[place.key].title, tabsOf.map(([k, label, o]) => [o && o.soon ? null : "#" + k, label, k === place.tab,
+    { "data-tab": k, "data-chip": k, class: "subseg-b secseg-b" + (k === place.tab ? " on" : "") + (o && o.soon ? " soon" : ""), tabindex: o && o.soon ? "0" : null }]), "secseg mkchips noprint") : null;
+  if (sw) sw.querySelectorAll(".soon").forEach(a => soonOn(a));
+  const tabs = marketRow.length > 1
+    ? h("div", { class: "tabs", role: "tablist", "aria-label": MENU_NAME.market }, marketRow.map(([k, sec]) => {
+      const on = k === place.key;
+      return h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : ""), "aria-selected": String(on), "data-tab": k,
+        onclick: () => { const to = sectionHref(k); if (to && location.hash !== to) location.hash = to; } }, k === "market" ? "Dashboard" : sec.title);
+    }))
+    : asSwitch ? null : tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
+      const soon = !!(o && o.soon), on = k === place.tab;
+      const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
+        onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
+      return soon ? soonOn(b) : b;
+    })) : null;
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
   // a tab titling its own page (own: Yarn forecast, Mill cost sheets): Menu › Tab, and › its page when another page sits under it
   const crumb = RP.kit.crumb(place.menu && place.menu !== "home" && menuName ? menuName : null,
-    ...(place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
+    ...(place.key === "market" ? ["Dashboard"] : place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
       : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
-    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
+    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs, sw)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); RP.kit.placeActs(old); }      // the page's ⓘ and its switch kept (FE-Kit)

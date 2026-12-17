@@ -38,7 +38,7 @@
 .nt-ptext { min-width: 0; flex: 1; }
 .nt-ptop { display: flex; justify-content: space-between; gap: 8px; }
 .nt-ptop span { color: var(--rp-text2); font-size: 12px; }
-.nt-pbody { color: var(--rp-text); line-height: 1.45; overflow-wrap: anywhere; }
+.nt-pbody { color: var(--rp-text); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }          /* USD and EUR on their own line, as the phone shows it */
 
 /* which yarns */
 .nt-shead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
@@ -79,3 +79,12 @@
 .bsheet.nt-sheet .nt-list { max-height: 260px; }
 .bsheet.nt-sheet .nt-dev .nt-small { height: 40px; }
 @media (prefers-reduced-motion: reduce) { .nt-pop { animation: none; } }
+/* Market today (GP, 17 Dec 2026, stage 3): the Dashboard's strip at the top of the sheet, a row a figure */
+.nt-market .nt-mlist { list-style: none; margin: 0; padding: 0; }
+.nt-mrow { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto auto; align-items: center; gap: 10px; min-height: 40px; padding: 2px 0;
+  color: inherit; text-decoration: none; border-bottom: 1px solid var(--rp-line); }
+.nt-mlist li:last-child .nt-mrow { border-bottom: 0; }
+.nt-mrow:hover .nt-mname { color: var(--rp-link); }
+.nt-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.nt-mval { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 699.98px) { .nt-mrow { min-height: 44px; } }

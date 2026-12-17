@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- Rebuilt in the trading look: the picked cotton's price, change and chart (1W to All) on the left, every cotton with today's % and a month's sparkline on the right, and the sites read every day in short. Reads GET /api/market (no longer GET /api/cotton) and GET /api/cotton-sites.
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## The new look (13 Dec 2026, branch look13-track2-market; GP's approval of the new look for the remaining pages, after the live review of 13 Dec 2026; not merged)
 
 - The chart breaks its line (and its shading) where readings are missing for more than 31 days, so no straight line across months with no readings reads as prices (the live review); a reading alone between gaps is a dot. Figures unchanged.

@@ -87,7 +87,7 @@ def run(data, check, cb):
     shots = os.path.join(shots, "notify") if shots else None
     if shots:
         os.makedirs(shots, exist_ok=True)
-    app = _app(cb, data, {"RIGHTPRICE_ADMINS": ADMIN, "RIGHTPRICE_NOTIFY_TIMER": "off"})
+    app = _app(cb, data, {"RIGHTPRICE_ADMINS": ADMIN, "RIGHTPRICE_NOTIFY_TIMER": "off", "RIGHTPRICE_FX_TIMER": "off"})
     p256dh, auth = _keys()
     fake = FAKE_PUSH % json.dumps({"p256dh": p256dh, "auth": auth})
     try:
@@ -136,7 +136,7 @@ def run(data, check, cb):
             open_sheet(pg, False)
             txt = pg.inner_text(".nt-sheet")
             check("Notifications: the bell at the side panel's foot opens the sheet, Yarn prices at 7 AM with Turn on, the message and which yarns",
-                  "Yarn prices at 7 AM" in txt and pg.locator(".nt-sheet [data-nt='on']").count() == 1 and "Yarn prices today" in txt
+                  "Yarn prices at 7 AM" in txt and pg.locator(".nt-sheet [data-nt='on']").count() == 1 and "Market today" in txt
                   and "Which yarns" in txt and not pg.errors, f"{txt[:200]!r} {pg.errors[:3]}")
             picked = pg.evaluate("() => [...document.querySelectorAll('.nt-sheet input[data-pick]:checked')].map(i => i.dataset.pick)")
             want = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Shankar-6", "fx:USD"]

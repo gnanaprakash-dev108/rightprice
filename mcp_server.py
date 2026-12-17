@@ -16,7 +16,7 @@ Fab library (GP, 28 Nov 2026), uploads to the fabric list and
 removing its rows, mill cost sheets and their drafts, quote alerts seen, tracker steps, drafts to mills, and users and
 roles. Two things stay with a person (GP, 28 Nov 2026): switching off an admin or taking Admin away (rules/access.py
 change_person), and bringing in prices from a price service, which takes the service's key, and a key is never given in a
-chat (NOT_MIRRORED below; the screen keeps it).
+chat (NOT_MIRRORED below). The price-service card is not on the screen now (Bring in prices > API: Coming soon).
 Every change is recorded as "AI assistant" (or, through Claude's own sign-in, BE-Connect, as "<the person> via Claude",
 with only that person's role: rules/access.py assistant_caller) where the screens record
 the signed-in person (rate versions, list rows added or removed, cost sheet rows, alerts seen, tracker steps, the users'
@@ -92,7 +92,7 @@ mcp = MCPServer(
         "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\" (the fixed key) or as "
         "\"<the person> via Claude\" (Claude's sign-in). "
         "Never ask for or take a key or password in this chat (not in a web address either): prices from a price service, which "
-        "needs its key, are brought in by the person on the screen (Market prices > Yarn prices > Bring in prices)."))
+        "needs its key, are not brought in here; the price-service card is Coming soon, not on the screen now."))
 
 
 MIRRORS = {}        # each tool and the screen's address it mirrors: its permission is that address's (rules/access.py)
@@ -100,6 +100,25 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
     # GP, 15-16 Dec 2026: an Admin deletes forever with one click on the screens; no tool until GP asks for one (a question for GP)
+    # GP, 17 Dec 2026: the exchange rates are fetched by the app; its two switches and Fetch now are an Admin's clicks on the
+    # screen (Market prices > Exchange rates > Bring in exchange rates); exchange_rates_daily reads what they did
+    "POST /api/fx-daily/settings": "the two switches (fetch every working day, the 7 AM notification), an Admin's on the screen",
+    "POST /api/fx-daily/fetch": "Fetch now, an Admin's click on the screen; the app fetches by itself every working day",
+    # GP, 17 Dec 2026 (stage 3): Cotton > Bring in prices' sites; the switches, Read now and a reading's OK are an Admin's clicks
+    "POST /api/cotton-sites/switch": "a cotton price site's on/off switch, an Admin's on the screen (Cotton prices > Bring in prices)",
+    "POST /api/cotton-sites/read": "Read now, an Admin's click on the screen; the app reads a site switched on by itself every day",
+    "POST /api/cotton-sites/decide": "a site's reading kept or discarded: a person's OK on the screen, never the assistant's",
+    # GP, 17 Dec 2026 (stage 4): Yarn prices' mill sheets, From the web and Suggestions are a person's on the screen (Market prices >
+    # Yarn prices); a web price reaches a costing only by a person's Keep, never by itself; a tool of their own waits for GP's word
+    "GET /api/yarn-upload-targets": "the sheets a yarn prices file can go into, for the screen's Upload (Bring in prices)",
+    "POST /api/yarn-sheets": "+ Create new: a mill's yarn sheet, an Admin's click on the screen (Market prices > Yarn prices > In-house)",
+    "POST /api/yarn-sheets/{sheet_id}/{month}": "one Save of a mill's sheet for a month, typed in the table on the screen",
+    "POST /api/yarn-sheets/{sheet_id}/{month}/upload": "a mill's yarn prices file brought in on the screen (Bring in prices > Upload)",
+    "POST /api/yarn-suggestions/keep": "a web price kept into a mill's sheet: a person's Keep on the screen (Suggestions), never the assistant's",
+    "POST /api/yarn-web/keep": "a web site's reading kept: a person's OK on the screen (Bring in prices > Web sites), never the assistant's",
+    "POST /api/yarn-web/skip": "a web site's reading skipped: a person's click on the screen (Bring in prices > Web sites)",
+    "POST /api/yarn-web/sites": "a web address added, an Admin's on the screen (Bring in prices > Web sites)",
+    "POST /api/yarn-web/sites/switch": "a yarn price site's on/off switch, an Admin's on the screen (Bring in prices > Web sites)",
     "POST /api/delete-forever": "Delete forever (Admin's alone, GP 15-16 Dec 2026) is a click on the screens; no assistant tool deletes for good",
     # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
     # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
@@ -1732,6 +1751,17 @@ def exchange_rates() -> dict:
     replaced, and the months and currencies the purchase history's import lines need, with or without a rate. Changes nothing."""
     from rules import fx
     return fx.rates()
+
+
+@tool(mirrors="GET /api/fx-daily")
+def exchange_rates_daily() -> dict:
+    """The exchange rates fetched every working day (Market prices > Exchange rates, GP 17 Dec 2026): FBIL's reference rate (the
+    RBI reference rate) for USD and EUR by day, ECB's where FBIL could not be read (marked "ECB (backup)"); each currency's
+    last rate with its change against the working day before; the last 7 fetches and their status; the two switches
+    (fetch every working day, USD and EUR in the 7 AM message). Each month's rate (exchange_rates) is the average of its
+    daily FBIL rates. Changes nothing."""
+    from rules import fx_daily
+    return fx_daily.page()
 
 
 @tool(mirrors="POST /api/fx-rates", writes=True)

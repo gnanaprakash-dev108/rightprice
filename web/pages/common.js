@@ -598,7 +598,7 @@ window.RP = (function () {
   function placeSwitch(box) {
     const head = box && box.previousElementSibling, row = head && head.classList.contains("framehead") ? head.querySelector(".tabsrow > div") : null;
     if (!row) return;
-    row.querySelectorAll(":scope > .subseg").forEach(e => e.remove());
+    row.querySelectorAll(":scope > .subseg:not(.secseg)").forEach(e => e.remove());          // the shell's own (a section's) stays
     if (box.rpSwitch) row.append(box.rpSwitch);
   }
   /* the page's status and its main buttons on the title row (GP, 17 Dec 2026, "Right cost is the model for space": Saved <date>
