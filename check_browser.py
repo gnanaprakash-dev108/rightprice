@@ -1227,12 +1227,12 @@ def package_d(browser, p, app, check):
             "Show unused setup lists", "Hide unused setup lists"]
     page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
     old_lib = page.url.split("#")[1]
-    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Yarn prices, Cotton prices "
-          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
+    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Dashboard, Yarn prices, Cotton prices "
+          "and Exchange rates (Dashboard first, stage 3), Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
           "nothing else (dec11 J1); no setup lists kept in a browser (deleted), an old "
           "address of one opens the Dashboard; the account menu shows nothing the menus have",
           rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Order", "Fabric", "Supplier"]
-          and prices == ["Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
+          and prices == ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
           and not any(x in prices + account for x in GONE) and old_lib == "dashboard" and not acc_order and not any(x in account for x in prices + rates_)
           and purch_title == "Purchases" and not page.errors,
           f"rail {rail} purchases {purch} market {prices} rates {rates_} old address {old_lib} account {account} {page.errors[:3]}")
