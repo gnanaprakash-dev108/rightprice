@@ -208,6 +208,8 @@ function railWire() {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && railPin.on && !onPhone() && !rail.contains(e.target) && !fly.contains(e.target)) railFold(); });
   // a tap anywhere else on a touch screen folds it; a click anywhere else closes a pinned menu
   document.addEventListener("pointerdown", e => { if (!onPhone() && (document.body.classList.contains("rail-open") || railPin.on) && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+  // Back or Forward (or any change of address) folds a pinned menu: the page it was opened on is gone
+  addEventListener("hashchange", () => { if (railPin.on && !onPhone()) railFold(); });
 }
 // Downloads (not built): one line, shown when clicked, to the right of the panel (open or folded), so it never covers the
 // panel's names nor the Notifications under it
@@ -502,29 +504,33 @@ if (!RP.pages["all-uploads"]) {
   RP.page("all-uploads", { title: "Uploads" }, async () => [RP.kit.emptyState({ icon: "inbox", title: "Uploads", line: "Coming soon: every file brought in, from every place that takes one." })]);
   CONFIG.frames["all-uploads"] = [null, "Uploads"];
 }
+// the sections whose tabs are a switch in the head, not a tab row (renderPage)
+const SECTION_SWITCH = ["fx"];
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
   // Market prices (GP, 17 Dec 2026, stage 3, GP's pictures 1 and 6): one tab row of its sections (Dashboard · Yarn prices ·
-  // Cotton prices · Exchange rates) on each of its pages, the section's own tabs as pill chips under it (as Purchases')
+  // Cotton prices · Exchange rates) on each of its pages, beside the title
   const marketRow = place.menu === "market" && place.key ? Object.entries(CONFIG.sections).filter(([k, sec]) => sec.menu === "market" && sectionHref(k)) : [];
+  /* the section's own tabs (GP, 17 Dec 2026, "Right cost is the model for space"): one small switch beside the tab row
+     (FE-Kit's subSwitch, as Purchases' Order · Order group), never a row of their own; a tab not built says Coming soon
+     only when hovered or clicked */
+  const asSwitch = (marketRow.length > 1 || SECTION_SWITCH.includes(place.key)) && tabsOf.length > 1;
+  const sw = asSwitch ? RP.kit.subSwitch(CONFIG.sections[place.key].title, tabsOf.map(([k, label, o]) => [o && o.soon ? null : "#" + k, label, k === place.tab,
+    { "data-tab": k, "data-chip": k, class: "subseg-b secseg-b" + (k === place.tab ? " on" : "") + (o && o.soon ? " soon" : ""), tabindex: o && o.soon ? "0" : null }]), "secseg mkchips noprint") : null;
+  if (sw) sw.querySelectorAll(".soon").forEach(a => soonOn(a));
   const tabs = marketRow.length > 1
     ? h("div", { class: "tabs", role: "tablist", "aria-label": MENU_NAME.market }, marketRow.map(([k, sec]) => {
       const on = k === place.key;
       return h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : ""), "aria-selected": String(on), "data-tab": k,
         onclick: () => { const to = sectionHref(k); if (to && location.hash !== to) location.hash = to; } }, k === "market" ? "Dashboard" : sec.title);
     }))
-    : tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
+    : asSwitch ? null : tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
       const soon = !!(o && o.soon), on = k === place.tab;
       const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
         onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
       return soon ? soonOn(b) : b;
     })) : null;
-  const chips = marketRow.length > 1 && tabsOf.length > 1 ? RP.kit.chipRow(h("div", { class: "purchchips mkchips", role: "group", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
-    const soon = !!(o && o.soon), on = k === place.tab;
-    const c = h("a", { class: "pchip" + (on ? " on" : "") + (soon ? " soon" : ""), href: soon ? null : "#" + k, "data-chip": k, "aria-current": on ? "page" : null, role: soon ? "link" : null, tabindex: soon ? "0" : null }, label);
-    return soon ? soonOn(c) : c;
-  }))) : null;
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
@@ -533,10 +539,10 @@ function renderPage(main) {
     ...(place.key === "market" ? ["Dashboard"] : place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
       : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
-    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs, chips)));
+    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs, sw)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
-  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
+  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); }      // the page's ⓘ and its switch kept (FE-Kit)
   else {
     const box = h("div", { class: "pgbox", "data-address": state.frame });
     fill(main, head, box);

@@ -2,7 +2,7 @@
    budgeting, and fabric costs worked out from them. Every figure comes from the server (rules/forecast.py,
    rules/yarn_data.py); nothing is worked out here but the drawing. A forecast never changes a rate or a verdict; a fibre's scope that
    holds a price in rupees a kilo sets today's yarn rate (GP, 29 Nov 2026).
-   Yarn forecast's chips (IA v3 part D3): Forecast (each yarn: its history and forecast with the interval, the model used,
+   Yarn forecast's sub-tabs (IA v3 part D3; one switch in the head, GP 17 Dec 2026): Forecast (each yarn: its history and forecast with the interval, the model used,
    its backtest against the baseline, the series it rests on and through which month) · Fabric cost ahead (today's Budget
    page, web/pages/budget.js, drawn here as it is: #forecast/ahead; #budget opens it) · How well it predicted the past (on
    the page and as Excel) · Settings (the sources' switches, each fibre's scope, the price sites). Data sources and Our
@@ -57,11 +57,11 @@
   RP.page("forecast", { title: "Yarn forecast", section: "Prices", v3: true }, async (arg, ctx) => {
     const [first, ...more] = String(arg || "").split("/");
     const tab = TABS.some(t => t[0] === first) ? first : "forecast";
-    // the new look (13 Dec 2026): the second level as Purchases' chips (Order · Order group) under the area's one tab row
-    const chips = RP.kit.chipRow(h("div", { class: "yf-chiprow", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
-      h("a", { class: "chip yf-chip" + (id === tab ? " on" : ""), role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label))));          // one row sliding sideways on a phone (FE-Kit)
-    // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under these chips
-    if (tab === "ahead") return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips), ...await RP.pages.budget.render(more.join("/"), ctx))];
+    // the second level (GP, 17 Dec 2026, "sub of sub tab ... take table toolbar"): one small switch, as Purchases' Order ·
+    // Order group; the page has no table toolbar, so it sits beside the area's tab row in the head (FE-Kit's subSwitch)
+    ctx.headSwitch(RP.kit.subSwitch("Yarn forecast", TABS.map(([id, label]) => ["#forecast" + (id === "forecast" ? "" : "/" + id), label, id === tab]), "yf-subseg"));
+    // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under this switch
+    if (tab === "ahead") return [h("div", { class: "yf-page" }, ...await RP.pages.budget.render(more.join("/"), ctx))];
     const p = await getJSON("/api/forecast");
     const st = p.status;
     const head = h("div", { class: "card yf-head" },
@@ -89,7 +89,7 @@
     // no paragraph on the page: the method and the backtest's limits are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
       "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, ...(Array.isArray(p.caveats) ? p.caveats : [p.caveats]), ...infoMore);
-    return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips),
+    return [h("div", { class: "yf-page" },
       p.trained ? null : emptyState(p, st, ctx),
       // the cotton forecasts' spinner is kept as chosen; the data picking another is said here, never switched by itself
       p.cotton_spinner && p.cotton_spinner.words ? h("div", { class: "notice warn", role: "status", id: "yf-spinner-note" }, p.cotton_spinner.words) : null, head, body)];

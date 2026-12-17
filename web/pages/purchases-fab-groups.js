@@ -16,6 +16,7 @@
   const groupsTable = () => list.table || (list.table = RP.table({
     id: "groups", label: "Fab groups", code: "code", tableClass: "fg-fill",          // the table fills the page's width (look v2)
     key: g => g.code, title: g => g.code,
+    toolLead: () => purchSwitch(),          // Fabric list · Fabric group at the toolbar's left (GP, 17 Dec 2026)
     open: g => { if (may("page:groups")) leave("#group/" + encodeURIComponent(g.code)); },
     // the ids are the server's download columns (rules/table_tool.py GROUP_COLS); the server sorts by each
     columns: [

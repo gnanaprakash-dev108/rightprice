@@ -25,7 +25,9 @@ API = "/api/purchases/lines"
 KEY = "rp-table:purchase-lines:v1"
 FORMER = ["order_type", "sourcing", "unit", "currency", "month", "mill", "counts", "group", "code"]       # the page's filters before (its chips)
 # a toolbar's children, each as its tag, class (without "on") and icon: the same list on Right cost and on Purchase lines
-SHAPE = """sel => [...document.querySelector(sel).children].map(e => [e.tagName, [...e.classList].filter(c => c !== 'on').join('.'),
+# the page's own filter chips in the toolbar (.plshown: Bulk / Sample / Return / All lines; GP, 17 Dec 2026) and its sub-tab switch
+# at the toolbar's left (.subseg: Order · Order group; GP, 17 Dec 2026) are the page's, not the shared toolbar's: left out of its shape
+SHAPE = """sel => [...document.querySelector(sel).children].filter(e => !e.classList.contains('plshown') && !e.classList.contains('subseg')).map(e => [e.tagName, [...e.classList].filter(c => c !== 'on').join('.'),
     (e.querySelector('svg') || {innerHTML: ''}).innerHTML.slice(0, 60),
     e.tagName === 'SPAN' && e.querySelector('button.selbtn') ? 'sort' : ''].join('|'))"""
 HEADS = f"""() => [...document.querySelectorAll("{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell)")].map(t => t.textContent.replace(/[▲▼]/g, '').trim())"""
@@ -55,6 +57,7 @@ def run(data, check, cb):
                     on_phone(page, app, check)
                 else:
                     toolbar(page, app, check)
+                    compact_head(page, app, check, cb.DESK)
                     columns(page, app, check)
                     search(page, app, check)
                     views(page, app, check)
@@ -149,7 +152,7 @@ def toolbar(page, app, check):
     fresh(page, app)
     errors0 = len(page.errors)
     pl = page.evaluate(SHAPE, f"{T} .rctool")
-    named = page.evaluate(f"""() => [...document.querySelector("{T} .rctool").children].map(e => e.getAttribute('aria-label') || e.className)""")
+    named = page.evaluate(f"""() => [...document.querySelector("{T} .rctool").children].filter(e => !e.classList.contains('plshown') && !e.classList.contains('subseg')).map(e => e.getAttribute('aria-label') || e.className)""")
     old = page.locator(".main .rpg, .main .plfilters, .main .rpg-bar").count()
     check("Purchase lines (part F3-C): the toolbar is Right cost's, element for element in its order (like search, exact search, the divider, the "
           "search box, Search, \"Showing X of Y records\", the space, card view, list view, the saved views, the sort and its direction, the filter, "
@@ -159,6 +162,52 @@ def toolbar(page, app, check):
           and page.locator(f"{T} :is(table, .rpag).grid :is(thead th, .ag-header-cell) input.cb[aria-label='Select all loaded rows']").count() == 1
           and page.locator(f"{T} .gridwrap > .colside button:has-text('Columns')").count() == 1 and old == 0 and len(page.errors) == errors0,
           f"Right cost {rc}\nPurchase lines {pl}\n{named}; old {old} {page.errors[errors0:][:3]}")
+
+
+# ---------------------------------------------------------------- the compact page head (GP, 17 Dec 2026)
+def compact_head(page, app, check, desk):
+    """GP, 17 Dec 2026 ("still lots of empty space, use page efficiently"): at 1366 x 800 the title, the tabs and the page's
+    button share one row, the sub-tabs (Order · Order group) are one switch at the toolbar's left, the filter chips are in the
+    toolbar, no line of text sits above it, and the table starts high and fills the page down to the screen's foot (its own
+    scroll). Right cost is the model for space (GP, 17 Dec 2026): Purchases › Order's and Fabric › Fabric group's toolbars
+    start where Right cost's does (within 8 px)."""
+    page.set_viewport_size({"width": 1366, "height": 800})
+    try:
+        fresh(page, app)
+        errors0 = len(page.errors)
+        page.wait_for_timeout(400)
+        got = page.evaluate(f"""() => {{ const r = s => {{ const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }};
+            const head = document.querySelector('.main .pghead'), mid = e => {{ const b = e.getBoundingClientRect(); return b.top + b.height / 2; }};
+            const parts = head ? ['.ptitle', '.tabs', '.fab'].map(s => head.querySelector(s)) : [];
+            const ys = parts.filter(Boolean).map(mid);
+            const tool = document.querySelector("{T} .rctool"), above = tool ? [...document.querySelectorAll('.main .rp-purch > :is(p, .plshown)')].filter(e => e.getBoundingClientRect().bottom <= tool.getBoundingClientRect().top).length : -1;
+            const sw = tool && tool.firstElementChild, b = sw && [...sw.querySelectorAll('.subseg-b')];
+            return {{ table: r("{T} .gridwrap"), one: parts.length === 3 && parts.every(Boolean) && Math.max(...ys) - Math.min(...ys) < 16,
+              chips: !!(tool && tool.querySelector('.plshown .chip[data-type=Bulk]')), above, h: innerHeight,
+              switch: sw && sw.classList.contains('subseg') ? b.map(x => x.textContent + (x.classList.contains('on') ? '*' : '')) : null,
+              same: !!(sw && tool.querySelector('.ib')) && Math.abs(sw.getBoundingClientRect().height - tool.querySelector('.ib').getBoundingClientRect().height) <= 1,
+              inHead: head ? head.querySelectorAll('.subseg, .purchchips').length : -1, oneRow: tool ? tool.getBoundingClientRect().height < 60 : false }}; }}""")
+        t = got["table"]
+        check("Purchases › Order at 1366 x 800 (GP, 17 Dec 2026, compact page head): the title, the tabs and Upload purchase file in one row; "
+              "Order · Order group one switch at the toolbar's left (the height of its buttons, Order picked), none in the head; Bulk / Sample / "
+              "Return in the same one-row toolbar, no line of text above it; the table starts at 200 px or higher and its bottom reaches the "
+              "screen's foot (within 16 px)",
+              got["one"] and got["chips"] and got["above"] == 0 and got["switch"] == ["Order*", "Order group"] and got["same"] and got["inHead"] == 0
+              and got["oneRow"] and t is not None and t[0] <= 200 and abs(t[1] - got["h"]) <= 16
+              and len(page.errors) == errors0, f"{got} {page.errors[errors0:][:3]}")
+        # Right cost is the model for space (GP, 17 Dec 2026): the same head, so the toolbar starts at the same height
+        tops = {}
+        for addr, sel in (("rightcost", ".main .toolbar.rctool"), ("purchase-lines", f"{T} .rctool"), ("groups", ".rpt[data-table='groups'] .rctool")):
+            page.goto(f"{app.base}/?at={time.time()}#{addr}")
+            page.wait_for_selector(sel, timeout=60000)
+            page.wait_for_timeout(600)
+            tops[addr] = page.evaluate("s => Math.round(document.querySelector(s).getBoundingClientRect().top)", sel)
+        check("Right cost is the model for space (GP, 17 Dec 2026): at 1366 x 800 the toolbars of Purchases › Order and Fabric › Fabric group "
+              "start within 8 px of Right cost's",
+              all(v is not None for v in tops.values()) and abs(tops["purchase-lines"] - tops["rightcost"]) <= 8
+              and abs(tops["groups"] - tops["rightcost"]) <= 8 and len(page.errors) == errors0, f"{tops} {page.errors[errors0:][:3]}")
+    finally:
+        page.set_viewport_size(desk)
 
 
 # ---------------------------------------------------------------- the Columns panel: tick, drag, Reset to default, each kept
@@ -232,6 +281,9 @@ def search(page, app, check):
           f"like {q1} {n1}/{w1}; exact {q2} {n2}/{w2} {set(c2)}; exact part {q3} {page.errors[errors0:][:3]}")
 
 
+ON = lambda page: page.evaluate("() => [...document.querySelectorAll('.rctool .plshown .chip.on')].map(e => e.textContent.trim())")
+
+
 # ---------------------------------------------------------------- saved views
 def views(page, app, check):
     page.goto(f"{app.base}/?at={time.time()}#purchase-files")
@@ -240,22 +292,25 @@ def views(page, app, check):
     fresh(page, app)
     errors0 = len(page.errors)
     bulk = app.api(API + "?order_type=Bulk&limit=1")["total"]
-    # GP, 17 Dec 2026: it opens on Bulk (the Default view), "Showing bulk orders" with the chips Bulk / Sample / Return beside it
-    first = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("order_type"), page.url.split("#")[1], page.inner_text(".plshown"),
-             last_query(page).get("counts")]
+    # GP, 17 Dec 2026: it opens on Bulk (the Default view), its chip Bulk picked among Bulk / Sample / Return / All lines in the
+    # table's toolbar (the compact page head: no sentence above the table, no tag for the default filter)
+    first = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("order_type"), page.url.split("#")[1], ON(page),
+             last_query(page).get("counts"), page.locator(f"{T} .chips .chip").count()]
     page.click(f"{T} .rctool .selbtn >> nth=0")
     offered = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     before = len(asked(page))
     page.click(".menu :is(button, wa-dropdown-item):has-text('All lines')")
     settle(page, before)
-    page.wait_for_function("() => /Showing all lines/.test(document.querySelector('.plshown').textContent)")
+    page.wait_for_function("() => !!document.querySelector('.rctool .plshown .chip.on[data-type=all]')")
     every = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts"), page.url.split("#")[1]]
     facets = app.api(API + "?limit=1")["facets"]["total"]
     # the old address of All lines, opened afresh (a browser that has never chosen a view)
     fresh(page, app, "purchase-lines/all")
-    old = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), "Showing all lines" in page.inner_text(".plshown")]
-    page.click(".plshown button:has-text('Only the lines that count')")
-    page.wait_for_function("() => /Showing the lines that count/.test(document.querySelector('.plshown').textContent)")
+    old = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), ON(page) == ["All lines"]]
+    page.click(f"{T} .rctool .selbtn >> nth=0")
+    before = len(asked(page))
+    page.click(".menu :is(button, wa-dropdown-item):has-text('Lines that count')")
+    settle(page, before)
     drawn(page)
     back = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), urllib.parse.unquote(page.url.split("#")[1])]
     page.click(f"{T} .rctool .selbtn >> nth=0")
@@ -264,10 +319,10 @@ def views(page, app, check):
     settle(page, before)
     dflt = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("order_type"), last_query(page).get("counts")]
     check("Purchase lines: the saved views are Default, Lines that count and All lines; the page opens on Bulk (the Default: GP, 17 Dec 2026), "
-          "says so above the table, and All lines shows every line (#purchase-lines/all); the old address #purchase-lines/all opens All lines, "
-          "\"Only the lines that count\" shows the same number as Purchase files' \"Purchase lines that count\"; Default is Bulk again",
+          "its Bulk chip picked in the toolbar (no tag under it), and All lines shows every line (#purchase-lines/all); the old address "
+          "#purchase-lines/all opens All lines (its chip picked), the view Lines that count shows the same number as Purchase files' \"Purchase lines that count\"; Default is Bulk again",
           offered[:3] == ["Default", "Lines that count", "All lines"] and first[0] == "Default" and first[1] == bulk and first[2] == "Bulk" and first[5] is None
-          and first[3] == "purchase-lines" and "Showing bulk orders" in first[4]
+          and first[3] == "purchase-lines" and first[4] == ["Bulk"] and first[6] == 0
           and every[0] == "All lines" and every[1] == facets and every[2] is None and every[3] == "purchase-lines/all" and every[1] > first[1]
           and old == ["All lines", facets, True] and back == ["Lines that count", counted, "purchase-lines/counts=counts"] and dflt == ["Default", bulk, "Bulk", None]
           and len(page.errors) == errors0,
@@ -280,7 +335,7 @@ def views(page, app, check):
     settle(page, before)
     drawn(page)
     ret = page.evaluate(f"""() => {{ const t = document.querySelector("{T}"), cells = c => [...t.querySelectorAll(`:is(td, .ag-cell)[col-id="${{c}}"], td[data-col="${{c}}"]`)].map(e => e.textContent.trim());
-        return [document.querySelector('.plshown').textContent, [...document.querySelectorAll('.plshown .plchips .chip.on')].map(e => e.textContent),
+        return [t.querySelectorAll('.chips .chip').length, [...document.querySelectorAll('.plshown .plchips .chip.on')].map(e => e.textContent),
           t.querySelectorAll('.rettag').length, cells('qty'), cells('value_rs'), [...t.querySelectorAll('.negfig')].map(e => getComputedStyle(e).color)]; }}""")
     q_ret = last_query(page).get("order_type")
     # GP, 17 Dec 2026 ("Use the whole page"): the table fills its card's width, the room left over in one words column
@@ -293,7 +348,7 @@ def views(page, app, check):
     neg = [r for r in returns["rows"] if (r["qty"] or 0) < 0]
     check("Purchase lines: the chips Bulk / Sample / Return set the order type in one click; a return line shows a red Return tag and its "
           "negative quantity and value in brackets, in red, with no minus sign",
-          q_ret == "Return" and "Showing returns to the supplier" in ret[0] and ret[1] == ["Return"] and ret[2] >= min(returns["total"], 1)
+          q_ret == "Return" and ret[0] == 0 and ret[1] == ["Return"] and ret[2] >= min(returns["total"], 1)
           and (not neg or (all(x.startswith("(") and x.endswith(")") for x in ret[3] if x) and not any("\u2212" in x or "-" in x for x in ret[3] + ret[4])
                            and len(set(ret[5])) == 1))
           and bulk_again == [bulk, "Bulk"] and len(page.errors) == errors0,
@@ -362,7 +417,9 @@ def filters(page, app, check):
         settle(page, before)
         q = last_query(page)
         want = server(app, **{fid: val})["total"]
-        chip = page.locator(f"{T} .chips .chip").all_inner_texts()
+        # an order type the toolbar's own chips name (Bulk / Sample / Return) is said by that chip, picked, not by a tag under the
+        # toolbar (the compact page head, GP 17 Dec 2026); any other filter has its tag
+        chip = page.locator(f"{T} .chips .chip").all_inner_texts() + [labels[0] + ": " + t for t in page.locator(f"{T} .rctool .plshown .chip.on:not([data-type=all])").all_inner_texts()]
         url = urllib.parse.unquote(urllib.parse.unquote(page.url.split("#")[1]))
         dot = page.locator(f"{T} .rctool button[aria-label='Filters'] .dot").count()
         ok = q.get(fid) == val and total_said(page) == want and want > 0 and any(chip_text.startswith(labels[FORMER.index(fid)]) for chip_text in chip) and url == f"purchase-lines/{fid}={val}" and dot == 1
@@ -492,9 +549,9 @@ def on_phone(page, app, check):
     sheet = page.inner_text(".bsheet .sfsheet")
     page.click(".bsheet button:has-text('Done')")
     page.wait_for_function("() => !document.querySelector('.bsheet')")
-    check("Purchase lines on an iPhone 13: the phone's toolbar (the search, Sort and filter, ⋮), the rows as compact rows inside the screen, the count under "
+    check("Purchase lines on an iPhone 13: the phone's toolbar (the sub-tab switch Order · Order group first, GP 17 Dec 2026; the search, Sort and filter, ⋮), the rows as compact rows inside the screen, the count under "
           "the toolbar, nothing sideways; Sort and filter offers the search's kind, the saved views, the sort and the filters",
-          kids == ["search", "Sort and filter", "More"] and len(rows) == PAGE and all(rows) and sideways and re.fullmatch(r"\d+ of [\d,]+ records", count) is not None
+          kids == ["Order", "search", "Sort and filter", "More"] and len(rows) == PAGE and all(rows) and sideways and re.fullmatch(r"\d+ of [\d,]+ records", count) is not None
           and all(w in sheet for w in ("Contains", "Exact", "Saved search", "Sort by", "Filters")) and len(page.errors) == errors0,
           f"{kids} {len(rows)} rows inside {all(rows)} sideways ok {sideways} {count!r} {sheet[:120]!r} {page.errors[errors0:][:3]}")
 

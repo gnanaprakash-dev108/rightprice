@@ -156,7 +156,7 @@
     const headOpts = { hold };
     const defs = cols.map(c => {
       const sel = c.type === "select", pin = o.pinned(c), drag = sel ? null : o.dragged(c);
-      return { colId: c.id, headerName: "", width: sel ? 44 : drag || (slot.gave && slot.gave[c.id]) || slot.fit[c.id] || (c.num ? 90 : 120), minWidth: sel ? 44 : 24, maxWidth: sel ? 44 : ROOMY,
+      return { colId: c.id, headerName: "", width: sel ? 44 : drag || (slot.gave && slot.gave[c.id]) || slot.fit[c.id] || (c.num ? 90 : 120), minWidth: sel ? 44 : 24, maxWidth: sel ? 44 : ROOMY,          // ROOMY for the stretch; a drag of any other column is held at WIDE (onColumnResized)
         pinned: pin ? "left" : null, suppressMovable: sel || pin, resizable: !sel, sortable: false,
         type: c.num || c.type === "num" ? "rightAligned" : undefined, autoHeight: !(sel || c.num || c.type === "num"),          // a figure or the tick box is one line: not measured (100 rows x every cell is slow)
        
@@ -198,7 +198,13 @@
       },
       onRowClicked: e => { const q = hold.o; if (q.onRow && !(e.event && own(e.event))) q.onRow(e.data.r); },
       onCellKeyDown: e => { const q = hold.o; if (q.onRow && e.event && e.event.key === "Enter" && !own(e.event)) q.onRow(e.data.r); },
-      onColumnResized: e => { const q = hold.o; if (e.finished && e.source === "uiColumnResized" && e.column && q.onWidth) { const c = byId[e.column.getColId()]; if (c) q.onWidth(c, Math.round(e.column.getActualWidth())); } },
+      onColumnResized: e => { const q = hold.o;
+        // a drag passes WIDE only on the stretched column (up to ROOMY): any other is held at WIDE
+        if (e.source === "uiColumnResized" && slot.api) {
+          const over = (e.columns || (e.column ? [e.column] : [])).filter(col => col.getColId() !== slot.sid && col.getActualWidth() > WIDE);
+          if (over.length) slot.api.setColumnWidths(over.map(col => ({ key: col.getColId(), newWidth: WIDE })), !!e.finished, "api");
+        }
+        if (e.finished && e.source === "uiColumnResized" && e.column && q.onWidth) { const c = byId[e.column.getColId()]; if (c) q.onWidth(c, Math.round(Math.min(e.column.getActualWidth(), e.column.getColId() === slot.sid ? ROOMY : WIDE))); } },
       onDragStopped: () => { const q = hold.o; if (!q.onOrder || !slot.api) return; const ids = slot.api.getColumnState().map(s => s.colId); if (ids.join() !== cols.map(c => c.id).join()) q.onOrder(ids); },
     };
     // made once the box is on the page (the list puts it there in the same turn): AG Grid measures what it draws
@@ -342,6 +348,12 @@
     // every drawing measures the columns not dragged (a page's figures may come after its rows: Right cost's cost groups),
     // each kept at the larger of its old and new width, so a column only widens (C21)
     const measure = cols.filter(c => c.type !== "select" && !o.dragged(c)).map(c => c.id);
+    // the stretch: off when the page widens its columns itself (o.stretch === false: Yarn prices); a column named by o.stretch,
+    // else the longest words column, picked among the columns shown only (one hidden since gives the stretch to another)
+    const off = o.stretch === false;
+    const vis = id => { const col = id && cols.some(x => x.id === id) ? api.getColumn(id) : null; return !!(col && col.isVisible()); };
+    if (slot.longId && !vis(slot.longId)) { slot.longId = null; slot.longW = 0; }
+    const pick = () => off ? null : typeof o.stretch === "string" && vis(o.stretch) ? o.stretch : slot.longId;
     if (measure.length) {
       const need = natural(host, measure);
       const widths = [];
@@ -357,16 +369,17 @@
         slot.fit[id] = Math.min(w, WIDE);
         if (Math.round(col.getActualWidth()) !== slot.fit[id]) widths.push({ key: id, newWidth: slot.fit[id] });
         // the longest words column: a capped words column, by its words' own width (before the cap)
-        if (capOf(c) && !(slot.longW >= (need[id] || 0))) { slot.longW = need[id] || 0; slot.longId = id; }
+        if (!off && capOf(c) && col.isVisible() && !(slot.longW >= (need[id] || 0))) { slot.longW = need[id] || 0; slot.longId = id; }
       }
       // the stretched column keeps its stretch here: it is set once below, from its measured width
-      const keep = o.stretch || slot.longId, set = widths.filter(x => x.key !== keep);
+      const keep = pick(), set = widths.filter(x => x.key !== keep);
       if (set.length) api.setColumnWidths(set, true, "api");
     }
     // the longest words column (o.stretch names it), not dragged by the person, counted at its measured width until the room
     // left over is given to it below
-    const sid = o.stretch || slot.longId, sc = sid && cols.find(x => x.id === sid), scol = sc && !o.dragged(sc) ? api.getColumn(sid) : null;
+    const sid = pick(), sc = sid && cols.find(x => x.id === sid), scol = sc && !o.dragged(sc) ? api.getColumn(sid) : null;
     const sbase = scol ? (slot.fit[sid] || scol.getActualWidth()) : 0;
+    slot.sid = scol ? sid : null;          // the stretched column now (a drag may take it past WIDE)
     // the room: wider than the box can show, the capped words columns give way first, down to 160 px (C26)
     const outer = host.closest(".gridwrap") || host, side = outer.querySelector(".colside");
     const par = outer.parentElement, ps = par ? getComputedStyle(par) : null, vp = host.querySelector(".ag-grid-viewport");
@@ -391,7 +404,7 @@
     if (scol && scol.isVisible()) {
       const base = (slot.gave && slot.gave[sid]) || sbase;
       const others = api.getAllDisplayedColumns().reduce((t, c) => t + (c === scol ? 0 : c.getActualWidth()), 0);
-      const want = room > 0 ? Math.max(base, Math.floor(room - others)) : base;
+      const want = Math.min(room > 0 ? Math.max(base, Math.floor(room - others)) : base, ROOMY);
       if (Math.round(scol.getActualWidth()) !== want) api.setColumnWidths([{ key: sid, newWidth: want }], true, "api");
     }
   }
@@ -430,7 +443,10 @@
       const n = api.getDisplayedRowCount(), last = n ? api.getDisplayedRowAtIndex(n - 1) : null;
       const head = host.querySelector(".ag-header"), headH = head ? head.offsetHeight : 46;
       const rowsH = last ? (last.rowTop || 0) + (last.rowHeight || 40) : 0;
-      const top = host.getBoundingClientRect().top, foot = host.closest(".main.listpage") ? 12 : 24;
+      // the compact page head (GP, 17 Dec 2026): the table's card (its "Scroll for the next N" line under the rows too) ends
+      // 12 px above the screen's foot, so the table fills the page with no empty band under it
+      const hb = host.getBoundingClientRect(), wrap = host.closest(".gridwrap"), below = wrap ? Math.max(0, wrap.getBoundingClientRect().bottom - hb.bottom) : 0;
+      const top = hb.top, foot = 12 + below;
       const room = Math.max(260, innerHeight - Math.max(top, 0) - foot);
       host.style.height = Math.ceil(Math.min(headH + rowsH + sbX + 2, room)) + "px";
     };
@@ -438,7 +454,11 @@
     requestAnimationFrame(() => { size(); requestAnimationFrame(size); });
     api.addEventListener("columnResized", e => { if (e.finished) size(); });
     api.addEventListener("rowDataUpdated", size);
-    const onResize = () => { if (!host.isConnected) { removeEventListener("resize", onResize); return; } if (refit && !api.isDestroyed()) refit(); size(); };
+    // a window being resized sends many events: the columns measured and the box sized once a frame, not at each
+    let frame = 0;
+    const onResize = () => { if (!host.isConnected) { removeEventListener("resize", onResize); return; }
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (!host.isConnected || api.isDestroyed()) return; if (refit) refit(); size(); }); };
     addEventListener("resize", onResize);
     return size;
   }
@@ -455,7 +475,7 @@
     return true;
   }
   // Reset to default: the measured widths forgotten, so the next drawing measures afresh
-  const reset = slot => { if (slot) { slot.fit = {}; slot.gave = null; slot.stretch = null; } };
+  const reset = slot => { if (slot) { slot.fit = {}; slot.gave = null; slot.longId = null; slot.longW = 0; slot.sid = null; } };
 
   window.RP = window.RP || {};
   RP.ag = { table, append, ready, usable, want, reset, failed: () => failed, CAP, GIVE };
