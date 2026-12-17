@@ -4889,10 +4889,13 @@ def main():
 
                 # IA v3 D8: Bring in prices opens for page:forecast too (Data sources and Our mills' prices), its three ways in for do:edit_rates only
                 want = {"Viewer": {"intake page"}, "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload", "intake page"}}
-                want["Rates editor"] = {"edit rates", "bring in prices", "rate tables edit", "add cotton", "cost sheet upload",
-                                        "apply drafts", "mark seen", "list upload", "add to list", "intake page",
-                                        "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
-                want["Admin"] = want["Rates editor"] | {"clear uploads"}            # part F2: Clear is an admin's only
+                # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): the Rates editor keeps its uploads and Purchases' admin
+                # actions but is offered no rate edit (Yarn prices' Upload, the rate card's boxes, cotton, exchange rates, Bring in
+                # prices' three ways in, order types) and no Apply drafts; the Admin is offered every one of them
+                rate_edits = {"edit rates", "bring in prices", "rate tables edit", "add cotton", "apply drafts", "order types", "exchange rate entry"}
+                want["Rates editor"] = {"cost sheet upload", "mark seen", "list upload", "add to list", "intake page",
+                                        "merge groups", "purchase upload", "library upload"}
+                want["Admin"] = want["Rates editor"] | rate_edits | {"clear uploads"}            # part F2: Clear is an admin's only
                 for who, role in people:
                     seen, refused = offered(who)
                     got = {k for k, v in seen.items() if v}

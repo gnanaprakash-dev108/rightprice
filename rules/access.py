@@ -163,7 +163,7 @@ FIXED = FIXED | {"do:edit_rates", "do:apply_drafts"}     # GP, 17 Dec 2026 ("Eve
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
-    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # may edit rates and apply mill cost sheet drafts; no user admin; own Right cost (H4)
+    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # no rate edits nor drafts (GP, 17 Dec 2026: an admin's alone); no user admin; own Right cost (H4)
     BUYER: _PAGES | {"do:upload", "do:record_steps", "do:mark_seen", "do:draft"},   # every page, uploads, steps, drafts
     VIEWER: set(_PAGES) - {"page:rates", "page:costsheets"},   # read only; no Rates and settings (IA v3, GP's answer 34)
 }

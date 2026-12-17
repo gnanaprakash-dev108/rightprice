@@ -19,6 +19,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, VIEWER = "gp@example.com", "market.viewer@example.com"
@@ -129,13 +130,20 @@ def fx_names(browser, app, check, cb):
     """GP, 13 Dec 2026 (names, not e-mails, everywhere): Exchange rates says who entered a rate by name (Users and roles), the
     e-mail in its hover; the server sends entered_by_name beside entered_by (kept). A made-up rate for a currency and month no
     purchase line has (nothing else on the page or any figure moves)."""
-    editor = "fx.editor@example.com"
+    # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): the made-up person who enters the rate is an Admin; a made-up
+    # Rates editor is refused (403) and nothing is written
+    editor, rates_editor = "fx.editor@example.com", "fx.rates@example.com"
+    for email, role, name in ((editor, "Admin", "Made-up FX editor"), (rates_editor, "Rates editor", "Made-up rates editor")):
+        try:
+            app.api("/api/users/add", {"email": email, "role": role, "name": name}, who=ADMIN)
+        except Exception:  # noqa: BLE001 - kept from an earlier run on the same database
+            pass
+    seen, got, refused = {}, [], None
     try:
-        app.api("/api/users/add", {"email": editor, "role": "Rates editor", "name": "Made-up FX editor"}, who=ADMIN)
-    except Exception:  # noqa: BLE001 - kept from an earlier run on the same database
-        pass
-    seen, got = {}, []
-    try:
+        try:
+            app.api("/api/fx-rates", {"currency": "CHF", "month": "2020-01", "rate": 60.5, "source": "rate paid", "note": "made up"}, who=rates_editor)
+        except urllib.error.HTTPError as e:
+            refused = e.code
         app.api("/api/fx-rates", {"currency": "CHF", "month": "2020-01", "rate": 61.5, "source": "rate paid", "note": "made up"}, who=editor)
         got = [r for r in app.api("/api/fx-rates", who=VIEWER)["rates"] if r["currency"] == "CHF" and r["month"] == "2020-01"]
         for who in (VIEWER, ADMIN):
@@ -151,14 +159,14 @@ def fx_names(browser, app, check, cb):
         # writes do, so every app on this database reads them afresh
         import psycopg
         with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
-            conn.execute("DELETE FROM fx_rate WHERE currency = 'CHF' AND month = '2020-01-01' AND entered_by = %s", (editor,))
-            conn.execute("DELETE FROM app_user WHERE email = %s", (editor,))
+            conn.execute("DELETE FROM fx_rate WHERE currency = 'CHF' AND month = '2020-01-01' AND entered_by IN (%s, %s)", (editor, rates_editor))
+            conn.execute("DELETE FROM app_user WHERE email IN (%s, %s)", (editor, rates_editor))
             conn.execute("UPDATE store_state SET version = version + 1 WHERE kind IN ('fx', 'users')")
     check("Exchange rates (GP, 13 Dec 2026): who entered a rate shows by name, the e-mail in its hover (for a Viewer and an admin); "
-          "the server keeps the e-mail beside the name",
-          got and got[-1]["entered_by"] == editor and got[-1]["entered_by_name"] == "Made-up FX editor"
+          "the server keeps the e-mail beside the name; a Rates editor may not enter one (403, GP 17 Dec 2026: every rate edit is an Admin's alone)",
+          refused == 403 and got and all(r["entered_by"] == editor for r in got) and got[-1]["entered_by"] == editor and got[-1]["entered_by_name"] == "Made-up FX editor"
           and all(["Made-up FX editor", editor] in v["hover"] and editor not in v["text"] and not v["errors"] for v in seen.values()),
-          json.dumps(seen)[:600])
+          f"refused {refused} " + json.dumps(seen)[:600])
 
 
 

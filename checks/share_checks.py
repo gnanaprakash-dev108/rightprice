@@ -2,7 +2,8 @@
 made-up people and made-up lines only. An Admin shares 2 of a Buyer's 3 lines with another Buyer and a Viewer: they see exactly
 those 2 (marked "Shared by" the Admin) and not the third; every change they try on a shared line is refused; the Admin sees who
 each line is shared with, and its Log names the share; unsharing takes a line away; Delete forever of a line or a person takes
-its shares; only an Admin may share. Called by check_server.py's part "share" with one line."""
+its shares; only an Admin may share. New cost's Save on a line is its owner's or an Admin's alone (GP, 17 Dec 2026), even
+for a role that sees everyone's lines. Called by check_server.py's part "share" with one line."""
 import os
 
 ADM, OWNER, OTHER, VIEW, GONE, GP = ("sha.admin@example.com", "sam.buyer@example.com", "sia.buyer@example.com",
@@ -123,6 +124,35 @@ def _run(c, check, k):  # noqa: C901
           and c.get("/api/costs", params={"key": keys[1]}, headers=h(VIEW)).status_code == 200, un.text[:200] + str(left))
     nu = c.post("/api/lines/unshare", json={"keys": two, "emails": [OTHER]}, headers=h(OWNER)).status_code
     check(f"{k} a Buyer may not stop sharing either (403)", nu == 403, str(nu))
+
+    # ---------------------------------------------------------------- only its owner or an Admin saves a line in New cost
+    # GP, 17 Dec 2026: a role that sees everyone's lines (here the Buyer, given "See everyone's Right cost" for a moment) but
+    # does not own the line is refused New cost's Save on it (403, the owner words), the line as it was; its owner and an Admin
+    # save it. The third line, never shared.
+    from rules import rightcost
+    i2, k2 = lines[2], keys[2]
+    epi = lambda: float(c.get("/api/costs", params={"key": k2}, headers=h(OWNER)).json()["rows"][0].get("epi") or 0)
+    save = lambda who, n: c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MU-SHR-3", "Supplier": MILL, "EPI": n, "_id": i2}),
+                                 headers=h(who))
+    epi0 = epi()
+    ticked = c.post("/api/users/permissions", json={"changes": [{"role": "Buyer", "permission": "do:see_everyone", "allowed": True}]}, headers=h(GP))
+    try:
+        sees = c.get("/api/costs", params={"key": k2}, headers=h(OTHER)).status_code
+        wide = save(OTHER, 161)
+        epi1 = epi()
+    finally:
+        back = c.post("/api/users/permissions", json={"changes": [{"role": "Buyer", "permission": "do:see_everyone", "allowed": False}]}, headers=h(GP))
+    check(f"{k} New cost's Save: another Buyer who sees everyone's lines but does not own this one is refused (403, '{rightcost.OWNER_WORDS}'), "
+          "the line as it was",
+          ticked.status_code == 200 and back.status_code == 200 and sees == 200 and wide.status_code == 403
+          and wide.json().get("detail") == rightcost.OWNER_WORDS and epi1 == epi0,
+          f"{ticked.status_code} {back.status_code} {sees} {wide.status_code} {wide.text[:200]} {epi0} {epi1}")
+    by_owner, owner_epi = save(OWNER, 162), epi()
+    by_admin, admin_epi = save(ADM, 163), epi()
+    check(f"{k} New cost's Save: the line's owner saves it, and an Admin saves it (the same line, its EPI changed each time)",
+          by_owner.status_code == 200 and str(by_owner.json().get("id")) == i2 and owner_epi == 162
+          and by_admin.status_code == 200 and str(by_admin.json().get("id")) == i2 and admin_epi == 163,
+          f"{by_owner.status_code} {by_owner.text[:150]} {owner_epi} {by_admin.status_code} {by_admin.text[:150]} {admin_epi}")
 
     # ---------------------------------------------------------------- Delete forever takes the shares
     dp = c.post("/api/delete-forever", json={"kind": "person", "ids": [GONE]}, headers=h(ADM))

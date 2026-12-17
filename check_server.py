@@ -1360,7 +1360,7 @@ def package_b_checks(c, check, when):
         sv = c.get("/api/app-settings").json()
         by_name = {x["name"]: x for x in sv["settings"]}
         check(f"{k} the trust flag's thresholds are settings with the defaults as built (1.5 times on 3 orders; more than 30% above on fewer than 3 purchases), "
-              "never changed yet, changed by an admin or a rates editor",
+              "never changed yet, changed by an admin alone (GP, 17 Dec 2026)",
               app_settings.DEFAULTS == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30.0, "trust_gap_purchases": 3,
                                         "above_min_pct": 1.0, "above_min_rs": 1.0, "outlier_far": 3.0}
               and app_settings.values() == app_settings.DEFAULTS and set(by_name) == set(app_settings.DEFAULTS)
@@ -4591,9 +4591,13 @@ def access_checks():
         check(tag + "The table names only permissions RightPrice knows, and no address the app does not answer (\"* /path\" entries included)",
               all(known(v) for v in access.ROUTES.values()) and not stale, str(stale))
         D, pages = access.DEFAULTS, {k for k in access.ALL if k.startswith("page:")} - {"page:users"}
-        check(tag + "GP's roles: Admin everything; Rates editor edits rates and applies drafts, no user admin; Buyer every page, "
+        check(tag + "GP's roles: Admin everything; every rate edit and applying drafts an admin's alone (GP, 17 Dec 2026: fixed, so the "
+                    "Rates editor has neither), no user admin for a Rates editor; Buyer every page, "
                     "uploads, steps and drafts, no rate edits; Viewer read only, without Rates and settings and Mill cost sheets (IA v3, GP's answer 34)",
-              D["Admin"] == set(access.ALL) and {"do:edit_rates", "do:apply_drafts"} <= D["Rates editor"] and "do:manage_users" not in D["Rates editor"]
+              D["Admin"] == set(access.ALL) and {"do:edit_rates", "do:apply_drafts"} <= access.FIXED
+              and not {"do:edit_rates", "do:apply_drafts"} & D["Rates editor"] and "do:manage_users" not in D["Rates editor"]
+              and all(not {"do:edit_rates", "do:apply_drafts"} & access.effective(r, {(r, "do:edit_rates"): True, (r, "do:apply_drafts"): True})
+                      for r in ("Rates editor", "Buyer", "Viewer"))
               and pages <= D["Buyer"] and {"do:upload", "do:record_steps", "do:draft"} <= D["Buyer"] and not {"do:edit_rates", "do:apply_drafts", "do:manage_users"} & D["Buyer"]
               and D["Viewer"] == pages - {"page:rates", "page:costsheets"} and all(not p.startswith("do:") for p in D["Viewer"]))
         broken = [f"{q} unticked breaks {p} ({a})" for role in ("Rates editor", "Buyer", "Viewer") for q in pages
@@ -4777,6 +4781,18 @@ def access_checks():
             check(tag + f"{role}: on {len(sample)} addresses (reading, rates, drafts, uploads, steps, alerts, users) each gives "
                         "the route's own answer where the role may, and 403 where it may not",
                   not wrong, "; ".join(wrong))
+        # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): a Rates editor, a Buyer and a Viewer are refused every rate
+        # edit and applying drafts (403, nothing written), and it cannot be ticked for them; an Admin passes the gate
+        rate_edits = [("PUT", "/api/table/Nope", {}), ("POST", "/api/cotton", {}), ("POST", "/api/costsheet/apply", {"ids": []})]
+        refused_rates = {role: [c.request(m, p_, json=b, headers=H(e)).status_code for m, p_, b in rate_edits] for role, e in people.items()}
+        tick = [c.post("/api/users/permissions", json={"changes": [{"role": "Rates editor", "permission": k, "allowed": True}]}, headers=gp)
+                for k in ("do:edit_rates", "do:apply_drafts")]
+        check(tag + "Every rate edit is an Admin's alone (GP, 17 Dec 2026): a Rates editor, a Buyer and a Viewer get 403 on a rate table, "
+                    "a cotton price and applying drafts; an Admin gets the route's own answer; it cannot be ticked for the Rates editor",
+              refused_rates["Admin"] == [404, 400, 400] and all(refused_rates[r] == [403, 403, 403] for r in ("Rates editor", "Buyer", "Viewer"))
+              and [t.status_code for t in tick] == [400, 400] and all("stays with Admin alone" in t.json()["detail"] for t in tick)
+              and "may not edit rates" in c.put("/api/table/Settings", json={}, headers=H("r@example.com")).json()["detail"],
+              f"{refused_rates} {[t.text[:120] for t in tick]}")
         check(tag + "A bookmark of the retired earlier screens (/classic) leads every role to the app's home page",
               all(retired(H(email)) for email in people.values()))
         # no page outside /api/ needs a permission now that /classic is retired: the refusal page is read as written

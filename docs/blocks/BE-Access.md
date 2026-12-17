@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Every rate edit is an Admin's alone; only a line's owner or an Admin saves it in New cost (17 Dec 2026, branch claude/share-lines; not merged)
+
+GP, 17 Dec 2026: "Every rate edit is an Admin's alone". `do:edit_rates` and `do:apply_drafts` join FIXED: Admin only, never
+given to another role on Users and roles (a tick is refused 400, a saved one ignored). The Rates editor keeps its name, but has
+neither now: rate tables, every mill's rate card, yarn and cotton prices, Bring in prices, exchange rates, freight, order types,
+dated rates, app settings and indexes, and applying mill cost sheet drafts, are refused to it (403) and its pages show them read
+only. The labels say "(an admin's alone)". GP, 17 Dec 2026: only a line's owner or an Admin saves it in New cost, even for a
+role that sees everyone's lines (BE-RightCost). Checked: check_server parts access (the roles' matrix, every rate edit refused
+to a Rates editor, a Buyer and a Viewer, and the tick refused), p2, share, yarn_list; check_browser 3, rates and market.
+
 ## do:share_lines; Delete forever takes shares (17 Dec 2026, branch claude/share-lines; not merged)
 
 New permission do:share_lines ("Share Right cost lines with people, to look at"), fixed to Admin (added to FIXED on a line of

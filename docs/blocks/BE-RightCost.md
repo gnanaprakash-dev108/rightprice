@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Only a line's owner or an Admin saves it in New cost (17 Dec 2026, branch claude/share-lines; not merged)
+
+GP, 17 Dec 2026: "Only a line's owner or an Admin saves a line in New cost". `rightcost.Viewer` holds `admin`;
+`owned_or_404(..., owner_or_admin=True)`, used only by New cost's Save on a line (`fabric_list.list_add` with `_id`), refuses a
+role that sees everyone's lines but neither owns the line nor is an Admin: 403 "Only this line's owner or an Admin can save
+changes to it. Nothing was changed." (OWNER_WORDS). Every other change on a line is as before. Checked: check_server part share
+(checks/share_checks.py: a Buyer given See everyone's Right cost is refused, the line unchanged; its owner and an Admin save it).
+
 ## Admin shares Right cost lines to look at (17 Dec 2026, branch claude/share-lines; not merged)
 
 GP: "admin can select one or multiple style and share view permissions to any user". New `rules/line_share.py` (a part's

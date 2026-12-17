@@ -26,7 +26,7 @@
   }
 
   RP.page("cost-checks", { title: "Create cost checks", section: "Rates and settings", tab: false, parent: "settings" }, async (arg, ctx) => {
-    if (!can("do:edit_rates")) return [h("p", { class: "notice" }, "Create cost checks are for an admin or a rates editor.")];
+    if (!can("do:edit_rates")) return [h("p", { class: "notice" }, "Create cost checks are for an admin.")];
     const d = await getJSON("/api/cost-checks");
     const send = async (path, body, said) => {
       try { await (await postJSON(path, body)).json(); toast(said); ctx.reload(); }

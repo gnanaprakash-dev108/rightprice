@@ -478,17 +478,30 @@ def run(data, check, cb):
                 errs = page.errors
                 page.context.close()
                 return got, codes, errs
-            roles = {role: role_view(email) for email, role in PEOPLE}
+            # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): the Admin gets the boxes; a Rates editor sees the sheets
+            # as text like a Buyer, and the server refuses a rate Save from it (403)
+            roles = {role: role_view(email) for email, role in PEOPLE + ((ADMIN, "Admin"),)}
             ok200 = {"/api/freight-rates": 200, "/api/app-settings": 200, "/api/rates/versions": 200, "/api/table/Yarn_Rates": 200}
-            want_roles = {"Rates editor": ({"menu": True, "ratecard": "edit", "freight": "edit", "settings": "edit", "weave merge line": True, "costsheets": "open"}, ok200),
+            want_roles = {"Admin": ({"menu": True, "ratecard": "edit", "freight": "edit", "settings": "edit", "weave merge line": True, "costsheets": "open"}, ok200),
+                          "Rates editor": ({"menu": True, "ratecard": "text", "freight": "text", "settings": "text", "weave merge line": False, "costsheets": "open"}, ok200),
                           "Buyer": ({"menu": True, "ratecard": "text", "freight": "text", "settings": "text", "weave merge line": False, "costsheets": "open"}, ok200),
                           "Viewer": ({"menu": False, "ratecard": "not open", "freight": "not open", "settings": "not open", "costsheets": "not open"},
                                      {"/api/freight-rates": 403, "/api/app-settings": 403, "/api/rates/versions": 403, "/api/table/Yarn_Rates": 200})}
-            check(f"{k} item 6: a Rates editor gets the boxes; a Buyer sees the three sheets as text (no box, Save, + Row, ×, Create new or "
-                  "Weave merge line); a Viewer has no Rates and settings menu, each page says it is not open, an address only page:rates "
-                  "opens answers 403, Market prices' tables still open",
-                  {k_: v[:2] for k_, v in roles.items()} == want_roles and not any(v[2] for v in roles.values()),
-                  str({k_: v for k_, v in roles.items() if v[:2] != want_roles[k_] or v[2]})[:600])
+            def put_status(path, body, who):
+                req = urllib.request.Request(app.base + path, data=json.dumps(body).encode(), method="PUT",
+                                             headers={"X-MS-CLIENT-PRINCIPAL-NAME": who, "Content-Type": "application/json"})
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        return r.status
+                except urllib.error.HTTPError as e:
+                    return e.code
+            saves = {role: put_status("/api/tables", {}, email) for email, role in PEOPLE}
+            check(f"{k} item 6: the Admin gets the boxes; a Rates editor and a Buyer see the three sheets as text (no box, Save, + Row, ×, Create new or "
+                  "Weave merge line; every rate edit is an Admin's alone, GP 17 Dec 2026), and a rate Save from either is refused 403; a Viewer has "
+                  "no Rates and settings menu, each page says it is not open, an address only page:rates opens answers 403, Market prices' tables still open",
+                  {k_: v[:2] for k_, v in roles.items()} == want_roles and not any(v[2] for v in roles.values())
+                  and saves == {"Rates editor": 403, "Buyer": 403, "Viewer": 403},
+                  str({k_: v for k_, v in roles.items() if v[:2] != want_roles[k_] or v[2]})[:600] + str(saves))
 
             # ------------------------------------------------------------ an iPhone 13 (picture 07)
             page = person(size=p.devices["iPhone 13"])
