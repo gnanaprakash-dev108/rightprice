@@ -296,6 +296,9 @@ ROUTES = {
     "GET /api/fx-rates": "page:prices",
     "POST /api/fx-rates": "do:edit_rates",
     "POST /api/fx-rates/import": "do:edit_rates",        # a table of rates brought in as it is (the RBI monthly averages)
+    "GET /api/fx-daily": "page:prices",                  # GP, 17 Dec 2026: the daily FBIL rates, the switches, the last fetches
+    "POST /api/fx-daily/settings": "do:edit_rates",      # the two switches (an admin's alone, as every rate edit)
+    "POST /api/fx-daily/fetch": "do:edit_rates",         # Fetch now
     # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
     # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
     "GET /api/forecast": "page:forecast",
@@ -374,6 +377,7 @@ PAGE_USES = {
                     "GET /api/yarn-prices", "GET /api/yarn-prices/{month}/template",   # Yarn prices by month (GP, 14 Dec 2026)
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/fx-daily",                                            # the daily FBIL rates (GP, 17 Dec 2026)
                     "GET /api/blend-yarns"],      # Blend yarns (3 Dec 2026): the fibre factors, under ⋮ on Yarn prices
     # IA v3 part E7: Rates and settings (web/pages/ratecard.js, freight.js, settings.js and rates-shared.js)
     "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+ROUTES: `GET /api/fx-daily` (page:prices, in PAGE_USES), `POST /api/fx-daily/settings` and `POST /api/fx-daily/fetch` (do:edit_rates: an Admin's alone, GP 17 Dec 2026). Checked: check_server access, fx_daily (a Buyer and a Viewer refused).
+
 ## Every rate edit is an Admin's alone; only a line's owner or an Admin saves it in New cost (17 Dec 2026, branch claude/share-lines; not merged)
 
 GP, 17 Dec 2026: "Every rate edit is an Admin's alone". `do:edit_rates` and `do:apply_drafts` join FIXED: Admin only, never

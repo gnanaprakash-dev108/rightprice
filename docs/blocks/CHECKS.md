@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+`checks/fx_daily_checks.py` (new, check_server part fx_daily): FBIL's and ECB's answers read, the month average, a rate paid untouched, a repeat writes nothing, ECB as backup and FBIL taking its place, the timer's slots (1:45 PM, its half-hour retries, 6:30 AM, Saturday), switch off = no fetch, Admin-only switches and Fetch now, the "Market today" words; any real web read fails it. `checks/notify_checks.py`: the message's new words. `checks/market_browser.py`: fx_pages (the two pages, desktop and phone, an Admin and a Viewer). check_server's assistant READ list: exchange_rates_daily.
+
 ## Share lines (17 Dec 2026, branch claude/share-lines; not merged)
 
 New checks/share_checks.py (check_server part "share") and checks/share_browser.py (check_browser section "share", its own

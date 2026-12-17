@@ -1227,6 +1227,25 @@ def fx_rate_add(payload: dict = Body(...), request: Request = None):
     return fx_rules.add(payload, who=_who(request))
 
 
+# exchange rates fetched every working day (GP, 17 Dec 2026): FBIL's USD and EUR, ECB as a marked backup (rules/fx_daily.py)
+from rules import fx_daily  # noqa: E402
+
+
+@app.get("/api/fx-daily")
+def fx_daily_page():
+    return fx_daily.page()
+
+
+@app.post("/api/fx-daily/settings")
+def fx_daily_settings(payload: dict = Body(...), request: Request = None):
+    return fx_daily.set_settings(payload, who=_who(request))
+
+
+@app.post("/api/fx-daily/fetch")
+async def fx_daily_fetch(request: Request):
+    return await asyncio.to_thread(fx_daily.fetch_now, _who(request))
+
+
 # ------------------------------------------------------------------ freight rates by lane (GP, 1 Dec 2026)
 from rules import freight as freight_rules  # noqa: E402
 

@@ -1536,6 +1536,9 @@ def look14_de(browser, p, app, check):
     font, small = {}, {}
     for addr in ("settings", "fx-in", "rightcost"):
         page = open_("iPhone 13", addr)
+        if addr == "fx-in":         # GP, 17 Dec 2026: the boxes are folded behind Upload a file (old months)
+            page.click("[data-fx='upload']")
+            page.wait_for_timeout(300)
         font[addr] = page.evaluate(BOXES)
         small[addr] = page.evaluate(TAPS)
         page.context.close()
@@ -4026,6 +4029,7 @@ def main():
                 page.wait_for_function("() => !!customElements.get('wa-input') && document.querySelector('#cot-price').matches(':defined')")
                 cot_named = [page.get_by_role(r, name=n).count() for r, n in (("spinbutton", "Rs per candy"), ("textbox", "Source"))]
                 open_at(page, "fx-in")
+                page.click("[data-fx='upload']")         # GP, 17 Dec 2026: the two forms are folded behind Upload a file (old months)
                 page.wait_for_function("() => !!customElements.get('wa-select') && document.querySelector('#fx-source').matches(':defined')")
                 fx_named = [page.get_by_role(r, name=n).count() for r, n in (("textbox", "Currency"), ("spinbutton", "Rupees per unit"), ("combobox", "Source"),
                                                                             ("textbox", "Where the figure is from"))]

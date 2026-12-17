@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+Picture 3: card "Fetch every day" (the two switches, Source, Fetch time, Last fetch; Fetch now and Upload a file; the page stays an Admin's, page:prices and do:edit_rates) beside "Last 7 fetches" (Date, USD, EUR, Status). Upload a file opens the earlier two forms (Enter a rate, Bring in a table of rates), kept for old months. One column on a phone. Checked: check_browser market (fx_pages: an Admin on a desktop and a phone), section 3 and the look review D1 (the forms opened first).
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - The source cleared ("No source (a Placeholder)") is now saved as a Placeholder: once Web Awesome has defined the select and it is on the page, its value is read (empty when cleared), never its first source from the value attribute. Every box is named for a screen reader (its label attribute; Web Awesome's own label visually hidden in the flow, no longer display:none).

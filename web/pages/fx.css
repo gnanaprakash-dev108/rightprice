@@ -1,6 +1,40 @@
-/* FE-Market-FX: Market prices > Exchange rates > Exchange rates' own look (web/pages/fx.js). Its own file since the Look v2
-   frame pass (10 Dec 2026). The line beside "What the purchase history needs" sits on the heading's line, not 20 px under it. */
-.pg .fx-need .card-head .sub { margin: 0; }
-/* the new look (13 Dec 2026, the live review): each table hugs its columns and the page scrolls, not a box inside the card */
-.pg .fx-page .table-wrap:has(> table) { max-height: none; width: fit-content; max-width: 100%; }
-.pg .fx-page .table-wrap > table { width: auto; }
+/* FE-Market-FX: Market prices > Exchange rates > Exchange rates' own look (web/pages/fx.js). GP, 17 Dec 2026 (picture 2): the
+   whole width in two columns, the tiles and the chart on the left, the month table on the right; one column on a phone (the
+   tiles, the chart, then the table). Green and red are the palette's one green and one red. */
+.pg .fx-page .fx-line { margin: 0 0 12px; text-align: right; }
+.pg .fx-page .fx-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pg .fx-page .fx-left, .pg .fx-page .fx-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pg .fx-page .fx-left > .card + .card, .pg .fx-page .fx-right > .card + .card, .pg .fx-page .fx-left > .card, .pg .fx-page .fx-right > .card { margin-top: 0; }
+.pg .fx-page .fx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+.pg .fx-page .fx-tiles > .card { margin-top: 0; }
+.pg .fx-page .fx-tile .lbl { font-size: 12px; font-weight: 500; color: var(--rp-text2); }
+.pg .fx-page .fx-tile .fx-val { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 4px 0 2px; }
+.pg .fx-page .fx-tile .fx-ch { font-size: 14px; font-weight: 500; }
+.pg .fx-page .fx-tile .fx-note { margin: 4px 0 0; font-size: 12px; }
+.pg .fx-page .fx-up { color: var(--rp-green); }
+.pg .fx-page .fx-down { color: var(--rp-red); }
+.pg .fx-page .fx-flat { color: var(--rp-text2); }
+.pg .fx-page .fx-chart-card .card-head { margin-bottom: 6px; }
+.pg .fx-page .fx-range button { min-width: 44px; }
+.pg .fx-page .fx-chart svg { width: 100%; height: auto; display: block; }
+.pg .fx-page .fx-chart .fx-l { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.pg .fx-page .fx-chart .fx-l0 { stroke: var(--rp-chart-1, var(--rp-aqua)); }
+.pg .fx-page .fx-chart .fx-l1 { stroke: var(--rp-ink); }
+.pg .fx-page .fx-chart .fx-d0 { fill: var(--rp-chart-1, var(--rp-aqua)); }
+.pg .fx-page .fx-chart .fx-d1 { fill: var(--rp-ink); }
+.pg .fx-page .fx-chart .fx-name { font-size: 12px; fill: var(--rp-text2); }
+.pg .fx-page .fx-chart .cross { stroke: var(--rp-line); }
+/* the month table fills its column (GP, 17 Dec 2026: use the whole page); its rows scroll inside the page, not a box */
+.pg .fx-page .fx-months { padding: 0; overflow: hidden; }
+.pg .fx-page .fx-months .table-wrap { max-height: none; width: 100%; }
+.pg .fx-page .fx-months table { width: 100%; }
+.pg .fx-page .fx-more .table-wrap:has(> table) { max-height: none; max-width: 100%; }
+@media (max-width: 899.98px) {
+  .pg .fx-page .fx-cols { grid-template-columns: minmax(0, 1fr); }
+  .pg .fx-page .fx-line { text-align: left; }
+}
+@media (max-width: 699.98px) {
+  .pg .fx-page .fx-tiles { gap: 10px; }
+  .pg .fx-page .fx-tile .fx-val { font-size: 24px; }
+  .pg .fx-page .fx-range button { min-height: 44px; }
+}
