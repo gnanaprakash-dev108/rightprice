@@ -206,6 +206,8 @@ function railWire() {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && railPin.on && !onPhone() && !rail.contains(e.target) && !fly.contains(e.target)) railFold(); });
   // a tap anywhere else on a touch screen folds it; a click anywhere else closes a pinned menu
   document.addEventListener("pointerdown", e => { if (!onPhone() && (document.body.classList.contains("rail-open") || railPin.on) && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+  // Back or Forward (or any change of address) folds a pinned menu: the page it was opened on is gone
+  addEventListener("hashchange", () => { if (railPin.on && !onPhone()) railFold(); });
 }
 // Downloads (not built): one line, shown when clicked, to the right of the panel (open or folded), so it never covers the
 // panel's names nor the Notifications under it

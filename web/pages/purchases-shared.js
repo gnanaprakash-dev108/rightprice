@@ -309,8 +309,10 @@ function returnedSection(x, whose) {
   const qtyWords = o => o.qty === null ? "" : RP.kit.bracketNeg(o.qty, v => `${n0(v)} ${unitWords(o.unit)}`.trim());
   // rupees with no decimals, a return's (below 0) in brackets and red: (11,960)
   const rs0 = v => v === null || v === undefined ? "" : RP.kit.bracketNeg(v, n0);
-  // the order type, a return to the supplier (series 930, SAP type RK) as a red Return tag (GP, 17 Dec 2026)
-  const orderTypeCell = t => t === "Return" ? h("span", { class: "rettag" }, "Return") : (t || "");
+  // a return to the supplier: its series, 930 (the server's series; GP's rule), or SAP's type RK (order type Return)
+  const isReturn = o => !!o && (o.series === "Return to supplier" || o.order_type === "Return");
+  // a line's order type, a return as a red Return tag (GP, 17 Dec 2026); o: the line
+  const orderTypeCell = o => isReturn(o) ? h("span", { class: "rettag" }, "Return") : ((o && o.order_type) || "");
   const priceWords = o => o.price === null ? "" : (o.currency && o.currency !== "INR" ? `${o.currency} ` : "Rs ") + n2(o.price) + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "");
   const rsWords = o => o.currency && o.currency !== "INR" ? (o.price_rs === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : `Rs ${n2(o.price_rs)}` + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "") + ` (at ${n2(o.rate)})`) : "";
   function otherTable(list, whose, withCode, total) {
@@ -318,7 +320,7 @@ function returnedSection(x, whose) {
     // a buyer's words (recheck 3): no SAP type column; the order's kind, the mill's whole name (the admin's Purchase lines keep SAP's)
     const heads = ["Date", "Order", "Kind of order"].concat(withCode ? ["Fabric code"] : [], ["Mill", "Sourcing", "Quantity", "Price", "In rupees", "Why it counts in no figure"]);
     return h("div", { class: "othl" }, secHead("h3", `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`, OTHER_WORDS),
-      table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, orderTypeCell(o.order_type)].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
+      table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, orderTypeCell(o)].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
         wide(h("span", { class: "muted" }, plainWhy(o.why)))])), withCode ? [6, 7] : [5, 6]),
       total && total > list.length ? h("p", { class: "muted" }, `The newest ${list.length} are shown.`) : null);
   }
@@ -394,7 +396,7 @@ function returnedSection(x, whose) {
   // Purchases › Order opens on Bulk (GP, 17 Dec 2026), with the chips Bulk / Sample / Return beside what is shown: each sets
   // the order type in one click (the order types' own names: Sample is "Sampling")
   const ORDER_DEFAULT = { order_type: ["Bulk"] };
-  const ORDER_CHIPS = [["Bulk", "Bulk"], ["Sample", "Sampling"], ["Return", "Return"]];
+  const ORDER_CHIPS = [["Bulk", "Bulk"], ["Sample", "Sampling"], ["Return", "Return"]];          // Return: the server takes series 930 too
   const sameLines = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
   // Order's own address (#purchase-lines) is its default: Bulk
   const linesDefault = f => sameLines(f, ORDER_DEFAULT);
@@ -462,7 +464,7 @@ function returnedSection(x, whose) {
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
     openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, waBtn, waIcon, waLater, keyTile, SEP, ticks, priceChart,
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
-    periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, rs0, orderTypeCell, priceWords, rsWords, otherTable, apartTiles, imports,
+    periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, rs0, isReturn, orderTypeCell, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,
     reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, ORDER_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesShown
   };

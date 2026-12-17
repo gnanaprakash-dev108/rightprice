@@ -70,6 +70,7 @@
   // ------------------------------------------------------------------ the table (Right cost's, the month's rows in the browser)
   const yarnTable = () => T.yarn || (T.yarn = RP.table({ id: "yarn-prices", label: "Yarn prices", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
     grow: true,          // the table as tall as its rows, the page the one scroll (GP, 13 Dec 2026), its heading row sticky
+    stretch: false,          // FE-Kit's own stretch off: the page widens its long words columns itself (stretch() below)
     pageSize: 500,          // a month's yarns at once (about 150): the boxes typed in are all on the page
     local: { rows: () => P.rows,
       // search: Yarn, Similar names, Composition and Count; an exact search finds a yarn by its Yarn or any Similar name

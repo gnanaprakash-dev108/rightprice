@@ -749,7 +749,8 @@ def other_line(r, types=None, rates=None):
     per_kg = (why == "Not per metre" and unit == "KG" and cur == "INR" and bool(price_po) and float(price_po) > 0 and bool(qty_po) and float(qty_po) > 0)
     imported = why == "Not in rupees" and bool(price_po) and float(price_po) > 0
     return {"date": r["doc_date"], "po": r["po_number"], "item": r["item"], "code": r["fabric_code"], "mill": r["mill"], "mill_key": r["mill_key"],
-            "type": r["doc_type"] or "", "order_type": types.get(r["doc_type"] or "", "Other"), "sourcing": "Domestic" if cur in ("", "INR") else "Import",
+            "type": r["doc_type"] or "", "order_type": types.get(r["doc_type"] or "", "Other"),
+            "series": purchases.series_of(r["po_number"]), "sourcing": "Domestic" if cur in ("", "INR") else "Import",
             "qty": None if qty_po is None else round(float(qty_po), 2), "unit": unit, "price": None if price_po is None else round(float(price_po), 4),
             "currency": cur, "rate": rate if cur not in ("", "INR") else None, "rate_why": rate_why if cur not in ("", "INR") else None,
             "price_rs": rs, "value_rs": None if rs is None or qty_po is None else round(rs * float(qty_po), 0),

@@ -4,7 +4,7 @@
 "use strict";
 (function () {
   const { may, known, api, day, crumbs, table, wide, groupLink, openHistory, codeLink, needsDb, head, secHead,
-    qtyWords, rs0, orderTypeCell, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
+    qtyWords, rs0, isReturn, orderTypeCell, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
   // Filtered and paged on the server (it stays quick with a million lines); the download has what is filtered. The
   // table of order types is on this page too: an admin corrects it, and the lines are counted again.
@@ -49,7 +49,7 @@
         { id: "mill", header: "Mill", width: 200, sort: true, wrap: true, cell: r => r.mill || "" },
         // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
         { id: "sap_type", header: "SAP type", width: 80, sort: true, can: () => may("do:edit_rates"), cell: r => r.sap_type },
-        { id: "order_type", header: "Order type", width: 120, cell: r => orderTypeCell(r.order_type) },          // a return: a red Return tag
+        { id: "order_type", header: "Order type", width: 120, cell: r => orderTypeCell(r) },          // a return: a red Return tag
         { id: "sourcing", header: "Sourcing", width: 110, sort: true, cell: r => r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : "") },
         { id: "qty", header: "Quantity", width: 110, num: true, sort: true, cell: r => qtyWords(r) },
         { id: "unit", header: "Unit", width: 70, sort: true, hidden: true, cell: r => r.unit },
@@ -73,7 +73,7 @@
       views: lineViews(true),
       card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
         figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],
-        lines: [r.order_type === "Return" ? orderTypeCell(r.order_type) : null, h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
+        lines: [isReturn(r) ? orderTypeCell(r) : null, h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
       onLoad: () => { unkeepOrder(); plRefresh(); },
       // the address follows the filters (a reload, a bookmark or Back keeps them), and with an order's filter the search too;
       // the page's own words above the table too
@@ -83,9 +83,10 @@
     // a browser that never chose (or whose kept view was damaged, or emptied by hand): the lines that count
     if (wasAll) { L.filters = {}; L.saved = "All lines"; L.keep(); }
     else if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.keep(); }
-    // once (GP, 17 Dec 2026): a browser kept on "Lines that count", the page's own default until now, opens on Bulk
+    // once (GP, 17 Dec 2026): a browser kept on the lines that count, the page's own default until now (named "Lines that count",
+    // or "Default" holding its filters), opens on Bulk
     try {
-      if (!localStorage.getItem("rp-plines-bulk") && L.saved === "Lines that count" && JSON.stringify(L.filters) === JSON.stringify(window.RP_PUR.LINE_DEFAULT) && !L.search.active) {
+      if (!localStorage.getItem("rp-plines-bulk") && (L.saved === "Lines that count" || L.saved === "Default") && sameF(L.filters, window.RP_PUR.LINE_DEFAULT) && !L.search.active) {
         L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Default"; L.keep(); }
       localStorage.setItem("rp-plines-bulk", "1");
     } catch (e) { /* a private window: nothing kept */ }
