@@ -90,6 +90,7 @@ async function recalcNow() {
   try {
     const s = await calcJSON("/api/costs/recalculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     await load();
+    if (state.loadError) throw new Error("The figures could not be read again: try the button once more");
     toast(s && s.updating ? "Recalculating: the figures update in a minute or two" : "Recalculated: every figure is on today's rates");
   } catch (e) { toast(e.message || String(e), false); }
   finally { state.recalcing = false; render(); }

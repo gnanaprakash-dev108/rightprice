@@ -190,8 +190,8 @@ ROUTES = {
     "GET /api/insights": "page:dashboard",
     "GET /api/negotiations/summary": "page:dashboard",
     "GET /api/costs": "page:rightcost",
-    "GET /api/costs/status": "page:rightcost",
-    "POST /api/costs/recalculate": "page:rightcost",      # GP, 17 Dec 2026: the refresh button (changes no data)          # track 5: whether the costings are being brought up to date (the shell asks it off Right cost)
+    "GET /api/costs/status": "page:rightcost",          # track 5: whether the costings are being brought up to date (the shell asks it off Right cost)
+    "POST /api/costs/recalculate": "page:rightcost",      # GP, 17 Dec 2026: the refresh button (changes no data)
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
