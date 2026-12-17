@@ -138,6 +138,18 @@ TABROW_BTN = """([rs, bs]) => { const row = document.querySelector(rs), btn = do
     oneLine: tops.every(t => Math.abs(t - tops[0]) <= 1), slides: /auto|scroll/.test(getComputedStyle(row).overflowX),
     reach: reach.every(Boolean) && reach.length > 0, onInView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
     btnH: Math.round(b.height), name: (btn.getAttribute('aria-label') || btn.textContent || '').trim(), sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+# the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): on a list page at 1366 x 800 the first table starts
+# high (its top at 160 px or less) and no paragraph of more than one line stands between the title and it. Section 1 measures
+# the pages anyone opens; the admin's own pages (Change record, Switches, Health, Errors) open only with users and roles on:
+# checks/foundation_browser.py measures them, signed in as an admin
+SPACE_RULE = """() => { const seen = e => e.getClientRects().length && e.getBoundingClientRect().height > 0;
+  const t = [...document.querySelectorAll('.main :is(.ag-root-wrapper, table)')].find(seen) || [...document.querySelectorAll('.main .rpt')].find(seen);
+  const h1 = document.querySelector('.main h1'), top = t ? Math.round(t.getBoundingClientRect().top) : null;
+  const tall = [...document.querySelectorAll('.main p')].filter(p => seen(p) && h1 && !p.closest('.pginfo-pop, .ag-root-wrapper, table, .menu')
+      && p.getBoundingClientRect().top >= h1.getBoundingClientRect().bottom - 1 && (top === null || p.getBoundingClientRect().bottom <= top + 1))
+    .filter(p => { const cs = getComputedStyle(p), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5; return p.getBoundingClientRect().height > lh * 1.5; })
+    .map(p => p.textContent.trim().slice(0, 60));
+  return { top, tall }; }"""
 TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slides"] and t["reach"] and t["onInView"] and t["btnH"] >= 44 and t["name"] and t["sideways"] <= 1
 # the pages of the shell: address, the heading it shows
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
@@ -1117,7 +1129,8 @@ def frame_pass(tab, open_at, app, rich, check):
             under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
             sideways: document.documentElement.scrollWidth - innerWidth,
             // the compact page head (GP, 17 Dec 2026): on a computer the tabs (and a switch in the head) beside the title, in its row
-            compact: !!document.querySelector('.main .pghead'),
+            // (a code's, a group's or a mill's page: its own head, .dhead, holds the tab row on the title's row)
+            compact: !!document.querySelector('.main .pghead, .main .dhead .purchtabs'),
             beside: !!(row && h1) && [row, ...(inHead ? [sw] : [])].every(e => { const b = e.getBoundingClientRect(), a = h1.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 16; }) }; }"""
         # dec11 J2, J3, J5, J6, J8: the tabs Order · Fabric · Supplier, the picked tab's chips under them (Order group's once
         # its page is registered), a page under a chip lights it, the pages left out of the tabs light their tab and no chip;
@@ -1179,18 +1192,9 @@ def frame_pass(tab, open_at, app, rich, check):
               f"said {said!r} clear {clear} rows back {back} {[e for e in page.errors if 'Failed to load resource' not in e and 'ERR_INTERNET' not in e][:3]}")
         page.context.close()
 
-    # the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): on each list page at 1366 x 800 the first table
-    # starts high (its top at 160 px or less) and no paragraph of more than one line stands between the title and it
-    SPACE = """() => { const seen = e => e.getClientRects().length && e.getBoundingClientRect().height > 0;
-      const t = [...document.querySelectorAll('.main :is(.ag-root-wrapper, table)')].find(seen) || [...document.querySelectorAll('.main .rpt')].find(seen);
-      const h1 = document.querySelector('.main h1'), top = t ? Math.round(t.getBoundingClientRect().top) : null;
-      const tall = [...document.querySelectorAll('.main p')].filter(p => seen(p) && h1 && !p.closest('.pginfo-pop, .ag-root-wrapper, table, .menu')
-          && p.getBoundingClientRect().top >= h1.getBoundingClientRect().bottom - 1 && (top === null || p.getBoundingClientRect().bottom <= top + 1))
-        .filter(p => { const cs = getComputedStyle(p), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5; return p.getBoundingClientRect().height > lh * 1.5; })
-        .map(p => p.textContent.trim().slice(0, 60));
-      return { top, tall }; }"""
+    # the space rule (SPACE_RULE): the admin's own pages are measured where an admin is signed in (checks/foundation_browser.py)
     space = {}
-    for addr in ("rightcost", "purchase-lines", "fab-library", "groups", "suppliers", "all-uploads", "uploads", "audit", "switches", "health", "errors"):
+    for addr in ("rightcost", "purchase-lines", "fab-library", "groups", "suppliers", "all-uploads", "uploads"):
         if not page_wanted(addr):
             continue
         page = tab("light", {"width": 1366, "height": 800})
@@ -1200,12 +1204,12 @@ def frame_pass(tab, open_at, app, rich, check):
         except Exception:  # noqa: BLE001 - said by the check
             pass
         page.wait_for_timeout(1200)
-        got = page.evaluate(SPACE)
+        got = page.evaluate(SPACE_RULE)
         space[addr] = [got["top"] is not None and got["top"] <= 160 and not got["tall"], got, page.errors[:2]]
         page.context.close()
     if space:
         check("The space rule (GP, 17 Dec 2026): on each list page at 1366 x 800 (Right cost, Order, Fabric list, Fabric group, Suppliers, "
-              "Uploads, Quote uploads, Change record, Switches, Health, Errors) the first table starts at 160 px or higher, with no paragraph "
+              "Uploads, Quote uploads; the admin's pages in part F0) the first table starts at 160 px or higher, with no paragraph "
               "of more than one line between the title and it",
               all(v[0] and not v[2] for v in space.values()), f"{ {k: v for k, v in space.items() if not v[0] or v[2]} }")
 
@@ -4940,7 +4944,7 @@ def main():
                     seen["bring in prices"] = page.locator(".pg .ib-way").count() == 3          # IA v3 D8: the three ways in (a file, a web page, a price service)
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .kpistrip").locator("xpath=..").locator(".pf-acts input[type=file]").count() > 0          # GP, 17 Dec 2026: Upload purchase file in the head row
-                    seen["library upload"] = at("fab-library", ".main .rp-lib .kpistrip").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
+                    seen["library upload"] = at("fab-library", ".main .rp-lib .kpistrip").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-lib ')]").locator(".uprow input[type=file]").count() > 0   # the Fab library (on a wide screen its strip sits in the head row: GP, 17 Dec 2026)
                     seen["order types"] = at("purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
                     page.goto(f"{app.base}/?at={time.time()}#fx-in")          # IA v3 D6: Exchange rates > Bring in exchange rates
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
