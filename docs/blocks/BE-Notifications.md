@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- The 7 AM figures are rules/market.py's (the Dashboard's): yarn vs last month, cotton vs the previous reading; the quiet line and the order still follow the change since the previous morning. The timer also reads the cotton sites (rules/cotton_sites.tick).
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
 
 The 7 AM message is now "Market today": its first line USD and EUR, the last FBIL rate with its change % against the working day before (rules/fx_daily.py; left out when an Admin switches "7 AM notification: USD and EUR" off); its second Shankar-6, then the chosen yarns (a yarn that moved first), each with its change % against the previous morning message (was in rupees, after the yarns), then any other currency picked. The window, the claims and the devices as before. The same timer calls fx_daily.tick() first. Checked: check_server parts notifications (checks/notify_checks.py, its words updated) and fx_daily.

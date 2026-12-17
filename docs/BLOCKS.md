@@ -74,7 +74,7 @@ each block's Check tags line.
   [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-RightCost-Shared](#fe-rightcost-shared),
   [FE-RightCost-WhatIf](#fe-rightcost-whatif), [FE-RightCost-Uploads](#fe-rightcost-uploads),
   [FE-NegoDesk](#fe-negodesk), [FE-Meeting](#fe-meeting), [FE-Club](#fe-club), [FE-Purchases-Plan](#fe-purchases-plan),
-  [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Market-Shared](#fe-market-shared), [FE-Market-Yarn](#fe-market-yarn),
+  [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Market-Shared](#fe-market-shared), [FE-Market-Dashboard](#fe-market-dashboard), [FE-Market-Yarn](#fe-market-yarn),
   [FE-Market-Cotton](#fe-market-cotton), [FE-Market-CottonIn](#fe-market-cottonin), [FE-Market-FX](#fe-market-fx), [FE-Market-FXIn](#fe-market-fxin), [FE-Rates-Freight](#fe-rates-freight),
   [FE-Market-Yarn](#fe-market-yarn), [FE-Market-BringIn](#fe-market-bringin), [FE-Rates-RateCard](#fe-rates-ratecard),
   [FE-Rates-RateCard](#fe-rates-ratecard), [FE-Rates-CostSheets](#fe-rates-costsheets), [FE-Rates-Settings](#fe-rates-settings),
@@ -164,7 +164,8 @@ requests to the server, the font.
 - `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
 - `web/pages/wa-kit.js` (dec11 C4: loads Web Awesome with import(), registers its icon libraries against web/icons/wa/, then the components the app uses; hands the service worker the /vendor/ and /icons/ files a load used)
 - `web/icons/wa/` (dec11 C5: the app's own icons as SVG files for Web Awesome's "default" library, and the Font Awesome Free system icons the components use, each with its licence comment)
-- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it)
+- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it; since 17 Dec 2026 TradingView Lightweight Charts 5.4.0, Apache 2.0, with its LICENSE and NOTICE, the TradingView logo on)
+- `web/pages/price-chart.js` (GP 17 Dec 2026, stage 3: RP.priceChart, the trading-app price chart on Lightweight Charts, loaded when first drawn: ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, resize; RP.kit.sparkline, changePill, upDown)
 
 **Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 
@@ -501,6 +502,24 @@ rows ticked, with the questions to ask.
 
 **Check tags:** check_server: rates, rightcost, intake, package_b_before, dated, forecast, f3b, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, 2-forecast, phones, package_d, package_e, f3b, market
 
+### FE-Market-Dashboard
+
+**Purpose:** Market prices > Dashboard (`#market`, `#market/<id>` on a phone; GP 17 Dec 2026, "Market prices like a trading app"): four tiles (USD, EUR, Shankar-6, one yarn), a watchlist (its toolbar: the switch Yarn · Cotton · Exchange rate and the Updated line) beside the picked price's chart and key figures; a phone's list and a price's own view. The phone's Prices opens it.
+
+**Files:**
+- `web/pages/market.js`
+- `web/pages/market.css`
+
+**Requests:** calls `GET /api/market`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit (RP.priceChart, sparkline), FE-Shell (Market prices' tab row), BE-Rates (rules/market.py).
+
+**Checks:** check_browser market ("Market prices (GP 17 Dec 2026)"); the figures it shows: check_server part market_today (BE-Rates).
+
+**Check tags:** check_browser: market
+
 ### FE-Market-Yarn
 
 **Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, GP 14 Dec 2026: yarn prices by month): one table per month, chosen by Year (2010 to this year) and Month (no future month) in one bar with the month as its sub-heading and "N yarns · M at Rs 1 (ask price)"; on the right, for an editor, "N changed · Undo · Save", Upload and Template. Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with Yarn (pinned) · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge, across the page's width; an editor types Rs/kg, Dye charge and Similar names in the table and one Save writes the month. A month with no prices offers Migrate yarn price data (its popup opens by itself for an editor). ⋮: Export as shown, Fibre factors, Change history. `#yarn/<YYYY-MM>` keeps the month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month; `#yarn/<yarn key>` opens this month found by that yarn.
@@ -521,17 +540,17 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-Cotton
 
-**Purpose:** Market prices > Cotton prices > Cotton prices (`#cotton`): the Shankar-6 history and its chart (the form to add a price is on Bring in prices, FE-Market-CottonIn).
+**Purpose:** Market prices > Cotton prices > Cotton prices (`#cotton`): since 17 Dec 2026 (stage 3) in the trading look: the picked cotton's price, change and chart beside a list of every cotton with its % and sparkline, and the sites read every day in short (the form to add a price is on Bring in prices, FE-Market-CottonIn).
 
 **Files:**
 - `web/pages/cotton.js`
 - `web/pages/cotton.css`
 
-**Requests:** calls `GET /api/cotton`.
+**Requests:** calls `GET /api/market`, `GET /api/cotton-sites`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Dashboard (cotton).
+**Depends on:** FE-Kit (RP.priceChart, sparkline), FE-Shell, BE-Rates (rules/market.py, rules/cotton_sites.py).
 
 **Checks:** check_browser 1 ("Cotton prices opens"), 2 ("Cotton prices:"); check_server suite ("Cotton price added").
 
@@ -539,13 +558,13 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-CottonIn
 
-**Purpose:** Market prices > Cotton prices > Bring in prices (`#cotton-in`, IA v3 part D5): a Shankar-6 price added (the form moved from Cotton prices); do:edit_rates.
+**Purpose:** Market prices > Cotton prices > Bring in prices (`#cotton-in`, IA v3 part D5): since 17 Dec 2026 (stage 3) the sites read every day (CAI read; CCI, MCX, ICE / Cotlook a link and a switch), each reading kept or dropped by a person, and the form, folded under Add a price; do:edit_rates.
 
 **Files:**
 - `web/pages/cotton-in.js`
 - `web/pages/cotton-in.css`
 
-**Requests:** calls `POST /api/cotton`.
+**Requests:** calls `POST /api/cotton`, `GET /api/cotton-sites`, `POST /api/cotton-sites/switch`, `POST /api/cotton-sites/read`, `POST /api/cotton-sites/decide`.
 
 **Tables:** none.
 
@@ -1056,7 +1075,7 @@ Not a page: no address; `window.RP_NOTIFY = {open(anchor)}`, which the shell cal
 
 **Requests:** calls `GET /api/notifications/key`, `GET /api/notifications/yarn`, `POST /api/notifications/yarn/on`,
 `POST /api/notifications/yarn/off`, `POST /api/notifications/yarn/picks`, `POST /api/notifications/yarn/test`,
-`GET /api/notifications/yarn/test/{token}`.
+`GET /api/notifications/yarn/test/{token}`, `GET /api/market` (Market today, 17 Dec 2026).
 
 **Tables:** none.
 
@@ -1206,6 +1225,8 @@ drafts, the bulk costing template.
 - `rules/costsheets.py`
 - `rules/fx.py`
 - `rules/fx_daily.py` (USD and EUR fetched every working day from FBIL, ECB as a marked backup; the month's average; the two switches; GP 17 Dec 2026)
+- `rules/market.py` (GP 17 Dec 2026, stage 3: one list of yarn, cotton and exchange-rate prices with their history and change, for the Dashboard, the bell's Market today and the 7 AM message)
+- `rules/cotton_sites.py` (GP 17 Dec 2026, stage 3: the cotton sites read every day; CAI's Upcountry Spot Rates sheet read for Shankar-6 after 4 PM, Monday to Saturday; every reading waits for a person's OK)
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
 - `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
@@ -1215,15 +1236,15 @@ drafts, the bulk costing template.
 - `rules/mill_cards.py` (IA v3 part F: a rate card per mill, the one rule every costing follows for the rates of a mill: its card's figures over Standard rates, else Standard; its versions, going back, removing; Mill cost sheets' drafts onto a card)
 - `rules/mill_card_routes.py` (IA v3 part F: the mill cards' addresses and Standard's default freight, a part's Router, each with its permission; Dec 11 part D: a mill's sheet's one Save, the freight batch)
 
-**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `POST /api/yarn-list/upload` (part K: GP's yarn list, rules/yarn_list.py), `GET /api/yarn-prices`, `POST /api/yarn-prices/{month}`, `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload` (Yarn prices by month, rules/yarn_prices.py), `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (rules/fx_daily.py), `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`.
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `POST /api/yarn-list/upload` (part K: GP's yarn list, rules/yarn_list.py), `GET /api/yarn-prices`, `POST /api/yarn-prices/{month}`, `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload` (Yarn prices by month, rules/yarn_prices.py), `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (rules/fx_daily.py), `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`, `GET /api/market` (rules/market.py), `GET /api/cotton-sites`, `POST /api/cotton-sites/switch`, `POST /api/cotton-sites/read`, `POST /api/cotton-sites/decide` (rules/cotton_sites.py).
 
-**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, mill_card_version, freight_default).
+**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, mill_card_version, freight_default, cotton_site, cotton_reading).
 
 **Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`tools/build_masters.py`'s `build`, only when no rate master exists yet: `masters._build_starting_master`).
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, millcards, sheets, yarnlist, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1470,7 +1491,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server delete_forever part (`checks/delete_forever_checks.py`), access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, fx_daily, per_person, speed, delete_forever, share, access, assistant, connector; check_browser: 3, rates, market
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, fx_daily, market_today, per_person, speed, delete_forever, share, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1567,7 +1588,7 @@ day); each person's devices, picks and Send a test. Reads prices only.
 
 **Files:**
 - `rules/webpush.py` (RFC 8291 encryption, RFC 8292 VAPID, the sealed key, the request to a push service)
-- `rules/notify.py` (the rules: keys, figures, the message, the morning run and its timer, Turn on/off, picks, Send a test)
+- `rules/notify.py` (the rules: keys, figures, the message, the morning run and its timer, Turn on/off, picks, Send a test; since 17 Dec 2026 the figures are rules/market.py's, the Dashboard's, and the timer also reads the cotton sites, rules/cotton_sites.py)
 - `rules/notify_routes.py` (the addresses, put on the app with one line in `server.py`; NOT_MIRRORED entries)
 
 **Requests:** serves `GET /api/notifications/key`, `GET /api/notifications/yarn`, `POST /api/notifications/yarn/on`,
@@ -1583,7 +1604,7 @@ off), BE-Platform (the error log), FE-Shell's `web/sw.js` (the push and notifica
 
 **Checks:** check_server suite, part notifications (checks/notify_checks.py, "Yarn alert:").
 
-**Check tags:** check_server: notifications, fx_daily; check_browser: notify
+**Check tags:** check_server: notifications, fx_daily, market_today; check_browser: notify
 
 ### BE-Uploads
 
@@ -1712,14 +1733,15 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/090_mill_cards.sql` (IA v3 part F: each mill's rate card, every version of it kept; Standard rates' default freight, dated)
 - `data_mill_cards.py` (IA v3 part F: the mill card versions' reads and writes)
 - `db/210_fx_daily.sql` (fx_daily, fx_fetch, fx_daily_setting: the daily FBIL rates, the fetch log, the two switches; GP 17 Dec 2026)
+- `db/211_cotton_sites.sql` (cotton_site, cotton_reading: the cotton sites' switches and last read, the readings waiting for a person's OK; GP 17 Dec 2026)
 
-**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, cotton_site, cotton_reading, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, millcards, sheets, yarnlist, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, millcards, sheets, yarnlist, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1962,6 +1984,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
 - `checks/pool_checks.py` (check_server.py's parts "layer" and "access": the pages' pool of database connections, a connection killed while idle, the brain's watch on its own connection; the people's look-up kept 30 s, 10 Dec 2026)
 - `checks/fx_daily_checks.py` (check_server.py's part "fx_daily": USD and EUR fetched every working day on a fake web, the switches, the 7 AM "Market today", 17 Dec 2026)
+- `checks/market_today_checks.py` (check_server.py's part "market_today": the Dashboard's prices and changes, the 7 AM message from the same figures, CAI's sheet read on a fake web, the sites' switches, the timer and a person's OK; 17 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
@@ -2062,6 +2085,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
+| `#market`, `#market/<a price>` (a phone's price view) | Market prices > Dashboard | FE-Market-Dashboard |
 | `#yarn`, `#yarn/<YYYY-MM>` (`#yarn/blends`, `#yarn/cotton`: this month) | Market prices > Yarn prices | FE-Market-Yarn |
 | `#cotton` | Market prices > Cotton prices | FE-Market-Cotton |
 | `#cotton-in` | Market prices > Cotton prices > Bring in prices | FE-Market-CottonIn |

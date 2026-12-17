@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- TradingView Lightweight Charts 5.4.0 (Apache 2.0) copied into `web/vendor/lightweight-charts-5.4.0/` with its LICENSE and NOTICE, the TradingView logo on; `web/pages/price-chart.js`: RP.priceChart (area line, ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, resize; loaded when first drawn), RP.kit.sparkline, changePill, upDown; their look in common.css (`--rp-green-soft`).
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## Stage 1: no explanation text, the whole page, returns in brackets (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
 
 - `web/pages/common.js`: `savedLine` (the rates' saved line, Rate card and Calculation settings) reads only "Saved 15 Dec 2026, 12:39 AM" (and "by <name>" when known; `RP.kit.savedAt`); the version's change note is in Versions, beside the version in use (`li.inuse`), with the earlier versions for an admin. `RP.kit.cardHead(title, info)`: a card's heading with its words behind an ⓘ (Home, Quote uploads, Yarn forecast, New cost use it). `bracketNeg(v, write)` (global and `RP.kit`): a figure below 0 in brackets and red, `(46 m)`, `(11,960)`, never a minus sign (`.negfig` in common.css). An ⓘ is not printed.

@@ -209,6 +209,8 @@ def run(c, check, server):
         not_mine = c.post("/api/notifications/yarn/off", headers=person(2), json={"id": devices["A"]["id"]})
         carried = {p_: dict(f, date="2026-12-01", label=None) for p_, f in json.loads(json.dumps(figs)).items()}
         carried["yarn:Cotton 40S"] = dict(carried["yarn:Cotton 40S"], value=carried["yarn:Cotton 40S"]["value"] + 2, date="2026-12-11")
+        # stage 3 (GP, 17 Dec 2026): the change shown is the Dashboard's (rules/market.figures: a yarn vs last month), made up here
+        carried["yarn:Cotton 40S"]["pct"] = round(2 / (carried["yarn:Cotton 40S"]["value"] - 2) * 100, 2)
         clock[0] = _ist(2026, 12, 11, 7, 0)
         with st.tx(write=dn.KIND) as cc:      # a claim left by a copy of the app that stopped between claim and send (11 minutes ago)
             dn.claim(cc, f"yarn-alert-2026-12-11-{devices['A']['id']}", devices["A"]["id"], "2026-12-11", clock[0] - 660)
@@ -270,8 +272,8 @@ def run(c, check, server):
         notify.run()
         a3 = read("A")["body"]
         check(f"{k} nothing changed since the previous message: \"No new yarn prices since 11 Dec\" (the day a chosen figure last changed), "
-              "with the same figures and no brackets (USD and EUR on their own line first, GP 17 Dec 2026)",
-              a3.startswith("No new yarn prices since 11 Dec\n") and "\nShankar-6 " in a3 and "Cotton 30S" in a3 and "(+" not in a3 and f"40S Rs {v40}" in a3, a3)
+              "with the same figures, each with the Dashboard's change (stage 3: one set of figures; USD and EUR on their own line first)",
+              a3.startswith("No new yarn prices since 11 Dec\n") and "\nShankar-6 " in a3 and "Cotton 30S" in a3 and f"40S Rs {v40} (+0.59%)" in a3, a3)
         clock[0] = _ist(2026, 12, 13, 10, 0)
         late = notify.run()
         clock[0] = _ist(2026, 12, 14, 9, 59)

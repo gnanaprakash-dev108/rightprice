@@ -1246,6 +1246,44 @@ async def fx_daily_fetch(request: Request):
     return await asyncio.to_thread(fx_daily.fetch_now, _who(request))
 
 
+# Market prices like a trading app (GP, 17 Dec 2026, stage 3): the Dashboard's series, the bell's Market today and the 7 AM
+# message from one set of figures (rules/market.py); Cotton > Bring in prices' sites read every day (rules/cotton_sites.py)
+from rules import market as market_rules  # noqa: E402
+from rules import cotton_sites  # noqa: E402
+
+
+@app.get("/api/market")
+def market_page(view: str = "", request: Request = None):
+    return market_rules.dashboard(_who(request), view=view or None)
+
+
+def _may_edit_rates(request):
+    if request is None:
+        return False
+    p = access.person(request.headers)
+    return bool(p.get("let_in")) and access.opens("do:edit_rates", p.get("allowed") or [])
+
+
+@app.get("/api/cotton-sites")
+def cotton_sites_page(request: Request = None):
+    return cotton_sites.page(can_edit=_may_edit_rates(request))
+
+
+@app.post("/api/cotton-sites/switch")
+def cotton_sites_switch(payload: dict = Body(...), request: Request = None):
+    return cotton_sites.set_switch(payload, who=_who(request))
+
+
+@app.post("/api/cotton-sites/read")
+async def cotton_sites_read(payload: dict = Body(...), request: Request = None):
+    return await asyncio.to_thread(cotton_sites.read_now, payload, _who(request))
+
+
+@app.post("/api/cotton-sites/decide")
+def cotton_sites_decide(payload: dict = Body(...), request: Request = None):
+    return cotton_sites.decide(payload, who=_who(request))
+
+
 # ------------------------------------------------------------------ freight rates by lane (GP, 1 Dec 2026)
 from rules import freight as freight_rules  # noqa: E402
 

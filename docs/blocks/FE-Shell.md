@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- Market prices' sections share one tab row (Dashboard · Yarn prices · Cotton prices · Exchange rates); a section's own tabs show as chips under it. The phone's Prices opens the Dashboard straight away (no sheet); the side panel's Market prices menu lists Dashboard first.
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## Side panel menus beside their item, a safe triangle, a click keeps them (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
 
 GP: "Side panel menus open beside their item with no gap, wait 0.4 s with a safe triangle toward the menu, and a click keeps a menu open until a click elsewhere." `web/rightcost.js` openFly / railWire / railAim / railPin, `web/rightcost.css` .flyout: the menu's top level with the item that opened it (kept on the screen), its left on the open panel's edge (no 8 px gap; its corners on the panel's side square); the pointer off the panel and menu waits 400 ms (was 180); on the way from an item to its menu an item crossed waits 300 ms and swaps only if the pointer stops there; a pointer's click on Market prices, Rates and settings or Purchases pins its menu until a click elsewhere or Esc. Keyboard, the 180 ms pause before the panel opens, the 48 px rail and the phone's bar unchanged. Checked: check_browser's side panel part (a new check).
