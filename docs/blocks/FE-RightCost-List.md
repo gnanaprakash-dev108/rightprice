@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Share with… and Stop sharing… (17 Dec 2026, branch claude/share-lines; not merged)
+
+The selection's ⋮ menu (computer and phone sheet) has, for whoever holds do:share_lines (Admin), "Share with…" (tick people
+on Users and roles, Admins left out: they see every line) and "Stop sharing…" (who the ticked lines are shared with, untick to
+stop). A line shared with the person shows a "Shared by <Admin>" chip beside its code (table), on its card and on the phone's
+card (rightcost-list.css). Checked: check_browser section share.
+
 ## The refresh button (17 Dec 2026, branch claude/own-figure-recalc)
 
 GP's picture: a refresh icon beside the count (desktop toolbar and the phone's count line). Hover: "Figures are up to date.

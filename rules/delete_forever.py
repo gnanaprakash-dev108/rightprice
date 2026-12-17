@@ -89,8 +89,11 @@ def _lines(ids):
     with st.tx(write="items") as c:
         c.run(f"DELETE FROM item_status_change WHERE key IN {store._in(len(keys))}", keys)
         c.run(f"DELETE FROM item_status WHERE key IN {store._in(len(keys))}", keys)
-    with st.tx(write="audit") as c:         # its Log tab's entries: choices changed (rules/fabric_list.py), closes (rules/check_inputs.py)
-        c.run(f"DELETE FROM audit_log WHERE entity IN ('list_line', 'list_check') AND entity_id IN {store._in(len(found))}", found)
+    with st.tx(write="audit") as c:         # its Log tab's entries: choices changed (rules/fabric_list.py), closes (rules/check_inputs.py), shares
+        c.run(f"DELETE FROM audit_log WHERE entity IN ('list_line', 'list_check', 'list_share') AND entity_id IN {store._in(len(found))}", found)
+    from rules import line_share
+    with st.tx(write="users") as c:         # whoever it was shared with to look at (GP, 17 Dec 2026)
+        line_share.drop_lines(c, found)
     return len(found), f"{_n(len(found), 'Right cost line', 'Right cost lines')} deleted forever."
 
 
@@ -179,6 +182,8 @@ def _people(emails):
         for email in found:
             connector.withdraw_person(c, email, by="deleted forever")      # their Claude connections, for good
             notify.remove_person(c, email)                                 # their devices' 7 AM yarn prices
+        from rules import line_share
+        line_share.drop_people(c, sorted(found))                           # the lines shared with them to look at (GP, 17 Dec 2026)
         c.run(f"DELETE FROM app_user WHERE email IN {store._in(len(found))}", sorted(found))
     setting = access.admins_setting()
     still = sorted(e for e in found if setting and e in setting[0])

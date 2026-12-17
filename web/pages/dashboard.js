@@ -161,7 +161,7 @@
     const yrs = ins.cotton_years.filter(y => y.year >= 2022), ytop = Math.max(...yrs.map(y => y.average), 1), last = yrs[yrs.length - 1];
     // a price older than 60 days is said plainly: the trend stops there
     const lastDay = last && last.to ? String(last.to).slice(0, 10) : null, age = lastDay ? Math.floor((Date.now() - new Date(lastDay + "T00:00:00")) / 864e5) : 0;
-    const stale = lastDay && age > 60 ? h("div", { class: "notice warn", role: "note", style: "margin:10px 0 0" }, h("b", {}, `Old price: the latest cotton price is of ${day(lastDay)}, ${fmt(age, 0)} days ago.`), " The trend stops there. ", can("page:prices") ? h("a", { href: "#cotton" }, "Add newer prices on Cotton prices") : "Ask a rates editor to add newer prices.") : null;
+    const stale = lastDay && age > 60 ? h("div", { class: "notice warn", role: "note", style: "margin:10px 0 0" }, h("b", {}, `Old price: the latest cotton price is of ${day(lastDay)}, ${fmt(age, 0)} days ago.`), " The trend stops there. ", can("page:prices") ? h("a", { href: "#cotton" }, "Add newer prices on Cotton prices") : "Ask an admin to add newer prices.") : null;
     nodes.push(h("div", { class: "card" }, panelHead("3. Cost trend, 2022 to 2026: cotton", "Shankar-6 cotton, average of each year, rupees per candy.",
         "Cotton is the trend the tool has data for; the yarn rates are of one date (Nov 2026), so a fabric cost per metre for earlier years cannot be drawn yet.",
         "To see what a yarn move does to a fabric, use “If yarn prices move” above, or on Create cost."), stale,

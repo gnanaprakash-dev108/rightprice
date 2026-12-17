@@ -2375,12 +2375,13 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "check-inputs": 40,     # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line (checks/check_inputs_browser.py)
+            "share": 30,            # GP, 17 Dec 2026: Admin shares Right cost lines to look at (checks/share_browser.py)
             "g-rc": 7,              # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
             "speed": 75}            # track 5: the pages' own looks, the worker's cap and fonts, the start's Reload line (checks/speed_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("check-inputs", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
+DEALT_LAST = ("check-inputs", "share", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
 # A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
 # the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
 WITH = {"2-supplier": "2-calc"}
@@ -2410,7 +2411,7 @@ SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own ap
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market", "check-inputs"),          # market (IA v3 part D) and check-inputs (16 Dec 2026) start their own apps
-          ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc", "ordergroups"),          # ordergroups (Dec 11 J9-J13) starts its own app        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
+          ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc", "ordergroups", "share"),          # share (17 Dec 2026) starts its own app          # ordergroups (Dec 11 J9-J13) starts its own app        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable", "plines"))          # localtable and plines start their own apps
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
@@ -2497,6 +2498,7 @@ CHECK_TAGS = {
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
     "check-inputs": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "BE-RightCost"],
+    "share": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-Meeting", "FE-CreateCost", "BE-RightCost"],
     "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
@@ -2549,6 +2551,7 @@ import ordergroups_browser  # noqa: E402     Dec 11 J9-J13: Order › Order grou
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
 import check_inputs_browser  # noqa: E402     GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line
+import share_browser  # noqa: E402     GP, 17 Dec 2026: Admin shares Right cost lines to look at
 import rcviews_browser  # noqa: E402     IA v3 part G: Right cost's Costing view, its ⋮ menus and the phone's cards
 import all_uploads_browser  # noqa: E402     IA v3 part H: New cost > Bulk upload and the Uploads page
 import market_browser  # noqa: E402     IA v3 part D: Market prices
@@ -3682,6 +3685,10 @@ def main():
                 opened = page.locator(".popup .step.open").count()
                 page.click(".popup .nc-el[data-e='5']")
                 page.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-warp-yarn'")
+                try:  # the light comes on in the next frame after the focus (cost.js drawEls: requestAnimationFrame), so wait for it, briefly
+                    page.wait_for_function("() => !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')", timeout=3000)
+                except Exception:
+                    pass
                 hot = page.evaluate("() => [document.querySelectorAll('.popup .e-chip.hot[data-e=\"5\"]').length, !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')]")
                 page.click(".popup .nc-el[data-e='3']")
                 soon = page.inner_text("#toast")
@@ -4886,10 +4893,13 @@ def main():
 
                 # IA v3 D8: Bring in prices opens for page:forecast too (Data sources and Our mills' prices), its three ways in for do:edit_rates only
                 want = {"Viewer": {"intake page"}, "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload", "intake page"}}
-                want["Rates editor"] = {"edit rates", "bring in prices", "rate tables edit", "add cotton", "cost sheet upload",
-                                        "apply drafts", "mark seen", "list upload", "add to list", "intake page",
-                                        "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
-                want["Admin"] = want["Rates editor"] | {"clear uploads"}            # part F2: Clear is an admin's only
+                # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): the Rates editor keeps its uploads and Purchases' admin
+                # actions but is offered no rate edit (Yarn prices' Upload, the rate card's boxes, cotton, exchange rates, Bring in
+                # prices' three ways in, order types) and no Apply drafts; the Admin is offered every one of them
+                rate_edits = {"edit rates", "bring in prices", "rate tables edit", "add cotton", "apply drafts", "order types", "exchange rate entry"}
+                want["Rates editor"] = {"cost sheet upload", "mark seen", "list upload", "add to list", "intake page",
+                                        "merge groups", "purchase upload", "library upload"}
+                want["Admin"] = want["Rates editor"] | rate_edits | {"clear uploads"}            # part F2: Clear is an admin's only
                 for who, role in people:
                     seen, refused = offered(who)
                     got = {k for k, v in seen.items() if v}
@@ -5031,6 +5041,12 @@ def main():
                 app.stop()          # an app of its own, with users and roles on (a Buyer who owns the lines, a Viewer who sees everyone's)
                 app = None
             check_inputs_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- share: GP, 17 Dec 2026 (checks/share_browser.py)
+        if run_section("share"):
+            if app:
+                app.stop()          # an app of its own, with users and roles on (a Buyer who owns the lines, the Admin, a Viewer)
+                app = None
+            share_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- g-rc: IA v3 part G, Right cost (checks/rcviews_browser.py)
         if run_section("g-rc"):
             if app:

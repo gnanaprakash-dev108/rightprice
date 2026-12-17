@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## db/200_line_share.sql (17 Dec 2026, branch claude/share-lines; not merged)
+
+New table line_share (line_id, email lower case, shared_by, shared_at; one row a line and person) and `data_line_share.py`
+(its SQL). Written under the "users" kind so each viewer's shared lines are read again on a change. Additive.
+
 ## Stage 2 review fix (12 Dec 2026, branch claude/dec12-stage2; not merged)
 
 data_quote_history.py: add() fills a blank owner_email when the line has one (ON CONFLICT ... DO UPDATE only where it was ''); kept_owners() replaces kept_ids(). No table changed. Checked: check_server per_person.

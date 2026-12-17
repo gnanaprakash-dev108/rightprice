@@ -536,6 +536,7 @@ import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  #
 import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
 import foundation.parts; foundation.parts.include(app, "rules.delete_forever")  # noqa: E402,E702  Admin may delete anything forever (GP, 15-16 Dec 2026)
 import foundation.parts; foundation.parts.include(app, "rules.check_inputs")  # noqa: E402,E702  Check the inputs of a Right cost line (GP, 16 Dec 2026, Stage 2)
+import foundation.parts; foundation.parts.include(app, "rules.line_share")  # noqa: E402,E702  Admin shares Right cost lines to look at (GP, 17 Dec 2026)
 
 
 @app.exception_handler(store.StoreUnavailable)

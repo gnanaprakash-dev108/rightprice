@@ -116,8 +116,8 @@ PERMISSIONS = [
     ("page:plan_purchases", "Purchases > Plan purchases: the fabrics agreed on the Negotiation desk, one row per fabric code and mill (to look at)",
      "see Plan purchases", "Unticked, Plan purchases is not offered. An agreed row still shows as Agreed on Right cost's Negotiation desk."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
-    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types, and Right cost's \"Tool unsure\" thresholds", "edit rates", ""),
-    ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
+    ("do:edit_rates", "Edit rates: rate tables and every mill's rate card, yarn and cotton prices, Bring in prices, exchange rates, order types, and Right cost's \"Tool unsure\" thresholds (an admin's alone)", "edit rates", ""),
+    ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master (an admin's alone)", "apply mill cost sheet drafts", ""),
     ("do:upload", "Upload and change: mill sheets, Add to list, update or remove list rows, mill cost sheets", "upload or change the fabric list and mill cost sheets", ""),
     ("do:record_steps", "Record and remove negotiation steps in the tracker, and set a fabric's status and remarks in Right cost",
      "record or remove negotiation steps, or change a fabric's status and remarks", ""),
@@ -150,16 +150,20 @@ PERMISSIONS = [
     ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
      "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
      "delete anything forever", ""),
+    # GP, 17 Dec 2026: an Admin shares chosen Right cost lines with any person, to look at only (rules/line_share.py)
+    ("do:share_lines", "Share Right cost lines with people, to look at (an admin's alone)", "share Right cost lines with people", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
 FIXED = {"page:users", "do:manage_users", "do:delete_forever", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings", "do:restore_rates"}     # Admin's alone; not given to another role on the admin page
+FIXED = FIXED | {"do:share_lines"}                  # GP, 17 Dec 2026: sharing Right cost lines to look at is an admin's alone
+FIXED = FIXED | {"do:edit_rates", "do:apply_drafts"}     # GP, 17 Dec 2026 ("Every rate edit"): every rate edit is an admin's alone
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
-    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # may edit rates and apply mill cost sheet drafts; no user admin; own Right cost (H4)
+    RATES: set(ALL) - FIXED - {"do:see_everyone"},   # no rate edits nor drafts (GP, 17 Dec 2026: an admin's alone); no user admin; own Right cost (H4)
     BUYER: _PAGES | {"do:upload", "do:record_steps", "do:mark_seen", "do:draft"},   # every page, uploads, steps, drafts
     VIEWER: set(_PAGES) - {"page:rates", "page:costsheets"},   # read only; no Rates and settings (IA v3, GP's answer 34)
 }

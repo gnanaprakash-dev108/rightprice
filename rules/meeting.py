@@ -132,7 +132,8 @@ def _sheet(mill, c=None, pre=None):
                         gap_pct=None if lad.get("should_delivered") is None else r.get("gap_pct"), asks=asks, asks_from=ask_from,
                         desk_id=d["id"] if d else None, desk_step=d["step"] if d else None, desk_status=d["status"] if d else None,
                         tracker_key=tk, no_tracker=None if tk else NO_TRACKER, steps=len(ev), agreed=agreed["price"] if agreed else None, agreed_on=agreed["date"] if agreed else None,
-                        left_out=walkaway.left_out(r), quote_written=r.get("quote_written"), terms_words=r.get("terms_words")))
+                        left_out=walkaway.left_out(r), quote_written=r.get("quote_written"), terms_words=r.get("terms_words"),
+                        shared_by=r.get("shared_by")))        # shared to look at (GP, 17 Dec 2026): no agreed price typed on it
     out.sort(key=walkaway.order)
     # part P1: "Rs X on N fabrics" adds up on the sheet: X the sum of the rows' Rs above the top of the range, N the rows that
     # add to it; the quotes above the range with no metres (Rs 0) are said apart
@@ -224,6 +225,12 @@ def agreed(payload, who="", viewer=None):
             clean[x["key"]] = round(n, 2)
         if not clean:
             raise common.Refused(400, "Type at least one agreed price, Rs a metre")
+        # a line shared with the person to look at (GP, 17 Dec 2026) is not theirs to agree: refused (403, SHARED_WORDS), as is
+        # a row whose tracker is kept on a line they do not own (a repeat's tracker_key points at the row it repeats)
+        from rules import rightcost
+        if any(by[k].get("shared_by") for k in clean):
+            raise common.Refused(403, rightcost.SHARED_WORDS)
+        rightcost.owned_or_404(sorted(set(clean) | {by[k]["tracker_key"] for k in clean}), viewer)
         with st.tx(write=dc.KIND) as c:
             # the tracker's own lock too (its writers wait for this one), and its version moved below: a page reading the
             # tracker sees the new steps

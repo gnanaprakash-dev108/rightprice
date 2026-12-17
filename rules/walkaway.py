@@ -38,10 +38,11 @@ def key(r):
     return f"Fabric list|{r['id']}"
 
 
-def rows(viewer=None):
-    """Right cost's quotes (the fabric list's rows) a viewer sees (H6; None: viewer_now(), the person asking)."""
+def rows(viewer=None, shared=False):
+    """Right cost's quotes (the fabric list's rows) a viewer sees (H6; None: viewer_now(), the person asking): their own, and
+    the lines shared with them to look at only when shared is asked (calculator._rows)."""
     from rules import rightcost
-    return calculator._rows(rightcost.viewer_now() if viewer is None else viewer)
+    return calculator._rows(rightcost.viewer_now() if viewer is None else viewer, shared=shared)
 
 
 def latest(rs=None, viewer=None):

@@ -26,8 +26,8 @@ def _mill_names(rows):
 
 def suppliers(viewer=None):
     """Every mill bought from or quoted by, one line each (a mill written two ways is one mill). The purchases are everyone's;
-    the quotes the viewer's (H6; None: viewer_now())."""
-    viewer = rightcost.viewer_now() if viewer is None else viewer
+    the quotes the viewer's (H6; None: viewer_now()); a line shared with them to look at in none of it (Viewer.own)."""
+    viewer = (rightcost.viewer_now() if viewer is None else viewer).own()
     d = rightcost.costs_for(viewer)
     by = {}
     for r in d["rows"]:
@@ -231,8 +231,9 @@ def _side(rows):
 def supplier(mill: str, viewer=None):
     """One mill, for the meeting with it: what was bought and what is quoted, each fabric's verdict, the money above
     the usual range, its sheets' sums that are off, where each negotiation stands, and the questions to take along. The
-    quotes, negotiations and questions on them are the viewer's (H6; None: viewer_now())."""
-    viewer = rightcost.viewer_now() if viewer is None else viewer
+    quotes, negotiations and questions on them are the viewer's (H6; None: viewer_now()); a line shared with them to look at
+    in none of it (Viewer.own)."""
+    viewer = (rightcost.viewer_now() if viewer is None else viewer).own()
     key = mills.mill_key(mill)
     d = rightcost.costs_for(viewer)
     rows = [dict(r) for r in d["rows"] if mills.mill_key(r["supplier"]) == key]         # copies: the page changes its rows

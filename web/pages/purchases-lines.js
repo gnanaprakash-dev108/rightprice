@@ -7,7 +7,7 @@
     qtyWords, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
   // Filtered and paged on the server (it stays quick with a million lines); the download has what is filtered. The
-  // table of order types is on this page too: a rates editor or an admin corrects it, and the lines are counted again.
+  // table of order types is on this page too: an admin corrects it, and the lines are counted again.
   // Part F3-C (GP, 7 Dec 2026, "One table: Right cost's"): the lines are the one table, Right cost's (RP.table in
   // web/pages/rightcost-table.js): its toolbar, saved views, sort, Filters panel, Columns panel, ⋮ (Export as shown and the
   // ticked rows), cards, a phone's rows, the next page on the reader's own scroll. The page's own filters are in its Filters
@@ -143,7 +143,7 @@
       catch (e) { toast(e.message, false); }
     };
     const pick = (sap, now) => edit ? h("select", { "aria-label": `Order type of ${sap}`, onchange: e => put(sap, e.target.value) }, (now ? [] : [h("option", { value: "" }, "Other (not in the table)")]).concat(t.categories.map(cat => h("option", { value: cat, selected: cat === now ? true : null }, cat)))) : (now || "Other");
-    return h("section", { class: "sec" }, secHead("h2", "Order types", t.rule + (edit ? " Changing one counts its lines again at once." : " A rates editor or an admin changes them.")),
+    return h("section", { class: "sec" }, secHead("h2", "Order types", t.rule + (edit ? " Changing one counts its lines again at once." : " An admin changes them.")),
       table(["SAP type", "Order type", "Lines", "From"], t.types.map(x => [x.sap_type, pick(x.sap_type, x.category), n0(x.lines), wide(h("span", { class: "muted" }, x.basis + (x.changed_by ? `, ${x.changed_by}` : "") + (x.basis.startsWith("Set") ? ` on ${day(x.changed_at)}` : "")))]), [2]),
       t.not_in_table.length ? [h("h3", {}, "Types the history has that the table does not (counted as Other)"),
         table(["SAP type", "Order type", "Lines"], t.not_in_table.map(x => [x.sap_type || "(blank)", x.sap_type ? pick(x.sap_type, null) : "Other", n0(x.lines)]), [2])] : null);

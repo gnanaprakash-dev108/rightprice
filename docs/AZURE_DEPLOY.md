@@ -189,7 +189,7 @@ The four roles, as GP decided on 27 Nov 2026 (the pages and actions of each can 
 | Role | May |
 |---|---|
 | Admin | Everything, users included |
-| Rates editor | Every page; edit rates and apply mill cost sheet drafts; uploads, tracker steps, alerts seen, drafts; no user admin |
+| Rates editor | Every page; uploads, tracker steps, alerts seen, drafts, Purchases' uploads and Fab group merges; no rate edits and no applying mill cost sheet drafts (an Admin's alone, GP 17 Dec 2026); no user admin |
 | Buyer | Every page; uploads, tracker steps, alerts seen, drafts; no rate edits; no user admin |
 | Viewer | Every page, to read; changes nothing |
 

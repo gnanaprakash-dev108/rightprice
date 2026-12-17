@@ -97,3 +97,8 @@ wa-select.fp-ql::part(form-control-label), wa-input.fp-ql::part(form-control-lab
 /* Stage 4 (GP, 16 Dec 2026, the buyer walk-through): one line of what to do under the verdict on the fabric's page */
 .fp-todo { margin: 6px 0 0; font-size: 14px; color: var(--text2); }
 @media (max-width: 699.98px), (max-height: 499.98px) { .fp-todo { font-size: 15px; } }
+/* Right cost lines shared to look at (GP, 17 Dec 2026): "Shared by <Admin>" on the line's page; an Admin's "Shared with: ..." */
+.fp-share { margin: 6px 0 0; }
+.fp-shared-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--rp-aqua); background: var(--rp-card);
+  color: var(--rp-text); font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fp-share-with { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-text2); }

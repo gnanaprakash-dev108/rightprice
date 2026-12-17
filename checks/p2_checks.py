@@ -12,7 +12,7 @@ import os
 MILL_A, MILL_B = "Made Up Mill Pinewood", "Made Up Mill Riverbend"
 CODE = "P2-QUOTE-01"
 GP = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
-EDITOR = {"X-MS-CLIENT-PRINCIPAL-NAME": "p2-rates-editor@example.com"}      # a made-up Rates editor: edits rates, may not go back
+EDITOR = {"X-MS-CLIENT-PRINCIPAL-NAME": "p2-rates-editor@example.com"}      # a made-up Rates editor: reads the versions; may not edit rates (GP, 17 Dec 2026) nor go back
 
 
 def _add(c, **kw):
@@ -278,6 +278,8 @@ def restore_checks(c, check, k):
             "none": c.post("/api/rates/restore", json={"version_id": 99999999, "in_use_id": n1}, headers=GP).status_code,
             "words": c.post("/api/rates/restore", json={"version_id": "first", "in_use_id": n1}, headers=GP).status_code,
             "editor sees": c.get("/api/rates/versions", headers=EDITOR).json(),
+            # GP, 17 Dec 2026 ("Every rate edit is an Admin's alone"): the Rates editor's save of a rate table is refused
+            "editor edits": c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": n1}, headers=EDITOR).status_code,
             "done": c.post("/api/rates/restore", json={"version_id": v0["in_use"]["id"], "in_use_id": n1}, headers=GP).json(),
             "after": c.get("/api/rates/versions", headers=GP).json(),
             "audit": c.get("/api/admin/audit", params={"entity": "rate_version", "limit": 5}, headers=GP).json()}
@@ -317,12 +319,13 @@ def restore_checks(c, check, k):
         new_bytes = bytes(cur.one("SELECT workbook FROM rate_version WHERE id = %s", (done.get("version"),))[0]) if done.get("version") else b""
     apart = masters.cost(dict(masters.EXAMPLE_ROW), pd.read_excel(io.BytesIO(old_bytes), sheet_name=None))["total_per_m"]
     check(f"{k} the rates' versions: the one in use with who saved it and when, the ones before it; roles off, going back is refused "
-          "(403, in words); only an admin may (403 for another), the version in use as the person saw it (a newer save since: 409), "
+          "(403, in words); only an admin may (403 for another; a Rates editor may not save a rate table either, GP 17 Dec 2026), the version in use as the person saw it (a newer save since: 409), "
           "not the one in use (400), not one that is not there (404) or named in words (400)",
           off.status_code == 403 and "Turn on user roles" in off.text and v0["in_use"]["id"] >= 1 and v1["in_use"]["by"] == "gp@example.com"
           and v1["in_use"]["id"] > v0["in_use"]["id"] and v1["can_go_back"] and r["not admin"] == 403 and r["stale"].status_code == 409
           and "saved again" in r["stale"].text and r["same"] == 400 and r["none"] == 404 and r["words"] == 400
-          and r["editor sees"]["in_use"]["id"] == v1["in_use"]["id"] and r["editor sees"]["can_go_back"] is False and "do:restore_rates" in access.FIXED,
+          and r["editor sees"]["in_use"]["id"] == v1["in_use"]["id"] and r["editor sees"]["can_go_back"] is False and "do:restore_rates" in access.FIXED
+          and r["editor edits"] == 403 and "do:edit_rates" in access.FIXED,
           json.dumps({x: (y if isinstance(y, int) else str(getattr(y, "status_code", ""))) for x, y in r.items() if x not in ("done", "after", "audit", "editor sees")}))
     check(f"{k} going back: the earlier version's workbook, byte for byte, is the rates in use again as a new version (the one before kept); "
           "the example fabric costs again what it did then (and not what it cost on the yarn raised), as costed apart on that version",

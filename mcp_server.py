@@ -539,7 +539,7 @@ def negotiation_pack(mill: str = "", keys: list[str] | None = None) -> dict:
     its verdict, open and aim prices, rupees at stake, the mill's own sums done again, and the questions per row.
     Give a mill name, or the keys of fabric-list rows from find_fabrics."""
     s = _s()
-    rows = [r for r in s.rightcost.costs_for(s.rightcost.viewer_now())["rows"] if r["source"] == "Fabric list"]      # H6
+    rows = [r for r in s.rightcost.costs_for(s.rightcost.viewer_now().own())["rows"] if r["source"] == "Fabric list"]      # H6; never a shared line
     want = set(keys or [])
     ids = [r["id"] for r in rows if (f"Fabric list|{r['id']}" in want if want else (mill and r["mill"] == s.mills.mill_key(mill)))]
     if not ids:
@@ -1970,6 +1970,7 @@ import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.notify
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: uploads_log, upload_batch
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.check_inputs")  # noqa: E402,E702  Check the inputs: no tool (NOT_MIRRORED: a click on the page)
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.line_share")  # noqa: E402,E702  Share lines: no tool (NOT_MIRRORED: a click on the list)
 
 
 if __name__ == "__main__":

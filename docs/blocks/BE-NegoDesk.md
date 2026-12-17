@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Quote history shows shared lines (17 Dec 2026, branch claude/share-lines; not merged)
+
+rules/quote_history.py history_view keeps the quotes of lines shared with the viewer (Viewer.sees_line). The desk rows stay as
+they were (a desk row mixing people's lines is still shown only to whoever sees everyone).
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 GET /api/desk: each row's `updated_by_name` (after the viewer's blanking); GET /api/desk/log: each change's `by_whom_name`; GET /api/plan: `added_by_name`, `updated_by_name` and each history change's `by_whom_name`; the "changed since you opened it" refusal names the person by name where Users and roles has one. The e-mails stay. Checked: check_server for this block.

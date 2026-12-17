@@ -220,6 +220,7 @@ function cardView(rows) {
       h("div", { class: "img", style: { background: (ROUTE_COLOR[r.route] || "#B9BEC7") + "22" }, html: svg("fabric") }), bar,
       h("div", { class: "txt" }, h("div", { class: "ctop" }, h("button", { type: "button", class: "code", onclick: e => { e.stopPropagation(); openDetail(r); } }, r.code), h("span", { class: "csup" }, millButton(r))),
         r.description ? h("div", { class: "desc2", title: r.description }, r.description) : null,
+        r.shared_by ? h("div", { class: "fig" }, sharedChip(r)) : null,
         h("div", { class: "figs" }, fig(priceWord(r) + " Rs/m", priced ? n2(r.price) : "no price"), fig(r.basis_label === "should-cost + freight" ? "Should-cost + freight" : "Should-cost", costed ? n2(r.should_delivered ?? r.should) : "not costed"),
           fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null),
           // "Overpaid" (in red) only where the tool is sure of the verdict; an unsure row's gap is just a gap (second review of package B)
@@ -257,6 +258,10 @@ function renderSelbar() {
         !can("do:draft") ? null : { label: "Draft a message to the mill on the ticked rows", run: () => draftDialog({ type: "rows", keys: picked.map(keyOf) }, [...new Set(picked.map(r => r.supplier).filter(Boolean))][0] || "the mill", (picked.find(r => r.mill) || {}).mill) },
         !can("do:mark_seen") ? null : { label: "Mark quote alerts seen (for everyone)", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Yes").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has a quote alert to look at", false); markSeen(ids); } },
         !can("do:mark_seen") ? null : { label: "Bring back quote alerts marked seen", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Seen").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has an alert marked seen", false); markSeen(ids, true); } },
+        // an Admin shares the ticked Right cost lines with people, to look at (GP, 17 Dec 2026; rules/line_share.py)
+        !can("do:share_lines") ? null : "-",
+        !can("do:share_lines") ? null : { label: "Share with…", run: () => shareLines(picked) },
+        !can("do:share_lines") ? null : { label: "Stop sharing…", run: () => shareLines(picked, true) },
         // an admin's Delete forever (GP, 15-16 Dec 2026): the ticked Right cost lines, one click; a purchase-order row goes with its purchase file
         !RP.kit.mayDeleteForever() ? null : "-",
         !RP.kit.mayDeleteForever() ? null : { label: "Delete forever", run: () => deleteLines(picked) },
@@ -272,6 +277,43 @@ function renderSelbar() {
     h("span", { class: "spacer" }),
     n ? [narrow ? null : [h("button", { type: "button", class: "btn", onclick: () => bulkEdit(picked) }, "Edit"), h("button", { type: "button", class: "btn", onclick: () => share(picked) }, "Share")],
       ib("dots", "Actions on the selected rows", e => menu(e.currentTarget, narrow ? actions() : actions().slice(3), { right: true }))] : null);
+}
+/* Right cost lines shared to look at (GP, 17 Dec 2026; rules/line_share.py): an Admin ticks lines, ⋮ › "Share with…" picks
+   people on Users and roles; "Stop sharing…" lists who the ticked lines are shared with, untick to stop. The person sees the
+   line marked "Shared by <Admin>" and may not change it (the server refuses). */
+const sharedChip = r => r.shared_by ? tipOn(h("span", { class: "rc-shared" }, `Shared by ${r.shared_by}`), "Shared with you to look at: only its owner or an Admin can change it") : null;
+async function shareLines(picked, stop) {
+  const keys = picked.filter(r => r.source === "Fabric list" && r.id).map(keyOf);
+  if (!keys.length) return toast("None of the ticked rows is a Right cost line: a purchase-order row is everyone's already", false);
+  let d;
+  try { const res = await fetch("/api/lines/shares?keys=" + encodeURIComponent(keys.join(","))); d = await res.json(); if (!res.ok) throw new Error(d.detail || res.statusText); }
+  catch (e) { return toast(e.message, false); }
+  if (d.note) return toast(d.note, false);
+  const now = {};
+  for (const k of keys) for (const x of (d.shares[k] || [])) now[x.email] = (now[x.email] || 0) + 1;
+  const people = stop ? d.people.filter(p => now[p.email]).concat(Object.keys(now).filter(e => !d.people.some(p => p.email === e)).map(e => ({ email: e, name: "" })))
+    : d.people.filter(p => p.role !== "Admin");
+  const n = keys.length, lines = `${n} ${n === 1 ? "line" : "lines"}`;
+  if (stop && !people.length) return toast(`The ticked ${n === 1 ? "line is" : "lines are"} not shared with anyone`, false);
+  if (!stop && !people.length) return toast("Nobody on Users and roles to share with: add people there first", false);
+  const boxes = people.map(p => { const cb = h("input", { type: "checkbox", value: p.email }); cb.checked = !!stop;
+    return [cb, h("label", { class: "rc-share-p" }, cb, h("span", { class: "rc-share-n" }, p.name || p.email), p.name ? h("span", { class: "rc-share-e" }, p.email) : null,
+      !stop && now[p.email] ? h("span", { class: "rc-share-e" }, now[p.email] === n ? "already shared" : `shared ${now[p.email]} of ${n}`) : null,
+      stop && now[p.email] < n ? h("span", { class: "rc-share-e" }, `${now[p.email]} of ${n}`) : null)]; });
+  const dlg = dialog(stop ? `Stop sharing ${lines}` : `Share ${lines} with…`,
+    [h("p", { class: "sub" }, stop ? "Untick a person to stop sharing the ticked lines with them." : "They see the lines to look at only; they cannot change them."),
+      h("div", { class: "rc-share-list" }, boxes.map(b => b[1]))],
+    [h("button", { type: "button", class: "btn", onclick: () => dlg.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: async () => {
+      const emails = boxes.filter(([cb]) => stop ? !cb.checked : cb.checked).map(([cb]) => cb.value);
+      if (!emails.length) return toast(stop ? "Untick the people to stop sharing with" : "Tick the people to share with", false);
+      try {
+        const res = await fetch(stop ? "/api/lines/unshare" : "/api/lines/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys, emails }) });
+        const out = await res.json(); if (!res.ok) throw new Error(out.detail || res.statusText);
+        if (typeof SHARES === "object") for (const k of keys) delete SHARES[k];
+        dlg.remove(); toast(out.words);
+      } catch (e) { toast(e.message, false); }
+    } }, stop ? "Stop sharing" : "Share")]);
+  dlg.classList.add("rc-share-dlg");
 }
 // an admin's Delete forever of the ticked Right cost lines (rules/delete_forever.py): the lines themselves, their steps, status
 // and quote history; a purchase-order row is not a line (it goes with its purchase file), so it is left as it is and said
@@ -459,7 +501,8 @@ function rcVerdictCell(r, c, cls, st) {
   const pill = h("span", { class: "pill", title: off ? (r.replaced_words || "Same order as " + r.duplicate_of) + ": in no total (part P1: each mill's latest quote of a code counts)" : r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null },
     h("i", { style: { background: off ? "#B9BEC7" : BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, off ? r.replaced_words || "Duplicate of " + r.duplicate_of : r.band));
   const w = rcTrustWord(r);
-  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [plainTrust(r.trust.label)].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" + (chkFirst(r) ? " rc-chkl" : "") }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null);          // "Check first" ahead of the trust word; the two on two lines where they do not fit the 132 px side by side (nothing cut)
+  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [plainTrust(r.trust.label)].concat(r.trust.reasons || []).join(". ") : null }, pill, w || chkFirst(r) ? h("div", { class: "rc-l2" + (chkFirst(r) ? " rc-chkl" : "") }, chkTag(r), w && chkFirst(r) ? " " : null, w) : null,
+    r.shared_by ? h("div", { class: "rc-l2 rc-sharel" }, sharedChip(r)) : null);          // "Check first" ahead of the trust word; the two on two lines where they do not fit the 132 px side by side (nothing cut)
 }
 // a header's words wrap only at a space (part G8): each word kept whole
 const rcHead = c => { const t = headOf(c); const words = typeof t === "string" ? t.split(" ").map((w, i) => [i ? " " : null, h("span", { class: "rc-w" }, w)]) : t;
@@ -563,7 +606,7 @@ function rcPhoneCards(rows) {
       h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
       h("div", { class: "ctext rc-text", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
         h("div", { class: "c1 rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), chkTag(r), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),          // "Check first" on the first line, beside should-cost: no line of its own (package E: compact cards keep their height)
-        h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
+        h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")), sharedChip(r),
           costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
         h("div", { class: "c3 rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
         unsure ? h("div", { class: "c4 rc-c4" }, plainTrust(r.trust.label || "Tool unsure")) : null,          // GP's answer 11: "Not sure: why" (Stage 4's words)

@@ -4,6 +4,33 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Only a line's owner or an Admin saves it in New cost (17 Dec 2026, branch claude/share-lines; not merged)
+
+GP, 17 Dec 2026: "Only a line's owner or an Admin saves a line in New cost". `rightcost.Viewer` holds `admin`;
+`owned_or_404(..., owner_or_admin=True)`, used only by New cost's Save on a line (`fabric_list.list_add` with `_id`), refuses a
+role that sees everyone's lines but neither owns the line nor is an Admin: 403 "Only this line's owner or an Admin can save
+changes to it. Nothing was changed." (OWNER_WORDS). Every other change on a line is as before. Checked: check_server part share
+(checks/share_checks.py: a Buyer given See everyone's Right cost is refused, the line unchanged; its owner and an Admin save it).
+
+## Admin shares Right cost lines to look at (17 Dec 2026, branch claude/share-lines; not merged)
+
+GP: "admin can select one or multiple style and share view permissions to any user". New `rules/line_share.py` (a part's
+Router, do:share_lines): POST /api/lines/share and /api/lines/unshare {keys, emails}, GET /api/lines/shares?keys= (who each
+line is shared with, and the people to pick from). `rightcost.Viewer` holds `shared` (the line ids shared with the viewer, read
+from line_share when the "users" version moves); `sees_line` and `sees_row` let a shared line be read (costs_for marks it
+`shared_by`, keys_seen, list_view, the tracker's read, the Log by `owned_or_404(read=True)`); every write keeps the owner test
+(`sees`, owned_or_404), which now answers 403 "This line was shared with you to look at; only its owner or an Admin can change
+it." for a shared line. Each share and stop is a change-record entry (entity list_share) on the line's Log (Admin only).
+Shown apart (GP, 17 Dec 2026, "No, show them apart"): a shared line is on the person's Right cost list ("Showing X of Y"
+counts it) and opens on the fabric page (its quote history too), but is in none of their own figures. `Viewer.own()` (the
+viewer without `shared`) is the one place: `calculator._rows` (and so `walkaway.rows`, `quote_totals.view`) reads own lines
+unless `shared=True` (the range download of the rows as shown, a code's quote history); `supplier.suppliers`/`supplier`,
+`tracker.negotiations_summary`, `pack.pack`, `alerts`, `home_money.figures`, the dashboard's saved costings and the
+assistant's negotiation_pack read through `own()`. So Right cost's tiles, mills and Negotiate first, Home's money, the
+supplier list and page, alerts' totals, what negotiation won, the pack, re-quote, club orders, What-if and conversion, and the
+meeting sheet (which lists no shared line) leave them out. Admin and see-everyone views are unchanged (no shared lines).
+Checked: check_server part share (checks/share_checks.py), with "a Buyer's own figures are the same before and after a share".
+
 ## The refresh button's route (17 Dec 2026, branch claude/own-figure-recalc)
 
 `POST /api/costs/recalculate` (`rightcost.recalculate`, page:rightcost, changes no data): asks the brain to look now and

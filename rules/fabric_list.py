@@ -58,7 +58,7 @@ def list_add(sel: dict, who: str = ""):
     via = "Check the inputs" if sel.pop("_via", None) == "Check the inputs" else ""      # the save made there (its Log names it)
     from rules import rightcost
     if replace:
-        rightcost.owned_or_404([replace])
+        rightcost.owned_or_404([replace], owner_or_admin=True)       # GP, 17 Dec 2026: only its owner or an Admin saves it
     m = common.get_masters()
     with masters.costing_run():                      # Create cost's Add to list costs it: a yarn no name finds added at Rs 1 (R4)
         costing.cost_or_400(sel, m)                  # a fabric typed on screen must cost before it is listed
@@ -204,7 +204,9 @@ def list_view(options: dict = None, viewer=None):
     val = _list_view(options)
     if viewer is None or viewer.all:
         return val
-    rows = [i for i in val["rows"] if viewer.sees(i.get("owner"))]
+    rows = [i for i in val["rows"] if viewer.sees_line(i.get("owner"), i.get("id"))]      # with the lines shared with them (GP, 17 Dec 2026)
+    # a line shared to look at goes without its owner's address (as costs_for's OWNER_FIELDS): copies, the memo never changed
+    rows = [i if viewer.sees(i.get("owner")) else {k: v for k, v in i.items() if k != "owner"} for i in rows]
     return dict(val, rows=rows, yarns_in_use=sorted({i["inputs"][k] for i in rows if i["inputs"] for k in ("Warp yarn", "Weft yarn")
                                                      if i["inputs"].get(k)}))
 

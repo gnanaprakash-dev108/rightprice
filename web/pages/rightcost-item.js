@@ -122,6 +122,22 @@ function openDetail(r) {
   state.recent = [{ key: keyOf(r), code: r.code, at: new Date().toISOString() }, ...state.recent.filter(v => v.key !== keyOf(r))].slice(0, 12); store.set("recent", state.recent);
   scrollTo(0, 0); render();
 }
+/* Right cost lines shared to look at (GP, 17 Dec 2026; rules/line_share.py): a line an Admin shared with this person is
+   marked "Shared by <Admin>" and read only (the server refuses every change on it); an Admin sees who it is shared with. */
+const lineCan = (r, perm) => can(perm) && !r.shared_by;
+const SHARES = {};
+function shareLine(r) {
+  if (r.shared_by) return h("div", { class: "fp-share" }, h("span", { class: "fp-shared-chip", title: "Shared with you to look at: only its owner or an Admin can change it" }, `Shared by ${r.shared_by}`));
+  if (r.source !== "Fabric list" || !r.id || !can("do:share_lines")) return null;
+  const k = keyOf(r);
+  if (!(k in SHARES)) {
+    SHARES[k] = null;
+    fetch("/api/lines/shares?keys=" + encodeURIComponent(k)).then(x => x.ok ? x.json() : null).then(d => { SHARES[k] = ((d && d.shares) || {})[k] || []; if (state.detail && state.detail.key === k) render(); })
+      .catch(() => { SHARES[k] = []; });
+  }
+  const got = SHARES[k];
+  return got && got.length ? h("div", { class: "fp-share" }, h("span", { class: "fp-share-with" }, "Shared with: " + got.map(x => x.name || x.email).join(", "))) : null;
+}
 function renderDetail(main) {
   const r = rowByKey(state.detail.key);
   if (!r && state.detail.key.startsWith("Purchase orders|") && state.poRows[state.detail.key] !== false) { loadRow(state.detail.key); return fill(main, RP.kit.skeleton("page")); }
@@ -133,14 +149,14 @@ function renderDetail(main) {
   const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
   // the page's actions: icon buttons on a computer; on a phone one "Actions" button opens them as a menu (package E)
   const acts = [r.source === "Purchase orders" ? null : ["pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }],
-    ["pdf", "Print this page", () => print()], ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
+    ["pdf", "Print this page", () => print()], r.shared_by ? null : ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
     ["open", "Open in New cost", () => openCostPopup(r)],
-    r.source === "Fabric list" && r.id ? ["edit", "Check the inputs", () => openCheck(r)] : null,          // GP, 16 Dec 2026 (Stage 2)
+    r.source === "Fabric list" && r.id && !r.shared_by ? ["edit", "Check the inputs", () => openCheck(r)] : null,          // GP, 16 Dec 2026 (Stage 2); not on a line shared to look at
     r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
   const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
   actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
   const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, verdictTodo(r), moneyStrip(r)), headIcons);
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), shareLine(r), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, verdictTodo(r), moneyStrip(r)), headIcons);
   const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
   let content;
   if (d.tab === "item") {
@@ -148,10 +164,10 @@ function renderDetail(main) {
     const statusIn = fpSelect(STATUS.map(o => [o, o]), edit.status || "Not started", { id: "f-status", aria: "Status", disabled: !d.editing });
     const remIn = fpText({ id: "f-remarks", aria: "Remarks", value: edit.remarks || "", disabled: !d.editing });
     const checking = r.source === "Fabric list" && r.id && state.checkOpen === k;          // Check the inputs (GP, 16 Dec 2026)
-    const checkBtn = r.source === "Fabric list" && r.id && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
-    content = [checking ? checkPanel(r) : null, h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : can("do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
+    const checkBtn = r.source === "Fabric list" && r.id && !r.shared_by && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
+    content = [checking ? checkPanel(r) : null, h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : lineCan(r, "do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
-      h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
+      h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (lineCan(r, "do:record_steps") ? "" : r.shared_by ? " Shared with you to look at: only its owner or an Admin changes them." : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
     if (r.band === "Not reliable (data conflict)") content = h("div", { class: "empty" }, (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost is shown for it until the Fab library is corrected.");
@@ -164,7 +180,7 @@ function renderDetail(main) {
     const al = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null;
     const flagged = al ? h("div", { class: "brief flagged" }, h("h3", {}, "Flagged on this quote" + (al.state === "seen" ? " (marked seen)" : al.state === "agreed" ? " (agreed since)" : "")),
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, alertKindWord(f.kind) + ": "), f.text))),
-      !can("do:mark_seen") ? null : al.state === "live" ? fpButton("Mark seen (for everyone)", () => markSeen([r.id])) : al.state === "seen" ? fpButton("Bring the alert back", () => markSeen([r.id], true)) : null) : null;
+      !lineCan(r, "do:mark_seen") ? null : al.state === "live" ? fpButton("Mark seen (for everyone)", () => markSeen([r.id])) : al.state === "seen" ? fpButton("Bring the alert back", () => markSeen([r.id], true)) : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
     content = [flagged, brief, typeof negoLadderCard === "function" ? negoLadderCard(r) : null,          // part F2.5: the counter ladder
       quotesCard(r),                                                            // part P2: every mill's quote, side by side
@@ -392,7 +408,7 @@ function trackerCard(r) {
     rec && s_.warnings.length ? h("ul", { class: "warns" }, s_.warnings.map(w => h("li", {}, w))) : null,
     steps.length ? h("table", { class: "steps" }, h("tbody", {}, steps.map(e => h("tr", {}, h("td", { class: "d" }, dayOf(e.date)), h("td", { class: "k" }, e.kind), h("td", { class: "n" }, "Rs " + n2(e.price)),
       h("td", { class: "note" }, e.note || ""),
-      !can("do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async () => { if (!(await confirmBox("Remove this step?", `${e.kind}, Rs ${n2(e.price)}, ${dayOf(e.date)}: taken out of the steps. The Log tab keeps a record of it.`, "Remove", { danger: true }))) return;
+      !lineCan(r, "do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async () => { if (!(await confirmBox("Remove this step?", `${e.kind}, Rs ${n2(e.price)}, ${dayOf(e.date)}: taken out of the steps. The Log tab keeps a record of it.`, "Remove", { danger: true }))) return;
         try { const res = await fetch("/api/negotiations/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, id: e.id }) }); if (!res.ok) throw new Error((await res.json()).detail || res.statusText); toast("Removed (the Log tab keeps a record)"); } catch (err) { toast(err.message, false); }
         await loadNegos(true); loadAlerts(); } }, "Remove")),
       // an admin's Delete forever (GP, 15-16 Dec 2026): the step goes, the Log keeps no record of it; one click
@@ -401,7 +417,7 @@ function trackerCard(r) {
         await loadNegos(true); loadAlerts(); } }, "Delete forever")))))) : null,
     r.duplicate_of && !rec ? h("p", { style: "margin:4px 0 0" }, `This row repeats the order of ${r.duplicate_of}, so its negotiation is kept there and the order is counted once. `,
         otherN ? h("b", {}, `On ${r.duplicate_of}: ${val(other, "nego")}. `) : `Nothing is recorded on ${r.duplicate_of} yet. `, other ? h("button", { type: "button", class: "code", onclick: () => { openDetail(other); state.detail.tab = "negotiation"; tabMemo(keyOf(other), "negotiation"); } }, `Open ${r.duplicate_of}`) : null)
-      : !can("do:record_steps") ? h("p", { style: "margin:4px 0 0;color:var(--text2)" }, `Your role (${RPA.me.role}) may look at the steps but not record them.`)
+      : !lineCan(r, "do:record_steps") ? h("p", { style: "margin:4px 0 0;color:var(--text2)" }, r.shared_by ? `Shared with you by ${r.shared_by} to look at: only its owner or an Admin records its steps.` : `Your role (${RPA.me.role}) may look at the steps but not record them.`)
       : s_ && s_.status === "Agreed" && !(state.detail && state.detail.further) && !drafts[k] ? h("div", {}, fpButton("The price was reopened: record a further step", () => { state.detail.further = true; render(); }))
       : [h("div", { class: "stepform" }, kind, price, date, note, btn), msg],
     r.duplicate_of && rec ? h("p", { style: "margin:8px 0 0;font-size:12px" }, `This row repeats the order of ${r.duplicate_of}: it is not counted in what was won. Keep the steps on ${r.duplicate_of}.`) : null);
@@ -476,9 +492,9 @@ function calcBreakup(r) {
     const gapCell = l => { const m = val(l.name); if (m === "" || isNaN(Number(m))) return h("span", { class: "muted" }, "–"); const g = Number(m) - l.should; return h("span", { class: g > 0.004 ? "calc-up" : g < -0.004 ? "calc-down" : "" }, calcSign(g)); };
     const given = v.lines.filter(l => val(l.name) !== "" && !isNaN(Number(val(l.name))));
     const tm = given.reduce((a, l) => a + Number(val(l.name)), 0), ts = given.reduce((a, l) => a + l.should, 0);
-    const inputs = v.lines.map(l => { const inp = h("input", { type: "number", step: "0.01", inputmode: "decimal", value: val(l.name), "aria-label": `${l.name}: the mill's Rs a metre`, disabled: !can("do:record_steps") || null });
+    const inputs = v.lines.map(l => { const inp = h("input", { type: "number", step: "0.01", inputmode: "decimal", value: val(l.name), "aria-label": `${l.name}: the mill's Rs a metre`, disabled: !lineCan(r, "do:record_steps") || null });
       inp.addEventListener("change", () => { typed[l.name] = inp.value; fill(box, ...draw(v)); }); return inp; });
-    const save = can("do:record_steps") ? fpButton(`Save with ${v.mill || "the mill"}'s quote`, async () => {
+    const save = lineCan(r, "do:record_steps") ? fpButton(`Save with ${v.mill || "the mill"}'s quote`, async () => {
       try { const lines = Object.fromEntries(given.map(l => [l.name, Number(val(l.name))]));
         const nv = await calcJSON("/api/calculator/breakup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, lines }) });
         delete CALC_BU[k]; fill(box, ...draw(nv)); toast("Break-up saved with " + (v.mill || "the mill") + "'s quote"); } catch (e) { toast(e.message, false); } }, { primary: true, cls: "bu-save", disabled: !given.length }) : null;

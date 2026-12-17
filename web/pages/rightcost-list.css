@@ -93,3 +93,16 @@ table.grid:is(.rc-v-costing, .rc-v-list) td.rc-verdict .pill .pt { white-space: 
 .card .fig.range .chk-tag { margin-left: 6px; }
 .rc-verdict .rc-l2.rc-chkl { white-space: normal; overflow: visible; text-overflow: clip; }          /* the tag and "Tool unsure" wrap at the space between them inside the Verdict column's 132 px */
 .crow.rc-card .rc-c1 .chk-tag { flex: none; margin-left: auto; line-height: 16px; }          /* on a phone card's first line, before should-cost: the line keeps its height */
+/* Right cost lines shared to look at (GP, 17 Dec 2026): the "Shared by <Admin>" chip on a row and a card; Admin's Share with… dialog */
+.rc-shared { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label);
+  line-height: 18px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+  color: var(--rp-text); background: var(--rp-aqua-soft); border: 1px solid var(--rp-aqua); }
+.card .fig .rc-shared { margin-left: 0; }
+.crow.rc-card .rc-c2 .rc-shared { flex: none; margin-left: auto; max-width: 50%; line-height: 16px; }
+.rc-share-list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow: auto; margin: 8px 0; min-width: min(360px, 80vw); }
+.rc-share-p { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; cursor: pointer; flex-wrap: wrap; }
+.rc-share-p input { width: 18px; height: 18px; accent-color: var(--rp-aqua); flex: none; }
+.rc-share-n { font-weight: var(--rp-fw-label); }
+.rc-share-e { color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.rc-verdict .rc-l2.rc-sharel { white-space: normal; overflow: visible; text-overflow: clip; }
+.rc-verdict .rc-sharel .rc-shared { margin-left: 0; }

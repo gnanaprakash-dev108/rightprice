@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Lines shared to look at count as seen (17 Dec 2026, branch claude/share-lines; not merged)
+
+rules/dashboard.py reads the viewer's lines with Viewer.sees_line: the lines an Admin shared with them count with their own.
+
 ## Saved costings per person (12 Dec 2026, dec11-t4-server; GP's Dec 11 job, parts H and I)
 
 `dashboard.dashboard(viewer)`: saved, saved_items and the average gap over the person's own lines. Home's money tiles stay on

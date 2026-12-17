@@ -46,9 +46,10 @@ def run(c, check, server):
     gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
 
     # ---------------------------------------------------------------- permissions
-    check(f"{k} POST /api/yarn-list/upload needs do:edit_rates (an admin or a rates editor; a Buyer and a Viewer have it not, so 403); "
+    check(f"{k} POST /api/yarn-list/upload needs do:edit_rates (an admin's alone, GP 17 Dec 2026; a Rates editor, a Buyer and a Viewer have it not, so 403); "
           "Yarn prices' Export as shown is page:prices'",
           access.ROUTES.get("POST /api/yarn-list/upload") == "do:edit_rates" and "do:edit_rates" not in access.DEFAULTS[access.BUYER]
+          and "do:edit_rates" not in access.DEFAULTS[access.RATES] and "do:edit_rates" in access.FIXED
           and "do:edit_rates" not in access.DEFAULTS[access.VIEWER] and access.ROUTES.get("POST /api/lists/yarn-prices/download") == "page:prices",
           str((access.ROUTES.get("POST /api/yarn-list/upload"), access.ROUTES.get("POST /api/lists/yarn-prices/download"))))
 

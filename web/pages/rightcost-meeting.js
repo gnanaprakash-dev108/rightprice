@@ -57,7 +57,7 @@ function noMetres(n) {
   }
 
   function fabric(x, typed) {
-    const inp = h("input", { type: "number", step: "0.01", min: "1", max: "50000", inputmode: "decimal", class: "ng-agreed", "aria-label": `Agreed price of ${x.code}, Rs a metre`, value: typed[x.key] ?? "", disabled: !can("do:record_steps") || !x.tracker_key || null });
+    const inp = h("input", { type: "number", step: "0.01", min: "1", max: "50000", inputmode: "decimal", class: "ng-agreed", "aria-label": `Agreed price of ${x.code}, Rs a metre`, value: typed[x.key] ?? "", disabled: !can("do:record_steps") || !x.tracker_key || !!x.shared_by || null });
     inp.addEventListener("input", () => { typed[x.key] = inp.value; });
     const ladder = x.none ? h("p", { class: "muted" }, `No figures: ${x.none}.`) : [h("div", { class: "ng-ladder" }, [["Opening", x.opening], ["Aim", x.aim], ["Walk-away", x.walk_away]].map(([l, v], i) => [i ? h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→") : null, h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, l), h("b", {}, rs(v)))])), h("p", { class: "ng-words" }, negoWordsAfterRival(x)), negoApart(x)];
     const gap = x.gap === null || x.gap === undefined ? "" : `${x.gap > 0 ? "+" : ""}${fmt(x.gap)}` + (x.gap_pct !== null && x.gap_pct !== undefined ? ` (${x.gap_pct > 0 ? "+" : ""}${fmt(x.gap_pct, 1)}%)` : "");
@@ -69,7 +69,7 @@ function noMetres(n) {
         h("div", {}, h("span", { class: "ng-l" }, "Gap Rs/m"), h("b", {}, gap))),
       x.none ? null : negoRival(x), ladder,
       x.asks && x.asks.length ? h("div", { class: "ng-asks" }, h("span", { class: "ng-l" }, `Ask (${x.asks_from})`), h("ol", {}, x.asks.map(a => h("li", {}, a.words)))) : null,
-      h("div", { class: "ng-agree" }, h("label", {}, h("span", { class: "ng-l" }, "Agreed Rs/m"), inp), x.agreed !== null && x.agreed !== undefined ? h("span", { class: "muted" }, ` Recorded: Rs ${fmt(x.agreed)} on ${day(x.agreed_on)}`) : null, x.no_tracker ? h("span", { class: "muted" }, ` Not kept here: ${x.no_tracker}.`) : null));
+      h("div", { class: "ng-agree" }, h("label", {}, h("span", { class: "ng-l" }, "Agreed Rs/m"), inp), x.agreed !== null && x.agreed !== undefined ? h("span", { class: "muted" }, ` Recorded: Rs ${fmt(x.agreed)} on ${day(x.agreed_on)}`) : null, x.no_tracker ? h("span", { class: "muted" }, ` Not kept here: ${x.no_tracker}.`) : null, x.shared_by ? h("span", { class: "muted" }, ` Shared by ${x.shared_by}, to look at: no agreed price here.`) : null));
   }
 
   async function sheet(mill, ctx) {

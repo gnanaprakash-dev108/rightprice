@@ -82,7 +82,8 @@ def pack(options: dict = None, viewer=None):
     options = options or {}
     m = common.get_masters()
     v = fabric_list.list_view({"yarn_pct": options.get("yarn_pct")} if options.get("yarn_pct") else {},
-                              rightcost.viewer_now() if viewer is None else viewer)
+                              (rightcost.viewer_now() if viewer is None else viewer).own())     # never a line shared to look at
+
     ids = {str(i) for i in (options.get("ids") or [])}
     chosen = [r for r in v["rows"] if not ids or r["id"] in ids]
     if not chosen:

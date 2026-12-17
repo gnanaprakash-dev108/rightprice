@@ -33,20 +33,35 @@ _costs_memo = {"key": None, "val": None, "ask": None}
 # Claude tool that shows quote lines, or figures made from them, reads through costs_for(viewer), which copies the viewer's
 # rows and works out again the repeats and replaced quotes among them (H7), never touching the memo's shared rows.
 class Viewer(NamedTuple):
-    """Who is looking: their e-mail (lower case, '' none) and whether they see everyone's lines."""
+    """Who is looking: their e-mail (lower case, '' none), whether they see everyone's lines, and the ids of the lines an Admin
+    shared with them to look at (GP, 17 Dec 2026: rules/line_share.py)."""
     email: str
     all: bool
+    shared: frozenset = frozenset()
+    admin: bool = False         # an Admin (GP, 17 Dec 2026: only a line's owner or an Admin changes it); EVERYONE (background paths) is one
 
     def sees(self, owner):
-        """Whether a line with this owner ('' nobody's) is shown to this viewer."""
+        """Whether a line with this owner ('' nobody's) is this viewer's to change (their own; everyone's for whoever sees
+        everyone). Every write guard asks this (owned_or_404); a line shared with them is not theirs."""
         return self.all or (bool(self.email) and str(owner or "").lower() == self.email)
 
+    def sees_line(self, owner, line_id):
+        """Whether a line is shown to this viewer: their own (sees), or one shared with them to look at."""
+        return self.sees(owner) or (bool(self.shared) and str(line_id) in self.shared)
+
     def sees_row(self, r):
-        """A Right cost row: a purchase's always; a quote line by its owner (sees)."""
-        return r.get("source", "Fabric list") != "Fabric list" or self.sees(r.get("owner_email"))
+        """A Right cost row: a purchase's always; a quote line by its owner, or shared with the viewer (sees_line)."""
+        return r.get("source", "Fabric list") != "Fabric list" or self.sees_line(r.get("owner_email"), r.get("id"))
+
+    def own(self):
+        """This viewer without the lines shared with them to look at: the one place every figure of the person's own is read
+        through (GP, 17 Dec 2026, "No, show them apart"). A shared line shows on Right cost's list and opens on the fabric
+        page, and is never in their totals or tiles: Home and the dashboard, the supplier figures and pages, rupees at stake
+        and above the range, Negotiate first, the pack, what negotiation won, Plan purchases and the meeting sheet."""
+        return self._replace(shared=frozenset()) if self.shared else self
 
 
-EVERYONE = Viewer("", True)         # whoever sees everyone, the fixed key, permissions off, and every background path
+EVERYONE = Viewer("", True, frozenset(), True)       # whoever sees everyone, the fixed key, permissions off, and every background path
 NOBODY = Viewer("", False)          # someone not let in: no quote line
 _request_headers = contextvars.ContextVar("rightprice_viewer_headers", default=None)
 SEE_ALL = "do:see_everyone"
@@ -62,6 +77,57 @@ def reset_request(mark):
     _request_headers.reset(mark)
 
 
+def _viewer(email, every, admin=False):
+    """A person's viewer: their e-mail, whether they see everyone's lines, the lines shared with them (none when they see
+    everyone's anyway), and whether they are an Admin."""
+    email = str(email or "").lower()
+    return Viewer(email, every, frozenset() if every else frozenset(shared_with(email)), bool(admin))
+
+
+_shares = {"key": None, "val": {}, "at": 0.0}
+SHARES_TTL = 5          # seconds a process trusts its copy without asking the database (a change in this process clears it at once)
+
+
+def shares():
+    """{e-mail: {line id: (shared by, shared at)}} of every line shared to look at (db/200, GP 17 Dec 2026), read again when the
+    "users" kind's version moves (each share and unshare moves it; this process forgets its copy at once, another within
+    SHARES_TTL seconds); {} on a store with no database."""
+    try:
+        st = store.get()
+        if not hasattr(st, "tx"):
+            return {}
+        if _shares["key"] is not None and _shares["key"][0] == id(st) and time.monotonic() - _shares["at"] < SHARES_TTL:
+            return _shares["val"]
+        key = (id(st), st.version("users"))
+        if _shares["key"] == key:
+            _shares["at"] = time.monotonic()
+            return _shares["val"]
+        import data_line_share as dls
+        val = {}
+        for line_id, email, by, at in st._read(dls.every):
+            val.setdefault(email, {})[str(line_id)] = (by or "", at)
+        _shares.update(key=key, val=val, at=time.monotonic())
+        return val
+    except Exception:
+        return {}
+
+
+def _forget_shares():
+    _shares.update(key=None, val={}, at=0.0)
+
+
+store.after_write("users", _forget_shares)
+
+
+def shared_with(email):
+    """{line id: (shared by, shared at)} of the lines shared with this person to look at."""
+    return shares().get(str(email or "").lower(), {}) if email else {}
+
+
+OWNER_WORDS = "Only this line's owner or an Admin can save changes to it. Nothing was changed."
+SHARED_WORDS = "This line was shared with you to look at; only its owner or an Admin can change it."
+
+
 def viewer_of(headers):
     """The viewer a screen request's sign-in names (rules/access.py person): permissions off, everyone's."""
     from rules import access
@@ -70,14 +136,15 @@ def viewer_of(headers):
         return EVERYONE
     if not p["let_in"]:
         return NOBODY
-    return Viewer(str(p.get("email") or "").lower(), SEE_ALL in (p.get("allowed") or []))
+    return _viewer(p.get("email"), SEE_ALL in (p.get("allowed") or []), p.get("role") == access.ADMIN)
 
 
 def viewer_of_caller(c):
-    """The viewer of a Claude call: the signed-in person's own lines (or everyone's with do:see_everyone); the fixed key
-    everyone's (it holds Admin's permissions); None when no caller is named."""
+    """The viewer of a Claude call: the signed-in person's own lines (or everyone's with do:see_everyone) and those shared
+    with them; the fixed key everyone's (it holds Admin's permissions); None when no caller is named."""
     if c["kind"] == "person":
-        return Viewer(str(c.get("email") or "").lower(), SEE_ALL in c["allowed"])
+        from rules import access
+        return _viewer(c.get("email"), SEE_ALL in c["allowed"], c.get("role") == access.ADMIN)
     if c["kind"] == "token":
         return EVERYONE
     return None
@@ -483,7 +550,8 @@ def line_owners():
 def line_or_404(key, viewer=None):
     """A quote line by its key ("Fabric list|<id>", or the bare id) for this viewer (H9): its row (everyone's memo row), or
     None when there is no such line now; 404 "not found" when there is one the viewer may not see (never its figures). A
-    purchase's key is everyone's: its row or None."""
+    purchase's key is everyone's: its row or None. A read: a line shared with the viewer is seen (sees_row); every change
+    asks owned_or_404 as well."""
     viewer = viewer_now() if viewer is None else viewer
     key = str(key or "")
     if not key.startswith(("Fabric list|", "Purchase orders|")):
@@ -494,14 +562,20 @@ def line_or_404(key, viewer=None):
     return r
 
 
-def owned_or_404(quote_ids, viewer=None):
+def owned_or_404(quote_ids, viewer=None, read=False, owner_or_admin=False):
     """Quote line ids a viewer acts on by key (Update, Remove, tracker steps, status and remarks, mark seen: H9): refused 404
     when any one is a line they may not see. For whoever does not see everyone, an id with no owned line (nobody's, or no
     line now) is not theirs either: 404, as reads answer (the review of 12 Dec 2026); a line removed since counts as its
-    last known owner's (the quote history), so a person still acts on their own removed lines."""
+    last known owner's (the quote history), so a person still acts on their own removed lines. A line shared with the viewer
+    to look at (GP, 17 Dec 2026) is refused 403 with SHARED_WORDS; read=True (a read by key, e.g. its Log) lets it pass.
+    owner_or_admin=True (New cost's Save on a line, GP 17 Dec 2026): only the line's owner or an Admin, even for a role that
+    sees everyone's lines."""
     viewer = viewer_now() if viewer is None else viewer
-    if viewer.all:
+    if viewer.all and (read or viewer.admin or not owner_or_admin):
         return
+    wide = viewer.all
+    if wide:                # owner_or_admin (GP, 17 Dec 2026, New cost's Save): seeing everyone's lines is not changing them
+        viewer = viewer._replace(all=False)
     want = {str(q).split("|", 1)[1] if str(q).startswith("Fabric list|") else str(q) for q in quote_ids
             if not str(q).startswith("Purchase orders|")}
     if not want:
@@ -514,19 +588,35 @@ def owned_or_404(quote_ids, viewer=None):
             import data_quote_history as dqh
             with st.tx() as c:
                 own = dict(dqh.owners_of(c, gone), **own)
-    if any(not viewer.sees(own.get(q, "")) for q in want):
-        raise common.Refused(404, NOT_FOUND)
+    not_own = [q for q in want if not viewer.sees(own.get(q, ""))]
+    if not not_own:
+        return
+    if all(q in viewer.shared for q in not_own):
+        if read:
+            return
+        raise common.Refused(403, SHARED_WORDS)
+    if wide:
+        raise common.Refused(403, OWNER_WORDS)
+    raise common.Refused(404, NOT_FOUND)
 
 
 def keys_seen(keys, viewer=None):
     """The keys of keys ("Fabric list|<id>" or "Purchase orders|<code>") the viewer sees (H6): a purchase's are everyone's;
-    a quote line's its owner's (and whoever sees everyone's); a line gone is nobody's."""
+    a quote line's its owner's (and whoever sees everyone's), or one shared with the viewer; a line gone is nobody's."""
     viewer = viewer_now() if viewer is None else viewer
     keys = list(keys)
     if viewer.all:
         return keys
     own = line_owners()
-    return [k for k in keys if not str(k).startswith("Fabric list|") or viewer.sees(own.get(str(k).split("|", 1)[1], ""))]
+    return [k for k in keys if not str(k).startswith("Fabric list|")
+            or viewer.sees_line(own.get(str(k).split("|", 1)[1], ""), str(k).split("|", 1)[1])]
+
+
+def keys_owned(keys, viewer=None):
+    """The keys of keys the viewer may change (status and remarks moved from a browser): as keys_seen, without the lines
+    shared with them to look at (GP, 17 Dec 2026)."""
+    viewer = viewer_now() if viewer is None else viewer
+    return keys_seen(keys, viewer.own())
 
 
 class _Answer(dict):
@@ -552,17 +642,30 @@ def costs_for(viewer):
     for whoever sees everyone). For a viewer who sees everyone, costs() itself (its rows with each line's owner). For anyone
     else, copies of their lines without the owner fields, the repeats and replaced quotes judged again among them only (a
     Buyer's own quote never drops out of their totals because of another person's newer one), with what follows from it
-    (tally, above_range_rs) and the counts. The memo's rows are never changed."""
+    (tally, above_range_rs) and the counts. The memo's rows are never changed. A line an Admin shared with the viewer to look
+    at (GP, 17 Dec 2026) is among them, marked shared_by (the Admin's name)."""
     d = costs()
     if viewer is None or viewer.all:
         return d
     po, mine = [], []
+    lent = shared_with(viewer.email) if viewer.shared else {}
+    names = people_names() if lent else {}
     for r in d["rows"]:
         if r["source"] != "Fabric list":
             po.append(r)
         elif viewer.sees(r.get("owner_email")):
             mine.append({k: v for k, v in r.items() if k not in OWNER_FIELDS})
-    restep(mine, d.order or {})
+        elif str(r.get("id")) in viewer.shared:         # shared with them to look at (GP, 17 Dec 2026): marked, never theirs to change
+            by = (lent.get(str(r.get("id"))) or ("", ""))[0]
+            mine.append(dict({k: v for k, v in r.items() if k not in OWNER_FIELDS}, shared_by=owner_name(by, names) if by else "an Admin"))
+    # the repeats and replaced quotes among the viewer's own lines alone, and among the shared ones alone: a line shared to look
+    # at never marks the viewer's own quote replaced or a repeat, nor moves their totals (H7)
+    own = [r for r in mine if not r.get("shared_by")]
+    lent_rows = [r for r in mine if r.get("shared_by")]
+    restep(own, d.order or {})
+    if lent_rows:
+        restep(lent_rows, d.order or {})
+    mine = own + lent_rows
     rows = po + mine
     out = _Answer(d, rows=rows, counts={"Purchase orders": len(po), "Fabric list": len(mine)})
     out.order = d.order
