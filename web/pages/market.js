@@ -56,7 +56,7 @@
     // ---------------------------------------------------------------- a computer
     const tiles = h("div", { class: "mk-strip" }, strip.map(it => h("button", { type: "button", class: "card mk-tile", "data-id": it.id, onclick: () => pick(it) },
       h("div", { class: "mk-tlbl" }, tileName(it)),
-      h("div", { class: "mk-trow" }, h("div", { class: "mk-tval num" }, "Rs " + price(it)), changePill(it.pct), sparkline(it.points.slice(-SPARK), { w: 110, h: 30 })))));
+      h("div", { class: "mk-trow" }, h("div", { class: "mk-tval num" }, "Rs " + price(it)), changePill(it.pct), sparkline(it.points.slice(-SPARK), { w: 110, h: 30, pct: it.pct })))));
     const chips = h("div", { class: "chips mk-chips", role: "group", "aria-label": "Market" }, GROUPS.map(([g, label]) =>
       h("button", { type: "button", class: "chip", "data-group": g, "aria-pressed": String(g === group), onclick: () => { group = g; keep.set("group", g); const k = all[keep.get("pick-" + g)]; pick(k && k.kind === g ? k : list(g)[0]); } }, label)));
     const listBox = h("div", { class: "card mk-list" }), detailBox = h("div", { class: "card mk-detail" });
@@ -67,7 +67,7 @@
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, n1), h("th", { scope: "col", class: "mk-sp", "aria-label": "Its line" }), h("th", { scope: "col", class: "n" }, n2), h("th", { scope: "col", class: "n" }, "Today"))),
         h("tbody", {}, list(group).map(it => h("tr", { class: "mk-row" + (picked && it.id === picked.id ? " on" : ""), "data-id": it.id, tabindex: "0", "aria-selected": String(!!picked && it.id === picked.id),
           onclick: () => pick(it), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(it); } } },
-          h("td", { class: "mk-name", title: it.name }, it.name), h("td", { class: "mk-sp" }, sparkline(it.points.slice(-SPARK))),
+          h("td", { class: "mk-name", title: it.name }, it.name), h("td", { class: "mk-sp" }, sparkline(it.points.slice(-SPARK), { pct: it.pct })),
           h("td", { class: "n num" }, price(it)), h("td", { class: "n" }, changePill(it.pct, null))))))
         : h("p", { class: "empty" }, "No prices yet."));
     }
@@ -116,7 +116,7 @@
       const box = h("div", { class: "mk-plist" });
       const draw = () => fill(box, list(group).length ? list(group).map(it => h("a", { class: "mk-pitem", href: "#market/" + encodeURIComponent(it.id), "data-id": it.id },
         h("span", { class: "mk-pname" }, h("b", {}, it.name), h("span", { class: "sub" }, subOf(it))),
-        sparkline(it.points.slice(-SPARK), { w: 84, h: 28 }),
+        sparkline(it.points.slice(-SPARK), { w: 84, h: 28, pct: it.pct }),
         h("span", { class: "mk-pfig" }, h("b", { class: "num" }, "Rs " + price(it)), h("span", { class: "rp-" + upDown(Math.round((it.pct || 0) * 100)) + "-t" }, it.pct === null ? "—" : pctSigned(it.pct, 2)))))
         : h("p", { class: "empty" }, "No prices yet."));
       const pchips = h("div", { class: "chips mk-chips", role: "group", "aria-label": "Market" }, GROUPS.map(([g, label]) =>

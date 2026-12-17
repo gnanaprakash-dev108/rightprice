@@ -38,7 +38,7 @@
         return h("tr", { class: "cot-row" + (it.id === picked.id ? " on" : ""), "data-id": it.id, tabindex: "0", "aria-selected": String(it.id === picked.id),
           onclick: () => pick(it), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(it); } } },
         h("td", { class: "cot-name", title: it.name }, it.name + (/candy/i.test(it.unit) ? " (candy)" : ` (${it.unit})`)), h("td", { class: "n num" }, fmt(it.value, it.value < 1000 ? 2 : 0)),
-        h("td", { class: "n" }, changePill(it.pct)), h("td", { class: "cot-sp" }, sparkline(month.length > 1 ? month : it.points.slice(-20), { w: 110, h: 28 })));
+        h("td", { class: "n" }, changePill(it.pct)), h("td", { class: "cot-sp" }, sparkline(month.length > 1 ? month : it.points.slice(-20), { w: 110, h: 28, pct: it.pct })));
       }));
     }
     function pick(it) { picked = it; drawRows(); drawLeft(); }

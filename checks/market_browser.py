@@ -118,6 +118,15 @@ def dashboard(browser, app, check, cb):
             conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
 
 
+# every row whose sparkline's colour (rp-up/down/flat, and the stroke drawn) differs from its % beside it (the pill, or the phone's coloured %)
+SPARK_VS_PILL = """sel => [...document.querySelectorAll(sel)].map(r => {
+    const dir = el => ((el && el.getAttribute('class') || '').match(/rp-(up|down|flat)(?:-t)?\\b/) || [])[1] || null;
+    const sp = r.querySelector('.rp-spark'), path = sp && sp.querySelector('path'), pill = r.querySelector('.rp-pill') || r.querySelector('.mk-pfig [class*="-t"]');
+    if (sp && !path) return null;                                  // too few points for a line
+    return { id: r.dataset.id || '', line: dir(sp), pct: dir(pill), stroke: path ? getComputedStyle(path).stroke : '', colour: pill ? getComputedStyle(pill).color : '' };
+  }).filter(x => x && (!x.line || x.line !== x.pct || x.stroke !== x.colour))"""
+
+
 def _dashboard(browser, app, check, cb):
     d = app.api("/api/market", who=ADMIN)
     page = tab(browser, cb)
@@ -139,7 +148,10 @@ def _dashboard(browser, app, check, cb):
           "with a chart, and a row picked changes the price shown",
           tiles == d["today"] and tiles[:3] == ["fx:USD", "fx:EUR", "cotton:Shankar-6"] and len(tiles) == 4 and rows == yarns and other and picked != first and canvas >= 1
           and tabs[:1] == ["Dashboard"] and not page.errors, f"{tiles} {d['today']} {rows[:4]} {first!r}->{picked!r} canvas {canvas} tabs {tabs} {page.errors[:3]}")
+    odd = page.evaluate(SPARK_VS_PILL, ".pg .mk-tile, .pg .mk-row")
     open_at(page, app, "cotton")
+    page.wait_for_selector(".pg .cot-row")
+    odd += page.evaluate(SPARK_VS_PILL, ".pg .cot-row")
     page.wait_for_function("() => !!document.querySelector('.pg .cot-main canvas') || !!document.querySelector('.pg .cot-main .empty')")
     cot = {"rows": page.locator(".pg .cot-row").count(), "canvas": page.locator(".pg .cot-main canvas").count(),
            "big": page.inner_text(".pg .cot-big") if page.locator(".pg .cot-big").count() else ""}
@@ -149,6 +161,9 @@ def _dashboard(browser, app, check, cb):
     page = tab(browser, cb, size=cb.PHONE)
     open_at(page, app, "market")
     page.wait_for_selector(".pg .mk-pitem")
+    odd += page.evaluate(SPARK_VS_PILL, ".pg .mk-pitem")
+    check("Market prices (GP 17 Dec 2026): every sparkline (tiles, watchlist, Cotton prices, a phone's list) has its % pill's colour",
+          not odd, f"{odd[:4]}")
     items = page.locator(".pg .mk-pitem").count()
     page.click(".pg .mk-pitem >> nth=0")
     page.wait_for_function("() => !!document.querySelector('.pg .mk-pdetail .mk-chart canvas')")

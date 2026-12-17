@@ -6,7 +6,8 @@
      when down, a dashed line at the range's first price; the crosshair on hover with its value; it follows its box's size.
      opts: points [[ISO day, value]], range (default "1Y"), ranges, digits, onRange({range, first, last, change, pct, from}),
      onHover({day, value} or null). Returns { set(points), range(r), destroy() }.
-   - RP.kit.sparkline(points, {w, h}): the small line of a watchlist row (plain SVG), green up, red down.
+   - RP.kit.sparkline(points, {w, h, pct}): the small line of a watchlist row (plain SVG), green up, red down; given pct (the %
+     shown beside it, null for none) it takes that pill's colour, so a line and its % never disagree (grey only at 0.00% or none).
    - RP.kit.changePill(pct): today's % in a green, red or grey pill ("+0.18%", "−0.22%", "0.00%").
    - RP.kit.upDown(v): "up", "down" or "flat", for a figure's colour.
    The colours are FE-Kit's (--rp-green, --rp-red, --rp-line, --rp-text2); the look is web/pages/common.css's .rp-ranges,
@@ -97,20 +98,22 @@
     return me;
   }
 
-  // the small line of a row: its last points, green when it ends up, red when down
+  // the small line of a row: its last points, in its % pill's colour when o.pct is given, else green when it ends up, red when down
   function sparkline(points, o = {}) {
     const w = o.w || 96, hh = o.h || 28, vals = (points || []).map(p => Array.isArray(p) ? p[1] : p).filter(v => v !== null && v !== undefined);
     if (vals.length < 2) return h("span", { class: "rp-spark rp-spark-none", "aria-hidden": "true" });
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = 2;
     const X = i => pad + i / (vals.length - 1) * (w - 2 * pad), Y = v => pad + (1 - (v - lo) / ((hi - lo) || 1)) * (hh - 2 * pad);
     const d = vals.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
-    const dir = upDown(vals[vals.length - 1] - vals[0]);
+    const dir = "pct" in o ? pctDir(o.pct) : upDown(vals[vals.length - 1] - vals[0]);
     return h("span", { class: "rp-spark rp-" + dir, "aria-hidden": "true", html: `<svg viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none" width="${w}" height="${hh}"><path d="${d}"/></svg>` });
   }
+  // a % as shown (2 decimals): "up", "down" or "flat" (0.00% or none), one rule for the pill and its row's line
+  const pctDir = pct => (pct === null || pct === undefined ? "flat" : upDown(Math.round(pct * 100)));
   // today's % in a pill: green up, red down, grey unchanged; blank (—) when there is nothing to compare with
   const changePill = (pct, extra) => pct === null || pct === undefined ? h("span", { class: "rp-pill rp-flat" }, "—")
-    : h("span", { class: "rp-pill rp-" + upDown(Math.round(pct * 100)) }, (Math.round(pct * 100) === 0 ? "0.00%" : pctSigned(pct, 2)) + (extra ? " " + extra : ""));
+    : h("span", { class: "rp-pill rp-" + pctDir(pct) }, (Math.round(pct * 100) === 0 ? "0.00%" : pctSigned(pct, 2)) + (extra ? " " + extra : ""));
 
   RP.priceChart = priceChart;
-  Object.assign(RP.kit, { sparkline, changePill, upDown, priceRanges: Object.keys(RANGES) });
+  Object.assign(RP.kit, { sparkline, changePill, upDown, pctDir, priceRanges: Object.keys(RANGES) });
 })();
