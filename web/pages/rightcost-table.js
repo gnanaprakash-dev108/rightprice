@@ -178,7 +178,8 @@ function itemsGroupCell(r) {
             filters, sort }] (the first is "Default"), card: r => { code, side, desc, figs: [[label, value]], lines: [nodes],
             bar, icon }, more: L => [{ label, run }] (the page's own ⋮ entries), params: () => the page's own query,
             onLoad: L => after each answer, onFilters: L => after the filters or the search changed, empty: L => words,
-            toolChips: L => the page's filter chips, in the toolbar after the search (a phone: the line under it), toolSays:
+            toolLead: L => the page's sub-tab switch (RP.kit.subSwitch) at the toolbar's left, before the search (a phone: at
+            the toolbar's start, sliding sideways inside itself when the row is short of room), toolChips: L => the page's filter chips, in the toolbar after the search (a phone: the line under it), toolSays:
             (id, value) => true where those chips already say that filter (no tag for it under the toolbar) }
    RP.table(cfg) with cfg.local instead of cfg.source (GP, 7 Dec 2026, every list page on Right cost's table): a list whose
    rows the page holds in the browser (the Negotiation desk, Uploads), on the same structure and the same code paths; only
@@ -218,7 +219,7 @@ function itemsGroupCell(r) {
   const isPhone = () => typeof phone === "function" && phone();
 
   // ================================================================ the toolbar (Right cost's)
-  // o: { input, mode, run(mode), likeTip, exactTip, beforeCount: [nodes] (a page's filter chips, after the search: GP, 17 Dec
+  // o: { lead: [nodes] (a page's sub-tab switch, RP.kit.subSwitch, at the toolbar's left: GP, 17 Dec 2026), input, mode, run(mode), likeTip, exactTip, beforeCount: [nodes] (a page's filter chips, after the search: GP, 17 Dec
   //      2026), count (words or null), afterCount: [nodes], views: { view, set } | null,
   //      slider, saved: { name, menu(e) }, sort: { name, tip, flip(), menu(e) }, filtersOn, openFilters(), more(e), sheet() }
   function toolbar(o) {
@@ -226,7 +227,8 @@ function itemsGroupCell(r) {
     if (isPhone()) {
       // a phone: one row, the search and a button for the rest; the count and the search's chip go on the line below
       const sf = h("button", { type: "button", class: "selbtn sfbtn", "aria-haspopup": "dialog", onclick: o.sheet, "aria-label": "Sort and filter" }, h("span", { html: svg("filter") }), h("span", { class: "sft" }, "Sort and filter"), o.filtersOn ? h("span", { class: "dot" }) : null);
-      return h("div", { class: "toolbar rctool" }, o.input, sf, more);
+      const lead = (o.lead || []).filter(Boolean);
+      return h("div", { class: "toolbar rctool" + (lead.length ? " hasseg" : "") }, ...lead, o.input, sf, more);
     }
     const views = o.views ? [ib("cards", "Cards", () => o.views.set("card"), { class: "ib" + (o.views.view === "card" ? " on" : ""), "aria-pressed": String(o.views.view === "card") }),
       ib("rows", "List", () => o.views.set("list"), { class: "ib" + (o.views.view === "list" ? " on" : ""), "aria-pressed": String(o.views.view === "list") })] : [];
@@ -234,7 +236,8 @@ function itemsGroupCell(r) {
     const sortIcon = tipOn(h("button", { type: "button", class: "selbtn", html: svg("sort"), onclick: o.sort.flip }), o.sort.tip);
     const sortSel = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", "aria-label": "Sort by: " + o.sort.name, onclick: o.sort.menu }, o.sort.name, h("span", {}, "▾"));
     const filt = ib("filter", "Filters", () => o.openFilters()); if (o.filtersOn) filt.append(h("span", { class: "dot" }));
-    return h("div", { class: "toolbar rctool" },
+    const lead = (o.lead || []).filter(Boolean);
+    return h("div", { class: "toolbar rctool" + (lead.length ? " hasseg" : "") }, ...lead,
       ib("search", o.likeTip, () => o.run("like"), { class: "ib" + (o.mode === "like" ? " on" : "") }),
       ib("exact", o.exactTip, () => o.run("exact"), { class: "ib" + (o.mode === "exact" ? " on" : "") }),
       h("span", { class: "vdiv" }), o.input, ib("arrow", "Search", () => o.run(o.mode)), ...(o.beforeCount || []),
@@ -1047,7 +1050,7 @@ function itemsGroupCell(r) {
       if (L.input.value !== L.search.text && document.activeElement !== L.input) L.input.value = L.search.text;
       const s = L.search, clear = () => { s.active = null; s.text = ""; L.input.value = ""; save(); changed(); };
       const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))`; } }) : null;
-      return toolbar({ input: L.input, mode: s.mode, run: runSearch, likeTip: cfg.search.like, exactTip: cfg.search.exact,
+      return toolbar({ lead: cfg.toolLead ? [cfg.toolLead(L)] : [], input: L.input, mode: s.mode, run: runSearch, likeTip: cfg.search.like, exactTip: cfg.search.exact,
         beforeCount: cfg.toolChips && !isPhone() ? [cfg.toolChips(L)].filter(Boolean) : [],
         count: L.rows.length ? countWords(true) : null, afterCount: s.active ? [searchChip(s.active, 40, clear)] : [],
         views: { view: view(), set: setView }, slider,

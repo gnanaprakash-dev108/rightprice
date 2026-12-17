@@ -354,6 +354,33 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
   .rp-chiprow::-webkit-scrollbar { display: none; }
   .rp-chiprow > * { flex: none; white-space: nowrap; }
 }
+/* a sub-tab switch (RP.kit.subSwitch; GP, 17 Dec 2026, "sub tab ... take table toolbar"): one small segmented switch at the
+   left of the table's toolbar, the height of the toolbar's controls (34 px; 44 on a phone), the one picked aqua with navy words */
+.subseg { display: inline-flex; flex: none; align-items: stretch; height: 34px; padding: 2px; gap: 2px; border: 1px solid var(--border);
+  border-radius: var(--rp-radius-ctl); background: var(--panel2); white-space: nowrap; }
+.subseg-b { display: inline-flex; flex: none; align-items: center; padding: 0 12px; border-radius: 6px; color: var(--muted); font-size: var(--rp-fs-label);
+  font-weight: 500; text-decoration: none; }
+.subseg-b:hover { background: var(--hover); color: var(--text); }
+.subseg-b.on, .subseg-b.on:hover { background: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 600; }
+.subseg-b:focus-visible { outline: 2px solid var(--rp-link); outline-offset: -2px; }          /* inside: a sliding row never clips it */
+.toolbar > .subseg + .ib, .toolbar > .subseg + .vdiv { margin-left: 2px; }
+/* a computer: the search box gives the switch its room (240 px at most, 96 at least), so the toolbar stays one row at 1366 px */
+@media (min-width: 700px) and (min-height: 500px) {
+  .toolbar.rctool.hasseg { gap: 6px; }
+  .toolbar.rctool.hasseg .search { width: auto; flex: 1 1 96px; min-width: 96px; max-width: 240px; }
+}
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .subseg { height: 44px; }
+  .subseg-b { padding: 0 8px; }
+  /* the toolbar with a switch at its start stays one row (no extra row): the search, Sort and filter (by its icon) and ⋮ keep
+     their room, ⋮ always on the screen; the switch takes the rest and slides sideways inside itself when it does not fit,
+     the one picked in view */
+  .toolbar.rctool.hasseg { gap: 4px; }
+  .toolbar.rctool.hasseg > .subseg { flex: 0 1 auto; min-width: 96px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .toolbar.rctool.hasseg > .subseg::-webkit-scrollbar { display: none; }
+  .toolbar.rctool.hasseg .search { flex: 1 1 72px; min-width: 72px; }
+  .toolbar.rctool.hasseg .sfbtn .sft { display: none; }          /* Sort and filter by its icon, so the row mostly fits */
+}
 .rp-tabrow.fade-r, .rp-chiprow.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 .rp-tabrow.fade-l, .rp-chiprow.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
 .rp-tabrow.fade-l.fade-r, .rp-chiprow.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }

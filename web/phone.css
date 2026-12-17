@@ -144,18 +144,17 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 
 /* ================================================================= phones */
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  /* dec11 J6, J8: Purchases' "Upload purchase file" small at the tabs' right; the chips wrap, 44 px to tap */
+  /* dec11 J6, J8: Purchases' "Upload purchase file" small at the tabs' right */
   .purchrow > .fab { height: 44px; padding: 0 12px; font-size: 13px; gap: 4px; }
-  .pchip { min-height: 44px; }
-  /* the compact page head (GP, 17 Dec 2026): a phone keeps its heading: the title, the tabs with the button at their right,
-     the chips under them */
+  /* the compact page head (GP, 17 Dec 2026): a phone keeps its heading: the title, the tabs with the button at their right;
+     a page with no toolbar has its sub-tab switch under them (a page with one has it at the toolbar's start) */
   .pghead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; margin: 0 0 8px; }
   .pghead > div { display: contents; }
   .pghead .headrow { grid-column: 1 / -1; grid-row: 1; margin-top: 0; min-width: 0; }
   .pghead .headrow .ptitle { margin: 0; }
   .pghead .tabs { grid-column: 1; grid-row: 2; justify-self: start; min-width: 0; margin-top: 0; }
   .pghead > .fab { grid-column: 2; grid-row: 2; height: 44px; padding: 0 12px; font-size: 13px; gap: 4px; }
-  .pghead .purchchips { grid-column: 1 / -1; margin-top: 2px; }
+  .pghead .subseg { grid-column: 1 / -1; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .pghead .lead1 { grid-column: 1 / -1; margin: 0; }
   /* Dashboard and the Prices pages: the heading scrolls away with the page instead of holding a third of the screen.
      The page's own box no longer scrolls by itself: the screen does. (Right cost's list is package A's: untouched.) */
@@ -177,6 +176,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .scrim[data-popup] { bottom: var(--tabbar); }
   .scrim[data-popup] .popup { height: 100%; max-height: 100%; }
   .framehead .tabs { grid-column: 1 / -1; grid-row: 2; margin-top: 6px; }
+  /* a page's sub-tab switch where it has no toolbar (Yarn forecast; GP, 17 Dec 2026): under the tabs, one row sliding sideways */
+  .framehead .tabsrow .subseg { grid-column: 1 / -1; grid-row: 3; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
   /* what the page's own box used to scroll sideways now fits the screen */
   .pg .slider-row { flex-wrap: wrap; }

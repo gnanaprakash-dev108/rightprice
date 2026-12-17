@@ -1104,17 +1104,21 @@ def frame_pass(tab, open_at, app, rich, check):
     if page_wanted("purchase-lines"):
         TABS = """() => { const rows = [...document.querySelectorAll('.main .purchtabs .tabs')], row = rows[0], h1 = document.querySelector('.main h1');
           const on = row && row.querySelector('.tab.on'), r = row && row.getBoundingClientRect(), o = on && on.getBoundingClientRect();
-          const chips = [...document.querySelectorAll('.main .purchtabs .purchchips .pchip')], cr = chips.map(c => c.getBoundingClientRect());
+          // the sub-tab switch (GP, 17 Dec 2026): at the left of the table's toolbar, or in the head where the page has no toolbar
+          const sw = document.querySelector('.main .subseg.purchchips'), chips = sw ? [...sw.querySelectorAll('.subseg-b')] : [];
+          const tool = sw && sw.closest('.rctool'), inHead = !!(sw && sw.closest('.purchtabs'));
           return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub').length,
             tabs: row ? [...row.querySelectorAll('.tab')].map(t => t.textContent) : [], on: on ? on.textContent : null,
             chips: chips.map(c => c.textContent), chipOn: chips.filter(c => c.classList.contains('on')).map(c => c.textContent),
-            chipsUnder: !!r && cr.every(c => c.top >= r.bottom - 1 && c.right <= innerWidth + 1),
+            switches: document.querySelectorAll('.main .subseg.purchchips').length, oldChips: document.querySelectorAll('.main .pchip').length,
+            inTool: !!tool && tool.firstElementChild === sw, inHead,
+            fits: !sw || sw.getBoundingClientRect().right <= innerWidth + 1 || sw.scrollWidth > sw.clientWidth || (tool && tool.scrollWidth > tool.clientWidth),
             upload: !!document.querySelector('.main .purchtabs .purchup'),
             under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
             sideways: document.documentElement.scrollWidth - innerWidth,
-            // the compact page head (GP, 17 Dec 2026): on a computer the tabs and the chips beside the title, in its row
+            // the compact page head (GP, 17 Dec 2026): on a computer the tabs (and a switch in the head) beside the title, in its row
             compact: !!document.querySelector('.main .pghead'),
-            beside: !!(row && h1) && [row, ...chips].every(e => { const b = e.getBoundingClientRect(), a = h1.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 16; }) }; }"""
+            beside: !!(row && h1) && [row, ...(inHead ? [sw] : [])].every(e => { const b = e.getBoundingClientRect(), a = h1.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 16; }) }; }"""
         # dec11 J2, J3, J5, J6, J8: the tabs Order · Fabric · Supplier, the picked tab's chips under them (Order group's once
         # its page is registered), a page under a chip lights it, the pages left out of the tabs light their tab and no chip;
         # "Upload purchase file" on Order › Order only
@@ -1131,15 +1135,21 @@ def frame_pass(tab, open_at, app, rich, check):
                 t = page.evaluate(TABS)
                 reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
                 chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
+                chips = chips if len(chips) > 1 else []          # a tab with one chip has no switch: the tab says it
                 row = page.evaluate(TABROW_BTN, [".main .purchtabs .tabs", ".main .purchtabs .purchup"]) if look == "phone" and upload else {}
-                placed = t["beside"] if look == "computer" and t["compact"] else t["chipsUnder"] and t["under"]
+                # the switch: at the toolbar's left on a page with a table toolbar (Order, Fabric list, Fabric group), else in the head;
+                # never a row of pill chips (GP, 17 Dec 2026)
+                in_tool = addr in ("purchase-lines", "fab-library", "groups")
+                at = (t["inTool"] and not t["inHead"]) if in_tool else (t["inHead"] and not t["inTool"])
+                placed = (t["switches"] == (1 if chips else 0) and t["oldChips"] == 0 and t["fits"] and (not chips or at)
+                          and (t["beside"] if look == "computer" and t["compact"] else t["under"]))
                 t["tabrow"] = row
-                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
+                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip and chips else [])
                                          and placed and t["upload"] == upload and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
-        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row (Order · Fabric · Supplier) and the picked tab's chips: beside the title in one row on "
-              "a computer where the page has the compact head (GP, 17 Dec 2026), under it otherwise and on a phone "
-              "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
+        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row (Order · Fabric · Supplier) and the picked tab's sub-tabs as one switch (GP, 17 Dec 2026): "
+              "at the left of the table's toolbar on Order, Fabric list and Fabric group, in the head beside the tabs on a page with no toolbar, never a row "
+              "of chips (Order, Order group once its page is there; Fabric list, Fabric group; Supplier's one chip: no switch); a page under a chip lights it (a Fab group's page: Fabric group), "
               "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
               "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
@@ -3951,7 +3961,9 @@ def main():
                 for addr in ("yarn", "dashboard"):
                     page = tab()
                     open_at(page, addr)
-                    page.click(".pgbox .pg", position={"x": 4, "y": 4})          # into the page (IA v3: Market prices has no grey line under its title)
+                    # into the page, on its title: no control there (the compact head, GP 17 Dec 2026, puts Yarn prices' Year box at
+                    # the page box's top left corner, where a click opened it)
+                    page.click(".main .framehead .title")
                     page.keyboard.press("Control+f")
                     page.wait_for_function("() => window.__ctrlF !== undefined")
                     check(f"Ctrl+F on {addr}: the browser's own find", page.evaluate("window.__ctrlF") is False)

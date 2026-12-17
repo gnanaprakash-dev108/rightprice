@@ -29,15 +29,8 @@
   .pg .yf-body table.edit .cell { height: 44px; }
   .pg .yf-body .table-wrap:has(table.edit) { max-height: none; overflow: visible; border: 0; border-radius: 0; }
 }
-/* the new look (13 Dec 2026, the live review): Yarn forecast's second level as Purchases' chips (Order · Order group: the
-   shell's .pchip), under the area's one underline tab row; Web Awesome's controls; the plain tables hug their columns and
-   the page scrolls (no box of their own) */
-.pg .yf-chips { margin: 0 0 16px; }
-.pg .yf-chiprow { display: flex; flex-wrap: wrap; gap: 8px; }
-.pg .yf-chiprow .yf-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--panel); color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none; }
-.pg .yf-chiprow .yf-chip:hover { background: var(--hover); color: var(--text); }
-.pg .yf-chiprow .yf-chip.on { background: var(--rp-aqua-soft); color: var(--link); border-color: color-mix(in srgb, var(--rp-aqua) 45%, var(--border)); font-weight: 600; }
+/* the new look (13 Dec 2026, the live review): Web Awesome's controls; the plain tables hug their columns and the page
+   scrolls (no box of their own). The second level is one switch in the head (FE-Kit's .subseg, GP 17 Dec 2026). */
 .pg .yf-page .yf-pick { max-width: 360px; }
 .pg .yf-page wa-select, .pg .yf-page wa-input { width: 100%; }
 .pg .yf-page wa-select:not(:defined), .pg .yf-page wa-input:not(:defined) { visibility: hidden; min-height: 36px; display: block; }
@@ -51,7 +44,6 @@
 .pg .yf-page .table-wrap > table { width: auto; }
 .pg .yf-page .table-wrap > table td.wrap, .pg .yf-page table.yf-wrap td { max-width: 640px; }
 @media (max-width: 699.98px) {
-  .pg .yf-chiprow .yf-chip { min-height: 44px; }
   .pg .yf-page wa-button::part(base) { min-height: 44px; }
   .pg .yf-page .yf-pick, .pg .yf-addfibre .field { max-width: none; width: 100%; }
   .pg .yf-page td wa-select { min-width: 0; }

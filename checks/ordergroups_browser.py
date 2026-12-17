@@ -159,27 +159,31 @@ def run(data, check, cb):
                           and all(x.split("/")[0] == po for x in shown4) and not page.errors,
                           f"{hash4!r} box {box!r} {len(shown4)} of {want['total']} {page.errors[:3]}")
                 if phone:
-                    # GP, 13 Dec 2026 (look review, package B): the pill chips under the tab row are one row sliding sideways on
-                    # a phone, as the tab row (FE-Kit RP.kit.chipRow), with the chip picked in view: Purchases' (Order · Order
-                    # group) and Yarn forecast's (its last chip picked)
+                    # GP, 17 Dec 2026 ("sub tab, sub of sub tab ... take table toolbar"; replaces 13 Dec's pill chips under the tab
+                    # row): a page's sub-tabs are one switch, at the start of the table's toolbar (Purchases' Order · Order group: the
+                    # toolbar one row that fits, the switch sliding sideways inside itself when it must, no extra row) or, on a page with no toolbar (Yarn
+                    # forecast, its last tab picked), under the area's tabs sliding sideways; the tab picked in view
                     rows_ = {}
-                    for addr, sel in (("order-groups", ".purchchips"), ("forecast/settings", ".yf-chiprow")):          # Yarn prices' chips gone (GP, 14 Dec 2026)
+                    for addr, sel in (("order-groups", ".rctool > .subseg.purchchips"), ("forecast/settings", ".framehead .subseg.yf-subseg")):
                         page.goto(f"{app.base}/?at={time.time()}#{addr}")
                         page.wait_for_selector(f".main {sel} > *", timeout=60000)
                         page.wait_for_timeout(600)
-                        rows_[addr] = page.evaluate("""s => { const r = document.querySelector('.main ' + s), kids = [...r.children], box = r.getBoundingClientRect();
-                            const on = r.querySelector('.on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]'), o = on && on.getBoundingClientRect();
-                            return { tops: new Set(kids.map(k => Math.round(k.getBoundingClientRect().top))).size, row: r.classList.contains('rp-chiprow'),
-                              inView: !!o && o.left >= box.left - 1 && o.right <= box.right + 1, slides: getComputedStyle(r).overflowX === 'auto',
-                              ring: parseFloat(getComputedStyle(r).paddingTop) >= 3 && parseFloat(getComputedStyle(r).paddingBottom) >= 3,
+                        rows_[addr] = page.evaluate("""s => { const r = document.querySelector('.main ' + s), kids = [...r.children], tool = r.closest('.rctool');
+                            const slider = r, box = slider.getBoundingClientRect(), on = r.querySelector('.on[aria-current="page"]'), o = on && on.getBoundingClientRect();
+                            return { tops: new Set(kids.map(k => Math.round(k.getBoundingClientRect().top))).size, first: !tool || tool.firstElementChild === r,
+                              fits: !tool || tool.scrollWidth <= tool.clientWidth + 1,
+                              toolRows: tool ? new Set([...tool.children].map(k => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2))).size : 1,
+                              inView: !!o && o.left >= box.left - 1 && o.right <= box.right + 1, slides: getComputedStyle(slider).overflowX === 'auto',
+                              tall: Math.round(r.getBoundingClientRect().height),
                               shell: (document.querySelector('.main .framehead .tabs[role=tablist]') || {}).ariaLabel || null, own: r.getAttribute('aria-label'),
                               sideways: document.documentElement.scrollWidth - innerWidth }; }""", sel)
-                    good = all(v["tops"] == 1 and v["row"] and v["inView"] and v["slides"] and v["ring"] and v["sideways"] <= 1 for v in rows_.values())
-                    # the shell's tab row is named by its section (Yarn prices), the page's chips by the page (Yarn forecast): two names
+                    good = all(v["tops"] == 1 and v["first"] and v["fits"] and v["toolRows"] == 1 and v["inView"] and v["slides"] and v["tall"] >= 44 and v["sideways"] <= 1 for v in rows_.values())
+                    # the shell's tab row is named by its section (Yarn prices), the page's switch by the page (Yarn forecast): two names
                     good = good and rows_["forecast/settings"]["shell"] == "Yarn prices" and rows_["forecast/settings"]["own"] == "Yarn forecast"
-                    check("iPhone 13: the pill chips under the tab row (Purchases' Order · Order group, Yarn forecast's) are one row that "
-                          "slides sideways, the chip picked in view with room for its focus ring, nothing sideways on the page (GP, 13 Dec 2026); on Yarn "
-                          "forecast the shell's tab row is named Yarn prices (its section), the chips Yarn forecast",
+                    check("iPhone 13: a page's sub-tabs are one switch, 44 px to tap (GP, 17 Dec 2026): Purchases' Order · Order group at the "
+                          "start of the table's toolbar, the toolbar one row that fits the screen, the switch sliding sideways; Yarn forecast's (no toolbar) under the tab row, "
+                          "sliding sideways; the tab picked in view, nothing sideways on the page; on Yarn forecast the shell's tab row is named "
+                          "Yarn prices (its section), the switch Yarn forecast",
                           good and not page.errors, f"{rows_} {page.errors[:3]}")
                 else:
                     # GP, 13 Dec 2026: Mill rate card's browser tab says "Mill rate card" (as its menu and its title); a sortable

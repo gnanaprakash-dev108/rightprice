@@ -65,6 +65,7 @@
   const libTable = () => lib.table || (lib.table = RP.table({
     id: "fab-library", label: "Fab library", code: "code",
     key: r => r.code, title: r => r.code,
+    toolLead: () => purchSwitch(),          // Fabric list · Fabric group at the toolbar's left (GP, 17 Dec 2026)
     open: r => { location.hash = "#fab-library/" + encodeURIComponent(r.code); },
     columns: [
       { id: "code", header: "Fabric code", width: 130, pin: true, sort: true, firstDir: "asc", cell: r => codeLink(r.code), value: r => r.code },

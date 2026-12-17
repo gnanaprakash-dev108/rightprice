@@ -614,7 +614,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .main .tabsrow .headrow { margin: 0; flex: none; gap: 8px; }
   .main .tabsrow .headrow .title, .main .tabsrow .headrow .ptitle { margin: 0; white-space: nowrap; }
   .main .tabsrow .tabs { margin-top: 0; }
-  .main .tabsrow .purchchips { margin-top: 0; }
   .main .tabsrow .lead1 { margin: 0; }
   .main .tabsrow > .fab { align-self: center; }
   .main .toolbar.rctool { margin: 0 0 8px; }
@@ -684,15 +683,11 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .purchtabs { margin: 0 0 12px; }
 .purchtabs .tabs { margin-top: 12px; }
 /* dec11 J2, J6, J8: the tabs Order · Fabric · Supplier with "Upload purchase file" at their right (as + New cost on Right
-   cost), and the picked tab's chips under them (they wrap on a phone) */
+   cost); a page with no toolbar has the picked tab's sub-tab switch beside the tabs (GP, 17 Dec 2026: never a row of its own) */
 .purchrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+.purchrow-l { display: flex; align-items: center; gap: 8px 24px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+.purchrow-l > .tabs { flex: 0 1 auto; min-width: 0; }
 .purchrow > .fab { flex: none; }
-.purchchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pchip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--panel); color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none; }
-.pchip:hover { background: var(--hover); color: var(--text); }
-.pchip.on { background: var(--rp-aqua-soft); color: var(--link); border-color: color-mix(in srgb, var(--rp-aqua) 45%, var(--border)); font-weight: 600; }
 /* pills: Samples vs bulk's view (By Fab group, By mill) */
 .purchsub { display: flex; flex-wrap: wrap; gap: 8px; }
 .purchsub a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 17px;
@@ -807,6 +802,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; }
   .purchrow { flex-wrap: nowrap; }
-  .purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+  .purchrow-l > .tabs { flex: 0 1 auto; min-width: 0; }
   .purchrow > .fab, .main.listpage .tabsrow > .fab { flex: none; min-height: 44px; }
 }

@@ -71,6 +71,7 @@
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(true),
+      toolLead: () => purchSwitch(),          // Order · Order group at the toolbar's left (GP, 17 Dec 2026)
       toolChips: L => linesChips(L, true), toolSays: linesSays(true),          // Bulk / Sample / Return / All lines in the toolbar (GP, 17 Dec 2026)
       card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
         figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],

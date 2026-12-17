@@ -52,6 +52,7 @@
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(),
+      toolLead: () => purchSwitch(),          // Order · Order group at the toolbar's left (GP, 17 Dec 2026)
       toolChips: L => linesChips(L, false), toolSays: linesSays(false),          // Lines that count / All lines in the toolbar (GP, 17 Dec 2026)
       card: r => ({ code: r.po, side: day(r.date), desc: millWords(r), icon: "fabric",
         figs: [["Lines", n0(r.lines)], ["Metres", metresCell(r)], ["Value Rs", valueCell(r)], ["Avg Rs/m", r.avg_rs_m === null ? "" : n2(r.avg_rs_m)]],
