@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Returns tagged, Bulk / Sample / Return chips, opens on Bulk (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+GP: "Return lines (series 930) show a red Return tag and their figures in brackets; Purchases › Order opens on Bulk, with Bulk / Sample / Return chips." A line of order type Return has a red Return tag in Order type, its quantity and Value Rs in brackets and red (FE-Kit's bracketNeg). The page's Default view is order type Bulk (it was the lines that count, still a view); the chips beside "Showing …" set the order type in one click (the other filters kept, but Counts), the chip on clicked again takes it off. A browser kept on "Lines that count" by the old default opens on Bulk once (`rp-plines-bulk`). The line under the tabs is behind the ⓘ. Checked: plines_browser (views, chips, a return line).
+
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - Purchases › Order › Order: the title Purchases, the crumb "Purchases › Order", the browser tab "Order · Purchases" (the code, address and table id keep their names). A new exact filter "Order" (po=<order>, in the address and the Filters panel: the chip "Order: <number>"): an Order group row opens this page on that order's lines only, with the group's other filters. The filters, views and the words above the table now come from purchases-shared.js (one copy with Order group).

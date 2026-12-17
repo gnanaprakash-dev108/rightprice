@@ -2,7 +2,7 @@
    budgeting, and fabric costs worked out from them. Every figure comes from the server (rules/forecast.py,
    rules/yarn_data.py); nothing is worked out here but the drawing. A forecast never changes a rate or a verdict; a fibre's scope that
    holds a price in rupees a kilo sets today's yarn rate (GP, 29 Nov 2026).
-   Yarn forecast's chips (IA v3 part D3): Forecast (each yarn: its history and forecast with the interval, the model used,
+   Yarn forecast's sub-tabs (IA v3 part D3; one switch in the head, GP 17 Dec 2026): Forecast (each yarn: its history and forecast with the interval, the model used,
    its backtest against the baseline, the series it rests on and through which month) · Fabric cost ahead (today's Budget
    page, web/pages/budget.js, drawn here as it is: #forecast/ahead; #budget opens it) · How well it predicted the past (on
    the page and as Excel) · Settings (the sources' switches, each fibre's scope, the price sites). Data sources and Our
@@ -57,11 +57,11 @@
   RP.page("forecast", { title: "Yarn forecast", section: "Prices", v3: true }, async (arg, ctx) => {
     const [first, ...more] = String(arg || "").split("/");
     const tab = TABS.some(t => t[0] === first) ? first : "forecast";
-    // the new look (13 Dec 2026): the second level as Purchases' chips (Order · Order group) under the area's one tab row
-    const chips = RP.kit.chipRow(h("div", { class: "yf-chiprow", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
-      h("a", { class: "chip yf-chip" + (id === tab ? " on" : ""), role: "tab", href: "#forecast" + (id === "forecast" ? "" : "/" + id), "aria-selected": String(id === tab) }, label))));          // one row sliding sideways on a phone (FE-Kit)
-    // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under these chips
-    if (tab === "ahead") return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips), ...await RP.pages.budget.render(more.join("/"), ctx))];
+    // the second level (GP, 17 Dec 2026, "sub of sub tab ... take table toolbar"): one small switch, as Purchases' Order ·
+    // Order group; the page has no table toolbar, so it sits beside the area's tab row in the head (FE-Kit's subSwitch)
+    ctx.headSwitch(RP.kit.subSwitch("Yarn forecast", TABS.map(([id, label]) => ["#forecast" + (id === "forecast" ? "" : "/" + id), label, id === tab]), "yf-subseg"));
+    // Fabric cost ahead: the Budget page (FE-Market-CostAhead) as it is, under this switch
+    if (tab === "ahead") return [h("div", { class: "yf-page" }, ...await RP.pages.budget.render(more.join("/"), ctx))];
     const p = await getJSON("/api/forecast");
     const st = p.status;
     const head = h("div", { class: "card yf-head" },
@@ -89,7 +89,7 @@
     // no paragraph on the page: the method and the backtest's limits are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
       "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, ...(Array.isArray(p.caveats) ? p.caveats : [p.caveats]), ...infoMore);
-    return [h("div", { class: "yf-page" }, h("div", { class: "yf-chips" }, chips),
+    return [h("div", { class: "yf-page" },
       p.trained ? null : emptyState(p, st, ctx),
       // the cotton forecasts' spinner is kept as chosen; the data picking another is said here, never switched by itself
       p.cotton_spinner && p.cotton_spinner.words ? h("div", { class: "notice warn", role: "status", id: "yf-spinner-note" }, p.cotton_spinner.words) : null, head, body)];
@@ -127,12 +127,12 @@
         stat("In 12 months", ahead(p, y, y.forecast[11]), aheadSub(p, y, y.forecast[11])),
         // no series: said once, in the tile ("Data through: No series"), and the line under the chart's heading names the scope only
         y.reference ? stat("Data through", ml(y.data_through), y.ref_source) : stat("Data through", "No series")),
-      h("div", { class: "card" }, h("h2", {}, !p.trained ? p.no_forecast : y.flat ? y.flat_label : y.model_label),
-        // flat: one plain line (the method's own words in its hover); else the method's words as before
-        p.trained && y.flat ? h("p", { class: "sub yf-flat", title: y.why }, `No method was clearly better than "price stays as today" for ${y.yarn}, so its months ahead are today's rate. That is not a prediction that the price will hold.`)
-          : h("p", { class: "sub yf-why" }, y.why),
-        y.reference ? h("p", { class: "sub yf-rests-on" }, h("b", {}, "Rests on: "), `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.`)
-          : h("p", { class: "sub yf-rests-on" }, `Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.`),
+      h("div", { class: "card" },
+        // the method's words and what the forecast rests on, behind the ⓘ beside the heading (GP, 17 Dec 2026: no explanation
+        // text on a page); flat: its plain line first, the method's own words after it
+        RP.kit.cardHead(!p.trained ? p.no_forecast : y.flat ? y.flat_label : y.model_label, [
+          p.trained && y.flat ? `No method was clearly better than "price stays as today" for ${y.yarn}, so its months ahead are today's rate. That is not a prediction that the price will hold.` : null, y.why,
+          y.reference ? `Rests on: ${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.` : `Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.`]),
         y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null),
       y.backtest ? h("div", { class: "card" }, h("h2", { title: "The backtest against the baseline (the naive forecast)" }, "Tested on past prices, against “price stays as today”"), modelTable(y.backtest, p.models)) : null,
       !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead`), y.today === null ? h("p", { class: "sub", style: "margin:6px 0 12px" }, "In the series' own unit.") : null,
@@ -150,7 +150,7 @@
       rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", y.today, "No forecast yet"]) },
       { id: "forecast-yarns-untrained", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
     fill(body, h("div", { class: "card" }, h("div", { class: "field yf-pick" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
-      h("div", { class: "card" }, h("h2", {}, "Every yarn of the yarn master"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a row to see it above."), all));
+      h("div", { class: "card" }, RP.kit.cardHead("Every yarn of the yarn master", "Click a row to see it above."), all));
     return show();
   }
 

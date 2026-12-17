@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No explanation text (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+Mills' sheet terms read, Layouts kept and Settings: their line behind an ⓘ beside the heading.
+
 ## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
 
 GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. Quote uploads: "Rows now" reads "Lines added" (the column and the card); the kind and label "Added from Create cost" read "Added from New cost" (the Kind filter keeps the stored value). Checked: the browser checks of these blocks.

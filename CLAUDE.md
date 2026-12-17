@@ -176,6 +176,35 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **A start that did not finish reloads once by itself (GP, 16 Dec 2026; replaces 13 Dec "no automatic retry"):** when a
   script of the start is cut off, the page reloads once on its own; only if it fails again does "RightPrice did not finish
   loading." with Reload show.
+- **Market prices like a trading app (GP, 17 Dec 2026, plan doc "Market prices like a trading app", 4 stages):**
+  - No explanation text on any page: a saved line reads "Saved <date, time>" only; a version's change note lives in
+    Versions; the rest behind ⓘ.
+  - Use the whole page: list tables fill the page's width, the longest words column takes the spare room (replaces the
+    12 Dec "a table narrower than its card hugs its columns"; the rate card keeps its 14 Dec layout).
+  - Compact page head (GP, 17 Dec 2026, "still lots of empty space, use page efficiently"): on every page the title, the
+    tab row and the sub-chips share one row with the page's main button; filter chips (e.g. Bulk / Sample / Return) sit in
+    the table's toolbar; no line of text above the toolbar; small gaps; the table starts high and fills the page down to
+    the bottom of the screen.
+  - Right cost is the model for space (GP, 17 Dec 2026, "right cost page utilisation is OK, ensure all pages follow same"):
+    every page has the title and its tab row on one row and the toolbar right under it; sub-tabs (e.g. Order · Order group)
+    sit in the toolbar's left as a small switch, never a row of their own; GP never accepts empty or unused area, so agents
+    check every page on desktop and phone for unused space before pictures go to GP.
+  - Side panel menus open beside their item with no gap, wait 0.4 s with a safe triangle toward the menu, and a click
+    keeps a menu open until a click elsewhere.
+  - Return lines (series 930) show a red Return tag and their figures in brackets; Purchases › Order opens on Bulk, with
+    Bulk / Sample / Return chips.
+  - Exchange rates are fetched, never typed: FBIL (RBI reference rate) USD and EUR every working day, ECB as a marked
+    backup, an on/off switch on Bring in exchange rates (Admin); upload stays for old months. A 7 AM India-time message
+    gives USD, EUR, Shankar-6 and chosen yarns with their change; at 7 AM the rate is the last FBIL rate.
+  - Market prices opens on a Dashboard tab (Yarn, Cotton, Exchange rate) like Groww / Kite: a price strip, a watchlist
+    with a small line and today's %, one big chart with 1W to All; the same numbers feed the bell and the 7 AM message.
+    "Today %" is vs the previous reading (yarn: vs last month, 1M).
+  - Cotton and yarn never mix. Cotton's price sites (CAI, CCI, MCX, ICE / Cotlook) sit under Cotton › Bring in prices,
+    each on/off.
+  - Yarn has two groups: In-house (a sheet per mill, Standard first, + Create new, like the rate card) and From the web
+    (no mills); both by Year and Month with change %. Suggestions sets web prices beside In-house. Bring in prices has
+    three ways: Upload, Web sites (each on/off, readings wait for a person's OK), API (Coming soon). Web prices never go
+    into a costing by themselves; the Dashboard's yarn price is the Standard sheet's.
 
 ## 6. Reporting
 

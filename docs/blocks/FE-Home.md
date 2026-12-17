@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No explanation text (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+Each card's line under its heading (Mills against their own band, If yarn prices move, the quote alerts, panels 1-5, Won in negotiation, Ask before you negotiate, and Home money's lists) is behind an ⓘ beside its heading (RP.kit.cardHead); the freight basis, when set, is in the page's ⓘ (a warning when not set); Ask before you negotiate opens with every answer folded. The page's one line stays.
+
 ## GP's cost table, stage 2 (14 Dec 2026, branch rc14-tables; FE-Rates-Ratecard brief parts T, M; GP's answers Q1-Q6; not merged)
 
 The dashboard's line on charges names the normal and discharge print and corduroy pile cutting (no dobby shafts figures).

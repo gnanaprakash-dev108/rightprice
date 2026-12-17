@@ -16,6 +16,7 @@
   const groupsTable = () => list.table || (list.table = RP.table({
     id: "groups", label: "Fab groups", code: "code", tableClass: "fg-fill",          // the table fills the page's width (look v2)
     key: g => g.code, title: g => g.code,
+    toolLead: () => purchSwitch(),          // Fabric list · Fabric group at the toolbar's left (GP, 17 Dec 2026)
     open: g => { if (may("page:groups")) leave("#group/" + encodeURIComponent(g.code)); },
     // the ids are the server's download columns (rules/table_tool.py GROUP_COLS); the server sorts by each
     columns: [
@@ -90,7 +91,8 @@
     };
     const c = d ? d.counts : null;
     // the one line under the title (the counts); the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
-    fillP(main, top, c ? head("Purchases", `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`, "Each Fab group is one cloth: the same construction in any colour, from any mill.",
+    fillP(main, top, c ? head("Purchases", h("span", {}, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`),          // a count: stays on the page (GP, 17 Dec 2026)
+      "Each Fab group is one cloth: the same construction in any colour, from any mill.",
         h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
           " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)) : head("Purchases"),
       window.RP_PUR.ticks(g),

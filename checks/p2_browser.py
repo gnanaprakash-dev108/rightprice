@@ -185,18 +185,21 @@ def run(data, check, cb):
             said = page.inner_text(".ratesaved .savedby")
             plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
             check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
-                  "rate_versions" not in plain and "Last saved" in plain, plain[:300])
+                  "rate_versions" not in plain and "Saved " in plain, plain[:300])
             # Dec 11 E: Class_Defaults is on the Rate card's one sheet (its card Overhead, margin, weaving wastage); its hints behind the ⓘ by its heading
             page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .rs-info").click()
             page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
             hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .rs-cardhead .hints")
-            check("P2 rates: \"Last saved <day> at <time> by <who>\" under the title, and under Crimp, wastage, overhead and margin what each "
-                  "allowance is worked on",
-                  said.startswith(f"Last saved {v0['in_use']['saved_words']} by {ADMIN}") and "On the base, the wastages and overhead" in hints
+            # GP, 17 Dec 2026: the line says "Saved 15 Dec 2026, 12:39 AM by <who>" only; the change note is in Versions
+            note = page.evaluate("(e => e ? e.textContent : '')(document.querySelector('.ratesaved .verlist li.inuse'))")
+            check("P2 rates: \"Saved <day, year>, <time> by <who>\" under the title, nothing more (the change note in Versions, beside the "
+                  "version in use), and under Crimp, wastage, overhead and margin what each allowance is worked on",
+                  re.fullmatch(r"Saved \d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} [AP]M by " + re.escape(ADMIN), said.strip()) is not None
+                  and v0["in_use"]["reason"] and v0["in_use"]["reason"].split(":")[0] in note and v0["in_use"]["reason"].split(":")[0] not in said and "On the base, the wastages and overhead" in hints
                   and "Process wastage" in hints and not page.errors, f"{said!r} {hints[:200]!r} {page.errors[:3]}")
             target = next((v for v in v0["earlier"] if not v["same_as_in_use"]), None)
             if target:
-                page.locator(".ratesaved details.versions summary").click()
+                page.locator(".pg [data-act='versions']").first.click()          # Versions opens the list (GP, 17 Dec 2026: the note lives there)
                 row = page.locator(f".verlist li[data-version='{target['id']}']")
                 row.get_by_role("button", name="Go back to this version").click()
                 page.wait_for_selector(".scrim.confirm")
@@ -206,7 +209,7 @@ def run(data, check, cb):
                 row = page.locator(f".verlist li[data-version='{target['id']}']")
                 row.get_by_role("button", name="Go back to this version").click()
                 page.locator(".scrim.confirm").get_by_role("button", name="Go back to this version").click()
-                page.wait_for_function("() => /Gone back to version/.test((document.querySelector('.ratesaved .savedby') || {}).textContent || '')")
+                page.wait_for_function("() => /Gone back to version/.test((document.querySelector('.ratesaved .verlist li.inuse') || {}).textContent || '')")
                 v1 = api("/api/rates/versions")
                 audit = api("/api/admin/audit?entity=rate_version&limit=1")["rows"][0]
                 t2 = api("/api/cost", meta["example"])["total_per_m"]
@@ -246,7 +249,7 @@ def run(data, check, cb):
             w5 = wide(page)
             stacked = len(boxes) < 2 or boxes[1]["y"] > boxes[0]["y"] + 20
             check("P2 on an iPhone 13: the cost lines, the quotes (one card under another), the Supplier list's bars, Home's mills and the rates' "
-                  "Last saved fit the width, nothing sideways, no error",
+                  "Saved line fit the width, nothing sideways, no error",
                   max(w1, w2, w3, w4, w5) <= 1 and stacked and sbars > 0 and not page.errors,
                   f"{[w1, w2, w3, w4, w5]} {boxes} {sbars} bars {page.errors[:3]}")
             page.goto(f"{app.base}/?at={time.time()}#item/{q(kb)}")

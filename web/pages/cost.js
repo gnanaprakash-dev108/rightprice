@@ -562,7 +562,7 @@
     };
     const both = h("input", { type: "checkbox", id: "sim-both" }); both.checked = sim.both; both.addEventListener("change", () => { sim.both = both.checked; });
     show();
-    return h("div", { class: "card whatif" }, h("div", { class: "card-head", style: "margin-bottom:8px" }, h("div", {}, h("h2", {}, "If yarn prices move"), h("div", { class: "sub", style: "margin:2px 0 0" }, `On this fabric 10% on yarn is about ${(y.yarn_share * 10).toFixed(1)}% on the price. Each Rs 10 a kilo on the warp is ${rs(y.warp_per_10)} a metre; on the weft, ${rs(y.weft_per_10)}.`)),
+    return h("div", { class: "card whatif" }, h("div", { class: "card-head", style: "margin-bottom:8px" }, h("div", { class: "kit-head" }, h("h2", {}, "If yarn prices move"), RP.kit.infoBtn([`On this fabric 10% on yarn is about ${(y.yarn_share * 10).toFixed(1)}% on the price. Each Rs 10 a kilo on the warp is ${rs(y.warp_per_10)} a metre; on the weft, ${rs(y.weft_per_10)}.`], "About If yarn prices move")),
         h("div", { style: "display:flex;gap:12px;align-items:center" }, h("label", { for: "sim-both", class: "opt" }, both, "Move both together"), h("button", { class: "btn small", type: "button", onclick: () => { state.sim = null; const c = document.querySelector(".cost-out .whatif"); c.replaceWith(yarnSim(res, sel)); } }, "Reset"))),
       row("warp", "Warp", y.warp_rate), row("weft", "Weft", y.weft_rate), out);
   }
@@ -987,8 +987,7 @@
       let d; try { d = await (await RP.kit.api("/api/groups/similar?" + q)).json(); } catch (e) { return; }       // no purchase history on this server: no card
       const groupLink = code => can("page:groups") ? h("a", { href: "#group/" + encodeURIComponent(code), onclick: e => { e.preventDefault(); RP.shell.go("group/" + encodeURIComponent(code)); } }, code) : h("b", {}, code);
       const bought = d.matches.filter(m => m.n);
-      const head = h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Paid for similar cloth"),
-        h("div", { class: "sub", style: "margin:2px 0 0" }, `What was paid in ${d.period.label} for Fab groups of this construction (the same content, route, weave, counts, EPI and PPI, a width within an inch; any finish).`)));
+      const head = RP.kit.cardHead("Paid for similar cloth", `What was paid in ${d.period.label} for Fab groups of this construction (the same content, route, weave, counts, EPI and PPI, a width within an inch; any finish).`);
       if (!d.matches.length) {
         // the same cloth filed on another dye method is named and linked (the cold review of 9aa559a: MUFAB0002 costed as
         // Printed, its group Fab-2078 filed as Piece Dyed)

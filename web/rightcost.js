@@ -90,9 +90,9 @@ function renderRail() {
           closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
         }
         if (it.hash) { closeLayers(); railFold(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
-        else openFly(it.fly, e.currentTarget);
+        else { openFly.event = e; openFly(it.fly, e.currentTarget); }
       },
-      onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) openFly(it.fly, e.currentTarget, true); } : null },
+      onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) railAim(e.currentTarget, () => openFly(it.fly, e.currentTarget, true)); } : null },
       h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.short ? [h("span", { class: "lng" }, it.label), h("span", { class: "sht" }, it.short)] : it.label),          // the phone bar says the short word (Prices, Rates)
       it.fly ? h("span", { class: "caret", html: RAIL_CARET }) : null);
     return b;
@@ -126,7 +126,46 @@ function railTapOpens(e) {
   railUnfold(); return true;
 }
 function railUnfold() { if (!onPhone()) document.body.classList.add("rail-open"); }
-function railFold() { railFold.at = Date.now(); document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
+function railFold() { railFold.at = Date.now(); railPin(null); railAim.cancel(); document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
+/* The menus beside the side panel (GP, 17 Dec 2026, "Market prices like a trading app"): a menu opens beside the item that
+   opened it, touching the panel's edge; the pointer leaving waits RAIL_CLOSE before it closes; a menu clicked open stays open
+   (pinned) until a click elsewhere or Esc; and on the way from an item to its menu the pointer may cross other items without
+   closing or swapping the menu (the safe triangle, as Amazon's menus do it: railAim). The keyboard and the phone's bar are as
+   they were. */
+const RAIL_CLOSE = 400;          // ms the pointer may be off the panel and its menu before they close
+// the menu clicked open (its name), or null: kept open until a click outside the panel and the menu, or Esc
+function railPin(name) { railPin.on = name || null; }
+// the safe triangle: the pointer's last places over the panel; while it is heading for the open menu (inside the triangle
+// from where it was to the menu's near corners), an item it crosses waits (AIM_WAIT) before it swaps or closes the menu, and
+// does so only if the pointer has stopped there
+const AIM_WAIT = 300;
+const railTrail = [];
+addEventListener("mousemove", e => { railTrail.push([e.clientX, e.clientY]); if (railTrail.length > 4) railTrail.shift(); }, { passive: true });
+function towardFly() {
+  const fly = $("#flyout");
+  if (!fly || fly.hidden || onPhone() || railTrail.length < 2) return false;
+  const r = fly.getBoundingClientRect(), [px, py] = railTrail[0], [x, y] = railTrail[railTrail.length - 1];
+  if (x >= r.left) return false;
+  // the triangle from where the pointer was to the menu's top-left and bottom-left corners (with a little slack)
+  const a = [px, py], b = [r.left, r.top - 20], c = [r.left, r.bottom + 20];
+  const side = (p, q, t) => (t[0] - q[0]) * (p[1] - q[1]) - (p[0] - q[0]) * (t[1] - q[1]);
+  const d1 = side([x, y], a, b), d2 = side([x, y], b, c), d3 = side([x, y], c, a);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) && x > px - 1;
+}
+// do(): what the item the pointer reached does (open its menu, or close the open one); at once, unless the pointer is on its
+// way to the open menu, or the menu is pinned (then nothing: a click on the item still does what a click does)
+function railAim(item, act) {
+  railAim.cancel();
+  if (railPin.on) return;
+  if (!towardFly()) return act();
+  const at = railTrail[railTrail.length - 1];
+  railAim.t = setTimeout(() => {
+    railAim.t = null;
+    const now = railTrail[railTrail.length - 1];
+    if (item.matches(":hover") && !$("#flyout").matches(":hover")) { if (now === at || !towardFly()) act(); else railAim(item, act); }
+  }, AIM_WAIT);
+}
+railAim.cancel = () => { clearTimeout(railAim.t); railAim.t = null; };
 // the panel and its pop-up are one place for the pointer and the keyboard: it folds once both are left
 const RAIL_PAUSE = 180;          // ms the pointer rests on the folded panel before it opens
 function railWire() {
@@ -134,8 +173,8 @@ function railWire() {
   if (rail.dataset.wired) return; rail.dataset.wired = "1";
   // the keyboard's focus keeps it open; the focus a mouse click leaves on an item does not (leaving folds it, part C2)
   const ae = () => document.activeElement, within = () => rail.contains(ae()) || fly.contains(ae());
-  const inside = () => rail.matches(":hover") || fly.matches(":hover") || (within() && ae().matches(":focus-visible")) || !!document.querySelector(".footnote:hover");
-  const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) { if (within()) ae().blur(); railFold(); } }, 180); };
+  const inside = () => (!!railPin.on && !fly.hidden) || rail.matches(":hover") || fly.matches(":hover") || (within() && ae().matches(":focus-visible")) || !!document.querySelector(".footnote:hover");
+  const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) { if (within()) ae().blur(); railFold(); } }, RAIL_CLOSE); };
   // the pointer opens it after a short pause on it (GP, 10 Dec 2026), never on a quick pass over it; the menu under the
   // pointer then opens its pop-up, as if just hovered
   const soon = () => {
@@ -152,18 +191,23 @@ function railWire() {
   // folded by a click with the pointer still on it: moving the pointer opens it again, with no need to leave and come back
   rail.addEventListener("mousemove", () => { if (!NO_HOVER.matches && !onPhone() && !document.body.classList.contains("rail-open") && Date.now() - (railFold.at || 0) > 300) { clearTimeout(railWire.t); soon(); } });
   // an item with no pop-up of its own, hovered, closes the pop-up that is open
-  rail.addEventListener("mouseover", e => { const b = e.target.closest(".item"); if (b && !b.classList.contains("hasfly") && !fly.hidden && !onPhone()) { fly.hidden = true; railActive(); } });
+  // (GP, 17 Dec 2026) not while the pointer is on its way to the menu, nor while the menu is pinned
+  rail.addEventListener("mouseover", e => { const b = e.target.closest(".item"); if (b && !b.classList.contains("hasfly") && !fly.hidden && !onPhone()) railAim(b, () => { if (!railPin.on) { fly.hidden = true; railActive(); } }); });
   rail.addEventListener("mouseleave", () => { notSoon(); later(); });
-  fly.addEventListener("mouseenter", () => clearTimeout(railWire.t));
+  fly.addEventListener("mouseenter", () => { clearTimeout(railWire.t); railAim.cancel(); });
   fly.addEventListener("mouseleave", () => { if (!onPhone()) later(); });
   // a touch screen focuses on the tap itself (Android Chrome): there only the keyboard's focus opens it, so the first tap does
   rail.addEventListener("focusin", e => { if (NO_HOVER.matches && !e.target.matches(":focus-visible")) return; clearTimeout(railWire.t); railUnfold(); });
   rail.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   fly.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   rail.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); railFold(); if (document.activeElement && rail.contains(document.activeElement)) document.activeElement.blur(); } });
-  fly.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); const at = rail.querySelector(`.item[data-id="${openFly.last}"]`); fly.hidden = true; railActive(); if (at) at.focus(); } });
-  // a tap anywhere else on a touch screen folds it
-  document.addEventListener("pointerdown", e => { if (!onPhone() && document.body.classList.contains("rail-open") && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+  fly.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); railPin(null); const at = rail.querySelector(`.item[data-id="${openFly.last}"]`); fly.hidden = true; railActive(); if (at) at.focus(); } });
+  // a pinned menu: Esc anywhere closes it
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && railPin.on && !onPhone() && !rail.contains(e.target) && !fly.contains(e.target)) railFold(); });
+  // a tap anywhere else on a touch screen folds it; a click anywhere else closes a pinned menu
+  document.addEventListener("pointerdown", e => { if (!onPhone() && (document.body.classList.contains("rail-open") || railPin.on) && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+  // Back or Forward (or any change of address) folds a pinned menu: the page it was opened on is gone
+  addEventListener("hashchange", () => { if (railPin.on && !onPhone()) railFold(); });
 }
 // Downloads (not built): one line, shown when clicked, to the right of the panel (open or folded), so it never covers the
 // panel's names nor the Notifications under it
@@ -255,10 +299,14 @@ function phoneGroups(kids) {
 function openFly(name, anchor, hover, keep) {
   const fly = $("#flyout");
   if (hover && onPhone()) return;          // a phone has no pointer to rest: its menus open on a tap, as a sheet
+  // a pointer's click (not the keyboard's Enter, whose click has no detail) pins a menu of the panel open (GP, 17 Dec 2026)
+  const clicked = !hover && !keep && !onPhone() && name !== "profile" && openFly.event && openFly.event.detail > 0;
+  openFly.event = null;
   if (!keep && !fly.hidden && openFly.last === name && !hover) {
-    if (openFly.hover) { openFly.hover = false; return; }         // a click on what the pointer opened: keep it open
-    closeSheet(); return;
+    if (openFly.hover || (clicked && !railPin.on)) { openFly.hover = false; if (clicked) railPin(name); return; }         // a click on what the pointer opened: keep it open
+    railPin(null); closeSheet(); return;
   }
+  if (!hover && !keep) railPin(clicked ? name : null);
   openFly.last = name; railActive(name === "profile" ? "profile" : name);
   const cfg = CONFIG.flyouts[name], kids = [], here = location.hash.split("?")[0], hereId = decodeURIComponent(here.slice(1)).split("/")[0];
   // a link to a section is lit on any of its tabs; its address is the first tab this person may open
@@ -302,10 +350,12 @@ function openFly(name, anchor, hover, keep) {
   if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; fly.removeAttribute("aria-label"); sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
   else {
     fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.setAttribute("aria-label", cfg ? cfg.title : "Profile");
-    // beside the open panel, level with the item that opened it (the account menu: its foot)
+    // beside the open panel, touching its edge, its top level with the item that opened it and kept on the screen (GP,
+    // 17 Dec 2026); the account menu: at the panel's foot
     const at = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
     fly.style.top = ""; fly.style.bottom = "";
     if (name === "profile" && at) { fly.style.top = "auto"; fly.style.bottom = "10px"; }
+    else if (at) fly.style.top = Math.max(8, Math.min(Math.round(at.top), innerHeight - fly.offsetHeight - 8)) + "px";
     if (!hover && !keep) { const f = fly.querySelector(".lnk, button"); if (f && anchor && anchor.matches && anchor.matches(":focus-visible")) f.focus(); }
   }
   openFly.hover = !!hover;
@@ -472,7 +522,7 @@ function renderPage(main) {
     h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
-  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
+  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); }      // the page's ⓘ and its switch kept (FE-Kit)
   else {
     const box = h("div", { class: "pgbox", "data-address": state.frame });
     fill(main, head, box);

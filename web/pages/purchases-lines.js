@@ -4,7 +4,7 @@
 "use strict";
 (function () {
   const { may, known, api, day, crumbs, table, wide, groupLink, openHistory, codeLink, needsDb, head, secHead,
-    qtyWords, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
+    qtyWords, rs0, isReturn, orderTypeCell, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
   // Filtered and paged on the server (it stays quick with a million lines); the download has what is filtered. The
   // table of order types is on this page too: an admin corrects it, and the lines are counted again.
@@ -14,13 +14,14 @@
   // panel; "Lines that count" (the default) and "All lines" are its saved views.
   const pl = { types: null, ready: false, table: null, skip: null, noted: false };
   // the filters, their address and the words above the table: what Order and Order group share (purchases-shared.js)
-  const { linesDefault: plIsDefault, linesAddress: plAddress, linesSearch: plSearch, linesParse: plParse, lineFilters, lineViews, linesShown } = window.RP_PUR;
+  const { linesDefault: plIsDefault, linesAddress: plAddress, linesSearch: plSearch, linesParse: plParse, lineFilters, lineViews, linesChips, linesSays } = window.RP_PUR;
   // the filters are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them, and in the
   // table's view in this browser, so the page opens again on the filters last used;
   // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
   // "All lines" is one click away and its own address (#purchase-lines/all); an Order group row opens it on one order
   // ("po": that order's lines only, shown in the Filters panel as "Order")
-  const PL_DEFAULT = window.RP_PUR.LINE_DEFAULT;
+  // it opens on Bulk (GP, 17 Dec 2026; the lines that count before), Bulk / Sample / Return one click away
+  const PL_DEFAULT = window.RP_PUR.ORDER_DEFAULT;
   const sameF = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
   // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
   const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
@@ -48,7 +49,7 @@
         { id: "mill", header: "Mill", width: 200, sort: true, wrap: true, cell: r => r.mill || "" },
         // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
         { id: "sap_type", header: "SAP type", width: 80, sort: true, can: () => may("do:edit_rates"), cell: r => r.sap_type },
-        { id: "order_type", header: "Order type", width: 120, cell: r => r.order_type },
+        { id: "order_type", header: "Order type", width: 120, cell: r => orderTypeCell(r) },          // a return: a red Return tag
         { id: "sourcing", header: "Sourcing", width: 110, sort: true, cell: r => r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : "") },
         { id: "qty", header: "Quantity", width: 110, num: true, sort: true, cell: r => qtyWords(r) },
         { id: "unit", header: "Unit", width: 70, sort: true, hidden: true, cell: r => r.unit },
@@ -56,7 +57,7 @@
         { id: "currency", header: "Currency", width: 80, sort: true, hidden: true, cell: r => r.currency },
         { id: "rate", header: "Rate", width: 80, num: true, cell: r => r.rate === null ? "" : n2(r.rate) },
         { id: "price_rs", header: "Price Rs", width: 100, num: true, cell: r => lineRs(r) },
-        { id: "value_rs", header: "Value Rs", width: 110, num: true, cell: r => r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs) },
+        { id: "value_rs", header: "Value Rs", width: 110, num: true, cell: r => r.value_rs === null || noPrice(r) ? "" : rs0(r.value_rs) },          // a return's in brackets, red
         { id: "counts", header: "Counts", width: 150, wrap: true, cell: r => r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")) },
         { id: "why", header: "Why not", width: 200, wrap: true, hidden: true, cell: r => r.why || "" },
         { id: "group", header: "Fab group", width: 110, cell: r => r.group ? groupLink(r.group) : "" },
@@ -69,10 +70,12 @@
         like: "Search: the fabric code, the mill or the order (PO) number contains", exact: "Exact search: the fabric code or the order (PO) number matches exactly", exactWord: "Exact" },
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
-      views: lineViews(),
+      views: lineViews(true),
+      toolLead: () => purchSwitch(),          // Order · Order group at the toolbar's left (GP, 17 Dec 2026)
+      toolChips: L => linesChips(L, true), toolSays: linesSays(true),          // Bulk / Sample / Return / All lines in the toolbar (GP, 17 Dec 2026)
       card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
         figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],
-        lines: [h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
+        lines: [isReturn(r) ? orderTypeCell(r) : null, h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
       onLoad: () => { unkeepOrder(); plRefresh(); },
       // the address follows the filters (a reload, a bookmark or Back keeps them), and with an order's filter the search too;
       // the page's own words above the table too
@@ -81,7 +84,14 @@
     });
     // a browser that never chose (or whose kept view was damaged, or emptied by hand): the lines that count
     if (wasAll) { L.filters = {}; L.saved = "All lines"; L.keep(); }
-    else if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
+    else if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.keep(); }
+    // once (GP, 17 Dec 2026): a browser kept on the lines that count, the page's own default until now (named "Lines that count",
+    // or "Default" holding its filters), opens on Bulk
+    try {
+      if (!localStorage.getItem("rp-plines-bulk") && (L.saved === "Lines that count" || L.saved === "Default") && sameF(L.filters, window.RP_PUR.LINE_DEFAULT) && !L.search.active) {
+        L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Default"; L.keep(); }
+      localStorage.setItem("rp-plines-bulk", "1");
+    } catch (e) { /* a private window: nothing kept */ }
     return L;
   }
   // an order's filter (po, from Order group) lives in the address only, never in the view kept in this browser (rightcost-table.js
@@ -90,12 +100,12 @@
     try { const k = "rp-table:purchase-lines:v1", v = JSON.parse(localStorage.getItem(k) || "null");
       if (v && v.filters && "po" in v.filters) { delete v.filters.po; localStorage.setItem(k, JSON.stringify(v)); } } catch (e) { /* a private window: nothing kept */ }
   }
-  // what the table's answer or filters change on the page (the words above it), without drawing the table again (its scroll kept)
+  // what the table's answer or filters change on the page: the page drawn again only when it must be (its first answer brings
+  // the ⓘ's note); the chips are in the table's own toolbar, drawn with it (its scroll kept)
   function plRefresh() {
     if (!(state.page && state.page.id === "purchase-lines") || !pl.ready) return;
-    const L = linesTable(), was = document.querySelector(".main .rp-purch .plshown");
-    if (!L.el.isConnected || !was || (L.data && !pl.noted) || (L.error && !L.data && needsDb(L.error))) return render();
-    was.replaceWith(plShown(L));
+    const L = linesTable();
+    if (!L.el.isConnected || (L.data && !pl.noted) || (L.error && !L.data && needsDb(L.error))) return render();
   }
   async function enterLines() {
     await known(); if (!may("page:purchase_lines")) return;
@@ -115,23 +125,16 @@
     if (!sameF(f, L.filters)) L.setFilters(f); else L.reload();
     if (!L.el.isConnected) render();
   }
-  // what is shown, said plainly above the list, with the way to the rest
-  function plShown(L) {
-    const p = linesShown(L), cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
-    if (cut) p.append(h("span", { class: "muted plcut" }, cut));
-    return p;
-  }
   function renderLines(main) {
     tip.hidden = true;
     $("#selbar").hidden = true;
     const top = crumbs("Order"), L = linesTable(), d = L.data;          // Purchases › Order › Order (Dec 11 J4)
     // the one line under the title; the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
-    const title = head("Purchases", "Every order line of the purchase files, as in the orders.", "Only some count in prices, ranges and verdicts.", d ? d.note : null);
+    const title = head("Purchases", null, "Every order line of the purchase files, as in the orders.", "Only some count in prices, ranges and verdicts.", d ? d.note : null);
     if (L.error && !d && needsDb(L.error)) return fillP(main, top, title, h("p", { class: "note" }, L.error));
     if (!pl.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     pl.noted = !!d;
-    fillP(main, top, title, plShown(L),
-      window.RP_PUR.ticks(L), orderTypes());
+    fillP(main, top, title, window.RP_PUR.ticks(L), orderTypes());
   }
   function orderTypes() {
     const t = pl.types;

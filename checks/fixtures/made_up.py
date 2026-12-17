@@ -168,7 +168,8 @@ def po_rows():
     for k, (spec, base, kind) in enumerate(fabrics()[:12] + [f for f in fabrics() if f[0]["article_code"] == SAMPLE_ONLY]):
         line("321", "BA", spec["article_code"], _desc(spec), MILLS[k % 5], f"2026-0{1 + k % 9}-12", 30.0, round(base * 1.3, 2))
     for k, code in enumerate(RETURNED * 2):
-        line("930", "RK", code, "RETURN TO SUPPLIER", MILLS[0], f"2026-0{3 + k}-20", 200.0, 150.0)
+        # below 0, as SAP's file gives a return (GP, 17 Dec 2026: kept as given, shown in brackets)
+        line("930", "RK", code, "RETURN TO SUPPLIER", MILLS[0], f"2026-0{3 + k}-20", -200.0, 150.0)
     for k in range(6):                          # stock transfers between plants, letters of intent, and a 441 BF: not kept
         line("530", "YB", _code("Yarn Dyed", 101 + k), "TRANSFER", PLANT, f"2026-07-{10 + k}", 100.0, 160.0)
     for k in range(4):

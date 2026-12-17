@@ -395,9 +395,11 @@ body.rail-open .rail .caret { opacity: .8; }
   .rail .avatar { width: 40px; height: 40px; }
 }
 
-/* ---------- pop-up beside the open panel: a light card (Market prices, Rates and settings, Purchases, the account) */
-.flyout { position: fixed; top: 8px; left: calc(var(--rail-open) + 8px); width: 260px; max-height: calc(100vh - 16px);
-  background: var(--fly); color: var(--fly-link); z-index: 31; padding: 16px 14px; overflow: auto; border-radius: 14px; border: 1px solid var(--border);
+/* ---------- pop-up beside the open panel: a light card (Market prices, Rates and settings, Purchases, the account).
+   GP, 17 Dec 2026: it touches the panel's edge (no gap) and its top is level with the item that opened it (web/rightcost.js
+   openFly sets top, kept on the screen); its corners on the panel's side square, so it reads as part of the panel */
+.flyout { position: fixed; top: 8px; left: var(--rail-open); width: 260px; max-height: calc(100vh - 16px);
+  background: var(--fly); color: var(--fly-link); z-index: 31; padding: 16px 14px; overflow: auto; border-radius: 0 14px 14px 0; border: 1px solid var(--border); border-left: 0;
   box-shadow: var(--rp-shadow-pop); animation: pop .14s ease-out; }
 .flyout.acctfly { top: auto; bottom: 8px; }
 @keyframes pop { from { transform: translateX(-6px); opacity: 0; } }
@@ -600,6 +602,26 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .tab { color: var(--muted); }
 .tab.on { color: var(--link); }
 .framehead .tabs { flex-wrap: wrap; overflow-x: visible; }
+/* the compact page head (GP, 17 Dec 2026, "still lots of empty space, use page efficiently"): on a computer one row holds the
+   title and its ⓘ, the tab row, the picked tab's chips (Purchases' Order · Order group) and the page's main button at the
+   right; the crumb a short line above it; small gaps, the toolbar straight under the head and the table straight under it.
+   A narrow window wraps the row; a phone keeps its own heading (web/phone.css). */
+@media (min-width: 700px) and (min-height: 500px) {
+  .main { padding-top: 10px; }
+  .main .crumb { line-height: 16px; }
+  .main .tabsrow { align-items: center; gap: 12px; margin: 2px 0 10px; }
+  .main .tabsrow > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; min-width: 0; }
+  .main .tabsrow .headrow { margin: 0; flex: none; gap: 8px; }
+  .main .tabsrow .headrow .title, .main .tabsrow .headrow .ptitle { margin: 0; white-space: nowrap; }
+  .main .tabsrow .tabs { margin-top: 0; }
+  .main .tabsrow .lead1 { margin: 0; }
+  .main .tabsrow > .fab { align-self: center; }
+  .main .toolbar.rctool { margin: 0 0 8px; }
+  .main .rpt .chips, .main .chips { margin: -2px 0 8px; }
+  .main.framepage > .pgbox { margin-top: 0; }
+  .main .pgbox > .pg { padding-top: 2px; }
+}
+.chips.none { display: none; }
 /* the account's entry lit on its own page, Users and roles (as package C does on a phone) */
 
 /* ---------- package E (30 Nov 2026): look and feel shared by every screen (phones and computers). The side panel on a
@@ -661,15 +683,11 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .purchtabs { margin: 0 0 12px; }
 .purchtabs .tabs { margin-top: 12px; }
 /* dec11 J2, J6, J8: the tabs Order · Fabric · Supplier with "Upload purchase file" at their right (as + New cost on Right
-   cost), and the picked tab's chips under them (they wrap on a phone) */
+   cost); a page with no toolbar has the picked tab's sub-tab switch beside the tabs (GP, 17 Dec 2026: never a row of its own) */
 .purchrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+.purchrow-l { display: flex; align-items: center; gap: 8px 24px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+.purchrow-l > .tabs { flex: 0 1 auto; min-width: 0; }
 .purchrow > .fab { flex: none; }
-.purchchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pchip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--panel); color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none; }
-.pchip:hover { background: var(--hover); color: var(--text); }
-.pchip.on { background: var(--rp-aqua-soft); color: var(--link); border-color: color-mix(in srgb, var(--rp-aqua) 45%, var(--border)); font-weight: 600; }
 /* pills: Samples vs bulk's view (By Fab group, By mill) */
 .purchsub { display: flex; flex-wrap: wrap; gap: 8px; }
 .purchsub a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 17px;
@@ -784,6 +802,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .framehead .tabs.rp-tabrow, .tabs.rp-tabrow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; min-width: 0; }
   .purchrow { flex-wrap: nowrap; }
-  .purchrow > .tabs { flex: 0 1 auto; min-width: 0; }
+  .purchrow-l > .tabs { flex: 0 1 auto; min-width: 0; }
   .purchrow > .fab, .main.listpage .tabsrow > .fab { flex: none; min-height: 44px; }
 }

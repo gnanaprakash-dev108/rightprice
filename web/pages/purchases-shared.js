@@ -89,7 +89,13 @@ function returnedSection(x, whose) {
   // label: the ⓘ's name for a screen reader when it is not the page's ("About <the section>")
   const info = (parts, label) => { const p = [parts].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== ""); return p.length && window.RP && RP.kit && RP.kit.infoBtn ? RP.kit.infoBtn(p, label) : null; };
   // the page's title, Purchases' one tab row (FE-Shell's purchTabs) and at most one line
-  const head = (title, line, ...more) => [h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(more)), purchTabs(), line ? h("p", { class: "muted lead1" }, line) : null];
+  // GP, 17 Dec 2026 ("no explanation text on any page"): a line of words goes behind the ⓘ too, first, unless the ⓘ's words
+  // already say it; only a count (a node: Fab groups' "N groups of N fabric codes") stays under the tabs
+  const head = (title, line, ...more) => { const said = typeof line === "string" ? line : null;
+    // the compact page head (GP, 17 Dec 2026): the title, Purchases' tabs and chips, a count and the page's button in one row
+    const lead = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(said && !more.some(m => typeof m === "string" && m.startsWith(said.replace(/[.:]$/, ""))) ? [said, ...more] : more));
+    const count = line && !said ? h("span", { class: "muted lead1" }, line) : null;
+    return [purchTabs(lead, count) || [lead, count]]; };
   // a section's heading with its ⓘ: the footnote that sat under its table, moved behind it
   /* a table's node (RP.table) whose tick boxes take a tap anywhere in their cell: on a phone the cell is 44 px
      (purchases-shared.css), the box itself 16 (look v2, 10 Dec 2026). Installed once on the table's own box. */
@@ -301,7 +307,14 @@ function returnedSection(x, whose) {
   // a unit as the filter offers it: blank said so, and SAP's sign for inches (") said in words
   const unitLabel = u => !u ? "(no unit given)" : u === '"' ? '" (inch, as in the order)' : u;
   const unitWords = u => u === "M" ? "m" : u === "KG" ? "kg" : (u || "").toLowerCase();
-  const qtyWords = o => o.qty === null ? "" : `${n0(o.qty)} ${unitWords(o.unit)}`.trim();
+  // a return's quantity (below 0, as the file gives it) in brackets and red: (46 m) (RP.kit.bracketNeg, GP 17 Dec 2026)
+  const qtyWords = o => o.qty === null ? "" : RP.kit.bracketNeg(o.qty, v => `${n0(v)} ${unitWords(o.unit)}`.trim());
+  // rupees with no decimals, a return's (below 0) in brackets and red: (11,960)
+  const rs0 = v => v === null || v === undefined ? "" : RP.kit.bracketNeg(v, n0);
+  // a return to the supplier: its series, 930 (the server's series; GP's rule), or SAP's type RK (order type Return)
+  const isReturn = o => !!o && (o.series === "Return to supplier" || o.order_type === "Return");
+  // a line's order type, a return as a red Return tag (GP, 17 Dec 2026); o: the line
+  const orderTypeCell = o => isReturn(o) ? h("span", { class: "rettag" }, "Return") : ((o && o.order_type) || "");
   const priceWords = o => o.price === null ? "" : (o.currency && o.currency !== "INR" ? `${o.currency} ` : "Rs ") + n2(o.price) + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "");
   const rsWords = o => o.currency && o.currency !== "INR" ? (o.price_rs === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : `Rs ${n2(o.price_rs)}` + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "") + ` (at ${n2(o.rate)})`) : "";
   function otherTable(list, whose, withCode, total) {
@@ -309,7 +322,7 @@ function returnedSection(x, whose) {
     // a buyer's words (recheck 3): no SAP type column; the order's kind, the mill's whole name (the admin's Purchase lines keep SAP's)
     const heads = ["Date", "Order", "Kind of order"].concat(withCode ? ["Fabric code"] : [], ["Mill", "Sourcing", "Quantity", "Price", "In rupees", "Why it counts in no figure"]);
     return h("div", { class: "othl" }, secHead("h3", `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`, OTHER_WORDS),
-      table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, o.order_type || ""].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
+      table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, orderTypeCell(o)].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
         wide(h("span", { class: "muted" }, plainWhy(o.why)))])), withCode ? [6, 7] : [5, 6]),
       total && total > list.length ? h("p", { class: "muted" }, `The newest ${list.length} are shown.`) : null);
   }
@@ -330,7 +343,7 @@ function returnedSection(x, whose) {
   const imports = (list, whose) => list && list.length ? h("div", { class: "othl" }, secHead("h3", `Imports of ${whose}: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"}, kept apart`,
     "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Market prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
     table(["Date", "Order", "Fabric code", "Quantity", "Price", "Exchange rate", "In rupees", "Value Rs"], list.map(o => [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), qtyWords(o), priceWords(o),
-      o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), o.value_rs === null ? "" : n0(o.value_rs)]), [3, 4, 5, 7])) : null;
+      o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), rs0(o.value_rs)]), [3, 4, 5, 7])) : null;
 
   // ZLOI order lines: kept, in no figure, listed apart (GP, 27 Nov 2026)
   const ZLOI_WORDS = "Letters of intent are left out of every figure on this page (price paid, metres, medians, ranges, should-cost).";
@@ -381,8 +394,14 @@ function returnedSection(x, whose) {
   const LINE_LABELS = { order_type: "Order type", sourcing: "Mode of sourcing", unit: "Unit", currency: "Currency", month: "Month", mill: "Mill",
     counts: "Counts in the figures", group: "Fab group", code: "Fabric code", po: "Order" };
   const LINE_TEXT = ["group", "code", "po"];
-  const LINE_DEFAULT = { counts: ["counts"] };
-  const linesDefault = f => JSON.stringify(f || {}) === JSON.stringify(LINE_DEFAULT);
+  const LINE_DEFAULT = { counts: ["counts"] };          // the lines that count: Order group's default view
+  // Purchases › Order opens on Bulk (GP, 17 Dec 2026), with the chips Bulk / Sample / Return beside what is shown: each sets
+  // the order type in one click (the order types' own names: Sample is "Sampling")
+  const ORDER_DEFAULT = { order_type: ["Bulk"] };
+  const ORDER_CHIPS = [["Bulk", "Bulk"], ["Sample", "Sampling"], ["Return", "Return"]];          // Return: the server takes series 930 too
+  const sameLines = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
+  // Order's own address (#purchase-lines) is its default: Bulk
+  const linesDefault = f => sameLines(f, ORDER_DEFAULT);
   const linesQuery = f => Object.entries(f).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map(x => `${k}=${encodeURIComponent(x)}`)).join("&");
   // Order › Order's address for these filters ("all": none; the lines that count: the page's own)
   // with an order's filter (po) the address also carries the search that went with it (q, and match=exact), so Order shows
@@ -416,23 +435,43 @@ function returnedSection(x, whose) {
     { id: "code", label: LINE_LABELS.code, text: true, placeholder: "A fabric code" },
     { id: "po", label: LINE_LABELS.po, text: true, placeholder: "An order number" },
   ];
-  const lineViews = () => [{ name: "Default", filters: LINE_DEFAULT }, { name: "Lines that count", filters: LINE_DEFAULT }, { name: "All lines", filters: {} }];
-  // what is shown, said plainly above the list, with the way to the rest (both pages)
-  const linesShown = L => {
-    const f = L.filters, allBtn = h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("All lines") }, "All lines");
-    const words = (k, v) => (Array.isArray(v) ? v : [v]).map(x => k === "counts" ? (x === "counts" ? "yes" : "no (kept apart)") : k === "month" ? monthWords(x) : x).join(", ");
-    return linesDefault(f) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices"), info("Showing the lines that count in prices: domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files.", "About the lines shown"), allBtn)
-      : !Object.keys(f).length ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
-        h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("Lines that count") }, "Only the lines that count"))
-      : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(f).map(([k, v]) => `${LINE_LABELS[k] || k} = ${words(k, v)}`).join("; ") + ". ", allBtn);
+  // order: Purchases › Order's views (Default: Bulk); else Order group's (Default: the lines that count)
+  const lineViews = order => [{ name: "Default", filters: order ? ORDER_DEFAULT : LINE_DEFAULT }, { name: "Lines that count", filters: LINE_DEFAULT }, { name: "All lines", filters: {} }];
+  // Bulk / Sample / Return (Purchases › Order): one click sets the order type, the other filters kept (but "counts in the
+  // figures", which only bulk lines do); the chip on, clicked again, takes the order type off
+  const chip = (label, on, data, onclick) => h("button", Object.assign({ type: "button", class: "chip" + (on ? " on" : ""), "aria-pressed": String(on), onclick }, data), label);
+  const orderChips = L => {
+    const now = (L.filters.order_type || []);
+    return ORDER_CHIPS.map(([label, v]) => {
+      const on = now.length === 1 && now[0] === v;
+      return chip(label, on, { "data-type": v }, () => {
+        const f = Object.assign({}, L.filters); delete f.counts;
+        if (on) delete f.order_type; else f.order_type = [v];
+        L.setFilters(f); }); });
   };
+  /* The compact page head (GP, 17 Dec 2026, "use page efficiently"): what is shown is said by chips in the table's toolbar,
+     after the search, with no sentence above the table (the chip picked and "Showing X of Y records" say it); any other
+     filter is a tag under the toolbar. order: Purchases › Order (Bulk / Sample / Return, All lines); else Order group
+     (Lines that count, All lines). The list's toolChips. */
+  const linesChips = (L, order) => {
+    const f = L.filters, none = !Object.keys(f).length, counts = sameLines(f, LINE_DEFAULT);
+    const all = chip("All lines", none, { "data-type": "all" }, () => L.applySaved("All lines"));
+    const cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
+    return h("span", { class: "plshown" }, h("span", { class: "plchips", role: "group", "aria-label": order ? "Order type" : "Lines shown" },
+      order ? orderChips(L) : [chip("Lines that count", counts, { "data-type": "counts" }, () => L.applySaved("Lines that count")),
+        info("The lines that count in prices: domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files.", "About the lines that count")],
+      all), cut ? h("span", { class: "muted plcut" }, cut) : null);
+  };
+  // the filters those chips already say: no tag for them under the toolbar (the list's toolSays)
+  const linesSays = order => (id, v) => order ? id === "order_type" && Array.isArray(v) && v.length === 1 && ORDER_CHIPS.some(c => c[1] === v[0])
+    : id === "counts" && sameLines({ counts: v }, LINE_DEFAULT);
 
   // what the pages of Purchases read from here (each page's file takes the names it uses)
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
     openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, waBtn, waIcon, waLater, keyTile, SEP, ticks, priceChart,
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
-    periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
+    periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, rs0, isReturn, orderTypeCell, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,
-    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesShown
+    reloadCosts, LINE_LABELS, LINE_TEXT, LINE_DEFAULT, ORDER_DEFAULT, linesDefault, linesQuery, linesAddress, linesSearch, linesParse, lineFilters, lineViews, linesChips, linesSays
   };
 })();

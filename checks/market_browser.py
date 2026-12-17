@@ -87,7 +87,7 @@ def cost_ahead(browser, app, check, cb):
     shown = got.value.json()
     own = app.api("/api/budget", body, who=ADMIN)          # the Budget's own answer to the same question
     cur = page.inner_text(".pg .stat:has-text('Current')").replace(",", "")
-    chip = page.inner_text(".pg .yf-chips .chip[aria-selected='true']") if page.locator(".pg .yf-chips .chip[aria-selected='true']").count() == 1 else ""
+    chip = page.inner_text(".main .framehead .yf-subseg .subseg-b.on") if page.locator(".main .framehead .yf-subseg .subseg-b.on").count() == 1 else ""          # the sub-tab switch in the head (GP, 17 Dec 2026)
     check("Market prices (D10): Yarn forecast > Fabric cost ahead shows the Budget's own figures: the same request and answer, today's cost on the page",
           code and own["total"] == shown["total"] and own["rows"] == shown["rows"] and shown["total"]["current"] is not None
           and f"{shown['total']['current']:.2f}" in cur and "Fabric cost ahead" in chip and not page.errors,

@@ -8,19 +8,19 @@
    web/pages/purchases-shared.js (window.RP_PUR). */
 "use strict";
 (function () {
-  const { may, known, day, crumbs, needsDb, head, fillP, leave, linesAddress, lineFilters, lineViews, linesShown, LINE_DEFAULT } = window.RP_PUR;
+  const { may, known, day, crumbs, needsDb, head, fillP, leave, linesAddress, lineFilters, lineViews, linesChips, linesSays, LINE_DEFAULT } = window.RP_PUR;
   const og = { ready: false, table: null, noted: false };
   const plural = (n, one, many) => `${n0(n)} ${n === 1 ? one : many}`;
   // a cell's ⓘ: what is left out of its figure, said on hover (and to a screen reader)
   const note = words => h("span", { class: "og-i", title: words, "aria-label": words, role: "img" }, "ⓘ");
   const noMetresWords = r => [r.no_metres - (r.no_qty || 0) ? `${plural(r.no_metres - (r.no_qty || 0), "line", "lines")} not in metres (kg or pieces)` : "",
     r.no_qty ? `${plural(r.no_qty, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ") + ": left out of Metres and Avg Rs/m";
-  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : `${n0(r.metres)} m`, r.no_metres ? note(noMetresWords(r)) : null);
+  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : RP.kit.bracketNeg(r.metres, v => `${n0(v)} m`), r.no_metres ? note(noMetresWords(r)) : null);
   const noValueWords = r => [r.no_rate ? `${plural(r.no_rate, "line", "lines")} with no exchange rate for its month` : "",
     r.no_price ? `${plural(r.no_price, "line", "lines")} with no price` : "",
     r.no_value - r.no_rate - r.no_price > 0 ? `${plural(r.no_value - r.no_rate - r.no_price, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ")
     + ": left out of Value Rs and Avg Rs/m";
-  const valueCell = r => h("span", { class: "og-fig" }, r.value_rs === null ? "" : n0(r.value_rs), r.no_value ? note(noValueWords(r)) : null);
+  const valueCell = r => h("span", { class: "og-fig" }, r.value_rs === null ? "" : RP.kit.bracketNeg(r.value_rs, n0), r.no_value ? note(noValueWords(r)) : null);
   const millWords = r => r.mill_words || "";          // the server's words, as the download writes them (one rule)
   const codesWords = r => !r.codes.length ? "" : r.codes[0] + (r.codes.length > 1 ? ` +${r.codes.length - 1}` : "");
   const codesCell = r => h("span", { title: r.codes.length > 1 ? r.codes.join(", ") : null }, codesWords(r));
@@ -52,6 +52,8 @@
       sort: { field: "date", dir: "desc" },
       filters: lineFilters(),
       views: lineViews(),
+      toolLead: () => purchSwitch(),          // Order · Order group at the toolbar's left (GP, 17 Dec 2026)
+      toolChips: L => linesChips(L, false), toolSays: linesSays(false),          // Lines that count / All lines in the toolbar (GP, 17 Dec 2026)
       card: r => ({ code: r.po, side: day(r.date), desc: millWords(r), icon: "fabric",
         figs: [["Lines", n0(r.lines)], ["Metres", metresCell(r)], ["Value Rs", valueCell(r)], ["Avg Rs/m", r.avg_rs_m === null ? "" : n2(r.avg_rs_m)]],
         lines: r.codes.length ? [h("span", { class: "muted", title: r.codes.join(", ") }, codesWords(r))] : [] }),
@@ -63,17 +65,11 @@
     if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(LINE_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
     return L;
   })());
-  // the words above the table follow its answer and filters, without drawing the table again (its scroll kept)
+  // the page drawn again only when it must be (its first answer); the chips are in the table's own toolbar (its scroll kept)
   function ogRefresh() {
     if (!(state.page && state.page.id === "order-groups") || !og.ready) return;
-    const L = groupsTable(), was = document.querySelector(".main .rp-purch .plshown");
-    if (!L.el.isConnected || !was || (L.data && !og.noted) || (L.error && !L.data && needsDb(L.error))) return render();
-    was.replaceWith(shown(L));
-  }
-  function shown(L) {
-    const p = linesShown(L), cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
-    if (cut) p.append(h("span", { class: "muted plcut" }, cut));
-    return p;
+    const L = groupsTable();
+    if (!L.el.isConnected || (L.data && !og.noted) || (L.error && !L.data && needsDb(L.error))) return render();
   }
   // a computer's table: a click anywhere on a row (not its tick box or a button) opens the order, as a phone's row does; the
   // row is known by its Order cell (the rows hold no key of their own)
@@ -108,7 +104,7 @@
     if (L.error && !d && needsDb(L.error)) return fillP(main, top, title, h("p", { class: "note" }, L.error));
     if (!og.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     og.noted = !!d;
-    fill(main, h("div", { class: "rp-purch og-page" }, top, title, shown(L), rowClicks(L)));
+    fill(main, h("div", { class: "rp-purch og-page" }, top, title, rowClicks(L)));
   }
 
   // ---------------------------------------------------------------- what the shell sees

@@ -17,6 +17,7 @@ import store
 
 PAGE, MAX_PAGE = 100, 500
 EXCEL_MAX = 1048575                 # rows an Excel sheet holds, below its headings
+RETURN_SERIES = next(start for start, kind in purchases.SERIES if kind == "Return to supplier")          # "930"
 FILTERS = ("order_type", "sourcing", "unit", "currency", "mill", "month", "group", "code", "po", "counts", "q", "match")
 
 
@@ -39,6 +40,9 @@ def _where(f, types):
         if mine:
             parts.append("l.doc_type IN " + store._in(len(mine)))
             args += mine
+        if "Return" in ots:          # a return to the supplier is its series, 930 (GP, 1 Dec 2026), whatever SAP's type
+            parts.append("l.po_number LIKE %s")
+            args.append(RETURN_SERIES + "%")
         sql.append("(" + " OR ".join(parts) + ")" if parts else "1 = 0")
     src = many(f.get("sourcing"))
     if src:
@@ -204,7 +208,8 @@ def _shape(rows, fabs, mills, types, rates, groups):
         g = groups.get(fab_groups.final(groups, f.get("fab_group_id"))) if f.get("fab_group_id") is not None else None
         spec = lib.get(f.get("code")) or f.get("spec")
         out.append({"po": r["po_number"], "item": r["item"], "date": r["doc_date"], "code": f.get("code"), "mill": mills.get(r["mill_id"]),
-                    "sap_type": r["doc_type"] or "", "order_type": types.get(r["doc_type"] or "", "Other"), "sourcing": "Domestic" if cur in ("", "INR") else "Import",
+                    "sap_type": r["doc_type"] or "", "order_type": types.get(r["doc_type"] or "", "Other"),
+                    "series": purchases.series_of(r["po_number"]), "sourcing": "Domestic" if cur in ("", "INR") else "Import",
                     "qty": None if qty_po is None else round(float(qty_po), 3), "unit": r["unit"] or "", "price": None if price_po is None else round(float(price_po), 4),
                     "currency": cur or "", "rate": None if cur in ("", "INR") else rate, "rate_why": None if rate is not None or cur in ("", "INR") else why,
                     "price_rs": rs, "value_rs": value,

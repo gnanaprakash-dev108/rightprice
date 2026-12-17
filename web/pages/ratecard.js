@@ -161,7 +161,7 @@
       return undefined;
     };
     const saved = h("div", { class: "ratesaved rs-saved", "aria-live": "polite" });
-    const versionsBtn = RPRates.ui.button("Versions", { act: "versions", onclick: () => { const d = saved.querySelector("details.versions"); if (d) { d.open = true; d.querySelector("summary").focus(); d.scrollIntoView({ block: "nearest" }); } } });
+    const versionsBtn = RPRates.ui.button("Versions", { act: "versions", onclick: () => { const d = saved.querySelector("details.versions"); if (d) { d.hidden = false; d.open = true; d.querySelector("summary").focus(); d.scrollIntoView({ block: "nearest" }); } } });
     versionsBtn.hidden = true;
     const showSaved = () => savedLine(saved, () => ctx.reload()).then(() => { versionsBtn.hidden = !saved.querySelector("details.versions"); });
     const acts = RPRates.actions({ sheet: s, label: "Standard rates", before: versionsBtn,
@@ -218,7 +218,7 @@
       let v;
       try { v = await getJSON(`/api/mill-cards/${enc(key)}/versions?limit=10`); } catch (e) { fill(vers, h("p", { class: "sub" }, "Who last saved the card could not be read: " + e.message)); vers.hidden = false; return; }
       const u = v.in_use;
-      savedWords = `Last saved ${u.saved_words}${u.by ? " by " + (u.by_name || u.by) : ""}`;
+      savedWords = `Saved ${RP.kit.savedAt(u)}${u.by ? " by " + (u.by_name || u.by) : ""}`;
       fill(vers, h("p", { class: "sub savedby" }, `${name}'s card, last saved ${u.saved_words}`, u.by ? [" by ", byWho(u.by, u.by_name)] : null, u.reason ? h("span", { class: "muted" }, ` · ${u.reason}`) : null),
         v.can_go_back && v.earlier.length ? h("details", { class: "howfold versions" }, h("summary", {}, `Earlier versions of ${name}'s card (an admin's)`),
           h("ul", { class: "verlist" }, v.earlier.map(x => h("li", { "data-version": String(x.id) }, h("span", {}, h("b", {}, x.saved_words), x.by ? [" by ", byWho(x.by, x.by_name)] : "", h("span", { class: "muted" }, ` · ${x.reason}`),
