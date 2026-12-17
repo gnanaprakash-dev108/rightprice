@@ -206,6 +206,8 @@ function railWire() {
   document.addEventListener("keydown", e => { if (e.key === "Escape" && railPin.on && !onPhone() && !rail.contains(e.target) && !fly.contains(e.target)) railFold(); });
   // a tap anywhere else on a touch screen folds it; a click anywhere else closes a pinned menu
   document.addEventListener("pointerdown", e => { if (!onPhone() && (document.body.classList.contains("rail-open") || railPin.on) && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+  // Back or Forward (or any change of address) folds a pinned menu: the page it was opened on is gone
+  addEventListener("hashchange", () => { if (railPin.on && !onPhone()) railFold(); });
 }
 // Downloads (not built): one line, shown when clicked, to the right of the panel (open or folded), so it never covers the
 // panel's names nor the Notifications under it
@@ -520,7 +522,7 @@ function renderPage(main) {
     h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
-  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
+  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); }      // the page's ⓘ and its switch kept (FE-Kit)
   else {
     const box = h("div", { class: "pgbox", "data-address": state.frame });
     fill(main, head, box);

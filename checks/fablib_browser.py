@@ -156,15 +156,18 @@ def toolbar(page, app, look, check):
     fresh(page, app)
     errors0 = len(page.errors)
     fl = page.evaluate(TOOLBAR, f"{T} .rctool")
+    # the page's sub-tab switch (Fabric list · Fabric group; GP, 17 Dec 2026) first, at the toolbar's left: the page's own, not the
+    # shared toolbar's; the rest element for element Right cost's
+    sw, fl = fl[:1], fl[1:]
     names = [x[0] for x in fl]
     labels = [x[2] for x in fl]
     want = ["button.ib", "button.ib", "span.vdiv", "input.search", "button.ib", "span.count", "span.spacer", "button.ib", "button.ib",
             "button.selbtn", "span", "button.ib", "button.ib"]
     check(f"Fab library ({look}): the toolbar is Right cost's, element for element in Right cost's order (like search, exact search, the "
           "box, Search, \"Showing X of Y records\", cards, list, the saved views, the sort and its direction, the Filters funnel, ⋮)",
-          names == want and labels[4] == "Search" and labels[7:9] == ["Cards", "List"] and labels[11:] == ["Filters", "More"]
+          sw and "subseg" in sw[0][0].split(".") and sw[0][2] == "Fabric" and names == want and labels[4] == "Search" and labels[7:9] == ["Cards", "List"] and labels[11:] == ["Filters", "More"]
           and [x[:2] + [x[3]] for x in fl] == [x[:2] + [x[3]] for x in rc] and len(page.errors) == errors0,
-          f"\n   Fab library {[(x[0], x[2]) for x in fl]}\n   Right cost  {[(x[0], x[2]) for x in rc]} {page.errors[errors0:][:3]}")
+          f"\n   switch {sw}\n   Fab library {[(x[0], x[2]) for x in fl]}\n   Right cost  {[(x[0], x[2]) for x in rc]} {page.errors[errors0:][:3]}")
     count = page.inner_text(f"{T} .rctool .count")
     total = app.api(API + "?limit=1")["total"]
     bar = page.evaluate("""t => ({ saved: document.querySelector(t + ' .rctool .selbtn').textContent, sort: document.querySelector(t + ' .rctool [aria-label^="Sort by"]').textContent })""", T)
@@ -435,9 +438,9 @@ def on_phone(page, app, look, check, total):
     inside = page.evaluate("t => [...document.querySelectorAll(t + ' .crows .crow')].every(c => c.getBoundingClientRect().right <= innerWidth + 1)", T)
     sideways = page.evaluate("document.documentElement.scrollWidth - innerWidth")
     count = page.inner_text(f"{T} .chips .count")
-    check(f"Fab library ({look}): Right cost's phone toolbar (the search, Sort and filter, ⋮), the count under it, the codes as compact rows "
+    check(f"Fab library ({look}): Right cost's phone toolbar after the page's sub-tab switch (the switch, the search, Sort and filter, ⋮; GP, 17 Dec 2026), the count under it, the codes as compact rows "
           "inside the screen, the page not scrolling sideways",
-          [x[0] for x in bar] == ["input.search", "button.selbtn.sfbtn", "button.ib"] and crows == PAGE and inside and sideways <= 1
+          len(bar) == 4 and "subseg" in bar[0][0].split(".") and [x[0] for x in bar[1:]] == ["input.search", "button.selbtn.sfbtn", "button.ib"] and crows == PAGE and inside and sideways <= 1
           and count == f"{PAGE} of {total} records" and len(page.errors) == errors0, f"{bar} {crows} {inside} {sideways} {count!r} {page.errors[errors0:][:3]}")
     # Sort and filter: the sort, then the filter (the bottom sheet)
     page.click(f"{T} .rctool .sfbtn")

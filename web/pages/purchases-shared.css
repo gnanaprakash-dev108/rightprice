@@ -138,5 +138,5 @@ wa-button.wab:not(:defined) { display: inline-block; font-weight: 600; padding: 
 .rettag { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; background: var(--rp-red-soft); color: var(--rp-red); white-space: nowrap; }
 /* Bulk / Sample / Return beside the line of what is shown: one click sets the order type (Purchases › Order) */
 .plchips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; vertical-align: middle; }
-.plchips .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
+.plchips .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
 .plchips .chip.on { background: var(--rp-aqua-soft, var(--selected)); border-color: var(--rp-aqua, #2bb9bd); font-weight: 600; }

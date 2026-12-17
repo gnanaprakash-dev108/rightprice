@@ -584,6 +584,23 @@ window.RP = (function () {
   // one row that slides sideways on a phone, as the tab row does, with the chip picked in view (GP, 13 Dec 2026); a computer
   // wraps them as before (web/pages/common.css .rp-chiprow)
   function chipRow(el) { return slideRow(el, "rp-chiprow", ".on, [aria-selected=\"true\"], [aria-pressed=\"true\"], [aria-current=\"page\"]"); }
+  /* a sub-tab switch (GP, 17 Dec 2026, "sub tab, sub of sub tab ... take table toolbar"; Right cost is the model for space):
+     the second level of a page (Purchases' Order · Order group, Yarn forecast's Forecast · Fabric cost ahead ...) as one small
+     segmented switch at the left of the page's table toolbar, the height of the toolbar's controls, the one picked aqua.
+     items: [[address, words, picked, extra attributes]]; a link each, so a click (or a middle click) opens that page. */
+  function subSwitch(label, items, cls) {
+    // where it slides sideways (a phone), the one picked is kept in view, as a tab row's
+    return slideRow(h("nav", { class: "subseg" + (cls ? " " + cls : ""), "aria-label": label }, items.map(([href, words, on, attrs]) =>
+      h("a", Object.assign({ class: "subseg-b" + (on ? " on" : ""), href, "aria-current": on ? "page" : null }, attrs || {}), words))), "rp-segrow", ".on");
+  }
+  /* a page's switch where it has no toolbar at all (Yarn forecast): beside the tab row in the frame's head, put back by the
+     shell when it draws the heading again over the same page (as the ⓘ is) */
+  function placeSwitch(box) {
+    const head = box && box.previousElementSibling, row = head && head.classList.contains("framehead") ? head.querySelector(".tabsrow > div") : null;
+    if (!row) return;
+    row.querySelectorAll(":scope > .subseg").forEach(e => e.remove());
+    if (box.rpSwitch) row.append(box.rpSwitch);
+  }
   function slideRow(el, cls, picked) {
     if (!el || el.rpTabRow) return el;
     el.rpTabRow = true; el.classList.add(cls);
@@ -614,10 +631,13 @@ window.RP = (function () {
   async function show(id, arg, box, ctx = {}) {
     const p = pages[id], token = box.rpToken = Symbol(), fresh = !!ctx.freshMeta;
     const root = h("div", { class: p.look === "shell" ? "pgshell" : "pg" });
+    const was = box.dataset.page;
     box.dataset.page = id;
     ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx),
-      info: (...parts) => { if (box.rpToken !== token) return; box.rpInfo = parts.filter(x => x !== null && x !== undefined && x !== ""); placeInfo(box); } });
+      info: (...parts) => { if (box.rpToken !== token) return; box.rpInfo = parts.filter(x => x !== null && x !== undefined && x !== ""); placeInfo(box); },
+      headSwitch: node => { if (box.rpToken !== token) return; box.rpSwitch = node || null; placeSwitch(box); } });
     box.rpInfo = null; placeInfo(box);
+    if (box.rpSwitch && was !== id) { box.rpSwitch = null; placeSwitch(box); }          // another page's switch goes; the same page's stays until it draws its own
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
@@ -642,7 +662,7 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
-      crumb, titleRow, cardHead, tabRow, chipRow, CHART, chartColor,
+      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo, placeSwitch,
+      crumb, titleRow, cardHead, tabRow, chipRow, subSwitch, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, bracketNeg, sameFigure, signedFigure, typedNumber } };
 })();
