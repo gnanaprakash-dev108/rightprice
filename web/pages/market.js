@@ -1,6 +1,6 @@
 /* Market prices › Dashboard (FE-Market-Dashboard, `#market`; GP, 17 Dec 2026, "Market prices like a trading app", stage 3):
    the first tab of Market prices, like Groww / Kite. A computer: a strip of four tiles (USD, EUR, Shankar-6, one yarn: the
-   bell's Market today), the chips Yarn · Cotton · Exchange rate, then the watchlist (name, a small line, the price, today's %)
+   bell's Market today), the watchlist (its toolbar: the switch Yarn · Cotton · Exchange rate and the Updated line) (name, a small line, the price, today's %)
    on the left and the picked one on the right: its name, the big price, its change over the range picked, one chart with
    1W to All, and four key figures (the range's low and high, the year's low · high, and for a yarn the cheapest mill when
    our mills' prices have it). A phone: the strip as one card, the chips, a Groww list; a row opens its own view
@@ -57,13 +57,15 @@
     const tiles = h("div", { class: "mk-strip" }, strip.map(it => h("button", { type: "button", class: "card mk-tile", "data-id": it.id, onclick: () => pick(it) },
       h("div", { class: "mk-tlbl" }, tileName(it)),
       h("div", { class: "mk-trow" }, h("div", { class: "mk-tval num" }, "Rs " + price(it)), changePill(it.pct), sparkline(it.points.slice(-SPARK), { w: 110, h: 30, pct: it.pct })))));
-    const chips = h("div", { class: "chips mk-chips", role: "group", "aria-label": "Market" }, GROUPS.map(([g, label]) =>
-      h("button", { type: "button", class: "chip", "data-group": g, "aria-pressed": String(g === group), onclick: () => { group = g; keep.set("group", g); const k = all[keep.get("pick-" + g)]; pick(k && k.kind === g ? k : list(g)[0]); } }, label)));
-    const listBox = h("div", { class: "card mk-list" }), detailBox = h("div", { class: "card mk-detail" });
+    // Yarn · Cotton · Exchange rate (GP, 17 Dec 2026, "Right cost is the model for space"): one small switch at the left of the
+    // watchlist's own toolbar, the Updated line at its right; never a row of their own across the page
+    const chips = groupSwitch(g => { group = g; keep.set("group", g); const k = all[keep.get("pick-" + g)]; pick(k && k.kind === g ? k : list(g)[0]); });
+    const listBody = h("div", { class: "mk-lbody" });
+    const listBox = h("div", { class: "card mk-list" }, h("div", { class: "mk-tool" }, chips, updated), listBody), detailBox = h("div", { class: "card mk-detail" });
     let chart = null;
     function drawList() {
       const [n1, n2] = HEAD[group];
-      fill(listBox, list(group).length ? h("table", { class: "mk-table" },
+      fill(listBody, list(group).length ? h("table", { class: "mk-table" },
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, n1), h("th", { scope: "col", class: "mk-sp", "aria-label": "Its line" }), h("th", { scope: "col", class: "n" }, n2), h("th", { scope: "col", class: "n" }, "Today"))),
         h("tbody", {}, list(group).map(it => h("tr", { class: "mk-row" + (picked && it.id === picked.id ? " on" : ""), "data-id": it.id, tabindex: "0", "aria-selected": String(!!picked && it.id === picked.id),
           onclick: () => pick(it), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(it); } } },
@@ -102,11 +104,18 @@
       if (!it) { picked = null; drawList(); drawDetail(); return; }
       if (it.kind !== group) { group = it.kind; keep.set("group", group); }
       picked = it; keep.set("pick-" + group, it.id);
-      chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.group === group)));
+      chips.querySelectorAll(".subseg-b").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.group === group)); b.classList.toggle("on", b.dataset.group === group); });
       drawList(); drawDetail();
     }
     drawList(); drawDetail();
-    return [h("div", { class: "mk-page" }, tiles, h("div", { class: "mk-bar" }, chips, updated), h("div", { class: "mk-cols" }, listBox, detailBox))];
+    return [h("div", { class: "mk-page" }, tiles, h("div", { class: "mk-cols" }, listBox, detailBox))];
+    // the groups as one switch (FE-Kit's look: .subseg); on(g) when one is picked
+    function groupSwitch(on) {
+      const nav = h("div", { class: "subseg mk-chips", role: "group", "aria-label": "Market" }, GROUPS.map(([g, label]) =>
+        h("button", { type: "button", class: "subseg-b" + (g === group ? " on" : ""), "data-group": g, "aria-pressed": String(g === group), onclick: e => {
+          nav.querySelectorAll(".subseg-b").forEach(b => { b.setAttribute("aria-pressed", String(b === e.currentTarget)); b.classList.toggle("on", b === e.currentTarget); }); on(g); } }, label)));
+      return nav;
+    }
 
     // ---------------------------------------------------------------- a phone
     function phoneList() {
@@ -119,10 +128,9 @@
         sparkline(it.points.slice(-SPARK), { w: 84, h: 28, pct: it.pct }),
         h("span", { class: "mk-pfig" }, h("b", { class: "num" }, "Rs " + price(it)), h("span", { class: "rp-" + upDown(Math.round((it.pct || 0) * 100)) + "-t" }, it.pct === null ? "—" : pctSigned(it.pct, 2)))))
         : h("p", { class: "empty" }, "No prices yet."));
-      const pchips = h("div", { class: "chips mk-chips", role: "group", "aria-label": "Market" }, GROUPS.map(([g, label]) =>
-        h("button", { type: "button", class: "chip", "data-group": g, "aria-pressed": String(g === group), onclick: e => { group = g; keep.set("group", g); pchips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); draw(); } }, label)));
+      const pchips = groupSwitch(g => { group = g; keep.set("group", g); draw(); });
       draw();
-      return [h("div", { class: "mk-page mk-phone" }, RP.kit.chipRow(pchips), today, box)];
+      return [h("div", { class: "mk-page mk-phone" }, pchips, today, box)];
     }
     function phoneDetail(it) {
       const dg = digitsOf(it);

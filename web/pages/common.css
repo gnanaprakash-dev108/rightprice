@@ -361,6 +361,7 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
   border-radius: var(--rp-radius-ctl); background: var(--panel2); white-space: nowrap; }
 .subseg-b { display: inline-flex; flex: none; align-items: center; padding: 0 12px; border-radius: 6px; color: var(--muted); font-size: var(--rp-fs-label);
   font-weight: 500; text-decoration: none; }
+button.subseg-b { border: 0; background: none; font-family: inherit; cursor: pointer; }          /* a switch of buttons (Market prices' Dashboard) as one of links */
 .subseg-b:hover { background: var(--hover); color: var(--text); }
 .subseg-b.on, .subseg-b.on:hover { background: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 600; }
 .subseg-b:focus-visible { outline: 2px solid var(--rp-link); outline-offset: -2px; }          /* inside: a sliding row never clips it */
