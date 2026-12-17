@@ -58,3 +58,15 @@
 wa-select.wi-ql::part(form-control-label), wa-input.wi-ql::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .calc-whatif wa-switch .wi-hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .calc-whatif wa-switch::part(label) { margin: 0; padding: 0; }
+/* steps 1 and 2 side by side where there is room (GP, 17 Dec 2026, the space audit: the result began at 806 px); one under the
+   other on a narrow screen or a phone */
+.calc-whatif .calc-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 12px; align-items: stretch; }
+.calc-whatif .calc-pair > .calc-step { margin: 8px 0 4px; }
+.calc-whatif .calc-pair .calc-sliders { gap: 8px 20px; margin: 4px 0; }
+.calc-whatif .calc-pair .calc-keep { margin-top: 6px; padding-top: 6px; }
+.calc-whatif > .calc-step:first-of-type, .calc-whatif > .calc-pair + .calc-step { margin-top: 8px; }
+@media (max-width: 999.98px) { .calc-whatif .calc-pair { grid-template-columns: minmax(0, 1fr); } }
+/* GP, 17 Dec 2026 (no unused area): the tab's own ⋮ takes no row of its own; it sits in the top right corner of the steps */
+.calc-body .calc-more { position: relative; height: 0; margin: 0; z-index: 2; }
+.calc-body .calc-more > .ib { position: absolute; right: 8px; top: 8px; }
+@media (max-width: 699.98px) { .calc-body .calc-more { height: auto; margin: 0 0 4px; } .calc-body .calc-more > .ib { position: static; } }

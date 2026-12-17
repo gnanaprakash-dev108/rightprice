@@ -1,7 +1,7 @@
 /* FE-Connections: Claude connections (web/pages/connections.js). Its own file (one style file per page, GP, 7 Dec 2026).
    The new look (13 Dec 2026): each list on the one table (its look is the table's); a phone's card says it in lines.
    Colours: FE-Kit's variables only. */
-.cn-sec { margin-top: 18px; }
+.cn-sec { margin-top: 8px; }
 .cn-sec > h2 { margin: 0 0 8px; }
 .cn-main { display: grid; gap: 4px; min-width: 0; }
 .cn-app { font-weight: 600; }

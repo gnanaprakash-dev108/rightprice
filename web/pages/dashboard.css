@@ -17,7 +17,6 @@
 /* look v2 (10 Dec 2026): a question is a line of its card, not a card inside it */
 .pg .ask { border-top: 1px solid var(--border); padding: 10px 0; }
 .pg .ask:first-child { border-top: 0; }
-.pg .db-lead { margin: 0 0 16px; }
 .pg .ask summary { cursor: pointer; font-weight: 600; }
 .pg .ask p { margin: 8px 0 2px; color: var(--muted); max-width: 95ch; }
 /* won in negotiation */

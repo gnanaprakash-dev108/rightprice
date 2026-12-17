@@ -44,3 +44,12 @@
   .rc-adddlg .rc-additem { min-height: 44px; }
   .rc-adddlg .rc-addq, .rc-adddlg .rc-from { min-height: 44px; font-size: 16px; }
 }
+/* the sheet tabs and Save on one row (GP, 17 Dec 2026, "Right cost is the model for space"); the status on the title row */
+.pg .rc-tabline { display: flex; align-items: flex-end; gap: 8px 12px; border-bottom: 1px solid var(--rp-line); margin: 0 0 12px; }
+.pg .rc-tabline > .rs-tabrow { flex: 1 1 auto; min-width: 0; border-bottom: 0; margin: 0; }
+.pg .rc-tabline > .rs-acts { flex: none; margin: 0 0 4px auto; flex-wrap: nowrap; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .pg .rc-tabline { flex-wrap: wrap; border-bottom: 0; }
+  .pg .rc-tabline > .rs-tabrow { flex-basis: 100%; border-bottom: 1px solid var(--rp-line); }
+  .pg .rc-tabline > .rs-acts { margin: 4px 0 0; flex-wrap: wrap; }
+}

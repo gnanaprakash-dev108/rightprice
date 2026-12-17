@@ -4,6 +4,12 @@
 .rpg-cards .ng-mill { display: block; padding: 10px 12px; text-decoration: none; color: var(--text); }
 .ng-h2 { font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); margin: 20px 0 4px; }
 .ng-reqs { display: grid; gap: 6px; }
+/* GP, 17 Dec 2026 (use the whole page): the mills (two columns) beside the quotes to re-quote on a wide screen */
+.ng-meetpair { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 16px; align-items: start; }
+.ng-meetpair > div { min-width: 0; }
+.ng-h2row { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; }
+.ng-h2row .ng-h2 { margin: 0; }
+@media (max-width: 1000px) { .ng-meetpair { grid-template-columns: 1fr; } .ng-meetreq { margin-top: 12px; } }
 .ng-req { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 .ng-sheet { max-width: 1000px; }
 .ng-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: flex-start; }

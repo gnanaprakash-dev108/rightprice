@@ -15,6 +15,10 @@
   .desk-crow select { flex: 1 1 140px; border-radius: 8px; }
 }
 .ng-deskbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+/* GP, 17 Dec 2026: the counts, the ⓘ and the links on one row */
+.desk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; }
+.desk-top .desk-sum { margin: 0; }
+.desk-top .ng-deskbar { margin: 0 0 0 auto; }
 .ng-deskbar .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ng-requote { font-weight: 700; font-size: 13px; }
 .ng-requote.warn { color: var(--above); }

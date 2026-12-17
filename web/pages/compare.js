@@ -19,7 +19,9 @@
     if (state.sel && ready(state.sel)) sources.push({ id: "now", label: "Open in Create cost now" + (state.sel["Fabric code"] ? ": " + state.sel["Fabric code"] : ""), inputs: payload(state.sel) });
     for (const r of list.rows) if (r.inputs && !r.problems.length) sources.push({ id: r.id, label: [r.mill["Fab Code"], r.supplier, r.description, "added " + day(r.added)].filter(v => !blank(v)).join(" · "), inputs: r.inputs });
     // the new look (13 Dec 2026): one line, the rest behind the ⓘ beside it (a tab of Right cost has no title of its own)
-    const head = [h("p", { class: "sub cmp-lead" }, "Two fabrics from the list side by side, both on today's rates. ", RP.kit.infoBtn(["Two suppliers' quotes for one fabric, or one fabric built two ways: every group and sub-cost, the difference, the largest differences named, and the choices that differ."], "About Compare"))];
+    // GP, 17 Dec 2026 (no explanation text on a page): no line above the pickers; the words behind the ⓘ on the pickers' row
+    const about = () => RP.kit.infoBtn(["Two fabrics from the list side by side, both on today's rates.", "Two suppliers' quotes for one fabric, or one fabric built two ways: every group and sub-cost, the difference, the largest differences named, and the choices that differ."], "About Compare");
+    const head = [];
     if (sources.length < 2) return [...head, h("div", { class: "card cmp-empty" }, h("p", { class: "empty" }, "Comparing needs two costed fabrics in the list. Upload a mill's sheet on Right cost (New cost › Bulk upload), or cost a fabric and press Add to list; a fabric open on Create cost counts as one."), button("Create cost", e => { e.preventDefault(); ctx.tab("cost"); }, { primary: true, href: "#cost" }))];
     const pickBox = (id, label, start) => {
       const sel = waOn() ? h("wa-select", { id, label, size: "s", value: sources[start].id }, sources.map(s => h("wa-option", { value: s.id }, s.label)))
@@ -46,7 +48,10 @@
       catch (e) { if (mine === turn) out.replaceChildren(h("div", { class: "notice err", role: "alert" }, "One of these can no longer be costed: " + e.message)); }
     };
     sa.addEventListener("change", run); sb.addEventListener("change", run); run();
-    return [...head, h("div", { class: "card cmp-pick" }, h("div", { class: "fields" }, fa, fb), h("div", { class: "row-actions" }, button("Swap A and B", () => { const t = sa.picked; sa.value = sa.picked = sb.picked; sb.value = sb.picked = t; run(); }))), out];
+    // GP, 17 Dec 2026: Swap sits between the two pickers, on their row (a phone: stacked)
+    const swap = button("Swap A and B", () => { const t = sa.picked; sa.value = sa.picked = sb.picked; sb.value = sb.picked = t; run(); });
+    return [...head, h("div", { class: "card cmp-pick" }, h("div", { class: "cmp-pickrow", style: "display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px" },
+      h("div", { style: "flex:1 1 280px;min-width:0" }, fa), swap, h("div", { style: "flex:1 1 280px;min-width:0" }, fb), about())), out];
   });
 
   function compareView(A, ra, B, rb) {
@@ -60,8 +65,9 @@
     const dlt = rb.total_per_m - ra.total_per_m;
     const build = ["Route", "Weave", "Warp yarn", "Weft yarn", "EPI", "PPI", "Finished width (in)", "Warp count", "Weft count", "Count system"];
     const otherFabric = build.filter(k => String(A.inputs[k] ?? "") !== String(B.inputs[k] ?? ""));
-    const caution = otherFabric.length ? h("div", { class: "notice", style: "margin-top:16px" }, h("b", {}, "These are not the same fabric. "), `They differ in ${otherFabric.join(", ")}, so the difference below is the fabric as much as the supplier.`) : null;
-    const verdict = h("div", { class: "notice info", style: "margin-top:16px" }, Math.abs(dlt) < 0.005 ? "A and B have the same should-cost." : [h("b", {}, `B's should-cost is ${rs(Math.abs(dlt))} per metre (${pct(Math.abs(dlt) / ra.total_per_m)}) ${dlt > 0 ? "higher" : "lower"} than A's. `),
+    // GP, 17 Dec 2026: one notice (the verdict, with "not the same fabric" in it when they differ)
+    const caution = otherFabric.length ? [h("b", {}, "These are not the same fabric. "), `They differ in ${otherFabric.join(", ")}, so the difference below is the fabric as much as the supplier. `] : null;
+    const verdict = h("div", { class: "notice" + (caution ? "" : " info"), style: "margin-top:16px" }, caution, Math.abs(dlt) < 0.005 ? "A and B have the same should-cost." : [h("b", {}, `B's should-cost is ${rs(Math.abs(dlt))} per metre (${pct(Math.abs(dlt) / ra.total_per_m)}) ${dlt > 0 ? "higher" : "lower"} than A's. `),
       (() => { const top = ra.buckets.map((b, i) => ({ name: b.name, d: rb.buckets[i].amount - b.amount })).filter(x => Math.abs(x.d) >= 0.005).sort((p, q) => Math.abs(q.d) - Math.abs(p.d)).slice(0, 3); return top.length ? "Largest differences, B against A: " + top.map(x => `${x.name} ${x.d > 0 ? "+" : "−"}${fmt(Math.abs(x.d))}`).join(", ") + "." : ""; })()]);
     const top = Math.max(...ra.buckets.map(b => Math.abs(b.amount)), ...rb.buckets.map(b => Math.abs(b.amount)), 0.01);
     const rows = [];
@@ -81,7 +87,7 @@
     const eff = (S, k) => { const v = S.inputs[k]; return blank(v) ? String((state.meta.lists[k] || [""])[0]) : String(v); };
     const keys = [...new Set([...Object.keys(A.inputs), ...Object.keys(B.inputs)])].filter(k => eff(A, k) !== eff(B, k));
     const differ = keys.length ? dataTable({ columns: ["Choice", "A", "B"], rows: keys.map(k => [k, String(A.inputs[k] ?? "—"), String(B.inputs[k] ?? "—")]) }, { label: "Choices that differ" }) : h("p", { class: "empty" }, "The two were built from the same choices.");
-    return [h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(280px,1fr))" }, side("A", A, ra), side("B", B, rb)), caution, verdict,
+    return [h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(280px,1fr))" }, side("A", A, ra), side("B", B, rb)), verdict,
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Cost by group and sub-cost, Rs per metre"), h("span", { class: "sub", style: "margin:0" }, "Red: B is higher. Green: B is lower. Upper bar A, lower bar B")),
         h("div", { class: "table-wrap tall" }, h("table", { class: "cmp" }, h("thead", {}, h("tr", {}, h("th", {}, "Cost"), h("th", { class: "n" }, "A"), h("th", { class: "n" }, "B"), h("th", { class: "n" }, "B minus A"), h("th", { class: "cmp-cell" }, ""))), h("tbody", {}, rows)))),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Choices that differ")), differ)].filter(Boolean);

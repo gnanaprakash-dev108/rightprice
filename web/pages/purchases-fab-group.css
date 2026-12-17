@@ -9,3 +9,16 @@
 /* freight not set: a small warning tag beside the title (its words behind the ⓘ); on paper the whole note under it */
 .fg-page .fg-warn { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 9px; font-size: var(--rp-fs-label); font-weight: 600; white-space: nowrap; background: var(--rp-amber-soft); color: var(--rp-amber); }
 .fg-page .fg-about p { margin: 2px 0; font-size: var(--rp-fs-caption); }
+/* the merge and printing notes as small tags beside the title, their words behind the tag's ⓘ (GP, 17 Dec 2026) */
+.fg-page .fg-tag { display: inline-flex; align-items: center; gap: 0; border-radius: 999px; padding: 0 2px 0 9px; font-size: var(--rp-fs-label); font-weight: 600; white-space: nowrap; background: var(--rp-card2, var(--panel2)); color: var(--rp-text2); }
+.fg-page .fg-tag .pginfo-btn { width: 24px; height: 24px; font-size: 14px; color: inherit; }
+.fg-page .fg-tag.fg-red { background: var(--rp-red-soft, #fde8e8); color: var(--rp-red); }
+.fg-page .fg-tag.fg-note { background: var(--rp-amber-soft); color: var(--rp-amber); }
+/* the period chosen in the chart card's header, beside its heading: one compact row (its sliders at the right) */
+.fg-page .fg-charthead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 4px; }
+.fg-page .fg-charthead .sechead { margin: 0; }
+.fg-page .fg-charthead .pbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 0; border: 0; background: none; flex: 1 1 520px; justify-content: flex-end; }
+.fg-page .fg-charthead .pbar .prow + .prow { margin-top: 0; }
+.fg-page .fg-charthead .pbar .pwords { font-weight: 500; color: var(--rp-text2); }
+.fg-page .fg-charthead .pbar .pslide { margin-top: 0; flex: 0 1 340px; gap: 2px 12px; }
+@media print { .fg-page .fg-tag { display: none; } }

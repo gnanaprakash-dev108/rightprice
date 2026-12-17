@@ -112,8 +112,9 @@ function calcWhatif() {
   // on a phone the result is a tap away (GP's review, 13 Dec 2026: the steps filled two screens before any result)
   const toResult = phone() && res ? h("a", { class: "calc-toresult", href: "#wi-step-3", onclick: e => { e.preventDefault(); const t = document.getElementById("wi-step-3"); if (t) t.scrollIntoView({ block: "start", behavior: "smooth" }); } },
     `Result: justified ${avg === null ? "—" : calcSign(avg) + "/m"} · ${n0(still.length)} quotes still above ↓`) : null;
-  return h("div", { class: "calc-whatif" }, h("p", { class: "sub calc-lead" }, "Move yarn prices and see each fabric's should-cost move, and how much of a mill's price rise the yarn justifies."),
-    toResult, s1, s2, s3, s4, calcIndexStep(w, res));
+  // the space rule (GP, 17 Dec 2026): no explanation line over the steps (what the tab does is in each step's ⓘ); steps 1 and 2
+  // side by side on a wide screen, so the result (step 3) starts in the first screen
+  return h("div", { class: "calc-whatif" }, toResult, h("div", { class: "calc-pair" }, s1, s2), s3, s4, calcIndexStep(w, res));
 }
 
 // step 5: the index-linked price clause, on a reference index (published, readings typed in; or RightPrice's own dated yarn rates)

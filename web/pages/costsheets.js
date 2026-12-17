@@ -21,7 +21,7 @@
     } });
   }
 
-  RP.page("costsheets", { title: "Mill cost sheets", section: "Rates and settings" }, async () => {
+  RP.page("costsheets", { title: "Mill cost sheets", section: "Rates and settings" }, async (arg, ctx) => {
     const box = h("div"), status = h("div", { "aria-live": "polite" });
     const picked = new Set(), apply = can("do:apply_drafts"), change = can("do:upload");      // what this role may do (stage 3)
     const fig = (v, unit) => v === null || v === undefined ? "—" : unit === "%" ? pct(v, 1) : unit === "Rs/pick" ? "Rs " + Number(v).toFixed(3) : "Rs " + fmt(v, unit === "Rs/m" ? 2 : 0);
@@ -78,10 +78,12 @@
       catch (e) { status.replaceChildren(h("div", { class: "notice err", role: "alert" }, e.message)); }
     });
     await load();
-    return [RPRates.bar("A mill's own figures for a fabric, set beside the rate master.", ["Its yarn, sizing, weaving, dyeing, finishing, wastage, overhead and margin. Where the tool uses a placeholder, this is how a real figure comes in.",
-      "One row per fabric in the template's columns. Percentages as numbers (7 for 7%)."]),
-      h("div", { class: "card upload" }, h("div", { class: "upload-row cs-uprow" }, change ? h("div", { class: "cs-up" }, pick, file, h("span", { class: "sub cs-hint" }, "Excel, on the cost sheet template")) : null,
-        h("span", { style: "flex:1" }),
-        waBtn("Cost sheet template", { href: "/api/costsheet/template", size: "medium" })), status), box];
+    // the space rule (GP, 17 Dec 2026): the page's words behind the title's ⓘ (no line under it); the upload and the template on
+    // the title row, so the page holds one card (the drafts) and the mills' rows, not two cards stacked
+    ctx.info("A mill's own figures for a fabric, set beside the rate master.", "Its yarn, sizing, weaving, dyeing, finishing, wastage, overhead and margin. Where the tool uses a placeholder, this is how a real figure comes in.",
+      "One row per fabric in the template's columns. Percentages as numbers (7 for 7%). Excel, on the cost sheet template.");
+    const head = RPRates.headLine(ctx, h("div", { class: "rs-bar cs-headbar" }, change ? h("div", { class: "cs-up" }, pick, file) : null,
+      waBtn("Cost sheet template", { href: "/api/costsheet/template", size: "medium" })));
+    return [head, status, box].filter(Boolean);
   });
 })();

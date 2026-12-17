@@ -12,7 +12,7 @@
   const T = {};
   const where = r => `${r.method || ""} ${r.path || ""}`.trim();
   const table = () => T.errors || (T.errors = RP.table({ id: "error-log", label: "Error log", code: "request_id", key: r => r.id ?? `${r.at}|${r.request_id}`, title: r => r.request_id || r.error_type || "error",
-    local: { rows: () => D.rows }, sort: { field: "at", dir: "desc" },
+    local: { rows: () => D.rows }, sort: { field: "at", dir: "desc" }, fillPage: true,
     search: { placeholder: "Search an error, address or request id", label: "Search the error log", like: "Search: contains the words", exact: "Exact search: the request id is one of those typed", exactWord: "Exact request id" },
     filters: [{ id: "source", label: "Where" }, { id: "error_type", label: "Error" }, { id: "status", label: "Status", value: r => r.status === null || r.status === undefined ? null : String(r.status) }],
     columns: [
@@ -39,9 +39,9 @@
     D = d;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // drawn again: the rows read again in place
     ctx.info(full, "Each row's request id is also on the answer (X-Request-ID) and in the server's log line, to find it in Azure. The AI assistant reads the same list (recent_errors).");
-    return [...pageHead("Error log", lead),
-      h("div", { class: d.last_24_hours ? "notice err" : "notice info" }, d.last_24_hours ? `${fmt(d.last_24_hours, 0)} in the last 24 hours.` : "No error in the last 24 hours."),
-      d.rows.length ? table().node() : h("p", { class: "empty" }, "No error has been kept."),
+    // GP, 17 Dec 2026 ("no explanation text"): no line under the title (it is the ⓘ's first); the list to the screen's foot; the last 24 hours a small tag on the title row
+    ctx.headActs(h("wa-tag", { size: "small", variant: d.last_24_hours ? "danger" : "success", appearance: "filled-outlined", class: "er-state", role: "status" }, d.last_24_hours ? `${fmt(d.last_24_hours, 0)} in the last 24 hours` : "No error in the last 24 hours"));
+    return [table().node(),
       d.rows.length ? h("details", { class: "card" }, h("summary", {}, "The newest error's last steps (for the build)"), h("pre", { style: "white-space:pre-wrap;font-size:12px" }, d.rows[0].trace || "(none kept)")) : null];
   });
 })();

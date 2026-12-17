@@ -76,7 +76,7 @@
   // ---------------------------------------------------------------- the list (Right cost's table, from the server)
   const T = { L: null };
   const list = () => T.L || (T.L = RP.table({
-    id: "all-uploads", label: "Uploads", code: "batch", exactKey: true, key: r => r.id, title: r => r.batch,
+    id: "all-uploads", label: "Uploads", code: "batch", exactKey: true, key: r => r.id, title: r => r.batch, fillPage: true,          // to the screen's foot (GP, 17 Dec 2026)
     open: r => openBatch(r.batch),
     columns: [
       { id: "icon", header: "", width: 36, pin: true, sort: false, export: false, cell: icon, value: r => r.status_words },

@@ -60,7 +60,10 @@ function renderSupplier(main) {
   // part F2.5: the mill's meeting sheet, shown to whom the Negotiation desk is (FE-RightCost-Shared's negoWhenShown: a placeholder
   // until the switch is known), as a Web Awesome button with the address negoSupplierLink gives
   const meeting = typeof negoWhenShown === "function" ? negoWhenShown(() => waBtn("Meeting sheet", null, { href: "#meeting/" + encodeURIComponent(d.key) })) : null;
-  const line = d.line && d.line.gap !== null ? h("div", { class: "millline lead1" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null;
+  // what was paid against should-cost: a figure in the key-figure strip (GP, 17 Dec 2026, "no explanation text"; it was the
+  // line under the title); "tool unsure" a tag beside the title
+  const paidTile = d.line && d.line.gap !== null ? keyTile("Paid against should-cost", pc(d.line.gap), `Rs ${n2(d.line.paid)}/m against Rs ${n2(d.line.should)}/m`, d.line.gap_unsure ? "amber" : "",
+    `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres.`) : null;
   // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper).
   // The figure is the server's, and each rupee of it is shown once (never the same money twice, the cold review of 13 Dec
   // 2026): on the first question of each purchase (the server's figure for it, its twins at the same price already added in)
@@ -91,23 +94,31 @@ function renderSupplier(main) {
       h("span", { class: "spq-short" }, firstWords(q.code && text.startsWith(q.code) ? text.slice(q.code.length).replace(/^[:\s]+/, "") : text)), " ", more),          // the code said once
       h("div", { class: "spq-body" }, text));
   };
+  const draft = () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key);
+  const inList = () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; };
   const qlist = (items, figOf, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => qItem(q, figOf ? figOf(q) : null))) : h("p", { class: "muted" }, empty);
   fill(main, h("div", { class: "sp-page" }, crumbs,
     h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about(), "About " + d.name),
         // freight not set: said beside the title (its words behind the ⓘ), as the warning it was under the title before
-        fr && !fr.set ? h("span", { class: "sp-warn noprint", title: fr.words }, "Freight not set") : null), line,
+        fr && !fr.set ? h("span", { class: "sp-warn noprint", title: fr.words }, "Freight not set") : null,
+        d.line && d.line.gap !== null && d.line.gap_unsure ? h("span", { class: "tag warn noprint" }, "tool unsure") : null),
         // on paper, what is behind the ⓘ is printed under the title, as before (the freight basis, the dates, the method)
         h("div", { class: "printonly sp-about" }, freightNote(fr), about().slice(1).filter(Boolean).map(x => h("p", { class: "muted" }, x)))),
-      h("div", { class: "dicons noprint" }, can("do:draft") ? waBtn("Draft a message to the mill", () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key), { icon: "comment" }) : null,
+      purchTabs(),          // Purchases' one tab row, on the title's row (GP, 17 Dec 2026, "Right cost is the model for space")
+      h("div", { class: "dicons sp-icons noprint" }, can("do:draft") ? waBtn("Draft a message to the mill", draft, { icon: "comment" }) : null,
         meeting,
         waIcon("pdf", "Print this page", () => print()),
-        waIcon("pin", "Show this mill's fabrics in the list", () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; }))),
-    purchTabs(),          // Purchases' one tab row and its chips, under the title (FE-Shell)
+        waIcon("pin", "Show this mill's fabrics in the list", inList),
+        // a phone: the actions in one ⋮ (the head took half the screen, the space audit of 17 Dec 2026)
+        ib("dots", "More", e => menu(e.currentTarget, [can("do:draft") ? { label: "Draft a message to the mill", run: draft } : null,
+          meeting ? { label: "Meeting sheet", run: () => { location.hash = "#meeting/" + encodeURIComponent(d.key); } } : null,
+          { label: "Print this page", run: () => print() }, { label: "Show this mill's fabrics in the list", run: inList }].filter(Boolean), { right: true, title: "More" }), { class: "ib sp-more" }))),
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
-    // one key figure and one short line a tile; the rest behind the ⓘ beside its label (13 Dec 2026)
-    h("div", { class: "stiles" },
+    // one key figure and one short line each, in one slim strip (FE-Kit; GP, 17 Dec 2026); the rest behind each label's ⓘ
+    RP.kit.kpiStrip(
       keyTile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${lakh(B.value_all ?? B.value)} paid` : "none on record",
         "", B.fabrics ? `${n0(B.metres_all ?? B.metres)} m · ${lakh(B.value_all ?? B.value)} paid.` : null),
+      paidTile,
       keyTile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : lakh(B.above_range),
         firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"}, firm` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range",
         B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : "",

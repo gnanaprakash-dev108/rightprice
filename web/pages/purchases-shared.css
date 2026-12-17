@@ -140,3 +140,10 @@ wa-button.wab:not(:defined) { display: inline-block; font-weight: 600; padding: 
 .plchips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; vertical-align: middle; }
 .plchips .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
 .plchips .chip.on { background: var(--rp-aqua-soft, var(--selected)); border-color: var(--rp-aqua, #2bb9bd); font-weight: 600; }
+/* Purchases' tab row on the title's row of a page with its own heading (a group's, a mill's, a code's page; GP, 17 Dec 2026,
+   "Right cost is the model for space"): between the title and the page's buttons, at the title's height */
+.dhead > .purchtabs { flex: 1 1 auto; min-width: 0; align-self: center; margin: 0; }
+.dhead > .purchtabs .purchrow { margin: 0; }
+.dhead > .purchtabs .tabs { margin-top: 0; }
+.dhead > .dicons { margin-left: auto; }
+.rp-purch .kpistrip.kpistrip { margin-top: 10px; }

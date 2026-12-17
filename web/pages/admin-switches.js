@@ -20,7 +20,7 @@
   const acts = f => h("div", { class: "adm-acts", style: "display:flex;gap:6px;flex-wrap:nowrap;align-items:center;white-space:nowrap" }, RP_ADM.btn(f.enabled ? "Switch off" : "Switch on", { hidden: f.name, onclick: () => set(f.name, !f.enabled) }),
     f.set ? RP_ADM.btn("Back to default", { appearance: "plain", onclick: () => set(f.name, null) }) : null);
   const table = () => T.flags || (T.flags = RP.table({ id: "feature-switches", label: "Feature switches", code: "name", exactWhole: true, key: f => f.name, title: f => f.name,
-    local: { rows: () => D.flags },
+    local: { rows: () => D.flags }, fillPage: true,
     search: { placeholder: "Search a switch", label: "Search the switches", like: "Search: contains the words", exact: "Exact search: the switch is one of those typed", exactWord: "Exact switch" },
     filters: [{ id: "now", label: "Now", value: nowWords }],
     columns: [
@@ -44,6 +44,7 @@
     D = d; P.ctx = ctx;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // drawn again (a switch flipped): the rows read again in place
     ctx.info(full, d.note);
-    return [...pageHead("Feature switches", lead), table().node()];
+    // GP, 17 Dec 2026 ("no explanation text"): no line under the title (it is the ⓘ's first); the list to the screen's foot
+    return [table().node()];
   });
 })();
