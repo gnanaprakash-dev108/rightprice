@@ -156,7 +156,7 @@ CHECK_TAGS = {
     "yarnsheets": ["BE-Rates", "DB-Rates", "BE-Forecast", "FE-Market-Yarn", "FE-Market-BringIn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
-    "delete_forever": ["BE-Access", "BE-Server"],
+    "delete_forever": ["BE-Access", "BE-Server", "DB-Rates"],
     # GP, 16 Dec 2026 (Stage 1, checks/same_line_checks.py): a line saved from New cost is that same line, on its own choices
     "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
     # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may

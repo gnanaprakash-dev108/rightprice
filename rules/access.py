@@ -148,7 +148,8 @@ PERMISSIONS = [
      "'Uploaded by' filter", "see everyone's Right cost", ""),
     # GP, 15-16 Dec 2026: an admin's alone, and only with user roles on; one click, no record kept (rules/delete_forever.py)
     ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
-     "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
+     "files, people, old rate versions, mills' yarn sheets and added yarn web sites (never Standard, never the rates in use, "
+     "never the last admin; an admin's alone, and only with user roles on)",
      "delete anything forever", ""),
     # GP, 17 Dec 2026: an Admin shares chosen Right cost lines with any person, to look at only (rules/line_share.py)
     ("do:share_lines", "Share Right cost lines with people, to look at (an admin's alone)", "share Right cost lines with people", ""),

@@ -282,8 +282,14 @@
       n ? h("button", { type: "button", class: "btn fill yp-save", onclick: save }, "Save") : null,
       h("button", { type: "button", class: "btn line yp-upload", onclick: uploadPopup }, icon(UP), "Upload"),
       h("a", { class: "btn line yp-template", href: tplHref(d), download: "" }, icon(DOWN), "Template")] : [];
+    // an admin's Delete forever (GP, 15-16 Dec 2026): a mill's sheet with every month's prices, one click; never Standard
+    if (mill() && RP.kit.mayDeleteForever()) acts.push(h("button", { type: "button", class: "btn danger del-forever", "data-del": "yarn_sheet", onclick: deleteSheet }, "Delete forever"));
     fill(P.bar, h("div", { class: "yp-left" }, yearMonth(), h("h2", { class: "yp-month" }, d.label), h("span", { class: "yp-count" }, countWords())),
       acts.some(Boolean) ? h("div", { class: "yp-acts" }, acts) : null);
+  }
+  async function deleteSheet() {
+    try { await RP.kit.deleteForever("yarn_sheet", [P.sheet]); P.pending.clear(); P.bad.clear(); location.hash = "#yarn/" + P.d.month; }
+    catch (e) { toast(e.message, false); }
   }
   // a mill's sheet has its own template (its prices of the month, blank where none), never Standard's
   function tplHref(d) { return mill() ? `/api/yarn-sheets/${P.sheet}/${d.month}/template` : `/api/yarn-prices/${d.month}/template`; }

@@ -19,6 +19,10 @@ purge are, since then anyone could). How: one click deletes, no word to type, an
   person         a person on Users and roles, their Claude connections and their notification devices. Their Right cost
                  lines and uploads stay (seen by Admin and whoever sees everyone's). Never the last active Admin.
   rate_version   an old version of the rate master: Go back can no longer return to it. Never the version in use.
+  yarn_sheet     a mill's yarn sheet (Yarn prices > In-house), with every month's prices of it. Never Standard (the month's dated
+                 yarn rates, not a sheet).
+  yarn_site      a web address a person added (Bring in prices > Web sites, "web:N"), with its readings waiting for an OK (none
+                 today: no reader is built for an added address). Never a reader built into the code ("src:...").
 
 Every kind answers {"kind", "deleted": how many, "words": one plain line}; a kind or id not known is refused (400 / 404)."""
 from fastapi import Body, Request
@@ -30,7 +34,7 @@ from rules import access, common
 router = Router("DEL")
 PERMISSION = "do:delete_forever"
 ROLES_OFF = "Turn on user roles to delete anything forever: until then anyone could. Nothing was deleted."
-KINDS = ("line", "mill_card", "upload", "step", "purchase_file", "person", "rate_version")
+KINDS = ("line", "mill_card", "upload", "step", "purchase_file", "person", "rate_version", "yarn_sheet", "yarn_site")
 MOST = 1000                         # ids in one request (a Right cost selection); more is refused, nothing deleted
 BUSY = ("queued", "working")
 
@@ -52,7 +56,11 @@ def _ids(payload, kind):
                 raise common.Refused(400, "A tracker step is named by its fabric's key and its id. Nothing was deleted.")
             out.append((str(x["key"]).strip(), str(x["id"]).strip()))
         return out
-    if kind in ("upload", "purchase_file", "rate_version"):
+    if kind == "yarn_site":
+        if any(str(x).strip().lower().startswith("src:") for x in ids):
+            raise common.Refused(400, "A reader built into RightPrice is never deleted: switch it off. Nothing was deleted.")
+        ids = [str(x).strip().lower().removeprefix("web:") for x in ids]
+    if kind in ("upload", "purchase_file", "rate_version", "yarn_sheet", "yarn_site"):
         try:
             out = [int(str(x).strip().upper().removeprefix("U-")) for x in ids]
         except (TypeError, ValueError):
@@ -211,8 +219,43 @@ def _rate_versions(ids):
     return n, f"{_n(n, 'old version', 'old versions')} of the rates deleted forever: Go back can no longer return to {'it' if n == 1 else 'them'}."
 
 
+def _audit_gone(entity, ids):
+    """the Log's entries of what was deleted (GP: no deletion log, nothing of it kept)"""
+    if ids:
+        with store.get().tx(write="audit") as c:
+            c.run(f"DELETE FROM audit_log WHERE entity = %s AND entity_id IN {store._in(len(ids))}", [entity, *ids])
+
+
+def _yarn_sheets(ids):
+    from rules import yarn_sheets
+    with store.get().tx(write=yarn_sheets.WRITE) as c:
+        c.run("SELECT pg_advisory_xact_lock(%s)", (yarn_sheets.LOCK,))
+        got = dict(c.all(f"SELECT id, name FROM yarn_mill_sheet WHERE id IN {store._in(len(ids))} AND name_key <> 'standard'", ids))
+        if not got:
+            raise common.Refused(404, "That mill's yarn sheet is no longer there. Nothing was deleted.")
+        inn = store._in(len(got))
+        c.run(f"DELETE FROM yarn_mill_price WHERE sheet_id IN {inn}", sorted(got))
+        c.run(f"DELETE FROM yarn_mill_sheet WHERE id IN {inn}", sorted(got))
+    _audit_gone(yarn_sheets.AUDIT, [str(i) for i in sorted(got)])
+    who = ", ".join(sorted(got.values(), key=str.lower))
+    return len(got), f"{who}'s yarn {'sheet' if len(got) == 1 else 'sheets'} deleted forever, with every month's prices."
+
+
+def _yarn_sites(ids):
+    from rules import yarn_sheets, yarn_web
+    with store.get().tx(write=yarn_sheets.WRITE) as c:
+        got = {int(i): (n, u) for i, n, u in c.all(f"SELECT id, name, url FROM yarn_web_site WHERE id IN {store._in(len(ids))}", ids)}
+        if not got:
+            raise common.Refused(404, "That web address is no longer in the list. Nothing was deleted.")
+        c.run(f"DELETE FROM yarn_web_site WHERE id IN {store._in(len(got))}", sorted(got))
+    # an added address has no reader yet, so no reading of it waits for an OK (rules/yarn_web.py W3, W4): nothing more to delete
+    _audit_gone(yarn_web.AUDIT, [f"web:{i}" for i in sorted(got)] + sorted({u for _, u in got.values()}))
+    who = ", ".join(sorted((n for n, _ in got.values()), key=str.lower))
+    return len(got), f"{who} deleted forever from the yarn web sites."
+
+
 DO = {"line": _lines, "mill_card": _mill_cards, "upload": _uploads, "step": _steps, "purchase_file": _purchase_files,
-      "person": _people, "rate_version": _rate_versions}
+      "person": _people, "rate_version": _rate_versions, "yarn_sheet": _yarn_sheets, "yarn_site": _yarn_sites}
 
 
 def delete(payload, who=""):

@@ -109,6 +109,7 @@
       try { await postJSON("/api/yarn-web/sites/switch", { id: s.id, on: box.checked }); toast(`${s.name}: ${box.checked ? "on" : "off"}`); }
       catch (err) { box.checked = !box.checked; fill(msg, h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("span", { class: "visually-hidden" }, s.name + " on"));
+    const del = RP.kit.mayDeleteForever() && d.sites.some(s => !s.reader);
     const short = u => String(u || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
     const rows = d.sites.map(s => h("tr", { "data-site": s.id },
       h("td", { "data-label": "Site" }, h("b", {}, s.name), s.why_off ? infoBtn([s.why_off], "Why " + s.name + " is off") : null),
@@ -117,7 +118,10 @@
       h("td", { "data-label": "How often", class: "nw" }, s.reader ? s.how_often : h("span", { class: "ib-tobuild" }, s.how_often)),
       h("td", { "data-label": "Last read", class: "nw" }, s.last_read ? when(s.last_read) : "—"),
       h("td", { "data-label": "Prices", class: "n" }, fmt(s.prices || 0, 0)),
-      h("td", { "data-label": "On", class: "ib-on" }, sw(s))));
+      h("td", { "data-label": "On", class: "ib-on" }, sw(s)),
+      // an admin's Delete forever (GP, 15-16 Dec 2026): an address a person added, one click; never a built-in reader
+      del ? h("td", { class: "ib-acts" }, s.reader ? null : h("button", { type: "button", class: "btn danger del-forever", "data-del": "yarn_site", onclick: async () => {
+        try { await RP.kit.deleteForever("yarn_site", [s.id]); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "Delete forever")) : null));
     const form = admin ? (() => {
       const f = (id, label, attrs) => h("label", { class: "ib-f" }, h("span", { class: "ib-lbl" }, label), h("input", Object.assign({ id, type: "text", class: "ib-sel" }, attrs)));
       const box = h("div", { class: "ib-addsite", hidden: true },
@@ -148,7 +152,7 @@
       : h("p", { class: "empty ib-none" }, "Nothing waiting.");
     fill(body, h("div", { class: "card ib-sitescard" },
       h("div", { class: "table-wrap ib-plain ib-wide", tabindex: "0", role: "region", "aria-label": "Web sites" },
-        h("table", { class: "ib-sitetable" }, h("thead", {}, h("tr", {}, ["Site", "Web address", "Gives", "How often", "Last read", "Prices", "On"].map(c => h("th", { scope: "col", class: c === "Prices" ? "n" : null }, c)))),
+        h("table", { class: "ib-sitetable" }, h("thead", {}, h("tr", {}, ["Site", "Web address", "Gives", "How often", "Last read", "Prices", "On", ...(del ? [""] : [])].map(c => h("th", { scope: "col", class: c === "Prices" ? "n" : null }, c)))),
           h("tbody", {}, rows))), form, msg),
       h("div", { class: "card ib-waitcard" }, h("div", { class: "card-head" }, h("h2", {}, "Waiting for your OK")), waiting));
   }

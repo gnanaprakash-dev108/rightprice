@@ -1723,7 +1723,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, millcards, sheets, yarnlist, yarnsheets, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
 
 ### DB-Purchases
 
