@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The refresh button (17 Dec 2026, branch claude/own-figure-recalc)
+
+GP's picture: a refresh icon beside the count (desktop toolbar and the phone's count line). Hover: "Figures are up to date.
+Click to recalculate now", or "Recalculating…" while a run goes (the icon turns). Click: recalculate, read the rows again, a toast.
+
 ## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
 
 GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. The list's words: the Costing view's cost group heading Wastage; Sure / Not sure under the verdict and "Not sure: why" on an unsure card; Upload group on a card; the Fabric column's help says process; the Filters drawer and its chips show Sure / Not sure and "Added from New cost" for the kept values Firm, Tool unsure and "Added from Create cost ..."; the view menu and the phone's sheet show a built-in view's viewLabel. List view keeps the quote template's own column names (Route stays: it is the upload template's column). Checked: the browser checks of these blocks.

@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One-at-a-time lines on their own choices (17 Dec 2026, branch claude/own-figure-recalc)
+
+GP's answer of 17 Dec: a line added one at a time (upload kind "Added from Create cost") whose choices are not its code's
+purchases' is costed on its own choices, as a line saved again in New cost (`price_items` own_line). Uploaded sheets keep
+the brain's costing. The flag rides on Right cost's row so the cost lines (`fabric_detail.costing_of`) follow the same costing.
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 `price_items` passes each row's "own" mark to the brain (a line marked "Own choices" by an update from New cost; lines

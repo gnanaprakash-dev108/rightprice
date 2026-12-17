@@ -249,6 +249,11 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **Refining phase:** no method versions and no before/after files. A recalculated figure simply updates everywhere;
   a download gives the latest. GP will build a download centre later.
 
+- **Own figures and the refresh button (GP, 17 Dec 2026):** a Right cost line added one at a time whose inputs differ from its
+  purchase order shows the cost of its own inputs (like a line saved again in New cost); uploaded sheets keep the purchase's
+  costing. Figures recalculate by themselves after a rate, a mill's card or a line's mill changes; a refresh button by
+  Right cost's count says whether they are up to date and recalculates at once when pressed.
+
 ## 13. Right cost is per person (GP, 11 Dec 2026)
 
 - Purchases and the PLM list (base data) and Market prices and Rates and settings (the method) are shared. Right cost's
