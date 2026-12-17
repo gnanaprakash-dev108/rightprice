@@ -155,9 +155,11 @@ CHECK_TAGS = {
     "sheets": ["BE-Rates", "DB-Rates"],     # Dec 11 part D (checks/sheets_save_checks.py): the three sheets' one Save each
     # part K (12 Dec 2026, checks/yarn_list_checks.py): a yarn with no price yet, bringing in a yarn list in GP's format
     "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
+    # GP, 17 Dec 2026, stage 4 (checks/yarn_sheets_checks.py): In-house mill sheets, From the web, Suggestions, the yarn web sites
+    "yarnsheets": ["BE-Rates", "DB-Rates", "BE-Forecast", "FE-Market-Yarn", "FE-Market-BringIn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
-    "delete_forever": ["BE-Access", "BE-Server"],
+    "delete_forever": ["BE-Access", "BE-Server", "DB-Rates"],
     # GP, 16 Dec 2026 (Stage 1, checks/same_line_checks.py): a line saved from New cost is that same line, on its own choices
     "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
     # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may
@@ -277,7 +279,7 @@ def _lap(label, since):
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
 # cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
-RATES_PUT_BACK = ("costsheets",)
+RATES_PUT_BACK = ("costsheets", "yarnsheets")
 
 
 def _guard_rates(c, check):
@@ -1204,6 +1206,9 @@ def main():
             lap = _lap("yarn_list_checks", lap)
             __import__("checks.yarn_month_checks", fromlist=["*"]).run(c, check, server)      # Yarn prices by month (14 Dec 2026): R1-R6
             lap = _lap("yarn_month_checks", lap)
+        if TAGS.unit("yarnsheets"):     # GP, 17 Dec 2026, stage 4: yarn mill sheets, From the web, Suggestions, Web sites (no network)
+            __import__("checks.yarn_sheets_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("yarn_sheets_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
@@ -4449,6 +4454,12 @@ def front_end_calls(routes):
         hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
         # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
         tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if len(hits) > 1:
+            # the whole path after the start, each ${...} as {} (`/api/yarn-sheets/${s}/${m}/upload` vs .../template)
+            whole = re.match(r"[A-Za-z0-9_/{}-]*", re.sub(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", "{}", after)).group(0)
+            for t in hits:
+                if re.sub(r"\{[^}]*\}", "{}", t[len(literal):]) == whole:
+                    return t
         if tail and len(hits) > 1:
             for t in hits:
                 if "}" in t and t.split("}", 1)[1] == tail.group(1):

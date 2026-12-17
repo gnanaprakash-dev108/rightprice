@@ -522,21 +522,21 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-Yarn
 
-**Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, GP 14 Dec 2026: yarn prices by month): one table per month, chosen by Year (2010 to this year) and Month (no future month) in one bar with the month as its sub-heading and "N yarns · M at Rs 1 (ask price)"; on the right, for an editor, "N changed · Undo · Save", Upload and Template. Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with Yarn (pinned) · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge, across the page's width; an editor types Rs/kg, Dye charge and Similar names in the table and one Save writes the month. A month with no prices offers Migrate yarn price data (its popup opens by itself for an editor). ⋮: Export as shown, Fibre factors, Change history. `#yarn/<YYYY-MM>` keeps the month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month; `#yarn/<yarn key>` opens this month found by that yarn.
+**Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, GP 14 Dec 2026: yarn prices by month): one table per month, chosen by Year (2010 to this year) and Month (no future month) in one bar with the month as its sub-heading and "N yarns · M at Rs 1 (ask price)"; on the right, for an editor, "N changed · Undo · Save", Upload and Template. Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with Yarn (pinned) · Similar names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge, across the page's width; an editor types Rs/kg, Dye charge and Similar names in the table and one Save writes the month. A month with no prices offers Migrate yarn price data (its popup opens by itself for an editor). ⋮: Export as shown, Fibre factors, Change history. `#yarn/<YYYY-MM>` keeps the month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month; `#yarn/<yarn key>` opens this month found by that yarn. Stage 4 (GP, 17 Dec 2026): the chips In-house · From the web · Suggestions · Yarn forecast · Bring in prices; In-house's sheet tabs (Standard first, a tab per mill `#yarn/mill/<id>[/<YYYY-MM>]`, + Create new for an Admin); every sheet's "vs last month" pill and 12 months' small line; From the web (`#yarn/web[/<YYYY-MM>]`) and Suggestions (`#yarn/suggestions[/<YYYY-MM>]`, Keep into a mill's sheet).
 
 **Files:**
 - `web/pages/yarn.js`
 - `web/pages/yarn.css`
 
-**Requests:** calls `GET /api/yarn-prices?month=`, `POST /api/yarn-prices/{month}` (Save), `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload`, `GET /api/table/Fibre_Factors` and `PUT /api/table/Fibre_Factors` (⋮ Fibre factors, RP.kit.editTable), `GET /api/blend-yarns` (⋮ Change history), `POST /api/lists/yarn-prices/download` (Export as shown).
+**Requests:** calls `GET /api/yarn-prices?month=`, `POST /api/yarn-prices/{month}` (Save), `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload`, `GET /api/table/Fibre_Factors` and `PUT /api/table/Fibre_Factors` (⋮ Fibre factors, RP.kit.editTable), `GET /api/blend-yarns` (⋮ Change history), `POST /api/lists/yarn-prices/download` (Export as shown); stage 4: `GET /api/yarn-sheets`, `POST /api/yarn-sheets`, `GET /api/yarn-sheets/{sheet_id}`, `POST /api/yarn-sheets/{sheet_id}/{month}`, `POST /api/yarn-sheets/{sheet_id}/{month}/upload`, `GET /api/yarn-web`, `GET /api/yarn-suggestions`, `POST /api/yarn-suggestions/keep`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell (`RP.beforeLeave`, `dialog`), FE-RightCost-Shared (RP.table), BE-Rates.
 
-**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), phones ("Offline: Upload (Yarn prices) says at once..."), market ("Yarn prices by month": the month's API answered in the page by checks/market_browser.py YarnMock); check_server suite ("Yarn rate edit").
+**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), phones ("Offline: Upload (Yarn prices) says at once..."), market ("Yarn prices by month": the month's API answered in the page by checks/market_browser.py YarnMock; "Yarn prices, stage 4": the chips and a mill's tab); check_server suite ("Yarn rate edit"), yarnsheets (checks/yarn_sheets_checks.py).
 
-**Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, ordergroups, market
+**Check tags:** check_server: rates, rightcost, dated, blends, yarnlist, yarnsheets, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, ordergroups, market
 
 ### FE-Market-Cotton
 
@@ -630,14 +630,14 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-BringIn
 
-**Purpose:** Market prices > Yarn prices > Bring in prices (`#intake`, IA v3 part D4): three cards, yarn prices from a file, a web page or a price service (do:edit_rates), reviewed before anything is added, the reviewed rows also as dated yarn rates (FE-Market-Shared) or a price site's data (FE-Market-YarnForecast); below them Data sources and Our mills' prices with Price sites' data, moved from Yarn forecast (page:forecast; `#intake/sources`, `#intake/mills`; `#forecast/sources` and `/mills` open them).
+**Purpose:** Market prices > Yarn prices > Bring in prices (`#intake`, IA v3 part D4): three cards, yarn prices from a file, a web page or a price service (do:edit_rates), reviewed before anything is added, the reviewed rows also as dated yarn rates (FE-Market-Shared) or a price site's data (FE-Market-YarnForecast); below them Data sources and Our mills' prices with Price sites' data, moved from Yarn forecast (page:forecast; `#intake/sources`, `#intake/mills`; `#forecast/sources` and `/mills` open them). Stage 4 (GP, 17 Dec 2026): Yarn prices' chips, then three sub-tabs: Upload (`#intake`: the yarn prices file into Standard or a mill's sheet by month (do:edit_rates), the file and web page ways, Our mills' prices), Web sites (`#intake/web`, `#intake/sources`: the yarn web sites with their switches, + Add a web address, Waiting for your OK; the forecast's every data source folded under it), API (Coming soon, said only when clicked). The price service card is no longer shown (its address stays).
 
 **Files:**
 - `web/pages/intake.js`
 - `web/pages/intake-yarn-data.js`
 - `web/pages/intake.css`
 
-**Requests:** calls `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`; the dated step's (FE-Market-Shared); Data sources and Our mills' prices (page:forecast): `GET /api/yarn-data`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `POST /api/lists/forecast/download`.
+**Requests:** calls `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`; the dated step's (FE-Market-Shared); Data sources and Our mills' prices (page:forecast): `GET /api/yarn-data`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `POST /api/lists/forecast/download`. Stage 4: `GET /api/yarn-upload-targets`, `POST /api/yarn-prices/{month}/upload`, `POST /api/yarn-sheets/{sheet_id}/{month}/upload` (Upload's target); `GET /api/yarn-web/sites`, `POST /api/yarn-web/sites`, `POST /api/yarn-web/sites/switch`, `POST /api/yarn-web/keep`, `POST /api/yarn-web/skip` (Web sites, intake-yarn-data.js).
 
 **Tables:** none.
 
@@ -645,7 +645,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Bring in prices opens"), 2 ("Bring in prices:"), 2-forecast ("a source's saved copy", "Our mills' prices"), market ("a Viewer sees Data sources and Our mills' prices"); check_server suite ("Bring in prices:").
 
-**Check tags:** check_server: rightcost, intake, dated, access; check_browser: 1, 2-prices, package_d, market
+**Check tags:** check_server: rightcost, intake, dated, yarnsheets, access; check_browser: 1, 2-prices, package_d, market
 
 ### FE-Rates-RateCard
 
@@ -1232,19 +1232,21 @@ drafts, the bulk costing template.
 - `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
 - `rules/yarn_prices.py` (Yarn prices by month, GP 14 Dec 2026, R1-R6: one yarn list (Yarn_Rates, with Similar names and Dye charge), a price per month (the dated rates); a month's Save (the current month also writes Yarn_Rates, one rate version), Migrate, its template and upload; Rs 1 = no price yet; a yarn a costing names that is not on the list added at Rs 1 (`masters.AUTO_YARN`, added after the request in one rate version); the first fill at start; its addresses on `rules/blend_routes.py`)
 - `rules/yarn_list.py` (part K, 12 Dec 2026: GP's yarn list in its own format brought in: the yarns the master has not got added, with no price yet where the file has none, one rate version; `POST /api/yarn-list/upload` on `rules/blend_routes.py`)
+- `rules/yarn_sheets.py` (stage 4, GP 17 Dec 2026, M1-M6: Yarn prices' In-house mill sheets (a sheet per mill beside Standard, never read by a costing; create, save, upload, Our mills' prices copied in at creation), the change % vs last month and 12 months of every sheet (Standard's through `rules/yarn_prices.py`), From the web (kept price sites' readings matched by Yarn or a Similar name) and Suggestions with Keep into a mill's sheet)
+- `rules/yarn_sheet_routes.py` (stage 4: the mill sheets', From the web's, Suggestions' and Bring in prices > Web sites' addresses, a part's Router, each with its permission)
 - `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
 - `rules/mill_cards.py` (IA v3 part F: a rate card per mill, the one rule every costing follows for the rates of a mill: its card's figures over Standard rates, else Standard; its versions, going back, removing; Mill cost sheets' drafts onto a card)
 - `rules/mill_card_routes.py` (IA v3 part F: the mill cards' addresses and Standard's default freight, a part's Router, each with its permission; Dec 11 part D: a mill's sheet's one Save, the freight batch)
 
-**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `POST /api/yarn-list/upload` (part K: GP's yarn list, rules/yarn_list.py), `GET /api/yarn-prices`, `POST /api/yarn-prices/{month}`, `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload` (Yarn prices by month, rules/yarn_prices.py), `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (rules/fx_daily.py), `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`, `GET /api/market` (rules/market.py), `GET /api/cotton-sites`, `POST /api/cotton-sites/switch`, `POST /api/cotton-sites/read`, `POST /api/cotton-sites/decide` (rules/cotton_sites.py).
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `POST /api/yarn-list/upload` (part K: GP's yarn list, rules/yarn_list.py), `GET /api/yarn-prices`, `POST /api/yarn-prices/{month}`, `POST /api/yarn-prices/{month}/migrate`, `GET /api/yarn-prices/{month}/template`, `POST /api/yarn-prices/{month}/upload` (Yarn prices by month, rules/yarn_prices.py), `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (rules/fx_daily.py), `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`, `PUT /api/tables`, `POST /api/mill-cards/{key}/save`, `POST /api/freight-rates/batch`, `GET /api/market` (rules/market.py), `GET /api/cotton-sites`, `POST /api/cotton-sites/switch`, `POST /api/cotton-sites/read`, `POST /api/cotton-sites/decide` (rules/cotton_sites.py), `GET /api/yarn-sheets`, `POST /api/yarn-sheets`, `GET /api/yarn-sheets/{sheet_id}`, `POST /api/yarn-sheets/{sheet_id}/{month}`, `POST /api/yarn-sheets/{sheet_id}/{month}/upload`, `GET /api/yarn-upload-targets`, `GET /api/yarn-web`, `GET /api/yarn-suggestions`, `POST /api/yarn-suggestions/keep`, `GET /api/yarn-web/sites`, `POST /api/yarn-web/sites`, `POST /api/yarn-web/sites/switch`, `POST /api/yarn-web/keep`, `POST /api/yarn-web/skip` (stage 4, rules/yarn_sheet_routes.py).
 
-**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, mill_card_version, freight_default, cotton_site, cotton_reading).
+**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, mill_card_version, freight_default, cotton_site, cotton_reading, yarn_mill_sheet, yarn_mill_price, yarn_web_site, yarn_web_run).
 
 **Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`tools/build_masters.py`'s `build`, only when no rate master exists yet: `masters._build_starting_master`).
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1464,6 +1466,7 @@ ahead) and the Budget view.
 - `forecast.py`
 - `forecast_job.py`
 - `yarn_sources.py`
+- `rules/yarn_web.py` (stage 4, GP 17 Dec 2026, W1-W5: Bring in prices > Web sites: the built-in yarn readers and the web addresses added, each on/off, the readings waiting for an OK (Keep / Skip through `rules/yarn_data.py`), and each reader that is on read once a week on the server's own timer into review)
 
 **Requests:** serves `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`.
 
@@ -1473,7 +1476,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
-**Check tags:** check_server: package_b_before, forecast, per_person, millcards, assistant, layer; check_browser: 2-forecast, f3b
+**Check tags:** check_server: package_b_before, forecast, per_person, millcards, yarnsheets, assistant, layer; check_browser: 2-forecast, f3b
 
 ### BE-Access
 
@@ -1734,14 +1737,15 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `data_mill_cards.py` (IA v3 part F: the mill card versions' reads and writes)
 - `db/210_fx_daily.sql` (fx_daily, fx_fetch, fx_daily_setting: the daily FBIL rates, the fetch log, the two switches; GP 17 Dec 2026)
 - `db/211_cotton_sites.sql` (cotton_site, cotton_reading: the cotton sites' switches and last read, the readings waiting for a person's OK; GP 17 Dec 2026)
+- `db/212_yarn_sheets.sql` (yarn_mill_sheet, yarn_mill_price, yarn_web_site, yarn_web_run: Yarn prices' mill sheets, the web addresses added, the weekly reading's claim; stage 4, GP 17 Dec 2026)
 
-**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, cotton_site, cotton_reading, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, cotton_site, cotton_reading, yarn_mill_sheet, yarn_mill_price, yarn_web_site, yarn_web_run, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, millcards, sheets, yarnlist, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1985,6 +1989,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/pool_checks.py` (check_server.py's parts "layer" and "access": the pages' pool of database connections, a connection killed while idle, the brain's watch on its own connection; the people's look-up kept 30 s, 10 Dec 2026)
 - `checks/fx_daily_checks.py` (check_server.py's part "fx_daily": USD and EUR fetched every working day on a fake web, the switches, the 7 AM "Market today", 17 Dec 2026)
 - `checks/market_today_checks.py` (check_server.py's part "market_today": the Dashboard's prices and changes, the 7 AM message from the same figures, CAI's sheet read on a fake web, the sites' switches, the timer and a person's OK; 17 Dec 2026)
+- `checks/yarn_sheets_checks.py` (check_server.py's part "yarnsheets": Yarn prices' mill sheets, From the web via a Similar name, Suggestions' Keep into a mill's sheet, the web sites' switch and added address, the readings waiting, the weekly claim; no network; stage 4, 17 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
@@ -2086,12 +2091,12 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
 | `#market`, `#market/<a price>` (a phone's price view) | Market prices > Dashboard | FE-Market-Dashboard |
-| `#yarn`, `#yarn/<YYYY-MM>` (`#yarn/blends`, `#yarn/cotton`: this month) | Market prices > Yarn prices | FE-Market-Yarn |
+| `#yarn`, `#yarn/<YYYY-MM>` (`#yarn/blends`, `#yarn/cotton`: this month), `#yarn/mill/<id>[/<YYYY-MM>]`, `#yarn/web[/<YYYY-MM>]`, `#yarn/suggestions[/<YYYY-MM>]` | Market prices > Yarn prices | FE-Market-Yarn |
 | `#cotton` | Market prices > Cotton prices | FE-Market-Cotton |
 | `#cotton-in` | Market prices > Cotton prices > Bring in prices | FE-Market-CottonIn |
 | `#fx` | Market prices > Exchange rates | FE-Market-FX |
 | `#fx-in` | Market prices > Exchange rates > Bring in exchange rates | FE-Market-FXIn |
-| `#intake`, `#intake/<sources or mills>` | Market prices > Yarn prices > Bring in prices | FE-Market-BringIn |
+| `#intake`, `#intake/<web, sources or mills>` | Market prices > Yarn prices > Bring in prices | FE-Market-BringIn |
 | `#forecast`, `#forecast/<report or settings>` | Market prices > Yarn prices > Yarn forecast | FE-Market-YarnForecast |
 | `#forecast/ahead` (`#budget` opens it) | Market prices > Yarn prices > Yarn forecast > Fabric cost ahead | FE-Market-CostAhead |
 | `#ratecard` | Rates and settings > Mill rate card | FE-Rates-RateCard |

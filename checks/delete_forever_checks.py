@@ -163,3 +163,33 @@ def _run(c, check, k):  # noqa: C901
           and count("SELECT count(*) FROM rate_version WHERE id = %s", (old,)) == 0, f"{r_use.status_code} {r_old.status_code} {r_old.text[:200]}")
     gb = c.post("/api/rates/restore", json={"version_id": old, "in_use_id": new}, headers=h(ADM))
     check(f"{k} Go back to the deleted version: 404", gb.status_code == 404, str(gb.status_code))
+
+    # ---------------------------------------------------------------- a mill's yarn sheet with its months' prices; never Standard
+    sheet = c.post("/api/yarn-sheets", json={"name": "MU Delete Yarn Mill"}, headers=h(ADM)).json()["id"]
+    with store.get().tx(write="yarn_sheets") as cc:
+        for m in ("2026-10", "2026-11"):
+            cc.run("INSERT INTO yarn_mill_price (sheet_id, yarn_key, month, rate, entered_at) VALUES (%s, %s, %s, 250, %s)",
+                   (sheet, "MU yarn", m, store._now()))
+    rb = c.post(URL, json={"kind": "yarn_sheet", "ids": [sheet]}, headers=h(BUYER))
+    rs = c.post(URL, json={"kind": "yarn_sheet", "ids": ["standard"]}, headers=h(ADM))
+    r = c.post(URL, json={"kind": "yarn_sheet", "ids": [sheet]}, headers=h(ADM))
+    check(f"{k} a Buyer gets 403; Standard is never deleted (400); Admin deletes a mill's yarn sheet with every month's prices",
+          rb.status_code == 403 and rs.status_code == 400 and r.status_code == 200 and r.json()["deleted"] == 1
+          and count("SELECT count(*) FROM yarn_mill_sheet WHERE id = %s", (sheet,)) == 0
+          and count("SELECT count(*) FROM yarn_mill_price WHERE sheet_id = %s", (sheet,)) == 0
+          and count("SELECT count(*) FROM audit_log WHERE entity = 'yarn_mill_sheet' AND entity_id = %s", (str(sheet),)) == 0
+          and sheet not in [x["id"] for x in c.get("/api/yarn-sheets", headers=h(ADM)).json()["sheets"]],
+          f"{rb.status_code} {rs.status_code} {r.status_code} {r.text[:200]}")
+
+    # ---------------------------------------------------------------- an added yarn web site; never a built-in reader
+    sites = c.post("/api/yarn-web/sites", json={"name": "MU Yarn Site", "url": "https://yarn.example.com/prices"}, headers=h(ADM)).json()["sites"]
+    sid = next(s["id"] for s in sites if s["name"] == "MU Yarn Site")
+    built = next(s["id"] for s in sites if s.get("reader"))
+    rb = c.post(URL, json={"kind": "yarn_site", "ids": [sid]}, headers=h(BUYER))
+    rr = c.post(URL, json={"kind": "yarn_site", "ids": [built]}, headers=h(ADM))
+    r = c.post(URL, json={"kind": "yarn_site", "ids": [sid]}, headers=h(ADM))
+    left = [s["id"] for s in c.get("/api/yarn-web/sites", headers=h(ADM)).json()["sites"]]
+    check(f"{k} a Buyer gets 403; a built-in reader is never deleted (400); Admin deletes an added web address",
+          rb.status_code == 403 and rr.status_code == 400 and r.status_code == 200 and sid not in left and built in left
+          and count("SELECT count(*) FROM yarn_web_site WHERE id = %s", (int(sid[4:]),)) == 0,
+          f"{rb.status_code} {rr.status_code} {r.status_code} {r.text[:200]}")

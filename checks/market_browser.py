@@ -1,7 +1,7 @@
 """IA v3 part D (Market prices, picture 02): check_browser.py's section "market", called with one line. On an app of its
 own (users and roles on: an admin and a Viewer), on the run's made-up data:
-- Yarn prices by month (GP, 14 Dec 2026, C1): the page opens on this month with its 7 columns in order (Yarn pinned · Similar
-  names · Composition · Count · Resultant count in Ne · Rs/kg · Dye charge); Year lists 2010 to this year; picking a month
+- Yarn prices by month (GP, 14 Dec 2026, C1): the page opens on this month with its columns in order (Yarn pinned · Similar
+  names · Composition · Count · Resultant count in Ne · Rs/kg · vs last month · 12 months (stage 4, GP 17 Dec 2026) · Dye charge); Year lists 2010 to this year; picking a month
   with no prices opens the Migrate popup and Migrate copies every yarn's price; an edit + Save changes that month only; a
   blank Rs/kg saves as 1 with a \u26a0; leaving with unsaved boxes asks first; Upload takes the good rows and lists the bad
   ones by row number; a Similar name finds its yarn in search; a Viewer sees figures and no boxes; a phone shows one card
@@ -11,7 +11,8 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
   (yarn_real): this month's first-filled rows in the 7 columns, one Rs/kg edited and saved (put back after), an empty past
   month migrated from this month, a small made-up file uploaded into it with one bad row listed as "Row N: ...";
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
-- D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
+- D8/D10: a Viewer sees Our mills' prices on Bring in prices (Upload) and Data sources under its Web sites tab (stage 4), none of
+  the ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
 - Q16: the old addresses open where their pieces now live;
 - GP 17 Dec 2026 (stage 3, FE-Market-Dashboard): the Dashboard's four tiles, its watchlist and chart, a row picked changes the
@@ -42,6 +43,7 @@ def run(data, check, cb):
             dashboard(browser, app, check, cb)
             yarn_months(browser, app, check, cb)
             yarn_real(browser, app, check, cb)
+            yarn_sheets(browser, app, check, cb)          # stage 4 (GP, 17 Dec 2026): the chips and a mill's tab
             cost_ahead(browser, app, check, cb)
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
@@ -182,10 +184,11 @@ def viewer(browser, app, check, cb):
         page = tab(browser, cb, who)
         open_at(page, app, "intake")
         page.wait_for_selector(".pg #ib-mills h2, .pg #ib-mills .ua-nopage, .pg #ib-mills .notice", timeout=60000)
-        page.wait_for_function("() => !/Loading/.test((document.querySelector('.pg #ib-sources') || {}).textContent || '')")
-        s = {"ways": page.locator(".pg .ib-way").count(), "sources": page.locator(".pg #ib-sources h2:has-text('Data sources')").count(),
-             "source rows": page.locator(".pg #ib-sources .yf-src").count(), "mills": page.locator(".pg #ib-mills:has-text(\"Our mills' prices\")").count(),
+        s = {"ways": page.locator(".pg .ib-way").count() + page.locator(".pg .ib-target").count(), "mills": page.locator(".pg #ib-mills:has-text(\"Our mills' prices\")").count(),
              "sites": page.locator(".pg #ib-mills .ib-sites").count()}
+        open_at(page, app, "intake/web")          # stage 4 (GP, 17 Dec 2026): Data sources folded under Web sites
+        page.wait_for_function("() => !!document.querySelector('.pg #ib-sources .yf-src, .pg #ib-sources .notice')")
+        s.update({"sources": page.locator(".pg details.ib-allsrc #ib-sources").count(), "source rows": page.locator(".pg #ib-sources .yf-src").count()})
         open_at(page, app, "cotton")
         s["cotton tabs"] = tabs(page)
         open_at(page, app, "fx")
@@ -197,8 +200,8 @@ def viewer(browser, app, check, cb):
         seen[who] = s
         page.context.close()
     v, a = seen[VIEWER], seen[ADMIN]
-    check("Market prices (D10): a Viewer sees Data sources and Our mills' prices (with the price sites' data) on Bring in prices, none of the three ways in, "
-          "and no Bring in tab under Cotton prices or Exchange rates; an admin sees the three ways and both tabs",
+    check("Market prices (D10): a Viewer sees Data sources (under Web sites) and Our mills' prices (with the price sites' data) on Bring in prices, none of the ways in, "
+          "and no Bring in tab under Cotton prices or Exchange rates; an admin sees the three ways (the yarn prices file, a file, a web page) and both tabs",
           v["ways"] == 0 and v["sources"] == 1 and v["source rows"] >= 1 and v["mills"] == 1 and v["sites"] == 1
           and "Bring in prices" not in v["cotton tabs"] and "Bring in exchange rates" not in v["fx tabs"] and v["cotton-in"] == 0
           and a["ways"] == 3 and a["sources"] == 1 and "Bring in prices" in a["cotton tabs"] and "Bring in exchange rates" in a["fx tabs"] and a["cotton-in"] == 1
@@ -545,6 +548,61 @@ def yarn_open(page, app, address="yarn"):
     page.wait_for_timeout(600)
 
 
+def yarn_sheets(browser, app, check, cb):
+    """Stage 4 (GP, 17 Dec 2026, rules/yarn_sheets.py): Yarn prices' chips (In-house · From the web · Suggestions · Yarn forecast ·
+    Bring in prices) and In-house's sheet tabs (Standard first, + Create new for an Admin); a made-up mill's sheet made from + Create
+    new opens on its own tab with the same yarns, a Rs/kg typed there and saved stays on reload, Standard's month unchanged; the
+    chips lead to From the web and Suggestions (the mill a column there); a Viewer sees the tabs and no + Create new."""
+    d = app.api("/api/yarn-prices", who=ADMIN)
+    this = d["this_month"]
+    key = next(r["key"] for r in d["rows"] if r["rate"] is not None)
+    std_rate = next(r["rate"] for r in d["rows"] if r["key"] == key)
+    page = tab(browser, cb)
+    yarn_open(page, app)
+    chips = page.evaluate("() => [...document.querySelectorAll('.pg .yp-chips .subseg-b')].map(c => [c.textContent.trim(), c.classList.contains('on')])")
+    tabs = page.evaluate("() => [...document.querySelectorAll('.pg .yp-sheettabs .yp-stab, .pg .yp-sheettabs .yp-create')].map(t => t.textContent.trim())")
+    page.click(".pg .yp-create")
+    page.fill(".yp-dialog .yp-name", "MU Mill Browser")
+    page.click(".yp-dialog .yp-go")
+    page.wait_for_function("() => /#yarn\\/mill\\/\\d+\\//.test(location.hash) && !!document.querySelector('.pg .yp-stab.on') && document.querySelector('.pg .yp-stab.on').textContent.trim() === 'MU Mill Browser'")
+    page.wait_for_selector(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    hash_ = page.evaluate("() => location.hash")
+    blank = page.input_value(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    page.fill(f".pg input.yp-box.yp-rate[data-key='{key}']", "321.5")
+    page.click(".pg .yp-save")
+    page.wait_for_function("() => !document.querySelector('.pg .yp-save')")
+    page.reload()
+    page.wait_for_selector(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    saved = page.input_value(f".pg input.yp-box.yp-rate[data-key='{key}']")
+    tpl = page.get_attribute(".pg .yp-template", "href") or ""          # a mill's sheet: its own template, never Standard's
+    std_now = next(r["rate"] for r in app.api("/api/yarn-prices", who=ADMIN)["rows"] if r["key"] == key)
+    check("Yarn prices, stage 4: the chips In-house (on) · From the web · Suggestions · Yarn forecast · Bring in prices; In-house's tabs "
+          "Standard first and + Create new (Admin); a mill's sheet made there opens on its own tab with no price yet, a Rs/kg typed and saved "
+          f"stays ({key} Rs 321.5), Standard's {this} unchanged; its Template is the mill's own",
+          chips == [["In-house", True], ["From the web", False], ["Suggestions", False], ["Yarn forecast", False], ["Bring in prices", False]]
+          and tabs[0] == "Standard" and tabs[-1] == "+ Create new" and hash_.endswith("/" + this) and blank == "" and saved == "321.5"
+          and std_now == std_rate and re.fullmatch(rf"/api/yarn-sheets/\d+/{this}/template", tpl) and not page.errors,
+          f"{chips} {tabs} {hash_} {blank!r} {saved!r} {std_now} {std_rate} {tpl} {page.errors[:3]}")
+    page.click(".pg .yp-chips .subseg-b[data-chip='web']")
+    page.wait_for_selector(".pg .rpt[data-table='yarn-web']")
+    on_web = page.evaluate("() => [location.hash, (document.querySelector('.pg .yp-chips .subseg-b.on') || {}).textContent]")
+    page.click(".pg .yp-chips .subseg-b[data-chip='sug']")
+    page.wait_for_selector(".pg .rpt[data-table='yarn-suggestions']")
+    sug_heads = page.evaluate("() => [...document.querySelectorAll(\".rpt[data-table='yarn-suggestions'] :is(thead th, .ag-header-cell)[data-col]\")].map(t => t.textContent.trim())")
+    check("Yarn prices, stage 4: From the web and Suggestions open from their chips (the month kept); Suggestions sets Standard, the mill's "
+          "sheet and the web side by side",
+          on_web == [f"#yarn/web/{this}", "From the web"] and "MU Mill Browser" in " ".join(sug_heads) and any("Standard" in x for x in sug_heads)
+          and not page.errors, f"{on_web} {sug_heads} {page.errors[:3]}")
+    page.context.close()
+    v = tab(browser, cb, VIEWER)
+    yarn_open(v, app)
+    vt = v.evaluate("() => [...document.querySelectorAll('.pg .yp-sheettabs .yp-stab')].map(t => t.textContent.trim())")
+    check("Yarn prices, stage 4: a Viewer sees the sheet tabs (Standard, the mill) and no + Create new, no boxes",
+          vt[:1] == ["Standard"] and "MU Mill Browser" in vt and v.locator(".pg .yp-create").count() == 0 and v.locator(".pg input.yp-box").count() == 0,
+          f"{vt} {v.errors[:3]}")
+    v.context.close()
+
+
 def yarn_real(browser, app, check, cb):
     """Yarn prices by month end to end, no mock (14 Dec 2026): the page on the real server (rules/yarn_prices.py) and the run's
     made-up yarn master. This month (the server's clock) holds the first fill (today's yarn master); one Rs/kg typed and saved
@@ -567,7 +625,7 @@ def yarn_real(browser, app, check, cb):
     off = [r for r in rows if r.get("key") not in want or float((r.get("rate") or "0").replace(",", "").replace("\u26a0", "")) != float(want[r["key"]]["rate"] or 0)]
     check(f"Yarn prices by month, no mock: the page opens on this month ({label}) with the 7 columns in order and every yarn of the list, "
           "each Rs/kg the month's on the server (the first fill's, from the yarn master)",
-          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "vs last month", "12 months", "Dye charge"]
           and picked == [this[:4], str(int(this[5:]))] and d["has_prices"] and len(rows) == len(want) == len(master) and not off and not page.errors,
           f"heads {[h for _, h, _ in heads]} picked {picked} rows {len(rows)} want {len(want)} master {len(master)} off {off[:3]} {page.errors[:3]}")
     # a search narrows the rows; the table still spans the page's width (Y4: no unused room)
@@ -669,11 +727,11 @@ def yarn_months(browser, app, check, cb):
     bar = page.inner_text(".pg .yp-bar")
     rows = page.evaluate(YROWS)
     ph_ok = all(r.get("ph") == (mock.prices[mock.THIS][r.get("key")]["basis"] == PH) for r in rows)
-    gone = page.locator(".pg .yp-chips, .pg .yp-fold, .pg button:has-text('Edit')").count()
+    gone = page.locator(".pg .yp-fold, .pg button:has-text('Edit')").count()
     check("Yarn prices by month (C1): the page opens on this month (December 2026) with the 7 columns in order, Yarn pinned; Year lists 2010 "
           "to this year, newest first; the bar says how many yarns and how many at Rs 1; a ⚠ before each Rs 1 row's price only; "
-          "no chips, no Edit, no folded cards",
-          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "Dye charge"]
+          "no Edit, no folded cards (stage 4, GP 17 Dec 2026: vs last month and 12 months after Rs/kg)",
+          [h for _, h, _ in heads] == ["Yarn", "Similar names", "Composition", "Count", "Resultant count in Ne", "Rs/kg", "vs last month", "12 months", "Dye charge"]
           and [c for c, _, p in heads if p] == ["key"] and years == [str(y) for y in range(2026, 2009, -1)] and picked == ["2026", "12"]
           and "December 2026" in bar and f"{n_all} yarns · {n_rs1} at Rs 1 (ask price)" in bar and shown_ == (n_all, n_all) and len(rows) == n_all
           and ph_ok and gone == 0 and not page.errors,
