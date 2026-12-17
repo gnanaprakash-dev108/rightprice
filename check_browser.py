@@ -1317,7 +1317,7 @@ def package_d(browser, p, app, check):
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
 
-    # Purchase lines: the lines that count first, all lines one click away
+    # Purchase lines: Bulk first (GP, 17 Dec 2026: the Default view is the bulk orders), all lines one click away
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
     page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: Right cost's table's count ("Showing X of Y records") once its rows came
@@ -1327,10 +1327,11 @@ def package_d(browser, p, app, check):
     after = [page.inner_text(".main .rpt .count"), page.url.split("#")[1]]
     total_ = lambda t: int(re.search(r"of ([\d,]+) records", t).group(1).replace(",", "")) if re.search(r"of ([\d,]+) records", t) else None
     every_ = app.api("/api/purchases/lines?limit=1")["facets"]["total"]          # every line stored (the filters' counts are over all of them)
+    bulk_ = app.api("/api/purchases/lines?order_type=Bulk&limit=1")["total"]          # the bulk orders, as the server counts them
     a, b = total_(first[1]), total_(after[0])
-    check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
-          "Showing the lines that count in prices" in first[0] and a is not None and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
-          f"{first} {after} of {every_} {page.errors[:3]}")
+    check("Package D: Purchase lines opens on the bulk orders (GP, 17 Dec 2026), says so above the list, and \"All lines\" shows every line",
+          "Showing bulk orders" in first[0] and a is not None and a == bulk_ and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
+          f"{first} {after} bulk {bulk_} of {every_} {page.errors[:3]}")
     page.context.close()
 
     # one style of figures and dates
@@ -1465,7 +1466,11 @@ def package_d(browser, p, app, check):
 
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
-    folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].map(d => d.open)")
+    # GP, 17 Dec 2026 (no explanation text on a page): each panel's plain line and method behind the ⓘ beside its heading, no
+    # "How this is worked out" fold; panel 4's questions all folded
+    folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].length")
+    heads = page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].filter(k => k.querySelector('.pginfo-btn')).map(k => (k.querySelector('h2, h3') || {}).textContent || '')")
+    asks = page.evaluate("[...document.querySelectorAll('.pg details.ask')].map(d => d.open)")
     lead = page.evaluate("document.querySelector('.pg .db-lead').textContent")          # look v2 (10 Dec 2026): one line; the rest behind the ⓘ
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
@@ -1474,10 +1479,18 @@ def package_d(browser, p, app, check):
     page.click(".framehead .pginfo-btn"); page.wait_for_timeout(200)
     info = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     page.keyboard.press("Escape")
-    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's method folded "
-          "under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; panel 1's headers stay in view as the page scrolls",
-          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
-          f"{lead!r} {info[:80]!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
+    # (after the scroll: an ⓘ opened moves the page)
+    page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].find(k => (k.querySelector('h2') || {}).textContent === 'If yarn prices move').querySelector('.pginfo-btn').click()"); page.wait_for_timeout(300)
+    wi = page.evaluate("(document.querySelector('.pg .card-head .pginfo-pop:not([hidden])') || {}).textContent || ''")
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's line and "
+          "method behind the ⓘ beside its heading (GP, 17 Dec 2026: no fold of its own), panel 4's questions all folded; panel 2's labels at 4.5:1 or more; "
+          "panel 1's headers stay in view as the page scrolls",
+          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info
+          and folds == 0 and len(heads) >= 4 and any(t.startswith("1. ") for t in heads) and "4. Ask before you negotiate" in heads
+          and "A yarn price move does not reach the fabric in full" in wi and "reference shirting" in wi
+          and asks and not any(asks) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
+          f"{lead!r} {info[:80]!r} folds {folds} heads {heads} asks {asks} what-if {wi[:80]!r} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
     # Budget asked for with nothing chosen: said on the page, nothing refused in the console
     page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
     page.click(".pg wa-button:has-text('Work out')")
@@ -4233,11 +4246,14 @@ def main():
                 tiers = [tier_b(c) for c, _ in shown_b["rows"]]
                 # Stage 4 (GP, 16 Dec 2026): the server's Firm / Tool unsure read Sure / Not sure
                 plain_b = {"Firm": "Sure", "Tool unsure": "Not sure"}
-                badges = all(plain_b.get(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0], "") == b for c, b in shown_b["rows"])
+                # the line's second row may start with "Check first" (GP, 16 Dec 2026, Stage 2: a quote more than 10% off
+                # should-cost), its own tag ahead of the trust word, once the marks have come: the trust word follows it
+                word_b = lambda b: re.sub(r"^\s*Check first\s*", "", b)
+                badges = all(plain_b.get(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0], "") == word_b(b) for c, b in shown_b["rows"])
                 firm_push = [r for r in rows_b if r["source"] == "Fabric list" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
                 unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Fabric list")
                 check("Package B: each Right cost row says whether the tool is sure of its verdict (Sure, or Not sure and why: Stage 4's words), as the server worked it out",
-                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Not sure") for _, b in shown_b["rows"])),
+                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(word_b(b).startswith("Not sure") for _, b in shown_b["rows"])),
                       f"{shown_b['at']} {shown_b['rows'][:4]}")
                 check("Package B: the default sort is Push on sure verdicts first (Stage 4's words), then the other firm ones, then the unsure ones, then those with no verdict",
                       shown_b["sort"].startswith("Push on sure verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,
