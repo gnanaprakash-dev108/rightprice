@@ -1,4 +1,8 @@
-"""Yarn prices at 7 AM (BE-Notifications, IA v3 part I, 9 Dec 2026; GP's answers Q50-Q52): one notification each morning on
+"""Market today at 7 AM (GP, 17 Dec 2026: was "Yarn prices today"; its first line USD and EUR, the last FBIL rate with its
+change % against the working day before, rules/fx_daily.py; then Shankar-6 and the chosen yarns with their change %; the
+same timer fetches the exchange rates, rules/fx_daily.tick). What follows is the earlier note, still true but for the words.
+
+Yarn prices at 7 AM (BE-Notifications, IA v3 part I, 9 Dec 2026; GP's answers Q50-Q52): one notification each morning on
 every device that turned it on, by Web Push inside the app (rules/webpush.py), like MailHub's morning summary.
 
 - Who: anyone who may open Market prices (page:prices) turns it on for a device (Turn on), off (Turn off, Log out, or the
@@ -34,7 +38,7 @@ import store
 from foundation import clock
 from rules import common, webpush
 
-TITLE = "Yarn prices today"
+TITLE = "Market today"           # GP, 17 Dec 2026 (was "Yarn prices today")
 YARN_URL = "/#yarn"             # Market prices > Yarn prices
 DEFAULTS = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Shankar-6", "fx:USD"]
 START, END = 7, 10              # India time: from 7:00, until 10:00 (that day's is dropped after)
@@ -227,6 +231,15 @@ def figures(today=None):
         shown = min(end, today)
         out["fx:" + cur] = {"name": cur, "kind": "fx", "value": float(r["rate"]), "date": _iso(entered.get(r["id"])) or month + "-01",
                             "label": (f"{dt.date(y, mo, 1):%b}" + (f" {y}" if y != today.year else "")) if (today - shown).days > OLD_DAYS else None}
+    try:                                # GP, 17 Dec 2026: USD and EUR are the last FBIL rate, with its change vs the working day before
+        from rules import fx_daily
+        daily = fx_daily.latest()
+    except Exception:
+        daily = {}
+    for cur, v in daily.items():
+        day = dt.date.fromisoformat(v["day"])
+        out["fx:" + cur] = {"name": cur, "kind": "fx", "value": float(v["rate"]), "date": v["day"], "pct": v["pct"],
+                            "daily": True, "label": _old(day, today)}
     return out
 
 
@@ -249,18 +262,45 @@ def _change(new, old, kind):
     return ("+" if d > 0 else "−") + text
 
 
-def message(picks, figs, prev=None, today=None):
-    """{title, body, figures, quiet}: the morning's message for these picks, against the figures the previous morning
-    message carried (prev: {pick: value}, or None for a first message)."""
+def _pct(p):
+    """A change in per cent as the message writes it: "+0.18%", "−1.10%", "0.00%"."""
+    if p is None:
+        return None
+    p = round(float(p), 2)
+    return ("+" if p > 0 else "−" if p < 0 else "") + f"{abs(p):.2f}%"
+
+
+def _pct_of(new, old):
+    if old in (None, 0) or abs(round(new - old, 2)) < 0.005:
+        return None
+    return _pct((new - old) / old * 100)
+
+
+FX_FIRST = ("USD", "EUR")
+
+
+def message(picks, figs, prev=None, today=None, fx_first=FX_FIRST):
+    """{title, body, figures, quiet}: the morning's "Market today" (GP, 17 Dec 2026) for these picks. Its first line: USD and
+    EUR (fx_first; () when the 7 AM switch for them is off), the last FBIL rate with its change % against the working day
+    before. Its second: Shankar-6 and the chosen yarns (a yarn that moved first), each with its change % against the figure
+    the previous morning message carried (prev: {pick: value}, or None for a first message), then any other currency picked."""
     today = today or india(now()).date()
-    chosen = [p for p in picks if p in figs]
-    carried = {p: figs[p]["value"] for p in chosen}
-    changes = {p: _change(figs[p]["value"], prev[p], figs[p]["kind"]) if prev and p in prev else None for p in chosen}
+    first = [f"fx:{c}" for c in fx_first if f"fx:{c}" in figs]
+    chosen = [p for p in picks if p in figs and p not in first and not (p.startswith("fx:") and p[3:] in FX_FIRST)]
+    carried = {p: figs[p]["value"] for p in first + chosen}
+    changes = {p: _pct_of(figs[p]["value"], prev[p]) if prev and p in prev else None for p in chosen}
     quiet = bool(prev) and bool(chosen) and all(p in prev and changes[p] is None for p in chosen)
     yarns = [p for p in chosen if figs[p]["kind"] == "yarn"]
     yarns = [p for p in yarns if changes[p]] + [p for p in yarns if not changes[p]]       # a yarn that moved first
+    cotton = [p for p in chosen if figs[p]["kind"] == "cotton"]
+    rest = [p for p in chosen if figs[p]["kind"] not in ("yarn", "cotton")]
+    line1 = []
+    for p in first:
+        f = figs[p]
+        extra = [x for x in (_pct(f.get("pct")) if f.get("daily") else None, f.get("label")) if x]
+        line1.append(f"{f['name']} Rs {_money(f['value'], 'fx')}" + (f" ({', '.join(extra)})" if extra else ""))
     parts, blend = [], None
-    for p in yarns + [p for p in chosen if figs[p]["kind"] != "yarn"]:
+    for p in cotton + yarns + rest:
         f = figs[p]
         if f["kind"] == "yarn":
             short = f["blend"] and f["blend"] == blend and f["name"] == f"{f['blend']} {f['count']}"
@@ -272,7 +312,8 @@ def message(picks, figs, prev=None, today=None):
             text = f"{f['name']} Rs {_money(f['value'], 'fx')}"
         extra = [x for x in (changes[p], f.get("label")) if x]
         parts.append(text + (f" ({', '.join(extra)})" if extra else ""))
-    body = " · ".join(parts) or "No figures chosen: pick them on Notifications."
+    lines = [x for x in (" · ".join(line1), " · ".join(parts)) if x]
+    body = "\n".join(lines) or "No figures chosen: pick them on Notifications."
     if quiet:
         since = max((figs[p]["date"] for p in chosen if figs[p].get("date")), default=None)
         if since:
@@ -281,6 +322,15 @@ def message(picks, figs, prev=None, today=None):
         else:
             body = "No new yarn prices\n" + body
     return {"title": TITLE, "body": body, "figures": carried, "quiet": quiet}
+
+
+def fx_first():
+    """USD and EUR on the message's first line, unless an Admin switched "7 AM notification" off (Bring in exchange rates)."""
+    try:
+        from rules import fx_daily
+        return FX_FIRST if fx_daily.settings()["notify"] else ()
+    except Exception:
+        return FX_FIRST
 
 
 # ------------------------------------------------------------------ people
@@ -336,7 +386,7 @@ def overview(headers, endpoint=None):
         picks = picks_of(c, email)
         prev = dn.last_morning_before(c, email, today)
     choices = [{"pick": p, "name": f["name"], "kind": f["kind"], "value": f["value"]} for p, f in figs.items()]
-    msg = message(picks, figs, prev and prev["figures"])
+    msg = message(picks, figs, prev and prev["figures"], fx_first=fx_first())
     return {"public_key": pub, "on_this_device": any(d["endpoint"] == endpoint and d["vapid_key"] == pub for d in devs) if endpoint else None,
             "devices": [_device_view(d, pub, endpoint) for d in devs], "picks": picks, "defaults": DEFAULTS, "choices": choices,
             "missing": [p for p in picks if p not in figs], "preview": {"title": msg["title"], "body": msg["body"]},
@@ -523,7 +573,7 @@ def run(t=None):
         return out
     from foundation import errors
     priv, pub = server_key()
-    figs, may, msgs = None, {}, {}
+    figs, may, msgs, first = None, {}, {}, None
     ttl = int((at.replace(hour=END, minute=0, second=0, microsecond=0) - at).total_seconds())
     for d in todo:
         email = d["email"]
@@ -548,7 +598,9 @@ def run(t=None):
                 if kept is None:
                     if figs is None:
                         figs = figures(at.date())
-                    kept = message(picks, figs, prev and prev["figures"], at.date())
+                    if first is None:
+                        first = fx_first()
+                    kept = message(picks, figs, prev and prev["figures"], at.date(), fx_first=first)
                 msgs[email] = kept
             except Exception as e:      # nothing claimed: the next run tries again
                 errors.note(e, source="yarn alert", who=email)
@@ -619,6 +671,12 @@ def start_timer():
         while True:
             try:
                 with store.own_connection("notify"):
+                    try:                # GP, 17 Dec 2026: USD and EUR fetched every working day (1:45 PM, 6:30 AM), before the 7 AM run
+                        from rules import fx_daily
+                        fx_daily.tick()
+                    except Exception as e:
+                        from foundation import errors
+                        errors.note(e, source="exchange rate fetch")
                     run()
                     if n % 288 == 0:            # once a day
                         tidy()

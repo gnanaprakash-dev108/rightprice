@@ -42,6 +42,7 @@ def run(data, check, cb):
             viewer(browser, app, check, cb)
             old_addresses(browser, app, check, cb)
             fx_names(browser, app, check, cb)
+            fx_pages(browser, app, check, cb)
             browser.close()
     finally:
         app.stop()
@@ -149,7 +150,7 @@ def fx_names(browser, app, check, cb):
         for who in (VIEWER, ADMIN):
             page = tab(browser, cb, who)
             open_at(page, app, "fx")
-            page.wait_for_selector(".fx-page .bywho")
+            page.wait_for_selector(".fx-page .bywho", state="attached")      # folded under the month table (GP, 17 Dec 2026)
             seen[who] = {"hover": page.locator(".fx-page .bywho").evaluate_all("els => els.map(e => [e.textContent, e.title])"),
                          "text": page.inner_text(".fx-page"), "errors": page.errors[:3]}
             page.context.close()
@@ -169,6 +170,83 @@ def fx_names(browser, app, check, cb):
           f"refused {refused} " + json.dumps(seen)[:600])
 
 
+
+
+def fx_pages(browser, app, check, cb):
+    """GP, 17 Dec 2026 ("Market prices like a trading app", pictures 2 and 3): Exchange rates in two columns on a desktop (the
+    USD and EUR tiles with their change, green or red, and the chart with 1M to All on the left, the month table on the right),
+    one column on a phone; Bring in exchange rates' "Fetch every day" (two switches, the source, the fetch time, the last fetch)
+    beside "Last 7 fetches"; Fetch now and Upload a file for an Admin (Upload a file opens the earlier forms); a Viewer reads
+    the same tiles (Bring in exchange rates is an Admin's page). Made-up daily rates of made-up days (2019), written straight into the run's
+    database and taken out again; no fetch reaches the web (Fetch now is not pressed)."""
+    import psycopg
+    days = {"2019-04-01": (69.50, 78.90), "2019-04-02": (69.60, 79.00), "2019-04-03": (69.65, 78.95)}
+    with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+        for d, (u, e) in days.items():
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_daily (currency, day, rate, source, fetched_at) VALUES (%s, %s, %s, 'FBIL', '2019-04-03T08:15:00') "
+                             "ON CONFLICT DO NOTHING", (cur, d, r))
+            conn.execute("INSERT INTO fx_fetch (at, trigger, status, ok, day, usd, eur, source) VALUES (%s, 'Every day, 1:45 PM', 'OK', TRUE, %s, %s, %s, 'FBIL')",
+                         (d + "T08:15:00", d, u, e))
+        conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    seen = {}
+    try:
+        for who, size in ((ADMIN, cb.DESK), (ADMIN, cb.PHONE), (VIEWER, cb.DESK)):
+            page = tab(browser, cb, who, size)
+            open_at(page, app, "fx")
+            page.wait_for_selector(".fx-page .fx-tile")
+            fx = page.evaluate("""() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.width]; };
+              return { tiles: [...document.querySelectorAll('.fx-tile')].map(t => [t.dataset.fx, t.querySelector('.fx-val').textContent, t.querySelector('.fx-ch').className, t.querySelector('.fx-ch').textContent]),
+                       left: r('.fx-left'), right: r('.fx-right'), lines: document.querySelectorAll('.fx-chart path.fx-l').length,
+                       ranges: [...document.querySelectorAll('.fx-range button')].map(b => b.textContent),
+                       heads: [...document.querySelectorAll('.fx-months th')].map(t => t.textContent), page: document.querySelector('.pg').scrollWidth <= innerWidth + 1 } }""")
+            if who == VIEWER:          # Bring in exchange rates is an Admin's page (page:prices and do:edit_rates, web/access.js)
+                fx["errors"] = page.errors[:3]
+                seen[f"{who} {size['width']}"] = {"fx": fx, "fxin": {}}
+                page.context.close()
+                continue
+            open_at(page, app, "fx-in")
+            page.wait_for_selector(".fxin-page .fxin-fetch")
+            fin = page.evaluate("""() => { const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top]; };
+              return { cards: [r('.fxin-fetch'), r('.fxin-last')], switches: [...document.querySelectorAll('.fxin-switch')].map(x => [x.dataset.fxSwitch, !!x.checked, !!x.disabled]),
+                       rows: [...document.querySelectorAll('.fxin-row > span:first-child')].map(x => x.textContent),
+                       last: [...document.querySelectorAll('.fxin-last tbody tr')].map(tr => [...tr.children].map(td => td.textContent)),
+                       fetchNow: !!document.querySelector("[data-fx='fetch-now']"), forms: document.querySelector('.fxin-forms') ? document.querySelector('.fxin-forms').hidden : null } }""")
+            if who == ADMIN and size == cb.DESK:
+                page.click("[data-fx='upload']")
+                page.wait_for_timeout(300)
+                fin["forms_open"] = page.evaluate("() => !document.querySelector('.fxin-forms').hidden && !!document.querySelector('#fx-file') && !!document.querySelector('#fx-cur')")
+            fin["errors"] = fx["errors"] = page.errors[:3]
+            seen[f"{who} {size['width']}"] = {"fx": fx, "fxin": fin}
+            page.context.close()
+    finally:
+        with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+            conn.execute("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
+            conn.execute("DELETE FROM fx_fetch WHERE day LIKE '2019-%%'")
+            conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    a, ph, v = seen.get(f"{ADMIN} {cb.DESK['width']}", {}), seen.get(f"{ADMIN} {cb.PHONE['width']}", {}), seen.get(f"{VIEWER} {cb.DESK['width']}", {})
+    try:
+        ok_fx = (a["fx"]["tiles"] == [["USD", "Rs 69.65", "fx-ch fx-up", "+0.05 (+0.07%) 1D"], ["EUR", "Rs 78.95", "fx-ch fx-down", "−0.05 (−0.06%) 1D"]]
+                 and a["fx"]["right"][0] > a["fx"]["left"][0] + a["fx"]["left"][2] - 1 and abs(a["fx"]["right"][1] - a["fx"]["left"][1]) < 2
+                 and a["fx"]["lines"] == 2 and a["fx"]["ranges"] == ["1M", "6M", "1Y", "5Y", "All"]
+                 and a["fx"]["heads"] == ["Month", "USD (Rs)", "Change", "EUR (Rs)", "Change", "Import lines"]
+                 and ph["fx"]["right"][1] > ph["fx"]["left"][1] and abs(ph["fx"]["right"][0] - ph["fx"]["left"][0]) < 2 and ph["fx"]["page"]
+                 and v["fx"]["tiles"] == a["fx"]["tiles"] and not any(x["fx"]["errors"] for x in (a, ph, v)))
+        ok_in = (a["fxin"]["cards"][1][0] > a["fxin"]["cards"][0][0] and abs(a["fxin"]["cards"][1][1] - a["fxin"]["cards"][0][1]) < 2
+                 and a["fxin"]["switches"] == [["fetch", True, False], ["notify", True, False]]
+                 and a["fxin"]["rows"] == ["Fetch USD and EUR every working day", "Source", "Fetch time", "7 AM notification: USD and EUR", "Last fetch"]
+                 and len(a["fxin"]["last"]) == 3 and a["fxin"]["last"][0][1:] == ["69.65", "78.95", "OK"] and a["fxin"]["fetchNow"] and a["fxin"]["forms"] is True
+                 and a["fxin"].get("forms_open") is True and ph["fxin"]["cards"][1][1] > ph["fxin"]["cards"][0][1]
+                 and not any(x["fxin"]["errors"] for x in (a, ph)))
+    except (KeyError, IndexError, TypeError):
+        ok_fx = ok_in = False
+    check("Exchange rates (GP, 17 Dec 2026, picture 2): two columns on a desktop, the USD and EUR tiles (last FBIL rate, change and % 1D, "
+          "green up, red down) and the chart of both with 1M to All on the left, the month table on the right; one column on a phone",
+          ok_fx, json.dumps({k: x.get("fx") for k, x in seen.items()})[:900])
+    check("Bring in exchange rates (GP, 17 Dec 2026, picture 3): \"Fetch every day\" (two switches, source, fetch time, last fetch) beside "
+          "\"Last 7 fetches\"; an Admin has Fetch now and Upload a file (it opens the earlier forms); one column on a phone "
+          "(a Viewer reads the same tiles on Exchange rates; Bring in exchange rates stays an Admin's page)",
+          ok_in, json.dumps({k: x.get("fxin") for k, x in seen.items()})[:900])
 
 
 def old_addresses(browser, app, check, cb):

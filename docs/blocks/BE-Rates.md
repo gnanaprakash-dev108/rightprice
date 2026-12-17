@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+`rules/fx_daily.py` (new): FBIL's reference rate for USD and EUR read every working day (its JSON, /wasdm/refrates/fetchfiltered, first day of last month to today) through `price_import._get`; ECB's (api.frankfurter.dev) kept as "ECB (backup)" when FBIL cannot be read, and FBIL's rate of the same day later takes its place. Each month's rate in fx_rate is the average of its daily FBIL rates ("RBI reference rate (average of N daily FBIL rates)", entered as "FBIL daily fetch", updated in place); a rate paid is never touched. On the notifications' timer: from 1:45 PM (every 30 minutes until today's rate is in, until 6 PM) and once from 6:30 AM, Monday to Friday, each try claimed by its slot. Switches "Fetch USD and EUR every working day" and "7 AM notification: USD and EUR" (both on), an Admin's (do:edit_rates). `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (server.py). Checked: check_server part fx_daily (checks/fx_daily_checks.py), a fake web.
+
 ## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
 
 `masters.py`: "PPI is" is no longer a method setting (only "Overhead on" is added at its default); the costing reads neither "PPI is" nor "Finishing shrinkage"; a Settings table that still holds them keeps the rows (nothing deleted), never read. `rules/mill_cards.py`: a mill's card holds no setting (its Finishing shrinkage, answer 35, is gone from the Finishing chip; a Settings row sent is refused; a card's stored row is ignored). Checked: checks/millcards_checks.py, checks/fast_resolve.py, checks/sheets_save_checks.py.

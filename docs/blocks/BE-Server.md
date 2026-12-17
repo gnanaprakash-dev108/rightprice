@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+Three addresses for the daily exchange rates (rules/fx_daily.py): `GET /api/fx-daily`, `POST /api/fx-daily/settings`, `POST /api/fx-daily/fetch` (Fetch now, in a worker thread).
+
 ## Share lines put on the app (17 Dec 2026, branch claude/share-lines; not merged)
 
 server.py: one line includes rules/line_share.py (its three addresses and their permission).
