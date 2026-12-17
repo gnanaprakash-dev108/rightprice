@@ -55,6 +55,14 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 ## To-do, ranked (GP sets the order; Claude updates it at the end of every job)
 
+**Done 17-18 Dec 2026, "Market prices like a trading app" (GP's go; plan doc https://claude.ai/artifact/UHVtvbpFE5JPUTDDo57iCF):**
+stage 1 PR 127 (no explanation text, side panel menus, full-width tables, compact head, sub-tabs as a toolbar switch,
+returns in brackets), stage 2 PR 128 (FBIL USD/EUR fetched daily, ECB backup, 7 AM "Market today"), stage 3 PR 129
+(Market prices Dashboard, Lightweight Charts, Cotton look and sites), stage 4 PR 130 (Yarn In-house by mill, From the web,
+Suggestions, Bring in three ways), then every other page fitted to Right cost's space (this PR). Open for GP: replace
+already-entered Nov/Dec month FX rates with FBIL daily averages? (REPLACE_PERSON_RBI = False until GP says);
+New cost's tabs stay off the title row (16 Dec rule) unless GP says; CCI, MCX, ICE/Cotlook readers not built (link + switch).
+
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
 000. **Dec 15 research, tracks in GP's order (GP's OK 15 Dec 2026; docs/specs/dec15-*.md):** 1. Rs 1 = no price yet whatever its
