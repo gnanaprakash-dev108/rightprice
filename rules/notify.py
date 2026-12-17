@@ -190,57 +190,11 @@ def _iso(v):
 
 
 def figures(today=None):
-    """Every figure a person may pick: {pick: {name, kind, value, date (YYYY-MM-DD, when it last changed), blend, count,
-    label (the date shown when it is old)}}, in the yarn master's order, then Shankar-6, then the currencies."""
-    import pandas as pd
-    from rules import fx
-    today = today or india(now()).date()
-    m = common.get_masters()
-    out = {}
-    for _, y in m["Yarn_Rates"].iterrows():
-        rate = common.clean(pd.to_numeric(y.get("Rate Rs/kg"), errors="coerce"))
-        key = str(y.get("Yarn key") or "").strip()
-        if not key or rate is None:
-            continue
-        out["yarn:" + key] = {"name": key, "kind": "yarn", "value": float(rate), "date": _iso(y.get("Rate date")),
-                              "blend": str(y.get("Blend") or "").strip(), "count": str(y.get("Count") or "").strip()}
-    cot = m["Cotton_Prices"].copy()
-    if "Variety" in cot.columns:            # "Shankar 6" or "Shankar-6"
-        cot = cot[cot["Variety"].map(_norm) == "shankar6"]
-    cot = cot.assign(Date=pd.to_datetime(cot["Date"], errors="coerce"), Price=pd.to_numeric(cot["Price"], errors="coerce"))
-    cot = cot.dropna(subset=["Date", "Price"]).sort_values("Date", kind="stable")
-    if len(cot):
-        last = cot.iloc[-1]
-        day = last["Date"].date()
-        out["cotton:Shankar-6"] = {"name": "Shankar-6", "kind": "cotton", "value": float(last["Price"]), "date": day.isoformat(),
-                                   "label": _old(day, today)}
-    tab = fx.table()
-    latest = {}
-    for (cur, month), r in tab.items():
-        if cur and (cur not in latest or month > latest[cur][0]):
-            latest[cur] = (month, r)
-    entered = {}
-    if latest:
-        with _st().tx() as c:
-            ids = [r["id"] for _, r in latest.values()]
-            entered = dict(c.all("SELECT id, entered_at FROM fx_rate WHERE id = ANY(%s)", (ids,)))
-    for cur in sorted(latest):
-        month, r = latest[cur]
-        y, mo = int(month[:4]), int(month[5:7])
-        end = (dt.date(y + (mo == 12), mo % 12 + 1, 1) - dt.timedelta(days=1))
-        shown = min(end, today)
-        out["fx:" + cur] = {"name": cur, "kind": "fx", "value": float(r["rate"]), "date": _iso(entered.get(r["id"])) or month + "-01",
-                            "label": (f"{dt.date(y, mo, 1):%b}" + (f" {y}" if y != today.year else "")) if (today - shown).days > OLD_DAYS else None}
-    try:                                # GP, 17 Dec 2026: USD and EUR are the last FBIL rate, with its change vs the working day before
-        from rules import fx_daily
-        daily = fx_daily.latest()
-    except Exception:
-        daily = {}
-    for cur, v in daily.items():
-        day = dt.date.fromisoformat(v["day"])
-        out["fx:" + cur] = {"name": cur, "kind": "fx", "value": float(v["rate"]), "date": v["day"], "pct": v["pct"],
-                            "daily": True, "label": _old(day, today)}
-    return out
+    """Every figure a person may pick: {pick: {name, kind, value, date, pct, span, label (the date shown when it is old), blend,
+    count}}, in the yarn master's order, then the cotton varieties, then the currencies. One rule with Market prices'
+    Dashboard and the bell's Market today (GP, 17 Dec 2026, stage 3): rules/market.figures, so the three always agree."""
+    from rules import market
+    return market.figures(today or india(now()).date())
 
 
 def _old(day, today):
@@ -288,10 +242,13 @@ def message(picks, figs, prev=None, today=None, fx_first=FX_FIRST):
     first = [f"fx:{c}" for c in fx_first if f"fx:{c}" in figs]
     chosen = [p for p in picks if p in figs and p not in first and not (p.startswith("fx:") and p[3:] in FX_FIRST)]
     carried = {p: figs[p]["value"] for p in first + chosen}
-    changes = {p: _pct_of(figs[p]["value"], prev[p]) if prev and p in prev else None for p in chosen}
-    quiet = bool(prev) and bool(chosen) and all(p in prev and changes[p] is None for p in chosen)
+    moved = {p: _pct_of(figs[p]["value"], prev[p]) if prev and p in prev else None for p in chosen}
+    # the change shown: the Dashboard's (GP, 17 Dec 2026, stage 3: a yarn vs last month, cotton vs its previous reading), when
+    # the figure carries one (rules/market.figures always does); else, as before, vs the previous morning's message
+    changes = {p: _pct(figs[p].get("pct")) if "pct" in figs[p] else moved[p] for p in chosen}
+    quiet = bool(prev) and bool(chosen) and all(p in prev and moved[p] is None for p in chosen)
     yarns = [p for p in chosen if figs[p]["kind"] == "yarn"]
-    yarns = [p for p in yarns if changes[p]] + [p for p in yarns if not changes[p]]       # a yarn that moved first
+    yarns = [p for p in yarns if moved[p]] + [p for p in yarns if not moved[p]]       # a yarn that moved since the last message first
     cotton = [p for p in chosen if figs[p]["kind"] == "cotton"]
     rest = [p for p in chosen if figs[p]["kind"] not in ("yarn", "cotton")]
     line1 = []
@@ -677,6 +634,12 @@ def start_timer():
                     except Exception as e:
                         from foundation import errors
                         errors.note(e, source="exchange rate fetch")
+                    try:                # GP, 17 Dec 2026 (stage 3): Cotton > Bring in prices' sites, once a day from 4 PM
+                        from rules import cotton_sites
+                        cotton_sites.tick()
+                    except Exception as e:
+                        from foundation import errors
+                        errors.note(e, source="cotton site read")
                     run()
                     if n % 288 == 0:            # once a day
                         tidy()

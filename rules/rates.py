@@ -491,7 +491,16 @@ def add_cotton(payload: dict, who: str = ""):
     if date > clock.today_iso():
         raise common.Refused(400, f"The date {date} is still to come: a cotton price is for a day that has been")
     last = cot.iloc[-1] if len(cot) else {"Variety": "Shankar-6", "Unit": "Rs per candy", "Source": ""}
-    row = {"Date": date, "Variety": last["Variety"], "Price": price, "Unit": last["Unit"],
+    # a variety named (a site's reading, rules/cotton_sites.py, GP 17 Dec 2026): written as its own rows write it, with their unit
+    variety, name = str(payload.get("variety") or "").strip(), None
+    if variety:
+        bare = lambda v: re.sub(r"[^a-z0-9]", "", str(v).lower())  # noqa: E731
+        mine = cot[cot["Variety"].map(bare) == bare(variety)] if len(cot) and "Variety" in cot.columns else cot.iloc[0:0]
+        if len(mine):
+            last = mine.iloc[-1]
+        else:
+            name = variety
+    row = {"Date": date, "Variety": name or last["Variety"], "Price": price, "Unit": last["Unit"],
            "Source": str(payload.get("source") or "").strip() or "Typed in the tool"}
     m["Cotton_Prices"] = pd.concat([cot, pd.DataFrame([row])[cot.columns]], ignore_index=True)
     new = save_masters(m, reason=f"Cotton price added: {date}, Rs {price:g}", who=who, base=seen if seen is not None else at, seen=seen)

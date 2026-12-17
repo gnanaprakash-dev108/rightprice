@@ -13,13 +13,16 @@ own (users and roles on: an admin and a Viewer), on the run's made-up data:
 - D7/D10: Yarn forecast > Fabric cost ahead shows the Budget's own figures (what POST /api/budget answers);
 - D8/D10: a Viewer sees Data sources and Our mills' prices on Bring in prices, none of the three ways in, and no Bring in tab
   under Cotton prices or Exchange rates (an admin sees them all);
-- Q16: the old addresses open where their pieces now live.
+- Q16: the old addresses open where their pieces now live;
+- GP 17 Dec 2026 (stage 3, FE-Market-Dashboard): the Dashboard's four tiles, its watchlist and chart, a row picked changes the
+  price shown; the Cotton prices page's price, chart and list; a phone's list opens a price's own view.
 `cb` is check_browser itself (its App, INIT, IGNORE, DESK, PHONE)."""
 import json
 import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 ADMIN, VIEWER = "gp@example.com", "market.viewer@example.com"
@@ -36,6 +39,7 @@ def run(data, check, cb):
             pass
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
+            dashboard(browser, app, check, cb)
             yarn_months(browser, app, check, cb)
             yarn_real(browser, app, check, cb)
             cost_ahead(browser, app, check, cb)
@@ -96,9 +100,68 @@ def cost_ahead(browser, app, check, cb):
     page.context.close()
 
 
+def dashboard(browser, app, check, cb):
+    """GP 17 Dec 2026 (stage 3): Market prices > Dashboard and the Cotton prices page, on the run's made-up prices, with two
+    made-up daily USD and EUR rates of made-up days (2019), written straight into the run's database and taken out again."""
+    import psycopg
+    with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+        for day, (u, e) in {"2019-04-01": (69.50, 78.90), "2019-04-02": (69.60, 79.00)}.items():
+            for cur, r in (("USD", u), ("EUR", e)):
+                conn.execute("INSERT INTO fx_daily (currency, day, rate, source, fetched_at) VALUES (%s, %s, %s, 'FBIL', '2019-04-02T08:15:00') "
+                             "ON CONFLICT DO NOTHING", (cur, day, r))
+        conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+    try:
+        _dashboard(browser, app, check, cb)
+    finally:
+        with psycopg.connect(cb.DB["url"], autocommit=True, connect_timeout=10) as conn:
+            conn.execute("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
+            conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'fx'")
+
+
+def _dashboard(browser, app, check, cb):
+    d = app.api("/api/market", who=ADMIN)
+    page = tab(browser, cb)
+    open_at(page, app, "market")
+    page.wait_for_selector(".pg .mk-row")
+    page.wait_for_function("() => !!document.querySelector('.pg .mk-chart canvas')")
+    first = page.inner_text(".pg .mk-dname")
+    tiles = page.evaluate("() => [...document.querySelectorAll('.pg .mk-tile')].map(t => t.dataset.id)")
+    rows = page.evaluate("() => [...document.querySelectorAll('.pg .mk-row')].map(t => t.dataset.id)")
+    other = rows[1] if len(rows) > 1 else None
+    if other:
+        page.click(f".pg .mk-row[data-id='{other}']")
+        page.wait_for_function("n => document.querySelector('.pg .mk-dname').textContent !== n", arg=first)
+    picked = page.inner_text(".pg .mk-dname")
+    canvas = page.locator(".pg .mk-chart canvas").count()
+    tabs = page.evaluate("() => [...document.querySelectorAll('.main .framehead .tab')].map(t => t.textContent.trim())")
+    yarns = [i["id"] for i in d["groups"]["yarn"]]
+    check("Market prices (GP 17 Dec 2026): the Dashboard is Market prices' first tab and shows four tiles (USD, EUR, Shankar-6, a yarn), the yarn watchlist "
+          "with a chart, and a row picked changes the price shown",
+          tiles == d["today"] and tiles[:3] == ["fx:USD", "fx:EUR", "cotton:Shankar-6"] and len(tiles) == 4 and rows == yarns and other and picked != first and canvas >= 1
+          and tabs[:1] == ["Dashboard"] and not page.errors, f"{tiles} {d['today']} {rows[:4]} {first!r}->{picked!r} canvas {canvas} tabs {tabs} {page.errors[:3]}")
+    open_at(page, app, "cotton")
+    page.wait_for_function("() => !!document.querySelector('.pg .cot-main canvas') || !!document.querySelector('.pg .cot-main .empty')")
+    cot = {"rows": page.locator(".pg .cot-row").count(), "canvas": page.locator(".pg .cot-main canvas").count(),
+           "big": page.inner_text(".pg .cot-big") if page.locator(".pg .cot-big").count() else ""}
+    check("Cotton prices (GP 17 Dec 2026): the picked cotton's price and chart beside the list of cottons",
+          cot["rows"] == len(d["groups"]["cotton"]) >= 1 and cot["canvas"] >= 1 and re.search(r"\d", cot["big"]) and not page.errors, f"{cot} {page.errors[:3]}")
+    page.context.close()
+    page = tab(browser, cb, size=cb.PHONE)
+    open_at(page, app, "market")
+    page.wait_for_selector(".pg .mk-pitem")
+    items = page.locator(".pg .mk-pitem").count()
+    page.click(".pg .mk-pitem >> nth=0")
+    page.wait_for_function("() => !!document.querySelector('.pg .mk-pdetail .mk-chart canvas')")
+    ph = {"items": items, "hash": page.evaluate("location.hash"), "name": page.inner_text(".pg .mk-pdetail .mk-dname")}
+    check("Market prices on a phone (GP 17 Dec 2026): a list of prices; a row opens its own view with the price's chart",
+          items == len(yarns) and ph["hash"] == "#market/" + urllib.parse.quote(yarns[0], safe="") and ph["name"] == d["groups"]["yarn"][0]["name"] and not page.errors,
+          f"{ph} {page.errors[:3]}")
+    page.context.close()
+
+
 def viewer(browser, app, check, cb):
     def tabs(page):
-        return page.evaluate("() => [...document.querySelectorAll('.main .framehead .tab')].map(t => t.textContent.trim())")
+        return page.evaluate("() => [...document.querySelectorAll('.main .framehead :is(.tab, .pchip)')].map(t => t.textContent.trim())")
     seen = {}
     for who in (VIEWER, ADMIN):
         page = tab(browser, cb, who)

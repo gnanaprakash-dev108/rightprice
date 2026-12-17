@@ -10,7 +10,7 @@
    only when opened. */
 (function () {
   "use strict";
-  const { h, fill, fmt } = RP.kit;
+  const { h, fill, fmt, changePill, sparkline } = RP.kit;
   const API = "/api/notifications";
   const S = { d: null, sub: null, err: "", msg: "", msgBad: false, test: null, testBusy: false, until: 0, busy: false, filter: "", saved: "", pending: null, el: null, body: null, anchor: null };
 
@@ -48,9 +48,13 @@
     const mine = ++loads;
     const sub = await currentSub();
     let d = null, err = "";
+    // Market today (GP, 17 Dec 2026, stage 3): the Dashboard's strip, from the same figures as the 7 AM message (GET /api/market)
+    const market = fetch("/api/market?view=today", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     try { d = await call("/yarn" + (sub ? "?endpoint=" + encodeURIComponent(sub.endpoint) : "")); }
     catch (e) { err = e.message; }
+    const m = await market;
     if (mine !== loads) return;
+    S.market = m;
     S.sub = sub; S.err = err;
     if (d) { S.d = d; if (S.pending) S.d.picks = S.pending; }
     draw();
@@ -248,14 +252,23 @@
         btn("Turn off", "line nt-small", () => turnOff(dv), { disabled: S.busy ? true : null, "aria-label": `Turn off ${dv.label || "this device"}` })))));
   }
 
+  // the strip: USD, EUR, Shankar-6 and one yarn, each with its price, today's % and its small line; a row opens the Dashboard
+  function marketToday() {
+    const m = S.market;
+    if (!m || !m.items || !m.items.length) return null;
+    const money = it => it.kind === "fx" ? fmt(it.value, 2) : it.kind === "cotton" ? fmt(it.value, 0) : fmt(it.value, Math.abs(it.value - Math.round(it.value)) > 0.004 ? 2 : 0);
+    return h("div", { class: "nt-sec nt-first nt-market" }, h("h3", {}, "Market today"),
+      h("ul", { class: "nt-mlist" }, m.items.map(it => h("li", {}, h("a", { class: "nt-mrow", href: "#market/" + encodeURIComponent(it.id), "data-id": it.id, onclick: () => close() },
+        h("span", { class: "nt-mname" }, it.name), sparkline(it.points, { w: 64, h: 22 }), h("span", { class: "nt-mval" }, "Rs " + money(it)), changePill(it.pct))))));
+  }
   function draw() {
     if (!S.body || !S.body.isConnected) return;
     const d = S.d;
     // drawn again in place: the list's scroll, the sheet's scroll and the box or tick box in use are kept
     const was = S.body.querySelector(".nt-list"), listTop = was ? was.scrollTop : 0, scroller = S.el && (S.el.querySelector(".bsbody") || S.el), top = scroller ? scroller.scrollTop : 0;
     const act = document.activeElement, focusSel = act && S.body.contains(act) ? (act.dataset.pick ? `[data-pick="${CSS.escape(act.dataset.pick)}"]` : act.dataset.nt ? `[data-nt="${act.dataset.nt}"]` : act.classList.contains("nt-find") ? ".nt-find" : null) : null;
-    fill(S.body,
-      h("div", { class: "nt-sec nt-first" },
+    fill(S.body, marketToday(),
+      h("div", { class: "nt-sec" + (S.market && S.market.items && S.market.items.length ? "" : " nt-first") },
         h("h3", {}, "Yarn prices at 7 AM"),
         h("p", { class: "nt-line" }, (d && d.window) || "Every day at 7:00 India time", ", on each device you turn it on."),
         S.err ? h("p", { class: "nt-line nt-warn", role: "alert" }, S.err) : !d ? h("p", { class: "nt-line" }, "Loading…") : deviceBlock(),

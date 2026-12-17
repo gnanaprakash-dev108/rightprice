@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- "Sites read every day": CAI (read), CCI, MCX and ICE / Cotlook (a link and a switch; Read now says Coming soon when clicked), each with how often and the last read; an Admin turns each on or off. Readings wait for a person's Keep or Discard the first time. The form to add a price is kept, folded under "Add a price".
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## The cold review's fixes (13 Dec 2026, branch claude/project-thread-uk0rgw, stage 1; the cold review of stage 1; not merged)
 
 - Screen readers: each box carries its label attribute; Web Awesome's label visually hidden in the flow (no longer display:none), the look unchanged.

@@ -14,7 +14,7 @@ window.RP_BLOCKS = (() => {
   const PAGES = {
     dashboard: "FE-Home",
     rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", uploads: "FE-RightCost-Uploads", meeting: "FE-Meeting", club: "FE-Club",
-    yarn: "FE-Market-Yarn", cotton: "FE-Market-Cotton", fx: "FE-Market-FX", freight: "FE-Rates-Freight",
+    market: "FE-Market-Dashboard", yarn: "FE-Market-Yarn", cotton: "FE-Market-Cotton", fx: "FE-Market-FX", freight: "FE-Rates-Freight",
     intake: "FE-Market-BringIn", "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn", ratecard: "FE-Rates-RateCard", costsheets: "FE-Rates-CostSheets",
     settings: "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", forecast: "FE-Market-YarnForecast", budget: "FE-Market-CostAhead",
     "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "order-groups": "FE-Purchases-OrderGroups", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",

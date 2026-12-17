@@ -84,12 +84,14 @@ function renderRail() {
       hidden: (it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length) || (it.page && typeof pageOpen === "function" && !pageOpen(it.page)) ? true : null,          // a menu that offers this person nothing, or a page closed to them (part B9)
       onclick: e => {
         if (railTapOpens(e)) return;
-        if (it.hash && onPhone() && sheetStep()) {
-          if (holdFor("#" + it.hash)) return;
+        // a phone's Prices opens Market prices' Dashboard, not its menu (GP, 17 Dec 2026, stage 3: its tab row leads on)
+        const hash = it.hash || (onPhone() && it.phoneHash && (typeof pageOpen !== "function" || pageOpen(it.phoneHash)) ? it.phoneHash : null);
+        if (hash && onPhone() && sheetStep()) {
+          if (holdFor("#" + hash)) return;
           // the page picked takes the open sheet's step in the history, so Back returns to the page before it
-          closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
+          closeLayers(true); history.replaceState(null, "", "#" + hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
         }
-        if (it.hash) { closeLayers(); railFold(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
+        if (hash) { closeLayers(); railFold(); if (location.hash.slice(1) === hash) route(); else location.hash = "#" + hash; }
         else { openFly.event = e; openFly(it.fly, e.currentTarget); }
       },
       onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) railAim(e.currentTarget, () => openFly(it.fly, e.currentTarget, true)); } : null },
@@ -503,21 +505,35 @@ if (!RP.pages["all-uploads"]) {
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
-  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
+  // Market prices (GP, 17 Dec 2026, stage 3, GP's pictures 1 and 6): one tab row of its sections (Dashboard · Yarn prices ·
+  // Cotton prices · Exchange rates) on each of its pages, the section's own tabs as pill chips under it (as Purchases')
+  const marketRow = place.menu === "market" && place.key ? Object.entries(CONFIG.sections).filter(([k, sec]) => sec.menu === "market" && sectionHref(k)) : [];
+  const tabs = marketRow.length > 1
+    ? h("div", { class: "tabs", role: "tablist", "aria-label": MENU_NAME.market }, marketRow.map(([k, sec]) => {
+      const on = k === place.key;
+      return h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : ""), "aria-selected": String(on), "data-tab": k,
+        onclick: () => { const to = sectionHref(k); if (to && location.hash !== to) location.hash = to; } }, k === "market" ? "Dashboard" : sec.title);
+    }))
+    : tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
+      const soon = !!(o && o.soon), on = k === place.tab;
+      const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
+        onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
+      return soon ? soonOn(b) : b;
+    })) : null;
+  const chips = marketRow.length > 1 && tabsOf.length > 1 ? RP.kit.chipRow(h("div", { class: "purchchips mkchips", role: "group", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
     const soon = !!(o && o.soon), on = k === place.tab;
-    const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
-      onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
-    return soon ? soonOn(b) : b;
-  })) : null;
+    const c = h("a", { class: "pchip" + (on ? " on" : "") + (soon ? " soon" : ""), href: soon ? null : "#" + k, "data-chip": k, "aria-current": on ? "page" : null, role: soon ? "link" : null, tabindex: soon ? "0" : null }, label);
+    return soon ? soonOn(c) : c;
+  }))) : null;
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
   // a tab titling its own page (own: Yarn forecast, Mill cost sheets): Menu › Tab, and › its page when another page sits under it
   const crumb = RP.kit.crumb(place.menu && place.menu !== "home" && menuName ? menuName : null,
-    ...(place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
+    ...(place.key === "market" ? ["Dashboard"] : place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
       : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
-    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
+    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs, chips)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
