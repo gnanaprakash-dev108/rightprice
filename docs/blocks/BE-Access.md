@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## do:share_lines; Delete forever takes shares (17 Dec 2026, branch claude/share-lines; not merged)
+
+New permission do:share_lines ("Share Right cost lines with people, to look at"), fixed to Admin (added to FIXED on a line of
+its own). rules/delete_forever.py: a line deleted forever takes its line_share rows and its Log's share entries; a person deleted
+forever takes the lines shared with them. Checked: check_server parts share and delete_forever, access.
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 `rules/delete_forever.py`: deleting a Right cost line forever also deletes its Log's entries of choices changed in New

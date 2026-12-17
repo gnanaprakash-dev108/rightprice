@@ -16,7 +16,7 @@ def _negos(viewer=None):
     if viewer is None or viewer.all:
         return got
     own = rightcost.line_owners()
-    return {k: v for k, v in got.items() if not k.startswith("Fabric list|") or viewer.sees(own.get(k.split("|", 1)[1], ""))}
+    return {k: v for k, v in got.items() if not k.startswith("Fabric list|") or viewer.sees_line(own.get(k.split("|", 1)[1], ""), k.split("|", 1)[1])}
 
 
 def _viewer(viewer):

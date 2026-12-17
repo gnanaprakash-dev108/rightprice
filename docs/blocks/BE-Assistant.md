@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Share lines: no tool (17 Dec 2026, branch claude/share-lines; not merged)
+
+mcp_server.py includes rules/line_share.py's NOT_MIRRORED (one line): sharing is a click on Right cost's list. Claude's reads
+through a person's sign-in show the lines shared with them, as the screens do.
+
 ## Saving from New cost updates the same line (16 Dec 2026, branch claude/newcost-save-same-line; GP's "Stage 1"; not merged)
 
 `add_fabric_to_list` with `replaces_key` now updates that line in place (the same key; status, remarks, steps and mill columns

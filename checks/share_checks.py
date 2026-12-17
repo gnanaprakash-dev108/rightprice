@@ -1,0 +1,138 @@
+"""Admin shares chosen Right cost lines with people, to look at (GP, 17 Dec 2026; rules/line_share.py): the server's checks, on
+made-up people and made-up lines only. An Admin shares 2 of a Buyer's 3 lines with another Buyer and a Viewer: they see exactly
+those 2 (marked "Shared by" the Admin) and not the third; every change they try on a shared line is refused; the Admin sees who
+each line is shared with, and its Log names the share; unsharing takes a line away; Delete forever of a line or a person takes
+its shares; only an Admin may share. Called by check_server.py's part "share" with one line."""
+import os
+
+ADM, OWNER, OTHER, VIEW, GONE, GP = ("sha.admin@example.com", "sam.buyer@example.com", "sia.buyer@example.com",
+                                    "vic.viewer@example.com", "pip.person@example.com", "gp@example.com")
+MILL = "MU Share Mill"          # made up
+WORDS = "shared with you to look at"
+
+
+def h(email):
+    return {"X-MS-CLIENT-PRINCIPAL-NAME": email}
+
+
+def run(c, check, server):
+    """The screens are people's here (as checks/delete_forever_checks.py): the caller is cleared for the part."""
+    from rules import access
+    mark = access.assistant_as(None)
+    os.environ["RIGHTPRICE_ADMINS"] = GP
+    try:
+        _run(c, check, "Share lines:")
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
+        access.assistant_reset(mark)
+
+
+def _run(c, check, k):  # noqa: C901
+    import masters
+    import store
+    from rules import access
+    for email, name, role in ((ADM, "Sha Admin", "Admin"), (OWNER, "Sam Buyer", "Buyer"), (OTHER, "Sia Buyer", "Buyer"),
+                              (VIEW, "Vic Viewer", "Viewer"), (GONE, "Pip Person", "Buyer")):
+        c.post("/api/users/add", json={"email": email, "name": name, "role": role}, headers=h(GP))
+
+    def count(sql, args):
+        return store.get()._read(lambda cc: cc.one(sql, args)[0])
+
+    # ---------------------------------------------------------------- who may share
+    mes = {e: c.get("/api/me", headers=h(e)).json() for e in (ADM, OWNER, VIEW)}
+    check(f"{k} do:share_lines is Admin's alone (fixed): /api/me allows it to the Admin, not to a Buyer or a Viewer",
+          "do:share_lines" in access.FIXED and "do:share_lines" in mes[ADM]["allowed"]
+          and not any("do:share_lines" in mes[e]["allowed"] for e in (OWNER, VIEW))
+          and not any("do:share_lines" in access.DEFAULTS[r] for r in (access.RATES, access.BUYER, access.VIEWER)), "")
+
+    lines = [str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": f"MU-SHR-{n}", "Supplier": MILL}),
+                        headers=h(OWNER)).json()["id"]) for n in (1, 2, 3)]
+    keys = [f"Fabric list|{i}" for i in lines]
+    two = keys[:2]
+    refused = {e: c.post("/api/lines/share", json={"keys": two, "emails": [OTHER]}, headers=h(e)).status_code for e in (OWNER, OTHER, VIEW)}
+    check(f"{k} a Buyer (the lines' owner too) and a Viewer get 403 sharing", set(refused.values()) == {403}, str(refused))
+    bad = [c.post("/api/lines/share", json=p, headers=h(ADM)).status_code for p in (
+        {"keys": [], "emails": [OTHER]}, {"keys": two, "emails": []}, {"keys": two, "emails": ["nobody@example.com"]},
+        {"keys": ["Fabric list|999999999"], "emails": [OTHER]}, {"keys": ["Purchase orders|X"], "emails": [OTHER]})]
+    check(f"{k} no lines, no people, a person not on Users and roles, a line not there, a purchase row: refused, nothing shared",
+          bad == [400, 400, 404, 404, 400] and count("SELECT count(*) FROM line_share WHERE email = %s", (OTHER,)) == 0, str(bad))
+
+    # ---------------------------------------------------------------- Admin shares 2 of the 3
+    before = {e: {str(r["id"]) for r in c.get("/api/costs", headers=h(e)).json()["rows"] if r["source"] == "Fabric list"} for e in (OTHER, VIEW)}
+    r = c.post("/api/lines/share", json={"keys": two, "emails": [OTHER, VIEW, GONE]}, headers=h(ADM))
+    check(f"{k} the Admin shares 2 lines with 3 people: answered with who each is shared with", r.status_code == 200
+          and all(sorted(x["email"] for x in r.json()["shares"].get(kk, [])) == sorted([OTHER, VIEW, GONE]) for kk in two)
+          and "2 lines shared" in r.json().get("words", ""), r.text[:300])
+    again = c.post("/api/lines/share", json={"keys": two, "emails": [OTHER]}, headers=h(ADM))
+    check(f"{k} sharing again changes nothing", again.status_code == 200 and "nothing changed" in again.json()["words"]
+          and count("SELECT count(*) FROM line_share WHERE email = %s", (OTHER,)) == 2, again.text[:200])
+    for e in (OTHER, VIEW):
+        rows = [x for x in c.get("/api/costs", headers=h(e)).json()["rows"] if x["source"] == "Fabric list"]
+        got = {str(x["id"]): x for x in rows if str(x["id"]) not in before[e]}
+        check(f"{k} {e.split('@')[0]}: Right cost lists exactly the 2 shared lines, each marked 'Shared by Sha Admin', not the third, no owner sent",
+              set(got) == set(lines[:2]) and all(x.get("shared_by") == "Sha Admin" and "owner_email" not in x for x in got.values()),
+              str({i: x.get("shared_by") for i, x in got.items()}))
+    own = [x for x in c.get("/api/costs", headers=h(OWNER)).json()["rows"] if str(x.get("id")) in lines]
+    check(f"{k} the owner still sees all 3 as their own (not marked shared)", len(own) == 3 and not any(x.get("shared_by") for x in own), str(len(own)))
+    one = c.get("/api/costs", params={"key": keys[0]}, headers=h(OTHER))
+    third = c.get("/api/costs", params={"key": keys[2]}, headers=h(OTHER))
+    log = c.get("/api/item-status/log", params={"key": keys[0]}, headers=h(OTHER))
+    line = c.get("/api/check-inputs/line", params={"key": keys[0]}, headers=h(OTHER))
+    check(f"{k} the fabric page reads: its row, its Log, Check the inputs (may not change); the third line is not found",
+          one.status_code == 200 and len(one.json()["rows"]) == 1 and third.status_code == 404 and log.status_code == 200
+          and line.status_code == 200 and line.json()["may_change"] is False,
+          f"{one.status_code} {third.status_code} {log.status_code} {line.status_code} {line.text[:120]}")
+
+    # ---------------------------------------------------------------- look only: every change refused
+    i0, k0 = lines[0], keys[0]
+    tries = {
+        "New cost save": c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MU-SHR-1", "Supplier": MILL, "EPI": 150, "_id": i0}), headers=h(OTHER)),
+        "status": c.post("/api/item-status", json={"changes": {k0: {"status": "To negotiate"}}}, headers=h(OTHER)),
+        "close": c.post("/api/check-inputs/close", json={"key": k0, "reason": "Agreed"}, headers=h(OTHER)),
+        "step": c.post("/api/negotiations/event", json={"key": k0, "kind": "Mill's quote", "price": 250, "code": "MU-SHR-1", "supplier": MILL}, headers=h(OTHER)),
+        "remove": c.post("/api/list/remove", json={"ids": [i0]}, headers=h(OTHER)),
+        "alert seen": c.post("/api/alerts/seen", json={"ids": [i0]}, headers=h(OTHER)),
+    }
+    said = {n: (x.status_code, WORDS in str(x.json().get("detail", "")).lower()) for n, x in tries.items()}
+    check(f"{k} a Buyer it is shared with may not change it: New cost save, status, Check the inputs close, a step, remove, alert seen "
+          "all refused (403) in plain words", all(v == (403, True) for v in said.values()), str(said))
+    vtries = [c.post("/api/item-status", json={"changes": {k0: {"status": "To negotiate"}}}, headers=h(VIEW)).status_code,
+              c.post("/api/negotiations/event", json={"key": k0, "kind": "Mill's quote", "price": 250}, headers=h(VIEW)).status_code]
+    still = c.get("/api/costs", params={"key": k0}, headers=h(OWNER)).json()["rows"][0]
+    check(f"{k} a Viewer it is shared with is refused too; the line is as it was (EPI, no step, no status)",
+          vtries == [403, 403] and float(still.get("epi") or 0) == float(masters.EXAMPLE_ROW["EPI"])
+          and count("SELECT count(*) FROM negotiation_step WHERE negotiation_key = %s", (k0,)) == 0
+          and count("SELECT count(*) FROM item_status WHERE key = %s", (k0,)) == 0, str(vtries) + str(still.get("epi")))
+
+    # ---------------------------------------------------------------- the Admin sees who; the Log names it
+    sh = c.get("/api/lines/shares", params={"keys": ",".join(keys)}, headers=h(ADM))
+    alog = c.get("/api/item-status/log", params={"key": k0}, headers=h(ADM)).json()["log"]
+    olog = log.json()["log"]
+    check(f"{k} the Admin: who each line is shared with (by name), the people to pick from; its Log says 'Shared to look at with ...' "
+          "(not shown to the person it is shared with)",
+          sh.status_code == 200 and sorted(x["name"] for x in sh.json()["shares"].get(k0, [])) == ["Pip Person", "Sia Buyer", "Vic Viewer"]
+          and keys[2] not in sh.json()["shares"] and any(p["email"] == OTHER for p in sh.json()["people"])
+          and any("Shared to look at with" in str(e.get("change")) for e in alog) and not any("Shared" in str(e.get("change")) for e in olog),
+          sh.text[:200] + str(alog)[:200])
+
+    # ---------------------------------------------------------------- stop sharing
+    un = c.post("/api/lines/unshare", json={"keys": [keys[1]], "emails": [OTHER]}, headers=h(ADM))
+    left = {str(x["id"]) for x in c.get("/api/costs", headers=h(OTHER)).json()["rows"] if x["source"] == "Fabric list"} - before[OTHER]
+    check(f"{k} Stop sharing one line with one person: they see the other line only; the Viewer still sees both",
+          un.status_code == 200 and left == {lines[0]} and c.get("/api/costs", params={"key": keys[1]}, headers=h(OTHER)).status_code == 404
+          and c.get("/api/costs", params={"key": keys[1]}, headers=h(VIEW)).status_code == 200, un.text[:200] + str(left))
+    nu = c.post("/api/lines/unshare", json={"keys": two, "emails": [OTHER]}, headers=h(OWNER)).status_code
+    check(f"{k} a Buyer may not stop sharing either (403)", nu == 403, str(nu))
+
+    # ---------------------------------------------------------------- Delete forever takes the shares
+    dp = c.post("/api/delete-forever", json={"kind": "person", "ids": [GONE]}, headers=h(ADM))
+    check(f"{k} Delete forever of a person takes the lines shared with them",
+          dp.status_code == 200 and count("SELECT count(*) FROM line_share WHERE email = %s", (GONE,)) == 0, dp.text[:200])
+    dl = c.post("/api/delete-forever", json={"kind": "line", "ids": [i0]}, headers=h(ADM))
+    check(f"{k} Delete forever of a line takes its shares and its Log's share entries",
+          dl.status_code == 200 and count("SELECT count(*) FROM line_share WHERE line_id = %s", (i0,)) == 0
+          and count("SELECT count(*) FROM audit_log WHERE entity = 'list_share' AND entity_id = %s", (i0,)) == 0
+          and i0 not in {str(x["id"]) for x in c.get("/api/costs", headers=h(VIEW)).json()["rows"] if x["source"] == "Fabric list"}, dl.text[:200])
+    # the made-up lines left go (they are nobody's business after this part)
+    c.post("/api/delete-forever", json={"kind": "line", "ids": lines[1:]}, headers=h(ADM))
+    check(f"{k} nothing of the part is left shared", count(f"SELECT count(*) FROM line_share WHERE line_id IN {store._in(3)}", lines) == 0, "")

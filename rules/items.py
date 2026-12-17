@@ -28,7 +28,7 @@ def item_log(key: str):
     if not KEY.match(key):
         raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
     from rules import rightcost
-    rightcost.owned_or_404([key])           # H9
+    rightcost.owned_or_404([key], read=True)        # H9 (a line shared with the person to look at: its Log too)
     log = store.get().read_item_log(key)
     if key.startswith("Fabric list|"):      # GP, 16 Dec 2026: each choice changed in New cost ("PPI 90 → 80"), with who and when
         from rules import fabric_list
@@ -38,7 +38,11 @@ def item_log(key: str):
         got = audit.rows(limit=200, entity=fabric_list.LOG_ENTITY, entity_id=line_id)["rows"]
         # a save from Check the inputs is named so (its "via"); a close there too (GP, 16 Dec 2026, Stage 2)
         got += audit.rows(limit=200, entity=check_inputs.ENTITY, entity_id=line_id)["rows"]
-        how = lambda r: check_inputs.HOW if r["entity"] == check_inputs.ENTITY or (r.get("after") or {}).get("via") == check_inputs.HOW else "New cost"
+        from rules import line_share            # shared to look at, and stopped (GP, 17 Dec 2026): for whoever sees everyone
+        if rightcost.viewer_now().all:
+            got += audit.rows(limit=200, entity=line_share.ENTITY, entity_id=line_id)["rows"]
+        how = lambda r: ("Share" if r["entity"] == line_share.ENTITY else check_inputs.HOW if r["entity"] == check_inputs.ENTITY
+                         or (r.get("after") or {}).get("via") == check_inputs.HOW else "New cost")
         log = sorted(log + [{"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"]} for r in got],
                      key=lambda e: str(e["at"]), reverse=True)
     return {"key": key, "log": log}

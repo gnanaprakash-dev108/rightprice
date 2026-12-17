@@ -150,12 +150,15 @@ PERMISSIONS = [
     ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
      "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
      "delete anything forever", ""),
+    # GP, 17 Dec 2026: an Admin shares chosen Right cost lines with any person, to look at only (rules/line_share.py)
+    ("do:share_lines", "Share Right cost lines with people, to look at (an admin's alone)", "share Right cost lines with people", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
 FIXED = {"page:users", "do:manage_users", "do:delete_forever", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings", "do:restore_rates"}     # Admin's alone; not given to another role on the admin page
+FIXED = FIXED | {"do:share_lines"}                  # GP, 17 Dec 2026: sharing Right cost lines to look at is an admin's alone
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)

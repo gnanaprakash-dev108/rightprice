@@ -204,7 +204,7 @@ def list_view(options: dict = None, viewer=None):
     val = _list_view(options)
     if viewer is None or viewer.all:
         return val
-    rows = [i for i in val["rows"] if viewer.sees(i.get("owner"))]
+    rows = [i for i in val["rows"] if viewer.sees_line(i.get("owner"), i.get("id"))]      # with the lines shared with them (GP, 17 Dec 2026)
     return dict(val, rows=rows, yarns_in_use=sorted({i["inputs"][k] for i in rows if i["inputs"] for k in ("Warp yarn", "Weft yarn")
                                                      if i["inputs"].get(k)}))
 

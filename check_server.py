@@ -157,6 +157,8 @@ CHECK_TAGS = {
     "same_line": ["BE-RightCost", "FE-CreateCost", "FE-Fabric-Page"],
     # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may
     "check_inputs": ["BE-RightCost", "FE-Fabric-Page", "FE-RightCost-List"],
+    # GP, 17 Dec 2026 (checks/share_checks.py): Admin shares chosen Right cost lines with people, to look at only
+    "share": ["BE-RightCost", "BE-Access", "DB-Calculator", "FE-RightCost-List", "FE-Fabric-Page"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -1202,6 +1204,9 @@ def main():
         if TAGS.unit("delete_forever"):     # GP, 15-16 Dec 2026: Admin may delete anything forever (checks/delete_forever_checks.py)
             __import__("checks.delete_forever_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("delete_forever_checks", lap)
+        if TAGS.unit("share"):              # GP, 17 Dec 2026: Admin shares Right cost lines to look at (checks/share_checks.py)
+            __import__("checks.share_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("share_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

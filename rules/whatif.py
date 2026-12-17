@@ -484,6 +484,8 @@ def breakup_view(key):
 def breakup_save(payload, who=""):
     p = payload or {}
     key = str(p.get("key") or "")
+    from rules import rightcost
+    rightcost.owned_or_404([key])           # a line shared to look at (GP, 17 Dec 2026) is not the person's to change
     v = breakup_view(key)
     names = {l["name"] for l in v["lines"]}
     lines = {}

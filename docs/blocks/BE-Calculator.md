@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A shared line's mill break-up is not saved (17 Dec 2026, branch claude/share-lines; not merged)
+
+rules/whatif.py breakup_save asks rightcost.owned_or_404 first: a line an Admin shared with someone to look at is read
+(breakup_view) but its break-up is saved only by its owner or an Admin.
+
 ## One-at-a-time lines on their own choices (17 Dec 2026, branch claude/own-figure-recalc)
 
 GP's answer of 17 Dec: a line added one at a time (upload kind "Added from Create cost") whose choices are not its code's

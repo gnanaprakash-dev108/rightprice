@@ -260,6 +260,9 @@ GP asked for this: say it at once, kindly and in one line, when:
   lines are per person: each person sees only their own lines and uploads; Admin, or a role given "See everyone's Right
   cost", sees everyone's. A bulk upload adds a line only when it has every input; any other line is never added and says
   why in plain words ("PPI missing").
+- **Admin may share chosen Right cost lines with any person, to look at (GP, 17 Dec 2026):** Admin ticks lines on Right cost,
+  ⋮ › Share with… picks people; they see those lines marked "Shared by <Admin>" and cannot change them. Stop sharing… takes
+  them back. Only Admin shares.
 
 ## 14. Claude's side of the work, followed every time (GP, 13 Dec 2026)
 

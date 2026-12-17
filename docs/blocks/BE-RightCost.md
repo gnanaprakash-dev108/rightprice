@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Admin shares Right cost lines to look at (17 Dec 2026, branch claude/share-lines; not merged)
+
+GP: "admin can select one or multiple style and share view permissions to any user". New `rules/line_share.py` (a part's
+Router, do:share_lines): POST /api/lines/share and /api/lines/unshare {keys, emails}, GET /api/lines/shares?keys= (who each
+line is shared with, and the people to pick from). `rightcost.Viewer` holds `shared` (the line ids shared with the viewer, read
+from line_share when the "users" version moves); `sees_line` and `sees_row` let a shared line be read (costs_for marks it
+`shared_by`, keys_seen, list_view, the tracker's read, the Log by `owned_or_404(read=True)`); every write keeps the owner test
+(`sees`, owned_or_404), which now answers 403 "This line was shared with you to look at; only its owner or an Admin can change
+it." for a shared line. Each share and stop is a change-record entry (entity list_share) on the line's Log (Admin only).
+Checked: check_server part share (checks/share_checks.py).
+
 ## The refresh button's route (17 Dec 2026, branch claude/own-figure-recalc)
 
 `POST /api/costs/recalculate` (`rightcost.recalculate`, page:rightcost, changes no data): asks the brain to look now and

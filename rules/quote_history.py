@@ -273,7 +273,7 @@ def history_view(code, viewer=None):
         raise common.Refused(400, "Give the fabric code")
     live = [r for r in walkaway.rows(viewer) if str(r.get("code")) == code]
     with store.get().tx() as c:
-        kept = [k for k in dqh.of_code(c, code) if viewer.sees(k.get("owner_email"))]
+        kept = [k for k in dqh.of_code(c, code) if viewer.sees_line(k.get("owner_email"), k.get("quote_id"))]
     if not live and not kept:
         raise common.Refused(404, f"No quote of {code[:40]} is kept")
     out, seen = [], set()

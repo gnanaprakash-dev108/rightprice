@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Share lines put on the app (17 Dec 2026, branch claude/share-lines; not merged)
+
+server.py: one line includes rules/line_share.py (its three addresses and their permission).
+
 ## Yarns added by costings (14 Dec 2026, branch yarn-month-rules; GP's Yarn prices by month, R4; not merged)
 
 `server.py`: imports rules.yarn_prices (sets masters.AUTO_YARN); the middleware YarnsAddedByCostings adds the yarns a request's
