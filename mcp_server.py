@@ -108,6 +108,17 @@ NOT_MIRRORED = {
     "POST /api/cotton-sites/switch": "a cotton price site's on/off switch, an Admin's on the screen (Cotton prices > Bring in prices)",
     "POST /api/cotton-sites/read": "Read now, an Admin's click on the screen; the app reads a site switched on by itself every day",
     "POST /api/cotton-sites/decide": "a site's reading kept or discarded: a person's OK on the screen, never the assistant's",
+    # GP, 17 Dec 2026 (stage 4): Yarn prices' mill sheets, From the web and Suggestions are a person's on the screen (Market prices >
+    # Yarn prices); a web price reaches a costing only by a person's Keep, never by itself; a tool of their own waits for GP's word
+    "GET /api/yarn-upload-targets": "the sheets a yarn prices file can go into, for the screen's Upload (Bring in prices)",
+    "POST /api/yarn-sheets": "+ Create new: a mill's yarn sheet, an Admin's click on the screen (Market prices > Yarn prices > In-house)",
+    "POST /api/yarn-sheets/{sheet_id}/{month}": "one Save of a mill's sheet for a month, typed in the table on the screen",
+    "POST /api/yarn-sheets/{sheet_id}/{month}/upload": "a mill's yarn prices file brought in on the screen (Bring in prices > Upload)",
+    "POST /api/yarn-suggestions/keep": "a web price kept into a mill's sheet: a person's Keep on the screen (Suggestions), never the assistant's",
+    "POST /api/yarn-web/keep": "a web site's reading kept: a person's OK on the screen (Bring in prices > Web sites), never the assistant's",
+    "POST /api/yarn-web/skip": "a web site's reading skipped: a person's click on the screen (Bring in prices > Web sites)",
+    "POST /api/yarn-web/sites": "a web address added, an Admin's on the screen (Bring in prices > Web sites)",
+    "POST /api/yarn-web/sites/switch": "a yarn price site's on/off switch, an Admin's on the screen (Bring in prices > Web sites)",
     "POST /api/delete-forever": "Delete forever (Admin's alone, GP 15-16 Dec 2026) is a click on the screens; no assistant tool deletes for good",
     # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
     # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
