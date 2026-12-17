@@ -224,7 +224,12 @@ def _figures(c, email):
     """A person's own figures, each read as the page reads it (None: not read): the sums a line shared with them to look at must
     never move (GP, 17 Dec 2026, "No, show them apart"). Mills, Negotiate first and the meeting sheet open to everyone for the
     moment (calc_feature, as checks/per_person_checks.py)."""
+    import time
     from rules import calculator
+    for _ in range(240):            # the figures as worked out, not while the background work brings them up to date
+        if c.get("/api/costs/status", headers=h(GP)).json().get("ready"):
+            break
+        time.sleep(0.5)
     was = calculator.settings()["calc_feature"]
     c.post("/api/calculator/settings", json={"values": {"calc_feature": "everyone"}}, headers=h(GP))
     try:
@@ -238,7 +243,7 @@ def _figures(c, email):
     mill_row = lambda rows: [x for x in (rows or []) if MILL.lower() in str(x.get("name") or x.get("supplier") or x.get("mill") or "").lower()]
     return {
         "Right cost tiles": calc and calc["kpis"], "Right cost mills": calc and calc["mills"], "Negotiate first": calc and calc["negotiate_first"],
-        "Home money": home, "dashboard": dash and {kk: dash.get(kk) for kk in ("saved", "saved_items", "saved_count", "avg_gap_pct")},
+        "Home money": home and {kk: v for kk, v in home.items() if kk not in ("ready", "updating")}, "dashboard": dash and {kk: dash.get(kk) for kk in ("saved", "saved_items", "saved_count", "avg_gap_pct")},
         "supplier list": sups and mill_row(sups.get("rows") if isinstance(sups, dict) else sups),
         "supplier page": page and (len(page["quoted"]["rows"]), {kk: v for kk, v in page["quoted"].items() if kk != "rows"}, page["tracker"], page["sums"]),
         "alerts": al and {kk: al.get(kk) for kk in ("count", "totals", "above_money", "above_rows", "ids")},
