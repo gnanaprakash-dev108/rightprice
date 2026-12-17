@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+New read-only tool `exchange_rates_daily` (mirrors GET /api/fx-daily): the daily rates, each currency's last with its change, the last 7 fetches, the switches. The two POSTs are in NOT_MIRRORED (an Admin's clicks on the screen). Checked: check_server assistant (the tool called read-only, watched).
+
 ## Share lines: no tool (17 Dec 2026, branch claude/share-lines; not merged)
 
 mcp_server.py includes rules/line_share.py's NOT_MIRRORED (one line): sharing is a click on Right cost's list. Claude's reads

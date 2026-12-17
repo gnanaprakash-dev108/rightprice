@@ -88,7 +88,10 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "notify": None,
               # the Uploads page's log (DB-Uploads, db/100): each change one statement on its own rows (a batch, its lines); no
               # page's figures rest on it, so no version moves and no other writer waits
-              "uploads": None, "uploads_alive": None}
+              "uploads": None, "uploads_alive": None,
+              # the exchange rates fetched every working day (rules/fx_daily.py): the daily rates, the fetch log and its switches wait
+              # for the rate writers of "fx" but move no version (no page's figures rest on them: the months' rates do, written as "fx")
+              "fx_daily": "fx"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",

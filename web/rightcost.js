@@ -502,10 +502,19 @@ if (!RP.pages["all-uploads"]) {
   RP.page("all-uploads", { title: "Uploads" }, async () => [RP.kit.emptyState({ icon: "inbox", title: "Uploads", line: "Coming soon: every file brought in, from every place that takes one." })]);
   CONFIG.frames["all-uploads"] = [null, "Uploads"];
 }
+// the sections whose tabs are a switch in the head, not a tab row (renderPage)
+const SECTION_SWITCH = ["fx"];
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
-  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
+  /* Exchange rates (GP, 17 Dec 2026, "Right cost is the model for space"): its tabs are one small switch beside the title
+     (FE-Kit's subSwitch, as Purchases' Order · Order group), never a row of their own; a tab not built says Coming soon
+     only when hovered or clicked */
+  const asSwitch = SECTION_SWITCH.includes(place.key) && tabsOf.length > 1;
+  const sw = asSwitch ? RP.kit.subSwitch(CONFIG.sections[place.key].title, tabsOf.map(([k, label, o]) => [o && o.soon ? null : "#" + k, label, k === place.tab,
+    { "data-tab": k, class: "subseg-b secseg-b" + (k === place.tab ? " on" : "") + (o && o.soon ? " soon" : ""), tabindex: o && o.soon ? "0" : null }]), "secseg noprint") : null;
+  if (sw) sw.querySelectorAll(".soon").forEach(a => soonOn(a));
+  const tabs = asSwitch ? null : tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": CONFIG.sections[place.key].title }, tabsOf.map(([k, label, o]) => {
     const soon = !!(o && o.soon), on = k === place.tab;
     const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
       onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
@@ -519,7 +528,7 @@ function renderPage(main) {
     ...(place.own ? (id === place.tab ? [title] : [[title, "#" + place.tab], place.label])
       : place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
-    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
+    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs, sw)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); RP.kit.placeSwitch(old); }      // the page's ⓘ and its switch kept (FE-Kit)

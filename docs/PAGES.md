@@ -39,9 +39,9 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
 - Market prices › Cotton prices › Cotton forecast: not built (Coming soon)
 - `FE-Market-CottonIn` · Market prices › Cotton prices › Bring in prices · `#cotton-in` · Uses: BE-Rates
-- `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates
+- `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates (rules/fx.py, rules/fx_daily.py: the daily FBIL rates and their month averages)
 - Market prices › Exchange rates › Exchange rate forecast: not built (Coming soon)
-- `FE-Market-FXIn` · Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · Uses: BE-Rates
+- `FE-Market-FXIn` · Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · Uses: BE-Rates (rules/fx.py, rules/fx_daily.py: the fetch, its two switches, the last 7 fetches)
 
 ## Rates and settings
 

@@ -345,6 +345,7 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
    lighter than a tab you can open and never lit; "Coming soon" shows only when hovered or clicked (the shell's soonOn), never
    a badge (CLAUDE.md rule 5) */
 .tabs .tab.soon, .tabs .tab.soon:hover { color: var(--rp-text2); font-weight: 400; background: none; box-shadow: none; cursor: help; }
+.subseg-b.soon, .subseg-b.soon:hover { color: var(--rp-text2); background: none; cursor: help; }          /* the same in a switch */
 .rp-tabrow, .rp-chiprow { position: relative; }
 /* a row of pill chips (RP.kit.chipRow; GP, 13 Dec 2026): on a phone one row that slides sideways, the chip picked in view */
 @media (max-width: 699.98px), (max-height: 499.98px) {

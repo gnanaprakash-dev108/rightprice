@@ -100,6 +100,10 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
     # GP, 15-16 Dec 2026: an Admin deletes forever with one click on the screens; no tool until GP asks for one (a question for GP)
+    # GP, 17 Dec 2026: the exchange rates are fetched by the app; its two switches and Fetch now are an Admin's clicks on the
+    # screen (Market prices > Exchange rates > Bring in exchange rates); exchange_rates_daily reads what they did
+    "POST /api/fx-daily/settings": "the two switches (fetch every working day, the 7 AM notification), an Admin's on the screen",
+    "POST /api/fx-daily/fetch": "Fetch now, an Admin's click on the screen; the app fetches by itself every working day",
     "POST /api/delete-forever": "Delete forever (Admin's alone, GP 15-16 Dec 2026) is a click on the screens; no assistant tool deletes for good",
     # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
     # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
@@ -1732,6 +1736,17 @@ def exchange_rates() -> dict:
     replaced, and the months and currencies the purchase history's import lines need, with or without a rate. Changes nothing."""
     from rules import fx
     return fx.rates()
+
+
+@tool(mirrors="GET /api/fx-daily")
+def exchange_rates_daily() -> dict:
+    """The exchange rates fetched every working day (Market prices > Exchange rates, GP 17 Dec 2026): FBIL's reference rate (the
+    RBI reference rate) for USD and EUR by day, ECB's where FBIL could not be read (marked "ECB (backup)"); each currency's
+    last rate with its change against the working day before; the last 7 fetches and their status; the two switches
+    (fetch every working day, USD and EUR in the 7 AM message). Each month's rate (exchange_rates) is the average of its
+    daily FBIL rates. Changes nothing."""
+    from rules import fx_daily
+    return fx_daily.page()
 
 
 @tool(mirrors="POST /api/fx-rates", writes=True)

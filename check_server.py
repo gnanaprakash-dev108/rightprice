@@ -138,6 +138,8 @@ CHECK_TAGS = {
     # Dec 11 J9-J12 (checks/ordergroups_checks.py): Order › Order group against the purchase lines, Order › Order's order filter
     "ordergroups": ["BE-Purchases", "FE-Purchases-OrderGroups", "FE-Purchases-Lines"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
+    # GP, 17 Dec 2026 (checks/fx_daily_checks.py): USD and EUR fetched every working day, the switches, the 7 AM "Market today"
+    "fx_daily": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     # parts H and I (checks/per_person_checks.py, 12 Dec 2026): Right cost per person, Bulk upload adding only complete lines
@@ -232,6 +234,7 @@ if STORE:
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
     os.environ.setdefault("RIGHTPRICE_NOTIFY_TIMER", "off")     # the 7 AM yarn prices' timer: the checks run it on their own clock
+    os.environ.setdefault("RIGHTPRICE_FX_TIMER", "off")         # the exchange rates' daily fetch: never the real web from a check
     os.environ.setdefault("RIGHTPRICE_YARN_FIRST_FILL", "off")  # Yarn prices by month's first fill: checks/yarn_month_checks.py runs it itself
     # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
@@ -1173,6 +1176,9 @@ def main():
             import notify_checks
             notify_checks.run(c, check, server)
             lap = _lap("notify_checks", lap)
+        if TAGS.unit("fx_daily"):   # GP, 17 Dec 2026: USD and EUR fetched every working day (a fake web: no network)
+            __import__("checks.fx_daily_checks").fx_daily_checks.run(c, check, server)
+            lap = _lap("fx_daily_checks", lap)
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)
@@ -5143,7 +5149,7 @@ def assistant_checks():
                   "fab_library_upload_status": "GET /api/fab-library/uploads/{upload_id}", "upload_fab_library": "POST /api/fab-library/upload",
                   # every purchase line, the order types and the exchange rates (GP, 28 Nov 2026)
                   "purchase_lines": "GET /api/purchases/lines", "order_types": "GET /api/purchases/order-types", "set_order_type": "POST /api/purchases/order-types",
-                  "exchange_rates": "GET /api/fx-rates", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import", "create_cost_checks": "GET /api/cost-checks", "decide_weave_pair": "POST /api/cost-checks/weave", "set_create_cost_limit": "POST /api/cost-checks/limits", "undo_create_cost_check": "POST /api/cost-checks/undo",
+                  "exchange_rates": "GET /api/fx-rates", "exchange_rates_daily": "GET /api/fx-daily", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import", "create_cost_checks": "GET /api/cost-checks", "decide_weave_pair": "POST /api/cost-checks/weave", "set_create_cost_limit": "POST /api/cost-checks/limits", "undo_create_cost_check": "POST /api/cost-checks/undo",
                   # stage 6: the yarn forecast and the budget view
                   "yarn_forecast": "GET /api/forecast", "yarn_forecast_status": "GET /api/forecast/status", "yarn_forecast_series": "GET /api/forecast/series",
                   "yarn_forecast_report": "GET /api/forecast/report", "budget_choices": "GET /api/budget/choices", "budget_costing": "POST /api/budget",
@@ -6149,6 +6155,7 @@ def assistant_checks():
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
         READ.update({"uploads_log": {}, "upload_batch": {"batch": up_batch}})     # IA v3 part H
+        READ.update({"exchange_rates_daily": {}})     # GP, 17 Dec 2026: the daily FBIL rates
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}
