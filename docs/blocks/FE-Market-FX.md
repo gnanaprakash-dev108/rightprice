@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+Picture 2: the whole width in two columns. Left: a tile each for USD and EUR (the last FBIL rate, its change and % 1D, the palette's green or red; the month's rate where no daily rate is in), and one hand-drawn line chart of both with 1M / 6M / 1Y / 5Y / All (the daily rates; the months' rates before the first of them). Right: the month table (Month, USD, Change, EUR, Change, Import lines), the newest first. "Rates in force, with their source" and "Kept, not in force" folded under it (the Entered-by names kept). One line "FBIL reference rate · fetched <when>"; the rest behind the ⓘ. One column on a phone. Checked: check_browser market (fx_pages, desktop and phone; fx_names waits for its folded table); screenshots in dec17/stage2.
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 Entered by: the person's name, the e-mail in its hover (RP.kit.byWho), put into the dataTable's cells once drawn (dataTable's cells are words only). Checked: check_browser market (new check fx_names: a Viewer and an admin). Look only on the pages: no figure, rate or costing rule changed.

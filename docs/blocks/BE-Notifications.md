@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
+
+The 7 AM message is now "Market today": its first line USD and EUR, the last FBIL rate with its change % against the working day before (rules/fx_daily.py; left out when an Admin switches "7 AM notification: USD and EUR" off); its second Shankar-6, then the chosen yarns (a yarn that moved first), each with its change % against the previous morning message (was in rupees, after the yarns), then any other currency picked. The window, the claims and the devices as before. The same timer calls fx_daily.tick() first. Checked: check_server parts notifications (checks/notify_checks.py, its words updated) and fx_daily.
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 `rules/notify.py` uses the clock's IST (its own made-up clock kept). The notification's short "24 Jun" form is unchanged. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").

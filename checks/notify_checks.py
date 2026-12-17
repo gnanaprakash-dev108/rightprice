@@ -106,10 +106,10 @@ def run(c, check, server):
         o = ov.json()
         picks_of = {x["pick"] for x in o.get("choices", [])}
         check(f"{k} the sheet's answer: this device on, the person's two devices (labelled), the defaults Cotton 30S, 40S, 60S, Shankar-6 and USD; "
-              "every yarn of the yarn master and Shankar-6 can be picked; a preview titled \"Yarn prices today\"; not kept (no-store)",
+              "every yarn of the yarn master and Shankar-6 can be picked; a preview titled \"Market today\" (GP, 17 Dec 2026); not kept (no-store)",
               ov.status_code == 200 and o["on_this_device"] is True and len(o["devices"]) == 2 and o["devices"][0]["label"] == "Safari on iPhone"
               and o["picks"] == notify.DEFAULTS and {"yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Shankar-6"} <= picks_of
-              and o["preview"]["title"] == "Yarn prices today" and "Cotton" in o["preview"]["body"] and "no-store" in ov.headers.get("cache-control", ""),
+              and o["preview"]["title"] == "Market today" and "Cotton" in o["preview"]["body"] and "no-store" in ov.headers.get("cache-control", ""),
               str({x: o.get(x) for x in ("on_this_device", "picks", "preview", "missing")})[:400])
         table = c.get("/api/table/Yarn_Rates").json()
         cols = table["columns"]
@@ -152,10 +152,12 @@ def run(c, check, server):
               hdr["Content-Encoding"] == "aes128gcm" and signed and cl["aud"] == "https://fcm.googleapis.com" and cl["exp"] <= clock[0] + 86400
               and hdr["Authorization"].endswith("k=" + pub) and int(hdr["TTL"]) == 3 * 3600, str(cl))
         b1 = read("A")["body"]
-        check(f"{k} the message: title \"Yarn prices today\", names and figures only (Cotton 30S, 40S, 60S, Shankar-6 a candy), a tap opens "
-              "Market prices > Yarn prices (#yarn); the other person gets their own picks",
-              a["title"] == "Yarn prices today" and a["url"] == "/#yarn" and b1.startswith("Cotton ") and "30S Rs " in b1 and "60S Rs " in b1
-              and "a candy" in b1 and "(" not in b1.split("Shankar")[0] and read("C")["body"].startswith("Cotton 60S Rs ") and "Shankar-6" in read("C")["body"],
+        y1 = b1.split("\n")[-1].split(" · ", 1)[1] if " · " in b1 else ""
+        check(f"{k} the message: title \"Market today\" (GP, 17 Dec 2026), names and figures only (Shankar-6 a candy first, then Cotton 30S, 40S, "
+              "60S), a tap opens Market prices > Yarn prices (#yarn); the other person gets their own picks",
+              a["title"] == "Market today" and a["url"] == "/#yarn" and b1.split("\n")[-1].startswith("Shankar-6 Rs ") and y1.startswith("Cotton 30S Rs ")
+              and "60S Rs " in y1 and "a candy" in b1 and "(" not in y1 and read("C")["body"].split("\n")[-1].startswith("Shankar-6 Rs ")
+              and "Cotton 60S Rs " in read("C")["body"],
               b1 + " | " + read("C")["body"])
 
         # a 503, a network error before sending, a timeout after sending, a 410 and a 400, on new devices turned on at 07:06
@@ -261,15 +263,15 @@ def run(c, check, server):
         a2 = read("A")["body"]
         v40 = notify._money(carried["yarn:Cotton 40S"]["value"], "yarn")
         check(f"{k} a device turned off gets nothing (and one person cannot turn off another's); the next morning the yarn that moved comes "
-              "first with its change against this person's previous message: \"Cotton 40S Rs ... (+2) · 30S ...\"",
+              "first (after Shankar-6) with its change % against this person's previous message: \"Cotton 40S Rs ... (+0.59%) · 30S ...\"",
               off.json().get("removed") is True and not_mine.json().get("removed") is False and n_("B") == 1
-              and a2.startswith(f"Cotton 40S Rs {v40} (+2) · 30S Rs ") and r2["sent"] >= 1, a2)
+              and f" · Cotton 40S Rs {v40} (+0.59%) · 30S Rs " in a2 and r2["sent"] >= 1, a2)
         clock[0] = _ist(2026, 12, 12, 7, 0)
         notify.run()
         a3 = read("A")["body"]
         check(f"{k} nothing changed since the previous message: \"No new yarn prices since 11 Dec\" (the day a chosen figure last changed), "
-              "with the same figures and no brackets",
-              a3.startswith("No new yarn prices since 11 Dec\nCotton ") and "(+" not in a3 and f"40S Rs {v40}" in a3, a3)
+              "with the same figures and no brackets (USD and EUR on their own line first, GP 17 Dec 2026)",
+              a3.startswith("No new yarn prices since 11 Dec\n") and "\nShankar-6 " in a3 and "Cotton 30S" in a3 and "(+" not in a3 and f"40S Rs {v40}" in a3, a3)
         clock[0] = _ist(2026, 12, 13, 10, 0)
         late = notify.run()
         clock[0] = _ist(2026, 12, 14, 9, 59)
@@ -289,11 +291,12 @@ def run(c, check, server):
         m_new = notify.message(notify.DEFAULTS + ["yarn:Viscose 30S"], pf, prev, dt.date(2026, 12, 10))
         old = dict(pf, **{"cotton:Shankar-6": dict(pf["cotton:Shankar-6"], label="24 Jun"), "fx:USD": dict(pf["fx:USD"], value=84.35, label="Oct")})
         m_old = notify.message(notify.DEFAULTS, old, prev, dt.date(2026, 12, 10))
-        check(f"{k} picture 08's words: \"Cotton 40S Rs 342 (+2) · 30S Rs 302 · 60S Rs 440 · Shankar-6 Rs 66,134 a candy · USD Rs 84.20\"; a yarn "
-              "newly added has no bracket; a cotton or USD figure older than 7 days shows its date",
-              m8["body"] == "Cotton 40S Rs 342 (+2) · 30S Rs 302 · 60S Rs 440 · Shankar-6 Rs 66,134 a candy · USD Rs 84.20" and m8["title"] == "Yarn prices today"
-              and m_new["body"].endswith("60S Rs 440 · Viscose 30S Rs 250.50 · Shankar-6 Rs 66,134 a candy · USD Rs 84.20")
-              and m_old["body"].endswith("Shankar-6 Rs 66,134 a candy (24 Jun) · USD Rs 84.35 (+0.15, Oct)"),
+        check(f"{k} \"Market today\" (GP, 17 Dec 2026; was picture 08): USD first (no daily rate yet: the month's, no %), then Shankar-6 "
+              "and the yarns with their change % (\"Cotton 40S Rs 342 (+0.59%)\"); a yarn newly added has no bracket; a cotton or USD figure older "
+              "than 7 days shows its date",
+              m8["body"] == "USD Rs 84.20\nShankar-6 Rs 66,134 a candy · Cotton 40S Rs 342 (+0.59%) · 30S Rs 302 · 60S Rs 440" and m8["title"] == "Market today"
+              and m_new["body"].endswith("60S Rs 440 · Viscose 30S Rs 250.50")
+              and m_old["body"].startswith("USD Rs 84.35 (Oct)\nShankar-6 Rs 66,134 a candy (24 Jun) · "),
               " | ".join((m8["body"], m_new["body"], m_old["body"])))
         check(f"{k} a cotton price older than 7 days carries its date (\"24 Jun\"), a fresh one none",
               notify._old(dt.date(2026, 6, 24), dt.date(2026, 12, 10)) == "24 Jun" and notify._old(dt.date(2026, 12, 4), dt.date(2026, 12, 10)) is None
