@@ -43,8 +43,6 @@
 .pg .yf-page wa-select:not(:defined), .pg .yf-page wa-input:not(:defined) { visibility: hidden; min-height: 36px; display: block; }
 .pg .yf-page td wa-select { min-width: 240px; }
 .pg .yf-page td wa-select[hidden] { display: none; }
-.pg .yf-page .yf-why, .pg .yf-page .yf-flat { margin: 6px 0 0; }
-.pg .yf-page .yf-rests-on { margin: 10px 0 0; }
 .pg .yf-addfibre { align-items: flex-end; }
 .pg .yf-addfibre .field { width: 240px; }
 .pg .yf-page .yf-switch { font-weight: 600; white-space: nowrap; }

@@ -72,8 +72,7 @@
     function list() {
       const t = d.tiles;
       if (pick === "codes") {
-        return [h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Codes above the range"),
-            h("div", { class: "sub", style: "margin:2px 0 0" }, `${fmt(t.codes.n, 0)} of the ${fmt(t.codes.m, 0)} codes bought with a reliable should-cost, the most rupees above the range first.`))),
+        return [RP.kit.cardHead("Codes above the range", `${fmt(t.codes.n, 0)} of the ${fmt(t.codes.m, 0)} codes bought with a reliable should-cost, the most rupees above the range first.`),
           d.codes.length ? h("ol", { class: "hm-list" }, d.codes.map(c => h("li", { class: "hm-row" }, h("div", { class: "hm-main" },
             h("div", {}, h("b", {}, c.code), c.description ? h("span", { class: "hm-desc" }, " " + c.description) : null),
             h("div", { class: "hm-sub" }, `Bought from ${c.mills.map(short).join(", ")}: ${plural(c.purchases, "purchase")} above the range; ${signed(c.gap_pct)} on should-cost + freight (${rs2(c.delivered)}) over all its metres`),
@@ -84,8 +83,7 @@
       }
       if (pick === "above") {
         const rows = d.negotiate;
-        return [h("div", { class: "card-head" }, h("div", {}, h("div", { class: "hm-h2" }, h("h2", {}, "Negotiate first"), RP.kit.infoBtn ? RP.kit.infoBtn(["Each mill's purchases of a fabric are one row."], "About Negotiate first") : null),
-            h("div", { class: "sub", style: "margin:2px 0 0" }, "Purchases above the range that the tool is sure of, the most rupees first."))),
+        return [RP.kit.cardHead("Negotiate first", ["Purchases above the range that the tool is sure of, the most rupees first.", "Each mill's purchases of a fabric are one row."]),
           rows.length ? rowList("ol", rows, row) : h("p", { class: "empty" }, "No purchase is above the range where the tool is sure of its verdict."),
           seeAll(d.negotiate_total, d.negotiate.length),
           apart("Push on should-cost, but inside what the group usually pays (not added)", d.inside, d.inside_total,
@@ -98,15 +96,13 @@
       const table = (cols, rows) => h("div", { class: "table-wrap" }, h("table", { class: "hm-table" },
         h("thead", {}, h("tr", {}, cols.map((c, i) => h("th", i ? { class: "n" } : {}, c)))), h("tbody", {}, rows)));
       if (pick === "paid") {
-        return [h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Paid against should-cost, by mill"),
-            h("div", { class: "sub", style: "margin:2px 0 0" }, "The Supplier list's own figures: each mill's price paid over its should-cost plus freight, on the metres with a reliable should-cost."))),
+        return [RP.kit.cardHead("Paid against should-cost, by mill", "The Supplier list's own figures: each mill's price paid over its should-cost plus freight, on the metres with a reliable should-cost."),
           table(["Mill", "Paid Rs/m", "Should-cost + freight Rs/m", "Paid against should-cost", "Metres costed"], d.mills.map(m => h("tr", {}, millCell(m),
             td("Paid Rs/m", m.paid === null ? "" : fmt(m.paid, 2)), td("Should-cost + freight", m.should === null ? "" : fmt(m.should, 2)),
             td("Against should-cost", m.gap === null ? "not costed" : [signed(m.gap), m.gap_unsure ? h("span", { class: "tag warn", style: "margin-left:6px" }, "tool unsure") : null]),
             td("Metres costed", fmt(m.metres, 0)))))];
       }
-      return [h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "What was bought, by mill"),
-          h("div", { class: "sub", style: "margin:2px 0 0" }, `Price paid times metres on every line that counts in prices, ${d.period.label}; each line under the mill written on it.`))),
+      return [RP.kit.cardHead("What was bought, by mill", `Price paid times metres on every line that counts in prices, ${d.period.label}; each line under the mill written on it.`),
         table(["Mill", "Bought", "Metres", "1% of it", "Above the range, firm"], d.bought_by_mill.map(m => h("tr", {}, millCell(m),
           td("Bought", money(m.value)), td("Metres", fmt(m.metres, 0)), td("1% of it", money(m.value / 100)),
           td("Above the range, firm", m.above_range ? `${money(m.above_range)} (${plural(m.codes_above, "code")})` : "none"))))];

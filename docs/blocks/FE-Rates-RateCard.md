@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The saved line (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+The line reads "Saved 15 Dec 2026, 12:39 AM" (and "by <name>" when known); the change note shows only in Versions (FE-Kit's savedLine; a mill's card the same in its ⓘ). The packed-columns layout unchanged.
+
 ## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
 
 A mill's Finishing card no longer holds the mill's Finishing shrinkage box (`shrinkLine` and `.rc-shrink` gone). Checked: checks/millcards_browser.py.

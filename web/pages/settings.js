@@ -91,7 +91,7 @@
     const ratios = s.view("Supplier_Benchmarks", { title: "Supplier cost ratios", cols: sb.columns.filter(c => c !== "Source").map(c => [c, c]), add: true });
 
     const saved = h("div", { class: "ratesaved rs-saved", "aria-live": "polite" });
-    const versionsBtn = RPRates.ui.button("Versions", { act: "versions", onclick: () => { const d = saved.querySelector("details.versions"); if (d) { d.open = true; d.querySelector("summary").focus(); } } });
+    const versionsBtn = RPRates.ui.button("Versions", { act: "versions", onclick: () => { const d = saved.querySelector("details.versions"); if (d) { d.hidden = false; d.open = true; d.querySelector("summary").focus(); } } });
     versionsBtn.hidden = true;
     savedLine(saved, () => ctx.reload()).then(() => { versionsBtn.hidden = !saved.querySelector("details.versions"); });
     const rateTables = () => s.changedTables().filter(k => k !== "Tool_unsure");

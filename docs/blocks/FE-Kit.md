@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Stage 1: no explanation text, the whole page, returns in brackets (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+- `web/pages/common.js`: `savedLine` (the rates' saved line, Rate card and Calculation settings) reads only "Saved 15 Dec 2026, 12:39 AM" (and "by <name>" when known; `RP.kit.savedAt`); the version's change note is in Versions, beside the version in use (`li.inuse`), with the earlier versions for an admin. `RP.kit.cardHead(title, info)`: a card's heading with its words behind an ⓘ (Home, Quote uploads, Yarn forecast, New cost use it). `bracketNeg(v, write)` (global and `RP.kit`): a figure below 0 in brackets and red, `(46 m)`, `(11,960)`, never a minus sign (`.negfig` in common.css). An ⓘ is not printed.
+- `web/pages/ag-table.js`: a list table fills its card's width (it hugged its columns): the room left over goes to the longest words column (`o.stretch`, else the capped words column whose words run longest), the others at their content's width; a narrower window gives the room back first; give-way (Right cost's Items) unchanged.
+- Checked: plines_browser (the table fills its card), p2_browser (the saved line), check_browser's forecast part.
+
 ## Plain words on Right cost and New cost (16 Dec 2026, branch claude/plain-words; GP's "Stage 4"; not merged)
 
 GP: "the build needs to be bridged to humans in a simple way without compromising the result". Only the words a person reads change: no stored value, API field, filter or saved-view key, upload template column, assistant answer or figure. web/pages/rightcost-table.js: the trust cell (Right cost's only) asks trustBadge for the plain words (Sure / Not sure). Checked: the browser checks of these blocks.

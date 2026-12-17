@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## No explanation text (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+A yarn's method, why, and what it rests on are behind the ⓘ beside the card's heading (RP.kit.cardHead), as is "Click a row to see it above".
+
 ## Names, not e-mails, track 14 package C (13 Dec 2026, branch look14-c; GP approved, with the server change; not merged)
 
 The forecast's "Why: …, <who>" line and Settings › Changes made's Who: the name, the e-mail in its hover (RP.kit.byWho). Changes made is drawn with RP.grid directly (dataGrid's columns, id, export and phone card as before) so its Who cell can hold the hover; after the review its phone card keeps the "Who: / Setting: / Now:" labels and leaves out the columns hidden in Columns, and Now is a wide column. Checked: screenshots. Look only on the pages: no figure, rate or costing rule changed.

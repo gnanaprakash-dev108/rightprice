@@ -15,12 +15,12 @@
   const note = words => h("span", { class: "og-i", title: words, "aria-label": words, role: "img" }, "ⓘ");
   const noMetresWords = r => [r.no_metres - (r.no_qty || 0) ? `${plural(r.no_metres - (r.no_qty || 0), "line", "lines")} not in metres (kg or pieces)` : "",
     r.no_qty ? `${plural(r.no_qty, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ") + ": left out of Metres and Avg Rs/m";
-  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : `${n0(r.metres)} m`, r.no_metres ? note(noMetresWords(r)) : null);
+  const metresCell = r => h("span", { class: "og-fig" }, r.metres === null ? "" : RP.kit.bracketNeg(r.metres, v => `${n0(v)} m`), r.no_metres ? note(noMetresWords(r)) : null);
   const noValueWords = r => [r.no_rate ? `${plural(r.no_rate, "line", "lines")} with no exchange rate for its month` : "",
     r.no_price ? `${plural(r.no_price, "line", "lines")} with no price` : "",
     r.no_value - r.no_rate - r.no_price > 0 ? `${plural(r.no_value - r.no_rate - r.no_price, "line", "lines")} with no quantity` : ""].filter(Boolean).join("; ")
     + ": left out of Value Rs and Avg Rs/m";
-  const valueCell = r => h("span", { class: "og-fig" }, r.value_rs === null ? "" : n0(r.value_rs), r.no_value ? note(noValueWords(r)) : null);
+  const valueCell = r => h("span", { class: "og-fig" }, r.value_rs === null ? "" : RP.kit.bracketNeg(r.value_rs, n0), r.no_value ? note(noValueWords(r)) : null);
   const millWords = r => r.mill_words || "";          // the server's words, as the download writes them (one rule)
   const codesWords = r => !r.codes.length ? "" : r.codes[0] + (r.codes.length > 1 ? ` +${r.codes.length - 1}` : "");
   const codesCell = r => h("span", { title: r.codes.length > 1 ? r.codes.join(", ") : null }, codesWords(r));

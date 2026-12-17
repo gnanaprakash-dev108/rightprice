@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The count stays (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+The count of groups stays under the tabs (a node to FE-Purchases-Shared's head, which moves words behind the ⓘ).
+
 ## Dec 11 job, part J (12 Dec 2026, branch dec11-t5-purchases; GP's Purchases as Order / Fabric / Supplier, J4 and J9-J13)
 
 - Purchases › Fabric › Fabric group: the title Purchases, the crumb "Purchases › Fabric group", the browser tab "Fabric group · Purchases".

@@ -2157,6 +2157,47 @@ def package_e(browser, p, app, check):
         moved = page.evaluate(PANEL)["open"]
         page.mouse.move(900, 600); page.wait_for_timeout(600)
         mouse = [home_shut, clicked, moved, page.evaluate(PANEL)["open"]]
+        # GP, 17 Dec 2026: a menu opens beside its item (its top level with the item's, on the screen), touching the open panel's
+        # edge; leaving waits 0.4 s; on the way from an item to its menu, crossing another item neither closes nor swaps it (the
+        # safe triangle); a click keeps the menu open until a click elsewhere or Esc
+        FLY = """() => { const f = document.querySelector('#flyout'); if (f.hidden) return null; const r = f.getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.bottom), (f.querySelector('.ttl') || {}).textContent.trim()]; }"""
+        aim = {}
+        if theme == "light":
+            page.mouse.move(900, 600); page.wait_for_timeout(600)
+            page.hover('#rail .item[data-id="purchases"]'); page.wait_for_timeout(500)
+            it = page.locator('#rail .item[data-id="purchases"]').bounding_box()
+            aim["beside"] = [page.evaluate(FLY), round(it["y"]), page.evaluate("Math.round(document.querySelector('#rail').getBoundingClientRect().right)"), page.evaluate("innerHeight")]
+            page.mouse.move(900, 600); page.wait_for_timeout(250)
+            aim["at250"] = page.evaluate(FLY) is not None
+            page.wait_for_timeout(450)
+            aim["at700"] = page.evaluate(FLY) is not None
+            # the safe triangle: Market prices' menu open, the pointer heads for its lower part across Rates and settings
+            page.mouse.move(24, 300); page.wait_for_timeout(500)
+            page.hover('#rail .item[data-id="market"]'); page.wait_for_timeout(400)
+            m = page.locator('#rail .item[data-id="market"]').bounding_box(); r_ = page.locator('#rail .item[data-id="rates"]').bounding_box()
+            fb = page.evaluate(FLY)
+            x0, y0 = m["x"] + m["width"] / 2, m["y"] + m["height"] / 2
+            page.mouse.move(x0, y0)
+            page.mouse.move(r_["x"] + r_["width"] - 20, r_["y"] + r_["height"] / 2, steps=6); page.wait_for_timeout(120)
+            mid = page.evaluate(FLY)
+            page.mouse.move(fb[0] + 30, min(fb[2] - 10, r_["y"] + 30), steps=4); page.wait_for_timeout(500)
+            aim["triangle"] = [mid and mid[3], (page.evaluate(FLY) or [None] * 4)[3]]
+            # a click pins it: the pointer leaves, it stays; Esc closes it; a click elsewhere closes it
+            page.mouse.move(900, 600); page.wait_for_timeout(600)
+            page.mouse.move(24, 300); page.wait_for_timeout(400)
+            page.click('#rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
+            page.mouse.move(900, 600); page.wait_for_timeout(900)
+            pinned = page.evaluate(FLY)
+            page.keyboard.press("Escape"); page.wait_for_timeout(300)
+            esc = page.evaluate(FLY)
+            page.mouse.move(24, 300); page.wait_for_timeout(400)
+            page.click('#rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
+            page.mouse.move(900, 600); page.wait_for_timeout(700)
+            still = page.evaluate(FLY)
+            page.mouse.click(900, 600); page.wait_for_timeout(400)
+            aim["pin"] = [pinned and pinned[3], esc, still and still[3], page.evaluate(FLY)]
+            page.mouse.move(900, 600); page.wait_for_timeout(600)
         # Look v2 (GP, 10 Dec 2026): no 800 weight on Home or Right cost (the shell and the shared look), nothing under 12 px on Home
         HEAVY = "[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && +getComputedStyle(e).fontWeight >= 800).map(e => e.tagName + '.' + e.className).slice(0, 5)"
         SMALL = """[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
@@ -2166,7 +2207,7 @@ def package_e(browser, p, app, check):
         look = [page.evaluate(HEAVY), page.evaluate(SMALL)]
         page.goto(f"{app.base}/#rightcost"); page.wait_for_selector('.main .tabs .tab.on'); page.wait_for_timeout(600)
         look.append(page.evaluate(HEAVY))
-        panel[theme] = dict(folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note, mouse=mouse,
+        panel[theme] = dict(aim=aim, folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note, mouse=mouse,
                             pause=[passed, early, rested], note_at=note_at, look=look,
                             contrast=on_navy + on_aqua + on_page, google=google, poppins=poppins, errors=page.errors[:3])
         page.context.close()
@@ -2179,6 +2220,14 @@ def package_e(browser, p, app, check):
           return [items.map(t => t.innerText.trim()).join(' · '), mid.top < bar.top, Math.round(mid.left + mid.width / 2 - innerWidth / 2), !!document.querySelector('.main .fab') && !!document.querySelector('.main .fab').offsetParent] }""")
         page.screenshot(path=os.path.join(shots, f"phone-{theme}-bar.png"))
         page.context.close()
+    aim = panel["light"]["aim"]
+    fb_, top_, edge_, tall_ = aim["beside"]
+    check("GP's side panel of 17 Dec 2026: a menu opens beside its item, touching the open panel's edge (no gap), its top level with the item "
+          "(kept on the screen); after the pointer leaves it waits 0.4 s; crossing Rates and settings on the way to Market prices' menu neither "
+          "closes nor swaps it (the safe triangle); a click keeps Purchases' menu open after the pointer leaves, until Esc or a click elsewhere",
+          bool(fb_) and fb_[0] == edge_ and (fb_[1] == top_ or (fb_[2] >= tall_ - 9 and fb_[1] < top_)) and fb_[2] <= tall_ and fb_[3] == "Purchases"
+          and aim["at250"] and not aim["at700"] and aim["triangle"] == ["Market prices", "Market prices"]
+          and aim["pin"] == ["Purchases", None, "Purchases", None], str(aim))
     bad = {t: [(s, c) for s, c in v["contrast"] if c < 4.5] for t, v in panel.items()}
     ok_ = all(
         v["folded"]["rail"] == [0, 0, 48, 900] and not v["folded"]["open"] and v["folded"]["main"] == 48 and v["folded"]["left"] >= 72 and v["folded"]["toggle"] == 0
@@ -4456,9 +4505,9 @@ def main():
                 page.wait_for_selector(".pg #yf-yarn")
                 wa_pick(page, ".pg #yf-yarn", "Cotton 40S")
                 page.wait_for_selector(".pg .card h2:has-text('Cotton 40S: the 12 months ahead')")
-                text6 = page.inner_text(".pg .yf-body")
+                text6 = page.evaluate("document.querySelector('.pg .yf-body').textContent")          # why and what it rests on: behind the ⓘ (GP, 17 Dec 2026)
                 check("Yarn forecast: after the training a yarn shows its rate today and ahead, the model used or 'price stays as today' with why, "
-                      "what it rests on and through which month, its 12 months ahead (in dark)",
+                      "what it rests on (behind the ⓘ by its heading) and through which month, its 12 months ahead (in dark)",
                       st6["runs"][0]["status"] == "done" and "Rests on" in text6 and ("Price stays as today" in text6 or "clearly better" in text6)
                       and "Data through" in text6 and "Today's rate" in text6 and not page.errors, f"{st6['runs'][:1]} {text6[:300]!r} {page.errors[:3]}")
                 page.context.close()

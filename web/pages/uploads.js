@@ -99,12 +99,10 @@
     const list = d.uploads.length ? h("div", { class: "upl-kept" }, uploadsTable().node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
     // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
-    const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' sheet terms read"),
-      h("p", { class: "sub" }, "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
+    const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, RP.kit.cardHead("Mills' sheet terms read", "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
       cardsTable().node()) : null;
     // the column-mapping templates: a mill's (or an uploader's) layout, used again without asking
-    const tpls = (d.mappings || []).length ? h("div", { class: "card" }, h("h2", {}, "Layouts kept (templates)"),
-      h("p", { class: "sub" }, "A sheet in another layout is read through its columns as chosen once: kept for the mill (or for the person who uploaded it, where no mill was named), and used again without asking."),
+    const tpls = (d.mappings || []).length ? h("div", { class: "card" }, RP.kit.cardHead("Layouts kept (templates)", "A sheet in another layout is read through its columns as chosen once: kept for the mill (or for the person who uploaded it, where no mill was named), and used again without asking."),
       layoutsTable().node()) : null;
     // the Calculator's settings: an admin's (the price basis, the C2FO %, who sees the new pages)
     let settingsCard = null;
@@ -125,8 +123,7 @@
           catch (e) { toast(e.message, false); go.disabled = false; }
         } }, "Save the settings");
         const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by `, who(st.log[0].by, st.log[0].by_name), `, ${day(st.log[0].at)}`) : null;
-        settingsCard = h("div", { class: "card" }, h("h2", {}, "Settings (an admin's)"),
-          h("p", { class: "sub" }, st.basis.line),
+        settingsCard = h("div", { class: "card" }, RP.kit.cardHead("Settings (an admin's)", st.basis.line),
           h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "C2FO % (the mill's payment terms)"), pct),
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, What-if, Quote uploads and Plan purchases"), shown),

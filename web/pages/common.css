@@ -283,6 +283,7 @@
   .pg details > summary { list-style: none; font-weight: 700; }
   .pg details > summary::-webkit-details-marker { display: none; }
   .pg .bar, .pg .cmp-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pginfo { display: none !important; }          /* an ⓘ is no use on paper */
   .pg td.wrap { white-space: normal; }
   .pg td, .pg th { white-space: normal !important; overflow-wrap: anywhere; }
   .pg table { width: 100% !important; table-layout: auto; }
@@ -456,3 +457,8 @@ wa-checkbox { --checked-icon-color: var(--rp-on-aqua); }
 .pill:has(> i[style*="46, 158, 91"]) { background: color-mix(in srgb, var(--rp-green) 14%, var(--rp-card)); color: var(--rp-green); }
 .pill:has(> i[style*="245, 197, 66"]), .pill:has(> i[style*="239, 125, 50"]), .pill:has(> i[style*="185, 137, 0"]) { background: var(--rp-amber-soft); color: var(--rp-amber); }
 .pill:has(> i[style*="61, 139, 253"]) { background: color-mix(in srgb, #3d8bfd 14%, var(--rp-card)); color: var(--rp-text); }
+/* a figure below 0 written in brackets and red (RP.kit.bracketNeg, GP 17 Dec 2026: a return's quantity and value) */
+.negfig { color: var(--rp-red); white-space: nowrap; }
+/* a card's heading with its ⓘ beside it (RP.kit.cardHead, GP 17 Dec 2026: no explanation text on a page) */
+.kit-head { display: flex; align-items: center; gap: 4px; }
+.kit-head > h2, .kit-head > h3 { margin: 0; }

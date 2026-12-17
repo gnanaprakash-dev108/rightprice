@@ -395,9 +395,11 @@ body.rail-open .rail .caret { opacity: .8; }
   .rail .avatar { width: 40px; height: 40px; }
 }
 
-/* ---------- pop-up beside the open panel: a light card (Market prices, Rates and settings, Purchases, the account) */
-.flyout { position: fixed; top: 8px; left: calc(var(--rail-open) + 8px); width: 260px; max-height: calc(100vh - 16px);
-  background: var(--fly); color: var(--fly-link); z-index: 31; padding: 16px 14px; overflow: auto; border-radius: 14px; border: 1px solid var(--border);
+/* ---------- pop-up beside the open panel: a light card (Market prices, Rates and settings, Purchases, the account).
+   GP, 17 Dec 2026: it touches the panel's edge (no gap) and its top is level with the item that opened it (web/rightcost.js
+   openFly sets top, kept on the screen); its corners on the panel's side square, so it reads as part of the panel */
+.flyout { position: fixed; top: 8px; left: var(--rail-open); width: 260px; max-height: calc(100vh - 16px);
+  background: var(--fly); color: var(--fly-link); z-index: 31; padding: 16px 14px; overflow: auto; border-radius: 0 14px 14px 0; border: 1px solid var(--border); border-left: 0;
   box-shadow: var(--rp-shadow-pop); animation: pop .14s ease-out; }
 .flyout.acctfly { top: auto; bottom: 8px; }
 @keyframes pop { from { transform: translateX(-6px); opacity: 0; } }
