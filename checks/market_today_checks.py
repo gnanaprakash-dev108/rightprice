@@ -1,14 +1,16 @@
 """check_server.py's part "market_today" (GP, 17 Dec 2026, "Market prices like a trading app", stage 3; rules/market.py and
 rules/cotton_sites.py): the Dashboard's one endpoint (GET /api/market), the bell's strip (?view=today) and the 7 AM message
 read the same figures; a yarn's "Today %" is against last month (1M); Cotton › Bring in prices' sites: CAI's Upcountry Spot
-Rates sheet read (a made-up sheet, made here as a PDF), its first reading waiting for a person's OK, the next going in by
-itself; an Admin's switch; the sites with no reader say Coming soon. Made-up rates, people and days (2019 for cotton, made-up
-FBIL rates); the web is replaced by a fake and any real web read fails the part. Everything it wrote is taken away at the end,
-but the two made-up 2019 cotton prices kept (a rate version each, as a person's OK makes them)."""
+Rates sheet read (a made-up sheet, made here as a PDF), every reading waiting for a person's OK (GP's rule: never change a rate
+unless GP asks); a read with nothing new tried again until 8 PM; a failed keep put back to waiting; one site's error never
+skips the others; an Admin's switch; the sites with no reader say Coming soon; a Rs 1 yarn never in the 7 AM figures. Made-up
+rates, people and days (2019 for cotton, made-up FBIL rates); the web is replaced by a fake and any real web read fails the
+part. Everything it wrote is taken away at the end, the made-up 2019 cotton prices too (one more rate version)."""
 import datetime as dt
 import os
 
 ADM, VIEW, GP = "mkt.admin@example.com", "mkt.viewer@example.com", "gp@example.com"
+STRANGER = "mkt.stranger@example.com"      # never added: refused every page
 SRC = "market check"
 
 
@@ -108,12 +110,29 @@ def _run(c, check, k):  # noqa: C901
               r.status_code == 200 and g.get("yarn") and g.get("cotton") and g.get("fx") and y30.get("value") == now_rate
               and y30.get("pct") == want_pct and y30.get("span") == "1M" and y30["points"][-2] == [last + "-01", round(now_rate * 1.02, 2)]
               and usd.get("value") == 92.1 and usd.get("pct") == round((92.10 - 91.94) / 91.94 * 100, 2) and usd.get("span") == "1D"
-              and s6.get("value") is not None and access_ok(c), str((r.status_code, y30.get("pct"), want_pct, usd.get("pct")))[:400])
+              and s6.get("value") is not None, str((r.status_code, y30.get("pct"), want_pct, usd.get("pct")))[:400])
         check(f"{k} the strip (Market today): USD, EUR, Shankar-6 and the person's first yarn picked for 7 AM; ?view=today gives those four "
               "with their last points only (the bell)",
               d.get("today") == ["fx:USD", "fx:EUR", "cotton:Shankar-6", "yarn:" + yarn]
               and [i["id"] for i in c.get("/api/market", params={"view": "today"}, headers=h(VIEW)).json()["items"]] == d["today"]
               and all(len(i["points"]) <= 40 for i in c.get("/api/market", params={"view": "today"}, headers=h(VIEW)).json()["items"]), str(d.get("today")))
+        refused = c.get("/api/market", headers=h(STRANGER)).status_code
+        cot_v = c.get("/api/market", params={"view": "cotton"}, headers=h(VIEW)).json()
+        sites_v, sites_a = c.get("/api/cotton-sites", headers=h(VIEW)).json(), c.get("/api/cotton-sites", headers=h(ADM)).json()
+        check(f"{k} a person who may not open Market prices is refused the figures (a real request: 403); ?view=cotton gives the cotton "
+              "series alone (Cotton prices); the sites' who-changed is left out for a person who may not edit rates, named for an Admin",
+              refused == 403 and access_ok() and list(cot_v.get("groups") or {}) == ["cotton"] and cot_v["groups"]["cotton"] == g["cotton"]
+              and all("changed_by" not in x for x in sites_v["sites"]) and all("changed_by_name" in x for x in sites_a["sites"]),
+              str((refused, list(cot_v.get("groups") or {}))))
+        orig_yarns = market.yarns
+        try:
+            market.yarns = lambda: orig_yarns() + [dict(market._item("yarn", "Mkt Rs1 yarn", "Mkt Rs1 yarn", "Rs/kg", [[this + "-01", 1.0]], monthly=True,
+                                                                  blend="", count="", sub=""), placeholder=True)]
+            rs1 = market.figures()
+        finally:
+            market.yarns = orig_yarns
+        check(f"{k} a Rs 1 placeholder yarn (no price yet) is never a figure of the 7 AM message", "yarn:Mkt Rs1 yarn" not in rs1 and "yarn:" + yarn in rs1,
+              str(sorted(rs1)[:5]))
         figs = notify.figures()
         same = all(figs[i]["value"] == by[i]["value"] and figs[i]["pct"] == by[i]["pct"] for i in d["today"])
         msg = notify.message(notify.DEFAULTS, figs, None, dt.date(2026, 12, 17))
@@ -125,9 +144,11 @@ def _run(c, check, k):  # noqa: C901
 
         # ---------------------------------------------------------------- CAI's sheet read
         day0, rows0 = cotton_sites.parse_cai_text("\n".join(sheet_lines("5th March 2019", 61200)))
-        link = cotton_sites.cai_link('<a href="https://caionline.in/uploads/cards/doc/5th_March_2019_CAI_Upcountry_Spot_Rates.pdf" style="x">')
+        link = cotton_sites.cai_link('<a href="https://caionline.in/uploads/cards/doc/2nd_March_2019_CAI_Upcountry_Spot_Rates.pdf">'
+                                     '<a href="https://caionline.in/uploads/cards/doc/5th_March_2019_CAI_Upcountry_Spot_Rates.pdf" style="x">'
+                                     '<a href="/uploads/cards/doc/28th_February_2019_CAI_Upcountry_Spot_Rates.pdf">')
         check(f"{k} CAI's Upcountry Spot Rates sheet reads by row (a staple over two lines, N.A. seasons); Shankar-6 is GUJ ICS-105 29 mm, "
-              "Rs per candy, the current season; the home page's link to the newest sheet is found",
+              "Rs per candy, the current season; the home page's newest sheet is found by the date in its file name",
               day0 == "2019-03-05" and len(rows0) == 5 and rows0[0]["staple"] == "below22mm" and rows0[1]["per_candy"] is None
               and cotton_sites.shankar6(rows0) == 61200 and link == "https://caionline.in/uploads/cards/doc/5th_March_2019_CAI_Upcountry_Spot_Rates.pdf",
               str((day0, rows0[:2])))
@@ -165,11 +186,66 @@ def _run(c, check, k):  # noqa: C901
         web.pdf = sheet_pdf(sheet_lines("6th March 2019", 61500))
         t2 = cotton_sites.tick(_ist(2019, 3, 6, 16, 5))
         check(f"{k} a person's OK (an Admin's; a Viewer's refused) puts the reading into the cotton prices (Shankar-6, its CAI source); "
-              "decided once only; from then on the site's readings go in by themselves",
+              "decided once only; the site's next reading waits for a person's OK again (never kept by itself)",
               refused == 403 and kept.status_code == 200 and again == 409 and ("2019-03-05", 61200.0) in cot()
-              and t2 and t2[0]["kept"] is True and ("2019-03-06", 61500.0) in cot() and not kept.json()["waiting"],
+              and t2 and t2[0]["kept"] is False and t2[0]["status"] == "Waiting for an OK" and ("2019-03-06", 61500.0) not in cot()
+              and [w["day"] for w in kept.json()["waiting"]] == [] and [w["day"] for w in c.get("/api/cotton-sites", headers=h(ADM)).json()["waiting"]] == ["2019-03-06"],
               str((refused, kept.status_code, again, t2)))
-        check(f"{k} no check reached the network (CAI read only through the fake)", not reached and len(web.calls) == 4, str((reached, web.calls)))
+
+        # ---------------------------------------------------------------- nothing new: tried again until 8 PM
+        n0 = len(web.calls)                                     # the home page still links the 6th's sheet on the 7th
+        r1 = cotton_sites.tick(_ist(2019, 3, 7, 16, 5))
+        r2 = cotton_sites.tick(_ist(2019, 3, 7, 16, 20))        # under 30 minutes: not yet
+        r3 = cotton_sites.tick(_ist(2019, 3, 7, 16, 40))
+        r4 = cotton_sites.tick(_ist(2019, 3, 7, 20, 5))         # after 8 PM: no more tries
+        web.home = ('<a href="https://caionline.in/uploads/cards/doc/6th_March_2019_CAI_Upcountry_Spot_Rates.pdf">'
+                    '<a href="https://caionline.in/uploads/cards/doc/11th_March_2019_CAI_Upcountry_Spot_Rates.pdf">')     # its words say the 6th
+        r5 = cotton_sites.tick(_ist(2019, 3, 11, 16, 5))
+        check(f"{k} a read with nothing new is tried again every 30 minutes until 8 PM, then not; the newest sheet's file name gives "
+              "the reading's day (the 11th's sheet is the 11th's, whatever its words say)",
+              r1 and r1[0]["status"] == "Nothing new" and r2 is None and r3 and r3[0]["status"] == "Nothing new" and r4 is None
+              and r5 and r5[0]["day"] == "2019-03-11" and r5[0]["status"] == "Waiting for an OK" and len(web.calls) - n0 == 6,
+              str((r1, r2, r3, r4, r5)))
+
+        # ---------------------------------------------------------------- a failed keep; one site's error never skips the others
+        real_keep, real_auto, real_read = cotton_sites._keep, cotton_sites.AUTO_KEEP_AFTER_FIRST, cotton_sites.read
+        try:
+            cotton_sites.AUTO_KEEP_AFTER_FIRST = True
+            with st.tx(write=fx.KIND) as cc:
+                cc.run("UPDATE cotton_site SET trusted = TRUE WHERE site = 'cai'")
+
+            def boom(*a, **kw):
+                raise RuntimeError("the rate master is busy")
+            cotton_sites._keep = boom
+            web.home = '<a href="https://caionline.in/uploads/cards/doc/8th_March_2019_CAI_Upcountry_Spot_Rates.pdf">'
+            web.pdf = sheet_pdf(sheet_lines("8th March 2019", 61700))
+            f1 = cotton_sites.read("cai", today=dt.date(2019, 3, 8), stamp="2019-03-08T10:35:00")
+            with st.tx() as cc:
+                st8 = cc.one("SELECT status FROM cotton_reading WHERE site = 'cai' AND day = '2019-03-08'")
+                last8 = cc.one("SELECT last_status FROM cotton_site WHERE site = 'cai'")[0]
+            cotton_sites._keep = real_keep
+            cotton_sites.AUTO_KEEP_AFTER_FIRST = False
+            c.post("/api/cotton-sites/switch", json={"site": "cci", "on": True}, headers=h(ADM))
+            cotton_sites.BY_ID["cci"]["reader"] = True
+
+            def one_fails(site, **kw):
+                if site == "cai":
+                    raise RuntimeError("CAI's page changed")
+                return {"site": site, "status": "Nothing new", "ok": True}
+            cotton_sites.read = one_fails
+            both = cotton_sites.tick(_ist(2019, 3, 9, 16, 5))
+            with st.tx() as cc:
+                cai9 = cc.one("SELECT last_status FROM cotton_site WHERE site = 'cai'")[0]
+        finally:
+            cotton_sites._keep, cotton_sites.AUTO_KEEP_AFTER_FIRST, cotton_sites.read = real_keep, real_auto, real_read
+            cotton_sites.BY_ID["cci"]["reader"] = False
+        check(f"{k} a reading whose keep fails goes back to waiting for a person and its site says Failed; one site's error is noted "
+              "on it and the other sites are still read",
+              f1["ok"] is False and st8 and st8[0] == "waiting" and last8.startswith("Failed: keeping")
+              and both and [x["site"] for x in both] == ["cai", "cci"] and both[0]["ok"] is False and both[1]["ok"] is True
+              and cai9.startswith("Failed: CAI's page changed") and ("2019-03-08", 61700.0) not in cot(),
+              str((f1, st8, last8, both, cai9)))
+        check(f"{k} no check reached the network (CAI read only through the fake)", not reached and len(web.calls) == 12, str((reached, web.calls)))
     finally:
         price_import._get = real_get
         cotton_sites.use()
@@ -180,9 +256,24 @@ def _run(c, check, k):  # noqa: C901
             cc.run("DELETE FROM fx_daily WHERE fetched_at = %s", (SRC,))
             cc.run("DELETE FROM cotton_reading")
             cc.run("DELETE FROM cotton_site")
+        _drop_2019_cotton()
 
 
-def access_ok(c):
-    """A person who may not open Market prices is refused the Dashboard's figures."""
+def _drop_2019_cotton():
+    """The made-up 2019 cotton prices a person's Keep put in the rate master: taken away again (one more rate version)."""
+    from rules import common, rates
+    at, m = common.get_masters_at()
+    cot = m["Cotton_Prices"]
+    if not len(cot) or "Source" not in cot.columns:
+        return
+    mine = cot["Source"].astype(str).str.startswith("CAI upcountry spot rates, 2019-")
+    if mine.any():
+        m = dict(m)
+        m["Cotton_Prices"] = cot[~mine].reset_index(drop=True)
+        rates.save_masters(m, reason="Market check: its made-up 2019 cotton prices taken away", who=ADM, base=at)
+
+
+def access_ok():
+    """The addresses' permissions: the figures for whoever opens Market prices, a reading's decision an Admin's."""
     from rules import access
     return access.ROUTES["GET /api/market"] == "page:prices" and access.ROUTES["POST /api/cotton-sites/decide"] == "do:edit_rates"

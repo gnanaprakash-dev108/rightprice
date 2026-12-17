@@ -42,6 +42,17 @@
       low: Math.min(...pts.map(p => p[1])), high: Math.max(...pts.map(p => p[1])) };
   }
 
+  // the line breaks across a gap of more than GAP days (a month with no price; the 13 Dec fix of the yarn charts): Lightweight
+  // Charts draws the stretch after a point in that point's own colours, so the point before a gap carries clear ones
+  const GAP = 31, CLEAR = "rgba(0,0,0,0)";
+  const withGaps = pts => pts.map((p, i) => Object.assign({ time: String(p[0]).slice(0, 10), value: p[1] },
+    i + 1 < pts.length && t(pts[i + 1][0]) - t(p[0]) > GAP * DAY ? { lineColor: CLEAR, topColor: CLEAR, bottomColor: CLEAR } : {}));
+  // every chart drawn: one whose box has left the page (another page drawn in its place) is destroyed at the next change
+  // of page, so a page's teardown never leaves a chart behind
+  const live = new Set();
+  const sweep = () => { for (const c of [...live]) if (!c.box.isConnected) c.destroy(); };
+  addEventListener("hashchange", () => setTimeout(sweep, 0));
+
   function priceChart(box, opts = {}) {
     let points = (opts.points || []).slice(), range = opts.range || "1Y", chart = null, series = null, base = null, gone = false;
     const digits = opts.digits === undefined ? 2 : opts.digits;
@@ -54,7 +65,7 @@
       const pts = inRange(points, range), info = about(pts, range);
       const dir = upDown(info.change || 0), col = css(dir === "down" ? "--rp-red" : "--rp-green") || "#12703a";
       series.applyOptions({ lineColor: col, topColor: col + "33", bottomColor: col + "05", priceFormat: { type: "price", precision: digits, minMove: 1 / 10 ** digits } });
-      series.setData(pts.map(p => ({ time: String(p[0]).slice(0, 10), value: p[1] })));
+      series.setData(withGaps(pts));
       if (base) series.removePriceLine(base);
       base = info.first !== null && pts.length > 1 ? series.createPriceLine({ price: info.first, color: css("--rp-text2"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false }) : null;
       chart.timeScale().fitContent();
@@ -80,8 +91,10 @@
       paint();
     }, e => { area.replaceChildren(h("p", { class: "empty" }, e.message)); });
     if (!window.LightweightCharts && opts.onRange) opts.onRange(about(inRange(points, range), range));      // the figures before the line comes
-    return { set: p => { points = (p || []).slice(); paint(); }, range: setRange, about: () => about(inRange(points, range), range),
-      destroy: () => { gone = true; if (chart) chart.remove(); chart = null; } };
+    const me = { box, set: p => { points = (p || []).slice(); paint(); }, range: setRange, about: () => about(inRange(points, range), range),
+      destroy: () => { gone = true; live.delete(me); if (chart) chart.remove(); chart = null; } };
+    live.add(me);
+    return me;
   }
 
   // the small line of a row: its last points, green when it ends up, red when down

@@ -3,14 +3,14 @@
    ICE cotton No. 2 / Cotlook A, each with its link, how often, when it was last read and an on/off switch (an Admin's,
    do:edit_rates; stored on the server, rules/cotton_sites.py). CAI is read for real (its dated Upcountry Spot Rates PDF);
    the others have no free page to read yet: Read now on them says Coming soon (only when clicked). A site's readings wait
-   for a person's OK the first time (Keep / Discard); kept, they join the cotton prices. Under it, folded under "Add a price",
+   for a person's OK, every time (Keep / Discard); kept, they join the cotton prices. Under it, folded under "Add a price",
    the form to add a Shankar-6 price by hand (POST /api/cotton, the rate master's cotton prices, as before). */
 (function () {
   "use strict";
   const { $, h, fmt, day, when, getJSON, postJSON, toast, can } = RP.kit;
 
   RP.page("cotton-in", { title: "Bring in prices", section: "Prices", v3: true }, async (arg, ctx) => {
-    ctx.info("CAI's upcountry spot rates are read once a day from 4 PM India time (CAI publishes at about 3 PM), Monday to Saturday, for a site switched on: Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. A site's readings wait for a person's OK the first time; after that they join the cotton prices by themselves. No yarn rate changes with a cotton price.");
+    ctx.info("CAI's upcountry spot rates are read once a day from 4 PM India time (CAI publishes at about 3 PM), Monday to Saturday, for a site switched on (tried again until 8 PM while nothing new has come): Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. Every reading waits for a person's OK (Keep) before it joins the cotton prices. No yarn rate changes with a cotton price.");
     let d = null;
     try { d = await getJSON("/api/cotton-sites"); } catch (e) { d = null; }
     const admin = can("do:edit_rates");

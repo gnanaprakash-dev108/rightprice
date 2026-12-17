@@ -8,11 +8,13 @@
   "use strict";
   const { h, fmt, day, getJSON, changePill, sparkline, upDown, pctSigned, can } = RP.kit;
 
+  let lastChart = null;          // the chart of the last drawing: destroyed when the page is drawn again (page teardown)
   RP.page("cotton", { title: "Cotton prices", section: "Prices", v3: true }, async (arg, ctx) => {
+    if (lastChart) { lastChart.destroy(); lastChart = null; }
     let d, sites = null;
-    try { [d, sites] = await Promise.all([getJSON("/api/market"), getJSON("/api/cotton-sites").catch(() => null)]); }
+    try { [d, sites] = await Promise.all([getJSON("/api/market?view=cotton"), getJSON("/api/cotton-sites").catch(() => null)]); }
     catch (e) { return [h("div", { class: "notice" }, e.message)]; }
-    ctx.info("Raw cotton, rupees per candy (355.6 kg of lint) unless the series says otherwise. Today % is against each series' previous reading. Prices come from the sites read every day (Cotton › Bring in prices, each waiting for a person's OK the first time) and from prices added there by hand.");
+    ctx.info("Raw cotton, rupees per candy (355.6 kg of lint) unless the series says otherwise. Today % is against each series' previous reading. Prices come from the sites read every day (Cotton › Bring in prices, each reading waiting for a person's OK) and from prices added there by hand.");
     const list = (d.groups.cotton || []).filter(it => it.value !== null);
     if (!list.length) return [h("div", { class: "card" }, h("p", { class: "empty" }, "No cotton price yet.", can("do:edit_rates") ? [" ", h("a", { href: "#cotton-in" }, "Bring in prices")] : null))];
     let picked = list.find(it => it.id === decodeURIComponent(arg || "")) || list[0], chart = null;
@@ -27,7 +29,7 @@
       let last = null;
       const show = info => { last = info; if (info.change === null) { ch.className = "cot-ch rp-flat-t"; ch.textContent = ""; return; }
         ch.className = "cot-ch rp-" + upDown(Math.round(info.change)) + "-t"; ch.textContent = `${info.change > 0 ? "+" : info.change < 0 ? "−" : ""}${fmt(Math.abs(info.change), 0)} (${pctSigned(info.pct, 2)}) ${info.range}`; };
-      chart = RP.priceChart(box, { points: it.points, range: "1Y", digits: 0, label: `${it.name} over time`, onRange: show,
+      chart = lastChart = RP.priceChart(box, { points: it.points, range: "1Y", digits: 0, label: `${it.name} over time`, onRange: show,
         onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, 0); ch.className = "cot-ch rp-flat-t"; ch.textContent = day(p.day); } else { big.textContent = "Rs " + fmt(it.value, 0); if (last) show(last); } } });
     }
     function drawRows() {

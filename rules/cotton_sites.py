@@ -10,12 +10,13 @@
   CCI, MCX and ICE / Cotlook have no free page a server may read (CCI's sale results come as daily notices that change form,
   MCX's and ICE's figures are licensed market data, Cotlook's A Index is for subscribers): a switch and a link only, and
   "Coming soon" when Read now is asked of them.
-- When: on the notifications' timer (rules/notify.py, every 5 minutes), once a day from 4 PM India time, Monday to Saturday,
-  for a site switched on (one claim a site and day: two copies of the app never read twice). "Read now" (Admin) at once.
-- A person's OK the first time: a site's readings wait (cotton_reading, status 'waiting') until a person keeps or discards
-  them on Bring in prices; once a site's readings have been kept once, its later readings go in by themselves. A kept
-  reading is a row of the rate master's Cotton_Prices (rules/rates.add_cotton: one rate version, who and when), never a
-  yarn rate.
+- When: on the notifications' timer (rules/notify.py, every 5 minutes), from 4 PM India time, Monday to Saturday, for a
+  site switched on (each try claimed: two copies of the app never read twice). "Read now" (Admin) at once.
+- A person's OK, always: every reading waits (cotton_reading, status 'waiting') until a person keeps or discards it on
+  Bring in prices (GP's rule: never change a rate unless GP asks). AUTO_KEEP_AFTER_FIRST (off) would let a site whose
+  reading was kept once put its later readings in by themselves; it stays off unless GP says so. A kept reading is a row
+  of the rate master's Cotton_Prices (rules/rates.add_cotton: one rate version, who and when), never a yarn rate.
+- A read that finds nothing new (or fails) is tried again every RETRY_EVERY minutes until READ_UNTIL (8 PM India time).
 - Network: only through price_import._get (public addresses only, checked); the checks replace it (use()) and never reach
   the network."""
 import datetime as dt
@@ -30,6 +31,11 @@ AUTO_WHO = "CAI daily read"
 CAI_HOME = "https://caionline.in/"
 CAI_PDF = re.compile(r"""(?:https?://caionline\.in/)?(uploads/cards/doc/[^"'<>\s]*Upcountry_Spot_Rates\.pdf)""", re.I)
 READ_FROM = (16, 0)            # India time: CAI publishes at about 3 PM
+READ_UNTIL = (20, 0)           # nothing new yet (or a failed read): tried again until 8 PM
+RETRY_EVERY = 30               # minutes between those tries
+# GP's rule "never change a rate unless GP asks": every reading waits for a person's Keep. True: once a site's reading was
+# kept, its later readings go into the cotton prices by themselves (off until GP says so).
+AUTO_KEEP_AFTER_FIRST = False
 LIMITS = (20000.0, 200000.0)    # a candy's price that reads as one (rupees)
 
 SITES = [
@@ -72,10 +78,26 @@ def _num(v):
         return None
 
 
+def name_day(link):
+    """The date in a sheet's file name (..._16th_December_2026_CAI_Upcountry_Spot_Rates.pdf) as 'YYYY-MM-DD', or None."""
+    for m in re.finditer(r"(\d{1,2})(?:st|nd|rd|th)?(?:[_\s,-]|%20)+([A-Za-z]+)(?:[_\s,-]|%20)+(\d{4})", str(link or "")):
+        mo = MONTHS.get(m.group(2).lower())
+        if mo:
+            try:
+                return dt.date(int(m.group(3)), mo, int(m.group(1))).isoformat()
+            except ValueError:
+                continue
+    return None
+
+
 def cai_link(html):
-    """The newest Upcountry Spot Rates PDF the home page links to (its full address), or None."""
-    m = CAI_PDF.search(html or "")
-    return CAI_HOME + m.group(1) if m else None
+    """The newest Upcountry Spot Rates PDF the home page links to (by the date in its file name; the first link when none
+    is dated), its full address, or None."""
+    links = [m.group(1) for m in CAI_PDF.finditer(html or "")]
+    if not links:
+        return None
+    dated = [(name_day(x), -i, x) for i, x in enumerate(links) if name_day(x)]
+    return CAI_HOME + (max(dated)[2] if dated else links[0])
 
 
 def parse_cai_text(text):
@@ -154,10 +176,22 @@ def _readings(c, status=None, limit=20):
     return [dict(zip(("id", "site", "day", "variety", "price", "unit", "source", "status", "read_at", "decided_at", "decided_by"), r)) for r in rows]
 
 
-def page():
-    """GET /api/cotton-sites: each site with its switch, how often, last read; the readings waiting for a person's OK; the last 10."""
+def page(can_edit=False):
+    """GET /api/cotton-sites: each site with its switch, how often, last read; the readings waiting for a person's OK; the last 10.
+    Who changed a switch or decided a reading: for whoever may edit rates, with their names beside the addresses
+    (access.add_names); left out for everyone else."""
     with _st().tx() as c:
-        return {"sites": _sites(c), "waiting": _readings(c, "waiting", 50), "recent": _readings(c, None, 10)}
+        out = {"sites": _sites(c), "waiting": _readings(c, "waiting", 50), "recent": _readings(c, None, 10)}
+    from rules import access
+    if can_edit:
+        access.add_names(out["sites"], "changed_by")
+        access.add_names(out["waiting"] + out["recent"], "decided_by")
+    else:
+        for r in out["sites"]:
+            r.pop("changed_by", None)
+        for r in out["waiting"] + out["recent"]:
+            r.pop("decided_by", None)
+    return out
 
 
 def set_switch(payload, who=""):
@@ -169,7 +203,9 @@ def set_switch(payload, who=""):
     with _st().tx(write=KIND) as c:
         c.run("INSERT INTO cotton_site (site, on_off, changed_at, changed_by) VALUES (%s, %s, %s, %s) ON CONFLICT (site) DO UPDATE "
               "SET on_off = EXCLUDED.on_off, changed_at = EXCLUDED.changed_at, changed_by = EXCLUDED.changed_by", (site, on, store._now(), who or ""))
-        return {"sites": _sites(c)}
+        sites = _sites(c)
+    from rules import access
+    return {"sites": access.add_names(sites, "changed_by")}
 
 
 def _mark(c, site, status, stamp=None):
@@ -195,7 +231,8 @@ def read(site="cai", who="", today=None, stamp=None):
         link = cai_link(_hooks["get"](CAI_HOME).decode("utf8", "replace"))
         if not link:
             raise ValueError("CAI's home page links no Upcountry Spot Rates sheet")
-        day, price = read_cai_pdf(_hooks["get"](link))
+        sheet_day, price = read_cai_pdf(_hooks["get"](link))
+        day = name_day(link) or sheet_day          # the file name's date first: the sheet's words can carry other dates
         if not day or not price:
             raise ValueError("the sheet has no Shankar-6 (GUJ ICS-105, 29 mm) rate")
         if day > today.isoformat():
@@ -207,15 +244,23 @@ def read(site="cai", who="", today=None, stamp=None):
         return {"site": site, "status": status, "ok": False}
     reading = {"day": day, "price": price, "variety": "Shankar-6", "source": f"CAI upcountry spot rates, {day} (caionline.in)"}
     with _st().tx(write=KIND) as c:
-        trusted = bool((c.one("SELECT trusted FROM cotton_site WHERE site = %s", (site,)) or [False])[0])
+        trusted = AUTO_KEEP_AFTER_FIRST and bool((c.one("SELECT trusted FROM cotton_site WHERE site = %s", (site,)) or [False])[0])
         new = c.run("INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
                     "ON CONFLICT (site, day, variety) DO NOTHING", (site, day, "Shankar-6", price, "Rs per candy", reading["source"],
                                                                   "keeping" if trusted else "waiting", store._now())).rowcount
     kept = False
     if new and trusted:
-        _keep(reading, AUTO_WHO)
-        kept = True
-    status = ("Kept" if kept else "Waiting for an OK") if new else "Nothing new"
+        try:
+            _keep(reading, AUTO_WHO)
+            kept = True
+        except Exception as e:             # the reading waits for a person instead; the site says why
+            with _st().tx(write=KIND) as c:
+                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = %s AND day = %s AND variety = %s AND status = 'keeping'",
+                      (site, day, "Shankar-6"))
+                status = f"Failed: keeping Shankar-6 ({day}): {str(e)[:120] or type(e).__name__}"
+                _mark(c, site, status, stamp)
+            return {"site": site, "status": status, "ok": False, "day": day, "price": price, "kept": False, "waiting": True}
+    status = ("Kept" if kept else "Waiting for an OK") if new else ("Nothing new" if day < today.isoformat() else "Already read")
     with _st().tx(write=KIND) as c:
         if kept:
             c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s AND variety = %s",
@@ -229,8 +274,8 @@ def read_now(payload, who=""):
 
 
 def decide(payload, who=""):
-    """{id, keep: bool}: a person's OK (keep: into the cotton prices; the site's later readings then go in by themselves) or
-    discard of a waiting reading (do:edit_rates)."""
+    """{id, keep: bool}: a person's OK (keep: into the cotton prices) or discard of a waiting reading (do:edit_rates). With
+    AUTO_KEEP_AFTER_FIRST on (off: GP's rule), the site's later readings would then go in by themselves."""
     p = payload if isinstance(payload, dict) else {}
     rid, keep = p.get("id"), p.get("keep")
     if not isinstance(keep, bool) or not isinstance(rid, int):
@@ -251,27 +296,41 @@ def decide(payload, who=""):
             raise
         with _st().tx(write=KIND) as c:
             c.run("UPDATE cotton_reading SET status = 'kept' WHERE id = %s", (rid,))
-            c.run("INSERT INTO cotton_site (site, trusted) VALUES (%s, TRUE) ON CONFLICT (site) DO UPDATE SET trusted = TRUE", (site,))
-    return page()
+            if AUTO_KEEP_AFTER_FIRST:
+                c.run("INSERT INTO cotton_site (site, trusted) VALUES (%s, TRUE) ON CONFLICT (site) DO UPDATE SET trusted = TRUE", (site,))
+    return page(can_edit=True)          # do:edit_rates only
 
 
 # ------------------------------------------------------------------ the timer
 def tick(t=None):
     """One wake of the timer (rules/notify.py's): from 4 PM India time, Monday to Saturday, each site switched on that has a
-    reader and was not read today is read once (claimed by its day). Returns what it did (None: nothing due)."""
+    reader and was not read today is read (claimed by its stamp); one that found nothing new or failed is read again every
+    RETRY_EVERY minutes until 8 PM. One site's error never skips the others. Returns what it did (None: nothing due)."""
     at = dt.datetime.fromtimestamp(t, clock.IST) if t is not None else clock.now_india()
     if at.weekday() == 6 or (at.hour, at.minute) < READ_FROM:
         return None
     today = at.date()
     stamp = at.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")          # the time the read is claimed at (the timer's clock)
-    since = dt.datetime.combine(today, dt.time(*READ_FROM), clock.IST).astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+    utc = lambda x: x.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+    since = utc(dt.datetime.combine(today, dt.time(*READ_FROM), clock.IST))
+    again = utc(at - dt.timedelta(minutes=RETRY_EVERY)) if (at.hour, at.minute) < READ_UNTIL else since     # a retry's claim
     done = []
     with _st().tx() as c:
         on = [s for s in _sites(c) if s["on"] and s["reader"]]
     for s in on:
-        with _st().tx(write=KIND) as c:
-            n = c.run("UPDATE cotton_site SET last_read = %s, last_status = %s WHERE site = %s AND (last_read IS NULL OR last_read < %s)",
-                      (stamp, "Reading", s["id"], since)).rowcount
-        if n:
-            done.append(read(s["id"], who=AUTO_WHO, today=today, stamp=stamp))
+        try:
+            with _st().tx(write=KIND) as c:
+                n = c.run("UPDATE cotton_site SET last_read = %s, last_status = %s WHERE site = %s AND (last_read IS NULL OR last_read < %s "
+                          "OR (last_read < %s AND (last_status LIKE 'Failed%%' OR last_status LIKE 'Nothing new%%')))",
+                          (stamp, "Reading", s["id"], since, again)).rowcount
+            if n:
+                done.append(read(s["id"], who=AUTO_WHO, today=today, stamp=stamp))
+        except Exception as e:         # one site's error: noted on it, the other sites still read
+            status = f"Failed: {str(e)[:160] or type(e).__name__}"
+            try:
+                with _st().tx(write=KIND) as c:
+                    _mark(c, s["id"], status, stamp)
+            except Exception:
+                pass
+            done.append({"site": s["id"], "status": status, "ok": False})
     return done or None

@@ -18,6 +18,10 @@
   const phoneNow = () => matchMedia("(max-width: 699.98px)").matches;
   const keep = { get: (k, d) => { try { return localStorage.getItem("rp-mk-" + k) || d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem("rp-mk-" + k, v); } catch (e) { /* private */ } } };
   let cache = null;
+  // the charts this page drew: destroyed when it is drawn again (FE-Kit's RP.priceChart also sweeps a chart left off the page)
+  let charts = [];
+  const keepChart = c => { charts.push(c); return c; };
+  const dropCharts = () => { charts.forEach(c => c.destroy()); charts = []; };
   async function data() {
     if (cache && Date.now() - cache.at < 60000) return cache.d;
     const d = await getJSON("/api/market");
@@ -34,6 +38,7 @@
   const subOf = it => it.kind === "yarn" ? [it.sub, it.date ? monthWords(it.date) : null].filter(Boolean).join(" · ") : it.kind === "cotton" ? (it.date ? day(it.date) : it.unit) : `${it.sub || "FBIL"}${it.date ? " · " + day(it.date) : ""}`;
 
   RP.page("market", { title: "Market prices", section: "Prices", v3: true }, async (arg, ctx) => {
+    dropCharts();               // the last drawing's charts go with it (page teardown)
     ctx.info("Today's market at a glance: a yarn's price is the Standard sheet's month price (Today % against last month); cotton against its previous reading; USD and EUR are FBIL's reference rates against the working day before. The same figures make the bell's Market today and the 7 AM message.");
     let d;
     try { d = await data(); } catch (e) { return [h("div", { class: "notice" }, e.message)]; }
@@ -69,7 +74,7 @@
     function drawDetail() {
       if (chart) { chart.destroy(); chart = null; }
       if (!picked) { fill(detailBox, h("p", { class: "empty" }, "No prices yet.")); return; }
-      const it = picked, dg = 2;
+      const it = picked, dg = digitsOf(it);
       const big = h("div", { class: "mk-big num" }, "Rs " + fmt(it.value, dg)), ch = h("div", { class: "mk-ch" }), keys = h("div", { class: "mk-keys" }), box = h("div", { class: "mk-chart" });
       const head = h("div", { class: "mk-dhead" }, h("div", { class: "mk-kind" }, KIND_WORDS[it.kind] + (it.kind === "cotton" ? " · Rs per candy" : it.kind === "fx" ? " · " + (it.sub || "FBIL") : "")),
         h("h2", { class: "mk-dname" }, it.name), h("div", { class: "mk-bigrow" }, big, ch));
@@ -89,9 +94,9 @@
           mills && mills.length ? key("Cheapest mill", `${mills[0].mill} Rs ${price(it, mills[0].rate)}`) : null);
       }
       let last = null;
-      chart = RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
+      chart = keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
         onRange: info => { keep.set("range", info.range); last = info; showChange(info); },
-        onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = "Rs " + fmt(it.value, dg); if (last) showChange(last); } } });
+        onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = "Rs " + fmt(it.value, dg); if (last) showChange(last); } } }));
     }
     function pick(it) {
       if (!it) { picked = null; drawList(); drawDetail(); return; }
@@ -120,7 +125,7 @@
       return [h("div", { class: "mk-page mk-phone" }, RP.kit.chipRow(pchips), today, box)];
     }
     function phoneDetail(it) {
-      const dg = 2;
+      const dg = digitsOf(it);
       const big = h("span", { class: "mk-big num" }, "Rs " + fmt(it.value, dg)), ch = h("div", { class: "mk-ch" }), box = h("div", { class: "mk-chart" });
       const mills = it.kind === "yarn" && d.mills && d.mills[it.name];
       let last = null;
@@ -132,9 +137,9 @@
         h("div", { class: "mk-bigrow" }, big, h("span", { class: "mk-unit" }, "/" + unitShort(it))), ch, box,
         mills && mills.length ? h("div", { class: "card mk-mills" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Mill"), h("th", { scope: "col", class: "n" }, "Rs/kg"), h("th", { scope: "col", class: "n" }, "1M"))),
           h("tbody", {}, mills.map(m => h("tr", {}, h("td", {}, m.mill), h("td", { class: "n num" }, price(it, m.rate)), h("td", { class: "n rp-" + upDown(Math.round((m.pct || 0) * 100)) + "-t" }, m.pct === null ? "—" : pctSigned(m.pct, 1))))))) : null);
-      RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
+      keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
         onRange: info => { keep.set("range", info.range); show(info); },
-        onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = "Rs " + fmt(it.value, dg); if (last) show(last); } } });
+        onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = "Rs " + fmt(it.value, dg); if (last) show(last); } } }));
       return [node];
     }
   });

@@ -213,7 +213,8 @@ def _run(c, check, k):  # noqa: C901
               "a person's own USD pick stays",
               m_on["title"] == "Market today"
               and m_on["body"] == "USD Rs 92.10 (+0.18%) · EUR Rs 107.42 (−0.22%)\nShankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%)"
-              and m_off["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%) · USD Rs 92.10 (+0.22%)"
+              # a figure carrying its own % (the Dashboard's, stage 3) shows it: USD's +0.18% against the working day before
+              and m_off["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%) · USD Rs 92.10 (+0.18%)"
               and m_off2["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%)" and notify.fx_first() == (),
               m_on["body"] + " | " + m_off["body"] + " | " + m_off2["body"])
 

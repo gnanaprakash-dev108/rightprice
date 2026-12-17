@@ -1257,9 +1257,16 @@ def market_page(view: str = "", request: Request = None):
     return market_rules.dashboard(_who(request), view=view or None)
 
 
+def _may_edit_rates(request):
+    if request is None:
+        return False
+    p = access.person(request.headers)
+    return bool(p.get("let_in")) and access.opens("do:edit_rates", p.get("allowed") or [])
+
+
 @app.get("/api/cotton-sites")
-def cotton_sites_page():
-    return cotton_sites.page()
+def cotton_sites_page(request: Request = None):
+    return cotton_sites.page(can_edit=_may_edit_rates(request))
 
 
 @app.post("/api/cotton-sites/switch")

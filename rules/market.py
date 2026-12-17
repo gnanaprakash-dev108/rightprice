@@ -200,7 +200,9 @@ def _picks(email):
 
 def dashboard(email=None, view=None, spark=40):
     """GET /api/market: {as_of, today (the strip's ids), groups: {yarn, cotton, fx}: [series]}, and our mills' prices by yarn.
-    view="today": the strip only, each with its last `spark` points (the bell)."""
+    view="today": the strip only, each with its last `spark` points (the bell). view="cotton": the cotton series alone (Cotton prices)."""
+    if view == "cotton":
+        return {"as_of": clock.now_india().isoformat(timespec="minutes"), "groups": {"cotton": cottons()}}
     groups = {"yarn": yarns(), "cotton": cottons(), "fx": currencies()}
     ids = strip_ids(groups, _picks(email))
     by = {i["id"]: i for g in groups.values() for i in g}
@@ -220,6 +222,8 @@ def figures(today=None):
     today = today or clock.today_india()
     out = {}
     for i in yarns():
+        if i.get("placeholder"):        # Rs 1: no price yet, never a figure of the 7 AM message
+            continue
         out[i["id"]] = {"name": i["name"], "kind": "yarn", "value": i["value"], "date": i["date"], "pct": i["pct"], "span": i["span"],
                         "blend": i["blend"], "count": i["count"]}
     for i in cottons():

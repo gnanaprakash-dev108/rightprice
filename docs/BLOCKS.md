@@ -1226,7 +1226,7 @@ drafts, the bulk costing template.
 - `rules/fx.py`
 - `rules/fx_daily.py` (USD and EUR fetched every working day from FBIL, ECB as a marked backup; the month's average; the two switches; GP 17 Dec 2026)
 - `rules/market.py` (GP 17 Dec 2026, stage 3: one list of yarn, cotton and exchange-rate prices with their history and change, for the Dashboard, the bell's Market today and the 7 AM message)
-- `rules/cotton_sites.py` (GP 17 Dec 2026, stage 3: the cotton sites read every day; CAI's Upcountry Spot Rates sheet read for Shankar-6 after 4 PM, Monday to Saturday; a reading waits for a person's OK the first time)
+- `rules/cotton_sites.py` (GP 17 Dec 2026, stage 3: the cotton sites read every day; CAI's Upcountry Spot Rates sheet read for Shankar-6 after 4 PM, Monday to Saturday; every reading waits for a person's OK)
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
 - `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
