@@ -143,7 +143,7 @@ TABROW_OK = lambda t: t.get("found") and t["inRow"] and t["oneLine"] and t["slid
 # (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
 # holds Rate card and Mill cost sheets; an old address opens in its new section. GP, 13 Dec 2026: Yarn forecast and Mill cost
 # sheets carry their own titles, and Home's page is titled Home, as its menu)
-PAGES = [("dashboard", "Home"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
+PAGES = [("dashboard", "Home"), ("market", "Market prices"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Yarn forecast"),          # stage 6
          ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
@@ -239,7 +239,7 @@ TYPE = """sels => sels.map(s => { const e = document.querySelector(s); if (!e) r
     return [s, [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), parseFloat(getComputedStyle(e).fontSize)] })"""
 # what each address needs (GP's permissions, rules/access.py): the shell's pages, and the New cost popup's tabs; a page
 # or tab not named here needs nothing. Written out here, not read from web/access.js, so a wrong need there shows.
-NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:rates", "freight": "page:rates", "samples": "page:groups",
+NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "market": "page:prices", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:rates", "freight": "page:rates", "samples": "page:groups",
          "ratecard": "page:rates", "settings": "page:rates", "costsheets": "page:costsheets",           # IA v3 part E7: Rates and settings
          "intake": ("do:edit_rates", "page:forecast"),          # IA v3 D8: the three ways in, or Data sources and Our mills' prices (either opens it)
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
@@ -748,19 +748,22 @@ def phones_and_offline(browser, p, app, rich, check):
     page = phone()
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
     sheet_up = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
-    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+    page.click('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
     box = page.locator("#flyout").bounding_box()
     tall = page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(e => e.getBoundingClientRect().height)")
-    page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
-    picked = not sheet_up() and page.url.endswith("#yarn")
+    page.click("#flyout .lnk >> text=Freight charges"); page.wait_for_timeout(600)
+    picked = not sheet_up() and page.url.endswith("#freight")
     lit = {}
     for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].filter(b => b.offsetParent).map(b => b.dataset.id)")
-    check("Phones: Prices opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Purchase lines and the Fab library light Purchases on the bar",
-          picked and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
+    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(600)          # GP 17 Dec 2026 (stage 3): Prices opens Market prices' Dashboard, no sheet
+    prices_dash = not sheet_up() and page.url.endswith("#market")
+    page.evaluate("location.hash = '#dashboard'"); page.wait_for_timeout(400)
+    check("Phones: Rates opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Prices opens the Dashboard; Purchase lines and the Fab library light Purchases on the bar",
+          picked and prices_dash and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
           and lit == {"purchase-lines": ["purchases"], "fab-library": ["purchases"], "dashboard": ["home"]} and not page.errors,
-          f"picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
+          f"picked {picked}, prices {prices_dash}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
     page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
@@ -788,15 +791,15 @@ def phones_and_offline(browser, p, app, rich, check):
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
         acct = "#avatar"            # the account: the avatar at the top right on a phone (the cold review of 2 Dec 2026)
         # a tap on the dimmed page above the sheet folds it and opens nothing beneath (a row lies there)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 24, max(4, fly["y"] / 2)); page.wait_for_timeout(700)
         through = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         x = page.locator("#flyout .flyx").bounding_box()
         page.tap("#flyout .flyx"); page.wait_for_timeout(500)
         by_x = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         page.go_back(); page.wait_for_timeout(600)
         by_back = [sheet_open(), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
         page.tap(acct); page.wait_for_timeout(400)
@@ -811,7 +814,7 @@ def phones_and_offline(browser, p, app, rich, check):
         # the dimmed strip a few px outside the sheet (above it): decided by where the finger is, so a touch Chromium
         # retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
         strip = []
-        for menu in (acct, '.rail .item[data-id="market"]'):
+        for menu in (acct, '.rail .item[data-id="rates"]'):
             page.tap(menu); page.wait_for_timeout(400)
             fly = page.locator("#flyout").bounding_box()
             spots = [("above", fly["x"] + fly["width"] / 2, fly["y"] - 4), ("above, at the edge", 4, fly["y"] - 4)]
@@ -835,12 +838,12 @@ def phones_and_offline(browser, p, app, rich, check):
         # the page; a page picked from the sheet takes its step (Back returns to the page before, no dead step)
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         opened_b = sheet_open()
         page.go_back(); page.wait_for_timeout(600)
         back_sheet = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
-        page.tap("#flyout .lnk >> text=Yarn prices"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
+        page.tap("#flyout .lnk >> text=Freight charges"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
         picked_b = [sheet_open(), page.url.split("#")[1]]
         page.go_back(); page.wait_for_timeout(800)
         back_page = [sheet_open(), page.url.split("#")[1]]
@@ -848,7 +851,7 @@ def phones_and_offline(browser, p, app, rich, check):
         back_before = page.url.split("#")[1]
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
         check(f"Phones: Back with a sheet open closes it and stays on the page; a page picked from the sheet takes its step, so Back returns to the page before it, and once more to the one before that ({device})",
-              opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "yarn"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
+              opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "freight"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
               f"open {opened_b} back {back_sheet} picked {picked_b} back {back_page} then {back_before} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
@@ -908,7 +911,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         sizes = page.evaluate("[...document.querySelectorAll('.pdialog .pcount')].map(e => parseFloat(getComputedStyle(e).fontSize))")
         page.go_back(); page.wait_for_timeout(500)
-        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         cols = page.evaluate("(() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')]; return [new Set(l.map(x => Math.round(x.getBoundingClientRect().left))).size, f.scrollWidth <= f.clientWidth + 1, l.every(x => { const q = x.getBoundingClientRect(); return q.bottom <= innerHeight && q.right <= innerWidth; })]; })()")
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 3, max(3, fly["y"] / 2)); page.wait_for_timeout(500)
@@ -1105,14 +1108,21 @@ def frame_pass(tab, open_at, app, rich, check):
     if page_wanted("purchase-lines"):
         TABS = """() => { const rows = [...document.querySelectorAll('.main .purchtabs .tabs')], row = rows[0], h1 = document.querySelector('.main h1');
           const on = row && row.querySelector('.tab.on'), r = row && row.getBoundingClientRect(), o = on && on.getBoundingClientRect();
-          const chips = [...document.querySelectorAll('.main .purchtabs .purchchips .pchip')], cr = chips.map(c => c.getBoundingClientRect());
+          // the sub-tab switch (GP, 17 Dec 2026): at the left of the table's toolbar, or in the head where the page has no toolbar
+          const sw = document.querySelector('.main .subseg.purchchips'), chips = sw ? [...sw.querySelectorAll('.subseg-b')] : [];
+          const tool = sw && sw.closest('.rctool'), inHead = !!(sw && sw.closest('.purchtabs'));
           return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub').length,
             tabs: row ? [...row.querySelectorAll('.tab')].map(t => t.textContent) : [], on: on ? on.textContent : null,
             chips: chips.map(c => c.textContent), chipOn: chips.filter(c => c.classList.contains('on')).map(c => c.textContent),
-            chipsUnder: !!r && cr.every(c => c.top >= r.bottom - 1 && c.right <= innerWidth + 1),
+            switches: document.querySelectorAll('.main .subseg.purchchips').length, oldChips: document.querySelectorAll('.main .pchip').length,
+            inTool: !!tool && tool.firstElementChild === sw, inHead,
+            fits: !sw || sw.getBoundingClientRect().right <= innerWidth + 1 || sw.scrollWidth > sw.clientWidth || (tool && tool.scrollWidth > tool.clientWidth),
             upload: !!document.querySelector('.main .purchtabs .purchup'),
             under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
-            sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+            sideways: document.documentElement.scrollWidth - innerWidth,
+            // the compact page head (GP, 17 Dec 2026): on a computer the tabs (and a switch in the head) beside the title, in its row
+            compact: !!document.querySelector('.main .pghead'),
+            beside: !!(row && h1) && [row, ...(inHead ? [sw] : [])].every(e => { const b = e.getBoundingClientRect(), a = h1.getBoundingClientRect(); return Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 16; }) }; }"""
         # dec11 J2, J3, J5, J6, J8: the tabs Order · Fabric · Supplier, the picked tab's chips under them (Order group's once
         # its page is registered), a page under a chip lights it, the pages left out of the tabs light their tab and no chip;
         # "Upload purchase file" on Order › Order only
@@ -1129,13 +1139,21 @@ def frame_pass(tab, open_at, app, rich, check):
                 t = page.evaluate(TABS)
                 reg = page.evaluate("() => !!(window.RP && RP.pages && RP.pages['order-groups']) || (typeof RP_PAGES !== 'undefined' && !!RP_PAGES['order-groups'])")
                 chips = {"Order": ["Order"] + (["Order group"] if reg else []), "Fabric": ["Fabric list", "Fabric group"], "Supplier": ["Suppliers"]}[lit]
-                row = page.evaluate(TABROW_BTN, [".main .purchrow > .tabs", ".main .purchrow > .purchup"]) if look == "phone" and upload else {}
+                chips = chips if len(chips) > 1 else []          # a tab with one chip has no switch: the tab says it
+                row = page.evaluate(TABROW_BTN, [".main .purchtabs .tabs", ".main .purchtabs .purchup"]) if look == "phone" and upload else {}
+                # the switch: at the toolbar's left on a page with a table toolbar (Order, Fabric list, Fabric group), else in the head;
+                # never a row of pill chips (GP, 17 Dec 2026)
+                in_tool = addr in ("purchase-lines", "fab-library", "groups")
+                at = (t["inTool"] and not t["inHead"]) if in_tool else (t["inHead"] and not t["inTool"])
+                placed = (t["switches"] == (1 if chips else 0) and t["oldChips"] == 0 and t["fits"] and (not chips or at)
+                          and (t["beside"] if look == "computer" and t["compact"] else t["under"]))
                 t["tabrow"] = row
-                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip else [])
-                                         and t["chipsUnder"] and t["upload"] == upload and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
+                got[f"{addr} {look}"] = [(not row or TABROW_OK(row)) and t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["chips"] == chips and t["chipOn"] == ([chip] if chip and chips else [])
+                                         and placed and t["upload"] == upload and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
                 page.context.close()
-        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row under the title (Order · Fabric · Supplier) and the picked tab's chips under it "
-              "(Order, Order group once its page is there; Fabric list, Fabric group; Suppliers); a page under a chip lights it (a Fab group's page: Fabric group), "
+        check("dec11 J2, J3, J5, J6, J8: Purchases has one tab row (Order · Fabric · Supplier) and the picked tab's sub-tabs as one switch (GP, 17 Dec 2026): "
+              "at the left of the table's toolbar on Order, Fabric list and Fabric group, in the head beside the tabs on a page with no toolbar, never a row "
+              "of chips (Order, Order group once its page is there; Fabric list, Fabric group; Supplier's one chip: no switch); a page under a chip lights it (a Fab group's page: Fabric group), "
               "Purchase files, Plan purchases and Samples vs bulk light their tab and no chip; Upload purchase file on Order › Order only; in view on a phone, "
               "in the tab row at its right with the tabs sliding beside it (GP 13 Dec 2026, IA v3 Q4), nothing sideways",
               all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
@@ -1318,20 +1336,22 @@ def package_d(browser, p, app, check):
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
 
-    # Purchase lines: the lines that count first, all lines one click away
+    # Purchase lines: Bulk first (GP, 17 Dec 2026: the Default view is the bulk orders), all lines one click away
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
     page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: Right cost's table's count ("Showing X of Y records") once its rows came
-    first = [page.inner_text(".plshown"), page.inner_text(".main .rpt .count")]
-    page.click(".plshown button:has-text('All lines')")
-    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
+    # the compact page head (GP, 17 Dec 2026): the Bulk chip picked in the table's toolbar says what is shown
+    first = [page.evaluate("() => [...document.querySelectorAll('.rctool .plshown .chip.on')].map(e => e.textContent.trim())"), page.inner_text(".main .rpt .count")]
+    page.click(".plshown .chip[data-type=all]")
+    page.wait_for_function("t => !!document.querySelector('.rctool .plshown .chip.on[data-type=all]') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
     after = [page.inner_text(".main .rpt .count"), page.url.split("#")[1]]
     total_ = lambda t: int(re.search(r"of ([\d,]+) records", t).group(1).replace(",", "")) if re.search(r"of ([\d,]+) records", t) else None
     every_ = app.api("/api/purchases/lines?limit=1")["facets"]["total"]          # every line stored (the filters' counts are over all of them)
+    bulk_ = app.api("/api/purchases/lines?order_type=Bulk&limit=1")["total"]          # the bulk orders, as the server counts them
     a, b = total_(first[1]), total_(after[0])
-    check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
-          "Showing the lines that count in prices" in first[0] and a is not None and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
-          f"{first} {after} of {every_} {page.errors[:3]}")
+    check("Package D: Purchase lines opens on the bulk orders (GP, 17 Dec 2026), its Bulk chip picked in the toolbar, and \"All lines\" shows every line",
+          first[0] == ["Bulk"] and a is not None and a == bulk_ and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
+          f"{first} {after} bulk {bulk_} of {every_} {page.errors[:3]}")
     page.context.close()
 
     # one style of figures and dates
@@ -1382,7 +1402,7 @@ def package_d(browser, p, app, check):
         const t = document.querySelector('.framehead .tab:not(.on)'); let e = t.parentElement; while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
         const a = lum(getComputedStyle(t).color), b = lum(e ? getComputedStyle(e).backgroundColor : 'rgb(255, 255, 255)'); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
     strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
-    page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date")          # IA v3 D5: the form is Cotton prices > Bring in prices
+    page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date", state="attached")          # IA v3 D5: the form is Cotton prices > Bring in prices
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
     bad_words = {k: [l[:90] for l in v.splitlines() if re.search(r"V1|Pilot calibration|Pilot-checked|Blend yarn placeholders added|inputs/|came with the code|Held-back|calibration draft|What the pilot", l)] for k, v in texts.items()}
     bad_fc = [l[:90] for l in fc.splitlines() if re.search(r"\bGP\b|Inteli|\d{4}-\d{2}-\d{2}|MAPE|baseline", l)]
@@ -1444,7 +1464,7 @@ def package_d(browser, p, app, check):
     ph.on("console", lambda m: ph.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
     PHONE_TEXT = TEXT.replace("document.querySelector('.main').innerText", "document.body.innerText").replace(".main [title], #flyout [title]", "[title]")
     for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", "#avatar"),
-                         ("yarn", '.rail .item[data-id="market"]'), ("groups", None)):
+                         ("yarn", '.rail .item[data-id="rates"]'), ("groups", None)):
         ph.goto(f"{app.base}/#{addr}"); ready(ph)
         if opener and ph.locator(opener).count():
             ph.tap(opener); ph.wait_for_timeout(800)
@@ -1466,7 +1486,11 @@ def package_d(browser, p, app, check):
 
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
-    folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].map(d => d.open)")
+    # GP, 17 Dec 2026 (no explanation text on a page): each panel's plain line and method behind the ⓘ beside its heading, no
+    # "How this is worked out" fold; panel 4's questions all folded
+    folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].length")
+    heads = page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].filter(k => k.querySelector('.pginfo-btn')).map(k => (k.querySelector('h2, h3') || {}).textContent || '')")
+    asks = page.evaluate("[...document.querySelectorAll('.pg details.ask')].map(d => d.open)")
     lead = page.evaluate("document.querySelector('.pg .db-lead').textContent")          # look v2 (10 Dec 2026): one line; the rest behind the ⓘ
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
@@ -1475,10 +1499,18 @@ def package_d(browser, p, app, check):
     page.click(".framehead .pginfo-btn"); page.wait_for_timeout(200)
     info = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     page.keyboard.press("Escape")
-    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's method folded "
-          "under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; panel 1's headers stay in view as the page scrolls",
-          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
-          f"{lead!r} {info[:80]!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
+    # (after the scroll: an ⓘ opened moves the page)
+    page.evaluate("[...document.querySelectorAll('.pg .card-head .kit-head')].find(k => (k.querySelector('h2') || {}).textContent === 'If yarn prices move').querySelector('.pginfo-btn').click()"); page.wait_for_timeout(300)
+    wi = page.evaluate("(document.querySelector('.pg .card-head .pginfo-pop:not([hidden])') || {}).textContent || ''")
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's line and "
+          "method behind the ⓘ beside its heading (GP, 17 Dec 2026: no fold of its own), panel 4's questions all folded; panel 2's labels at 4.5:1 or more; "
+          "panel 1's headers stay in view as the page scrolls",
+          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info
+          and folds == 0 and len(heads) >= 4 and any(t.startswith("1. ") for t in heads) and "4. Ask before you negotiate" in heads
+          and "A yarn price move does not reach the fabric in full" in wi and "reference shirting" in wi
+          and asks and not any(asks) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
+          f"{lead!r} {info[:80]!r} folds {folds} heads {heads} asks {asks} what-if {wi[:80]!r} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
     # Budget asked for with nothing chosen: said on the page, nothing refused in the console
     page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
     page.click(".pg wa-button:has-text('Work out')")
@@ -2561,7 +2593,7 @@ CHECK_TAGS = {
     "rates": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Rates-Freight", "FE-Rates-CostSheets",
               "FE-Rates-CostChecks", "BE-Access", "BE-Rates"],
     # IA v3 part D (checks/market_browser.py): Market prices' pages, with users and roles on (an admin and a Viewer)
-    "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
+    "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Dashboard", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
                "FE-Market-FXIn", "FE-Market-BringIn", "FE-Market-YarnForecast", "FE-Market-CostAhead", "BE-Access"],
     # IA v3 part F's screens (track 4): the Mill picker's cards, a mill's card beside Standard, its Edit and Remove, Freight's picker
     "millcards": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Freight", "BE-Rates"],
@@ -2572,7 +2604,7 @@ CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
 PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "uploads": "FE-RightCost-Uploads",
               "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "compare": "FE-Compare", "pack": "FE-Pack",
-              "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
+              "market": "FE-Market-Dashboard", "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
               "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn",
               "intake": "FE-Market-BringIn", "rates": "FE-Rates-RateCard", "ratecard": "FE-Rates-RateCard", "costsheets": "FE-Rates-CostSheets",
               "settings": "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", "forecast": "FE-Market-YarnForecast", "budget": "FE-Market-CostAhead",
@@ -3936,7 +3968,9 @@ def main():
                 for addr in ("yarn", "dashboard"):
                     page = tab()
                     open_at(page, addr)
-                    page.click(".pgbox .pg", position={"x": 4, "y": 4})          # into the page (IA v3: Market prices has no grey line under its title)
+                    # into the page, on its title: no control there (the compact head, GP 17 Dec 2026, puts Yarn prices' Year box at
+                    # the page box's top left corner, where a click opened it)
+                    page.click(".main .framehead .title")
                     page.keyboard.press("Control+f")
                     page.wait_for_function("() => window.__ctrlF !== undefined")
                     check(f"Ctrl+F on {addr}: the browser's own find", page.evaluate("window.__ctrlF") is False)
@@ -4064,11 +4098,12 @@ def main():
                 page.context.close()
                 page = tab()
                 open_at(page, "cotton-in")          # IA v3 D5: the form is Cotton prices > Bring in prices; saved, Cotton prices opens
+                page.evaluate("document.querySelector('.cotin-add').open = true")          # GP 17 Dec 2026 (stage 3): the form is folded under Add a price
                 page.fill("#cot-price input", "55800")          # the new look (13 Dec 2026): Web Awesome's boxes (their input inside)
                 page.fill("#cot-source input", "browser check")
                 page.press("#cot-price input", "Enter")
                 page.wait_for_function("() => location.hash === '#cotton'")
-                page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .stat .val') || {}).textContent || '')")
+                page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .cot-big') || {}).textContent || '')")
                 check("Cotton prices: a price added with Enter is saved and shown", app.api("/api/cotton")["points"][-1][1] == 55800
                       and "Cotton price added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
                 page.context.close()
@@ -4076,6 +4111,7 @@ def main():
                 # as a Placeholder, never under the first source (its value attribute); and every box is named for a screen reader
                 page = tab()
                 open_at(page, "cotton-in")
+                page.evaluate("document.querySelector('.cotin-add').open = true")          # GP 17 Dec 2026 (stage 3): the form is folded under Add a price
                 page.wait_for_function("() => !!customElements.get('wa-input') && document.querySelector('#cot-price').matches(':defined')")
                 cot_named = [page.get_by_role(r, name=n).count() for r, n in (("spinbutton", "Rs per candy"), ("textbox", "Source"))]
                 open_at(page, "fx-in")
@@ -4238,11 +4274,14 @@ def main():
                 tiers = [tier_b(c) for c, _ in shown_b["rows"]]
                 # Stage 4 (GP, 16 Dec 2026): the server's Firm / Tool unsure read Sure / Not sure
                 plain_b = {"Firm": "Sure", "Tool unsure": "Not sure"}
-                badges = all(plain_b.get(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0], "") == b for c, b in shown_b["rows"])
+                # the line's second row may start with "Check first" (GP, 16 Dec 2026, Stage 2: a quote more than 10% off
+                # should-cost), its own tag ahead of the trust word, once the marks have come: the trust word follows it
+                word_b = lambda b: re.sub(r"^\s*Check first\s*", "", b)
+                badges = all(plain_b.get(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0], "") == word_b(b) for c, b in shown_b["rows"])
                 firm_push = [r for r in rows_b if r["source"] == "Fabric list" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
                 unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Fabric list")
                 check("Package B: each Right cost row says whether the tool is sure of its verdict (Sure, or Not sure and why: Stage 4's words), as the server worked it out",
-                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Not sure") for _, b in shown_b["rows"])),
+                      shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(word_b(b).startswith("Not sure") for _, b in shown_b["rows"])),
                       f"{shown_b['at']} {shown_b['rows'][:4]}")
                 check("Package B: the default sort is Push on sure verdicts first (Stage 4's words), then the other firm ones, then the unsure ones, then those with no verdict",
                       shown_b["sort"].startswith("Push on sure verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,

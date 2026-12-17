@@ -96,8 +96,9 @@
   }
 
   // ------------------------------------------------------------------ the table (Right cost's, the month's rows in the browser)
-  const yarnTable = () => T.yarn || (T.yarn = RP.table({ id: "yarn-prices", label: "Yarn prices", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
+  const yarnTable = () => T.yarn || (T.yarn = RP.table({ id: "yarn-prices", toolLead: () => chips(), label: "Yarn prices", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
     grow: true,          // the table as tall as its rows, the page the one scroll (GP, 13 Dec 2026), its heading row sticky
+    stretch: false,          // FE-Kit's own stretch off: the page widens its long words columns itself (stretch() below)
     pageSize: 500,          // a month's yarns at once (about 150): the boxes typed in are all on the page
     local: { rows: () => P.rows,
       // search: Yarn, Similar names, Composition and Count; an exact search finds a yarn by its Yarn or any Similar name
@@ -130,7 +131,7 @@
 
   // ------------------------------------------------------------------ From the web: the kept web readings, read only (no mills)
   const figCell = (v, one) => v === null || v === undefined ? h("span", { class: "yp-none-fig" }, "—") : h("span", { class: one ? "yp-one" : null }, figure(v));
-  const webTable = () => T.web || (T.web = RP.table({ id: "yarn-web", label: "Yarn prices from the web", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
+  const webTable = () => T.web || (T.web = RP.table({ id: "yarn-web", toolLead: () => chips(), label: "Yarn prices from the web", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
     grow: true, pageSize: 500,
     local: { rows: () => P.rows, hay: r => [r.key, r.similar, r.composition, r.count, r.site].map(plain).join(" \u0001 "), exact: r => similarList(r) },
     search: { placeholder: "Search a yarn, composition or site", label: "Search the yarns", like: "Search: contains the words", exact: "Exact search: the yarn (or one of its similar names) is one of those typed", exactWord: "Exact yarn" },
@@ -158,7 +159,7 @@
     const sheets = (P.d && P.d.sheets) || [], id = "sug:" + sheets.map(x => x.id).join(",");
     if (T[id]) return T[id];
     const keep = r => P.d.can_edit && r.web !== null && sheets.length ? h("button", { type: "button", class: "btn line yp-keep", "data-key": r.key, title: "Keep into a mill's sheet", "aria-label": `Keep ${r.key}'s web price into a mill's sheet`, onclick: () => keepPopup(r) }, "Keep…") : null;
-    return (T[id] = RP.table({ id: "yarn-suggestions", label: "Yarn price suggestions", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
+    return (T[id] = RP.table({ id: "yarn-suggestions", toolLead: () => chips(), label: "Yarn price suggestions", code: "key", exactWhole: true, key: r => r.key, title: r => r.key,
       grow: true, pageSize: 500,
       local: { rows: () => P.rows, hay: r => [r.key, r.similar, r.composition, r.count, r.web_site].map(plain).join(" \u0001 "), exact: r => similarList(r) },
       search: { placeholder: "Search a yarn, composition or count", label: "Search the yarns", like: "Search: contains the words", exact: "Exact search: the yarn (or one of its similar names) is one of those typed", exactWord: "Exact yarn" },
@@ -457,14 +458,14 @@
   // the page's popups (Upload, Migrate, Fibre factors, Change history) go when the page is left
   addEventListener("hashchange", () => { if (!/^#yarn(\/|$)/.test(location.hash)) document.querySelectorAll(".scrim.yp-dialog").forEach(e => e.remove()); });
 
-  // ------------------------------------------------------------------ the chips (stage 4) and In-house's sheet tabs
+  // ------------------------------------------------------------------ the switch (stage 4) and In-house's sheet tabs
   const CHIPS = [["inhouse", "In-house", "#yarn"], ["web", "From the web", "#yarn/web"], ["sug", "Suggestions", "#yarn/suggestions"],
     ["forecast", "Yarn forecast", "#forecast"], ["intake", "Bring in prices", "#intake"]];
   function chips() {
     const on = P.view === "web" ? "web" : P.view === "sug" ? "sug" : "inhouse";
     const keepMonth = to => /^#yarn/.test(to) && P.d ? (to === "#yarn" ? "#yarn/" : to + "/") + P.d.month : to;
-    return RP.kit.chipRow(h("nav", { class: "chips yp-chips", "aria-label": "Yarn prices" }, CHIPS.map(([id, label, to]) =>
-      h("a", { class: "chip" + (id === on ? " on" : ""), href: keepMonth(to), "aria-current": id === on ? "page" : null, "data-chip": id }, label))));
+    // one small switch at the left of the table's toolbar (GP, 17 Dec 2026, "Right cost is the model for space"; FE-Kit's subSwitch)
+    return RP.kit.subSwitch("Yarn prices", CHIPS.map(([id, label, to]) => [keepMonth(to), label, id === on, { "data-chip": id }]), "yp-chips noprint");
   }
   function sheetTabs() {
     const here = mill() ? String(P.sheet) : "";
@@ -542,6 +543,6 @@
     // an editor picking a month with no prices: the Migrate popup opens by itself, once for that month (Standard only)
     if (view === "standard" && !d.has_prices && d.can_edit && P.auto !== d.month) { P.auto = d.month; setTimeout(() => { if (P.bar && P.bar.isConnected && P.view === "standard" && P.d.month === d.month && !P.d.has_prices) migratePopup(); }, 0); }
     if (d.has_prices) P.auto = null;
-    return [h("div", { class: "yarnp" }, chips(), view === "standard" || view === "mill" ? sheetTabs() : null, P.bar, tableBox)];
+    return [h("div", { class: "yarnp" }, view === "standard" || view === "mill" ? sheetTabs() : null, P.bar, tableBox)];
   });
 })();

@@ -140,6 +140,9 @@ CHECK_TAGS = {
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # GP, 17 Dec 2026 (checks/fx_daily_checks.py): USD and EUR fetched every working day, the switches, the 7 AM "Market today"
     "fx_daily": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
+    # GP, 17 Dec 2026, stage 3 (checks/market_today_checks.py): the Dashboard's figures, the bell's strip and the 7 AM message
+    # from one function; Cotton > Bring in prices' sites (CAI's sheet read, a person's first OK)
+    "market_today": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     # parts H and I (checks/per_person_checks.py, 12 Dec 2026): Right cost per person, Bulk upload adding only complete lines
@@ -1181,6 +1184,9 @@ def main():
         if TAGS.unit("fx_daily"):   # GP, 17 Dec 2026: USD and EUR fetched every working day (a fake web: no network)
             __import__("checks.fx_daily_checks").fx_daily_checks.run(c, check, server)
             lap = _lap("fx_daily_checks", lap)
+        if TAGS.unit("market_today"):   # GP, 17 Dec 2026, stage 3: one set of market figures; cotton sites (a fake web: no network)
+            __import__("checks.market_today_checks").market_today_checks.run(c, check, server)
+            lap = _lap("market_today_checks", lap)
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)

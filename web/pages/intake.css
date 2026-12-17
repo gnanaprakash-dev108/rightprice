@@ -65,15 +65,7 @@
 .pg .ib-page wa-input::part(form-control-label), .pg .ib-page wa-select::part(form-control-label) { display: block; width: 1px; height: 1px; padding: 0; margin: 0 0 -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* stage 4 (GP, 17 Dec 2026): Yarn prices' chips, the sub-tabs Upload · Web sites · API (underline tabs), the yarn prices file's
    target, and Web sites: the sites' table across the card, + Add a web address, Waiting for your OK */
-.pg .ib-chips { margin: 0 0 12px; }
-.pg .ib-chips .chip { text-decoration: none; display: inline-flex; align-items: center; }
-.pg .ib-chips .chip.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.pg .ib-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 14px; }
-.pg .ib-tab { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text2); font: inherit; font-weight: 500; padding: 8px 14px;
-  margin-bottom: -1px; cursor: pointer; text-decoration: none; white-space: nowrap; }
-.pg .ib-tab:hover { color: var(--text); }
-.pg .ib-tab.on { color: var(--rp-link); border-bottom-color: var(--rp-aqua); font-weight: 600; }
-.pg .ib-tab:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: -2px; }
+.pg .ib-tabs { margin: 0 0 12px; }          /* Upload · Web sites · API: FE-Kit's small switch (.subseg) */
 .pg .ib-target { margin: 0 0 14px; }
 .pg .ib-trow, .pg .ib-addsite { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .pg .ib-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -104,7 +96,6 @@
 .pg .ib-allsrc > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .pg .ib-none { margin: 0; }
 @media (max-width: 699.98px) {
-  .pg .ib-tab { min-height: 44px; }
   .pg .ib-ways2 { grid-template-columns: 1fr; }
   .pg .ib-sel { height: 44px; width: 100%; font-size: 16px; }
   .pg .ib-trow .ib-f, .pg .ib-addsite .ib-f { flex: 1 1 100%; }

@@ -96,9 +96,6 @@
 /* stage 4 (GP, 17 Dec 2026): the chips (In-house · From the web · Suggestions · Yarn forecast · Bring in prices), In-house's
    sheet tabs like the Mill rate card's (Standard first, a tab per mill, + Create new), the change % pill (one green, one red)
    and the 12 months' small line */
-.pg .yarnp .yp-chips { margin: 0 0 12px; }
-.pg .yarnp .yp-chips .chip { text-decoration: none; display: inline-flex; align-items: center; }
-.pg .yarnp .yp-chips .chip.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .pg .yarnp .yp-sheetrow { display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--border); margin: 0 0 12px; }
 .pg .yarnp .yp-sheettabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .pg .yarnp .yp-stab { border: 1px solid transparent; border-bottom: 0; background: none; color: var(--text2); font: inherit; font-weight: 500; padding: 8px 14px;

@@ -16,3 +16,31 @@
    the page's own scroll and give the document a second one) */
 .pg .cotin-page wa-input::part(form-control-label) { display: block; width: 1px; height: 1px; padding: 0; margin: 0 0 -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pg .cot-in-fields > wa-button { justify-self: start; }
+/* GP, 17 Dec 2026 (stage 3): the sites read every day beside the readings waiting for an OK, the whole width; the form to add a
+   price by hand folded under them */
+.pg .cotin-page { display: flex; flex-direction: column; gap: 16px; }
+.pg .cotin-page .card { margin: 0; }
+.pg .cotin-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; align-items: start; }
+.pg .cotin-sites, .pg .cotin-readings { padding: 16px 20px; min-width: 0; }
+.pg .cotin-sites h2, .pg .cotin-readings h2 { margin: 0 0 10px; font-size: 16px; }
+.pg .cotin-sites .table-wrap { max-height: none; width: 100%; }
+.pg .cotin-table { width: 100%; }
+.pg .cotin-table td { vertical-align: middle; }
+.pg .cotin-table .sub { margin: 0; white-space: nowrap; }
+.pg .cotin-name { color: var(--rp-link); font-weight: 500; }
+.pg .cotin-last { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--rp-fs-label); color: var(--rp-text2); }
+.pg .cotin-last.cotin-bad { color: var(--rp-red); }
+.pg .cotin-act, .pg .cotin-sw { width: 1%; white-space: nowrap; text-align: right; }
+.pg .cotin-read { min-height: 32px; }
+.pg .cotin-wait, .pg .cotin-recent { list-style: none; margin: 0; padding: 0; }
+.pg .cotin-wait li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--rp-line); }
+.pg .cotin-btns { display: inline-flex; gap: 8px; }
+.pg .cotin-recent { margin-top: 10px; }
+.pg .cotin-recent li { padding: 4px 0; font-size: var(--rp-fs-label); }
+.pg .cotin-recent .sub, .pg .cotin-wait .sub { margin: 0; font-size: var(--rp-fs-label); }
+.pg .cotin-add { padding: 0; }
+.pg .cotin-add > summary { padding: 14px 20px; font-weight: 600; cursor: pointer; }
+.pg .cotin-add[open] > summary { border-bottom: 1px solid var(--rp-line); }
+.pg .cotin-form { padding: 16px 20px; }
+@media (max-width: 899.98px) { .pg .cotin-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 699.98px) { .pg .cotin-read { min-height: 44px; } .pg .cotin-last { max-width: 120px; } }

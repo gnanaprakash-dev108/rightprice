@@ -300,6 +300,11 @@ ROUTES = {
     "GET /api/fx-daily": "page:prices",                  # GP, 17 Dec 2026: the daily FBIL rates, the switches, the last fetches
     "POST /api/fx-daily/settings": "do:edit_rates",      # the two switches (an admin's alone, as every rate edit)
     "POST /api/fx-daily/fetch": "do:edit_rates",         # Fetch now
+    "GET /api/market": "page:prices",                    # GP, 17 Dec 2026 (stage 3): Market prices > Dashboard, the bell's Market today
+    "GET /api/cotton-sites": "page:prices",              # Cotton > Bring in prices: the sites read every day
+    "POST /api/cotton-sites/switch": "do:edit_rates",    # a site's on/off (an admin's alone, as every rate edit)
+    "POST /api/cotton-sites/read": "do:edit_rates",      # Read now
+    "POST /api/cotton-sites/decide": "do:edit_rates",    # a reading kept (into the cotton prices) or discarded
     # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
     # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
     "GET /api/forecast": "page:forecast",
@@ -374,11 +379,12 @@ PAGE_USES = {
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
                   "POST /api/list/download", "GET /api/calculator/settings"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
-    "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/cotton",
+    "page:prices": ["GET /api/meta", "GET /api/table/{sheet}",
                     "GET /api/yarn-prices", "GET /api/yarn-prices/{month}/template",   # Yarn prices by month (GP, 14 Dec 2026)
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
                     "GET /api/fx-daily",                                            # the daily FBIL rates (GP, 17 Dec 2026)
+                    "GET /api/market", "GET /api/cotton-sites",                     # the Dashboard, Cotton's sites (stage 3)
                     "GET /api/blend-yarns"],      # Blend yarns (3 Dec 2026): the fibre factors, under ⋮ on Yarn prices
     # IA v3 part E7: Rates and settings (web/pages/ratecard.js, freight.js, settings.js and rates-shared.js)
     "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",

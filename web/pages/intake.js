@@ -107,19 +107,21 @@
     const body = tab === "web"
       ? (forecastOk ? [siteBox, h("details", { class: "ib-allsrc" }, h("summary", {}, "Every data source of the yarn forecast"), srcBox)] : h("p", { class: "empty" }, "Web sites need the Yarn forecast's permission."))
       : [ways ? await targetCard() : null, cards, ways ? h("div", { class: "ib-work" }, work) : null, forecastOk ? millBox : null];
-    return [h("div", { class: "ib-page" }, chips(), subTabs(tab), body)];
+    // Yarn prices' switch beside the tab row (the page has no table toolbar; GP, 17 Dec 2026, "Right cost is the model for space")
+    ctx.headSwitch(chips());
+    return [h("div", { class: "ib-page" }, subTabs(tab), body)];
   });
 
   // ------------------------------------------------------------------ stage 4: the chips, the sub-tabs, Upload's target
   const CHIPS = [["inhouse", "In-house", "#yarn"], ["web", "From the web", "#yarn/web"], ["sug", "Suggestions", "#yarn/suggestions"],
     ["forecast", "Yarn forecast", "#forecast"], ["intake", "Bring in prices", "#intake"]];
-  const chips = () => RP.kit.chipRow(h("nav", { class: "chips ib-chips", "aria-label": "Yarn prices" }, CHIPS.map(([id, label, to]) =>
-    h("a", { class: "chip" + (id === "intake" ? " on" : ""), href: to, "aria-current": id === "intake" ? "page" : null, "data-chip": id }, label))));
+  const chips = () => RP.kit.subSwitch("Yarn prices", CHIPS.map(([id, label, to]) => [to, label, id === "intake", { "data-chip": id }]), "ib-chips noprint");
   // Upload · Web sites · API: API is not built (Coming soon, said only when clicked; never a badge)
-  const subTabs = on => h("div", { class: "ib-tabs", role: "tablist", "aria-label": "Bring in prices" },
+  // one small switch, as every sub-tab (GP, 17 Dec 2026), at the page's start
+  const subTabs = on => h("nav", { class: "subseg ib-tabs", "aria-label": "Bring in prices" },
     [["upload", "Upload", "#intake"], ["web", "Web sites", "#intake/web"]].map(([id, label, to]) =>
-      h("a", { class: "ib-tab" + (on === id ? " on" : ""), role: "tab", "aria-selected": String(on === id), href: to, "data-tab": id }, label)),
-    h("button", { type: "button", class: "ib-tab", role: "tab", "aria-selected": "false", "data-tab": "api", onclick: () => RP.kit.toast("Coming soon: prices from a price service's API.") }, "API"));
+      h("a", { class: "subseg-b ib-tab" + (on === id ? " on" : ""), "aria-current": on === id ? "page" : null, href: to, "data-tab": id }, label)),
+    h("button", { type: "button", class: "subseg-b ib-tab", "data-tab": "api", onclick: () => RP.kit.toast("Coming soon: prices from a price service's API.") }, "API"));
   // the yarn prices file into Standard or a mill's sheet, for a month (the template is the table's columns)
   async function targetCard() {
     const { h, fill, fmt } = RP.kit;

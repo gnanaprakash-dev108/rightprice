@@ -132,7 +132,7 @@ const CONFIG = {
   rail: [
     { id: "home", icon: "home", label: "Home", hash: "dashboard", page: "dashboard" },
     { id: "costs", icon: "list", label: "Right cost", hash: "rightcost", page: "rightcost" },
-    { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market" },
+    { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market", phoneHash: "market" },          // a phone's Prices opens the Dashboard (GP, 17 Dec 2026, stage 3)
     { id: "rates", icon: "table", label: "Rates and settings", short: "Rates", fly: "rates" },
     { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
   ],
@@ -148,7 +148,7 @@ const CONFIG = {
      1); Purchases' as it was. A link names a section (below) by its first tab's address. */
   flyouts: {
     market: { title: "Market prices", icon: "chart", groups: [
-      ["", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },
+      ["", [["Dashboard", "#market"], ["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },          // Dashboard first (GP, 17 Dec 2026, stage 3)
     rates: { title: "Rates and settings", icon: "table", groups: [
       ["", [["Mill rate card", "#ratecard"], ["Freight charges", "#freight"], ["Calculation settings", "#settings"]]]] },
     // dec11 J1: Order, Fabric, Supplier, nothing else. A tab's links are its chips' pages in order: web/access.js keeps those
@@ -164,6 +164,7 @@ const CONFIG = {
      (GP, 13 Dec 2026: Yarn forecast, Mill cost sheets); its crumb is then Menu › Tab. */
   sections: {
     dashboard: { menu: "home", title: "Home", tabs: [["dashboard", "Home"]] },          // GP, 13 Dec 2026: Home, as its menu (the address stays #dashboard)
+    market: { menu: "market", title: "Market prices", tabs: [["market", "Dashboard"]] },          // GP, 17 Dec 2026 (stage 3): Market prices opens on its Dashboard
     yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast", { own: true }], ["intake", "Bring in prices"]] },
     cotton: { menu: "market", title: "Cotton prices", tabs: [["cotton", "Cotton prices"], ["cotton-forecast", "Cotton forecast", { soon: true }], ["cotton-in", "Bring in prices"]] },
     fx: { menu: "market", title: "Exchange rates", tabs: [["fx", "Exchange rates"], ["fx-forecast", "Exchange rate forecast", { soon: true }], ["fx-in", "Bring in exchange rates"]] },
@@ -307,8 +308,25 @@ function purchPlace(first) {
 }
 // a tab's address: its first chip this person may open
 const purchTabHref = t => { const c = purchChips(t)[0]; return c ? "#" + c[0] : null; };
-function purchTabs() {
-  const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];
+/* Purchases' sub-tabs (GP, 17 Dec 2026, "sub tab, sub of sub tab ... take table toolbar"; Right cost is the model for space):
+   the picked tab's chips are one small switch (FE-Kit's subSwitch), never a row of their own. A page with a table toolbar
+   holds it at the toolbar's left (its RP.table's toolLead: purchSwitch()); a page with none (a code's, a group's or a mill's
+   page, Purchase files, Plan purchases, Samples vs bulk) has it in the head row beside the tabs. A tab with one chip (Supplier) has no switch:
+   the tab says it. */
+const PURCH_SWITCH_IN_TOOLBAR = ["purchase-lines", "order-groups", "groups"];
+const purchAddress = () => decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/");
+const purchSwitchInToolbar = () => { const [first, arg] = purchAddress(); return PURCH_SWITCH_IN_TOOLBAR.includes(first) || (first === "fab-library" && !arg); };
+function purchSwitch() {
+  const first = purchAddress()[0], place = purchPlace(first), on = place && purchTabsShown().find(t => t[0] === place.tab[0]);
+  const chips = on ? purchChips(on) : [];
+  if (chips.length < 2) return null;
+  return RP.kit.subSwitch(on[1], chips.map(c => ["#" + c[0], c[1], c === place.chip, { "data-chip": c[0] }]), "purchchips noprint");
+}
+// lead (the page's title row, FE-Purchases-Shared's head) and more (a count, e.g. Fab groups'): the compact page head (GP,
+// 17 Dec 2026, "use page efficiently"): the title, the tabs, the count and the page's button in one row; the sub-tab switch
+// in the table's toolbar (purchSwitch), or here when the page has no toolbar
+function purchTabs(lead, more) {
+  const first = purchAddress()[0];
   const tabs = purchTabsShown();
   if (!tabs.length) return null;
   const place = purchPlace(first), on = place && tabs.find(t => t[0] === place.tab[0]), chipOn = place && place.chip;
@@ -317,10 +335,13 @@ function purchTabs() {
     ? h("button", { type: "button", class: "fab purchup", onclick: () => { location.hash = "#purchase-files"; } }, h("span", { html: svg("upload") }), "Upload purchase file") : null;
   const tabRow = RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t[0],
     onclick: () => { const to = purchTabHref(t); if (to && location.hash !== to) location.hash = to; } }, t[1]))));          // the one tab row (FE-Kit)
-  const chips = on ? purchChips(on) : [];
+  const sw = purchSwitchInToolbar() ? null : purchSwitch();
+  if (lead) {
+    tabRow.classList.add("noprint"); if (upload) upload.classList.add("noprint");
+    return h("div", { class: "tabsrow pghead purchtabs" }, h("div", {}, lead, tabRow, sw, more || null), upload);
+  }
   return h("div", { class: "purchtabs noprint" },
-    h("div", { class: "purchrow" }, tabRow, upload),
-    chips.length ? RP.kit.chipRow(h("div", { class: "purchchips", role: "group", "aria-label": on[1] }, chips.map(c => h("a", { class: "pchip" + (c === chipOn ? " on" : ""), href: "#" + c[0], "data-chip": c[0], "aria-current": c === chipOn ? "page" : null }, c[1])))) : null);          // one row sliding sideways on a phone (FE-Kit)
+    h("div", { class: "purchrow" }, h("div", { class: "purchrow-l" }, tabRow, sw), upload));
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 // "Uploaded by" values are e-mails (val below), lower case; a filter's chip and its list show the person's name, from a row of

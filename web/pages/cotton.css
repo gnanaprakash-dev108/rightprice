@@ -1,9 +1,38 @@
-/* FE-Market-Cotton: Market prices > Cotton prices > Cotton prices' own look (web/pages/cotton.js). Its own file since the Look
-   v2 frame pass (10 Dec 2026): the styles it set inline moved here. The chart's line is FE-Kit's --rp-chart-1. */
-.pg .cot-range button { min-width: 44px; }          /* 1Y, 3Y, All: a 44 px target each */
-/* the new look (13 Dec 2026): a reading alone between gaps is a dot in the line's colour; the table of the last 60 prices
-   hugs its columns and the page scrolls (no box of its own) */
-.pg .cot-page svg .cot-one { fill: var(--rp-chart-1, var(--rp-aqua)); }
-.pg .cot-page .table-wrap:has(> table) { max-height: none; width: fit-content; max-width: 100%; }
-.pg .cot-page .table-wrap > table { width: auto; }
-@media (max-width: 699.98px) { .pg .cot-range button { min-height: 44px; } }
+/* FE-Market-Cotton: Market prices › Cotton prices › Cotton prices' own look (web/pages/cotton.js). GP, 17 Dec 2026 (stage 3,
+   picture 6): the whole width in two columns, the picked cotton's price and chart on the left, the cotton list and the sites
+   in short on the right; one column on a narrow screen. Green and red are FE-Kit's. */
+.pg .cot-page .card { margin: 0; }
+.pg .cot-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
+.pg .cot-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pg .cot-main { padding: 16px 20px; min-width: 0; }
+.pg .cot-lbl { font-size: var(--rp-fs-label); font-weight: 500; color: var(--rp-text2); }
+.pg .cot-bigrow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.pg .cot-big { font-size: 28px; font-weight: 600; line-height: 1.25; }
+.pg .cot-ch { font-size: 14px; font-weight: 500; }
+.pg .cot-asof { font-size: var(--rp-fs-label); color: var(--rp-text2); margin: 2px 0 8px; }
+.pg .cot-asof.cot-stale { color: var(--rp-amber); }
+.pg .cot-chart .rp-pchart { height: 380px; }
+.pg .cot-list { padding: 0; overflow: hidden; }
+.pg .cot-table { width: 100%; border-collapse: collapse; }
+.pg .cot-table th { position: static; padding: 10px 16px; font-size: var(--rp-fs-label); font-weight: 500; color: var(--rp-text2); text-align: left; background: var(--rp-card2); border-bottom: 1px solid var(--rp-line); }
+.pg .cot-table td { padding: 12px 16px; border-bottom: 1px solid var(--rp-line); vertical-align: middle; }
+.pg .cot-table tr:last-child td { border-bottom: 0; }
+.pg .cot-table .n { text-align: right; white-space: nowrap; }
+.pg .cot-table .cot-name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg .cot-table .cot-sp { width: 120px; padding-left: 8px; }
+.pg .cot-row { cursor: pointer; }
+.pg .cot-row:hover td { background: var(--rp-hover); }
+.pg .cot-row.on td { background: var(--rp-aqua-band); }
+.pg .cot-row:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: -2px; }
+.pg .cot-sites { padding: 16px 20px; }
+.pg .cot-sites h2 { margin: 0 0 8px; font-size: 16px; }
+.pg .cot-slist { list-style: none; margin: 0; padding: 0; }
+.pg .cot-slist li { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rp-line); }
+.pg .cot-slist li:last-child { border-bottom: 0; }
+.pg .cot-slist .sub { margin: 0; font-size: var(--rp-fs-label); }
+.pg .cot-son { font-size: var(--rp-fs-label); font-weight: 500; text-align: right; }
+.pg .cot-son.on { color: var(--rp-green); }
+.pg .cot-son.off { color: var(--rp-text2); }
+.pg .cot-more { display: inline-block; margin-top: 8px; color: var(--rp-link); font-weight: 500; }
+@media (max-width: 999.98px) { .pg .cot-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 699.98px) { .pg .cot-chart .rp-pchart { height: 280px; } .pg .cot-main { padding: 12px 14px; } }

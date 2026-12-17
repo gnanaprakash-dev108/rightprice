@@ -104,6 +104,10 @@ NOT_MIRRORED = {
     # screen (Market prices > Exchange rates > Bring in exchange rates); exchange_rates_daily reads what they did
     "POST /api/fx-daily/settings": "the two switches (fetch every working day, the 7 AM notification), an Admin's on the screen",
     "POST /api/fx-daily/fetch": "Fetch now, an Admin's click on the screen; the app fetches by itself every working day",
+    # GP, 17 Dec 2026 (stage 3): Cotton > Bring in prices' sites; the switches, Read now and a reading's OK are an Admin's clicks
+    "POST /api/cotton-sites/switch": "a cotton price site's on/off switch, an Admin's on the screen (Cotton prices > Bring in prices)",
+    "POST /api/cotton-sites/read": "Read now, an Admin's click on the screen; the app reads a site switched on by itself every day",
+    "POST /api/cotton-sites/decide": "a site's reading kept or discarded: a person's OK on the screen, never the assistant's",
     "POST /api/delete-forever": "Delete forever (Admin's alone, GP 15-16 Dec 2026) is a click on the screens; no assistant tool deletes for good",
     # Yarn prices by month (GP, 14 Dec 2026): the month's table is edited, migrated and uploaded on the screen; the dated rate tools
     # (add_dated_rate, dated_rates) and yarn_master read and set the same figures. A tool of their own waits for GP's word.
