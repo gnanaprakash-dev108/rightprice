@@ -506,6 +506,9 @@ if (!RP.pages["all-uploads"]) {
 }
 // the sections whose tabs are a switch in the head, not a tab row (renderPage)
 const SECTION_SWITCH = ["fx"];
+// the sections whose pages draw their own switch (Yarn prices: In-house · From the web · Suggestions · Yarn forecast · Bring in
+// prices at its table toolbar's left or beside the tabs, web/pages/yarn.js and intake.js; Yarn forecast its own): none from here
+const SECTION_OWN_SWITCH = ["yarn"];
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
   const tabsOf = place.key ? sectionTabs(place.key) : [];
@@ -516,7 +519,8 @@ function renderPage(main) {
      (FE-Kit's subSwitch, as Purchases' Order · Order group), never a row of their own; a tab not built says Coming soon
      only when hovered or clicked */
   const asSwitch = (marketRow.length > 1 || SECTION_SWITCH.includes(place.key)) && tabsOf.length > 1;
-  const sw = asSwitch ? RP.kit.subSwitch(CONFIG.sections[place.key].title, tabsOf.map(([k, label, o]) => [o && o.soon ? null : "#" + k, label, k === place.tab,
+  const ownSwitch = asSwitch && SECTION_OWN_SWITCH.includes(place.key);
+  const sw = asSwitch && !ownSwitch ? RP.kit.subSwitch(CONFIG.sections[place.key].title, tabsOf.map(([k, label, o]) => [o && o.soon ? null : "#" + k, label, k === place.tab,
     { "data-tab": k, "data-chip": k, class: "subseg-b secseg-b" + (k === place.tab ? " on" : "") + (o && o.soon ? " soon" : ""), tabindex: o && o.soon ? "0" : null }]), "secseg mkchips noprint") : null;
   if (sw) sw.querySelectorAll(".soon").forEach(a => soonOn(a));
   const tabs = marketRow.length > 1

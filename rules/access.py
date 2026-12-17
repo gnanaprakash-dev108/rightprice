@@ -148,7 +148,8 @@ PERMISSIONS = [
      "'Uploaded by' filter", "see everyone's Right cost", ""),
     # GP, 15-16 Dec 2026: an admin's alone, and only with user roles on; one click, no record kept (rules/delete_forever.py)
     ("do:delete_forever", "Delete forever: Right cost lines, mills' rate cards with their versions, uploads, tracker steps, purchase "
-     "files, people and old rate versions (never the rates in use, never the last admin; an admin's alone, and only with user roles on)",
+     "files, people, old rate versions, mills' yarn sheets and added yarn web sites (never Standard, never the rates in use, "
+     "never the last admin; an admin's alone, and only with user roles on)",
      "delete anything forever", ""),
     # GP, 17 Dec 2026: an Admin shares chosen Right cost lines with any person, to look at only (rules/line_share.py)
     ("do:share_lines", "Share Right cost lines with people, to look at (an admin's alone)", "share Right cost lines with people", ""),
@@ -409,6 +410,10 @@ PAGE_USES = {
                       "GET /api/forecast/report/download", "GET /api/budget/choices", "POST /api/budget", "GET /api/yarn-data",
                       "GET /api/yarn-data/settings", "GET /api/yarn-data/fetch/{fetch_id}", "GET /api/yarn-data/prices"],
 }
+# stage 4 (GP, 17 Dec 2026; rules/yarn_sheet_routes.py): Yarn prices' mill sheets, From the web and Suggestions (web/pages/yarn.js);
+# Bring in prices > Web sites (web/pages/intake-yarn-data.js, with Data sources)
+PAGE_USES["page:prices"] += ["GET /api/yarn-sheets", "GET /api/yarn-sheets/{sheet_id}", "GET /api/yarn-sheets/{sheet_id}/{month}/template", "GET /api/yarn-web", "GET /api/yarn-suggestions"]
+PAGE_USES["page:forecast"] += ["GET /api/yarn-web/sites"]
 
 # the AI assistant (the MCP token): a fixed role. Each tool names the address it mirrors (mcp_server.py) and runs only if
 # this role holds that address's permission (assistant_refusal). GP, 27 Nov 2026: "if I ask something through the MCP

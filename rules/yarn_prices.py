@@ -198,7 +198,9 @@ def page(month=None, can_edit=False):
     with store.get().tx() as c:
         cur = _active(c, month)
         months = data_dated.months_with_rates(c, leave_out=(COSTING,))
-    rows = _rows(yr, cur)
+        from rules import yarn_sheets          # stage 4 (GP, 17 Dec 2026): change % vs last month and 12 months, M4
+        history = yarn_sheets.standard_history(c, month)
+    rows = yarn_sheets.with_trend(_rows(yr, cur), month, history)
     copied = [v["detail"].get("copied_from") for v in cur.values() if v["source"] == "migrated" and v["detail"].get("copied_from")]
     copied_from = max(set(copied), key=copied.count) if copied else None
     return {"month": month, "label": label(month), "this_month": this_month(), "first_month": FIRST_MONTH,

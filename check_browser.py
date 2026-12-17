@@ -4524,6 +4524,10 @@ def main():
                 # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
                 page = tab()
                 open_at(page, "forecast/sources")
+                # stage 4 (GP, 17 Dec 2026): Data sources are folded under Bring in prices > Web sites
+                page.wait_for_selector(".pg details.ib-allsrc > summary")
+                if not page.evaluate("() => document.querySelector('.pg details.ib-allsrc').open"):
+                    page.click(".pg details.ib-allsrc > summary")
                 card = page.locator(".pg .yf-src", has_text="World Bank")
                 card.locator("wa-button", has_text="Read the saved copy").click()
                 page.wait_for_selector(".pg wa-button:has-text('Keep these figures')", timeout=120000)
@@ -4906,7 +4910,7 @@ def main():
                     page.goto(f"{app.base}/?at={time.time()}#intake")
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
-                    seen["bring in prices"] = page.locator(".pg .ib-way").count() == 3          # IA v3 D8: the three ways in (a file, a web page, a price service)
+                    seen["bring in prices"] = page.locator(".pg .ib-way").count() + page.locator(".pg .ib-target").count() == 3          # IA v3 D8; stage 4: the yarn prices file's card, a file, a web page (the API on its own switch)
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
                     seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
