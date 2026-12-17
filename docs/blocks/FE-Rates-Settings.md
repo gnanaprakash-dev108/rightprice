@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The saved line (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan, stage 1; not merged)
+
+"Saved <date, time>" only (FE-Kit's savedLine); the change note in Versions, which the Versions button opens.
+
 ## "PPI is" dropped (16 Dec 2026, branch claude/newcost-elements; GP's card "Drop the setting, keep today"; not merged)
 
 Calculation settings no longer shows "PPI is" or "Finishing shrinkage" (the rows stay in the table, out of sight; a Save keeps them). Checked: checks/p2_browser.py.
