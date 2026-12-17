@@ -2090,6 +2090,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
+| `#market`, `#market/<a price>` (a phone's price view) | Market prices > Dashboard | FE-Market-Dashboard |
 | `#yarn`, `#yarn/<YYYY-MM>` (`#yarn/blends`, `#yarn/cotton`: this month), `#yarn/mill/<id>[/<YYYY-MM>]`, `#yarn/web[/<YYYY-MM>]`, `#yarn/suggestions[/<YYYY-MM>]` | Market prices > Yarn prices | FE-Market-Yarn |
 | `#cotton` | Market prices > Cotton prices | FE-Market-Cotton |
 | `#cotton-in` | Market prices > Cotton prices > Bring in prices | FE-Market-CottonIn |

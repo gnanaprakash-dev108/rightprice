@@ -1227,12 +1227,12 @@ def package_d(browser, p, app, check):
             "Show unused setup lists", "Hide unused setup lists"]
     page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
     old_lib = page.url.split("#")[1]
-    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Yarn prices, Cotton prices "
-          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
+    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Dashboard, Yarn prices, Cotton prices "
+          "and Exchange rates (Dashboard first, stage 3), Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases Order, Fabric and Supplier, "
           "nothing else (dec11 J1); no setup lists kept in a browser (deleted), an old "
           "address of one opens the Dashboard; the account menu shows nothing the menus have",
           rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Order", "Fabric", "Supplier"]
-          and prices == ["Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
+          and prices == ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
           and not any(x in prices + account for x in GONE) and old_lib == "dashboard" and not acc_order and not any(x in account for x in prices + rates_)
           and purch_title == "Purchases" and not page.errors,
           f"rail {rail} purchases {purch} market {prices} rates {rates_} old address {old_lib} account {account} {page.errors[:3]}")
@@ -2269,7 +2269,7 @@ def package_e(browser, p, app, check):
         and v["folded"]["items"] == ["home", "costs", "market", "rates", "purchases"] and v["folded"]["foot"] == ["uploads", "downloads", "notifications"]
         and max(v["folded"]["names"]) == 0
         and v["hovered"]["open"] and v["hovered"]["rail"] == [0, 0, 232, 900] and v["hovered"]["main"] == 48 and min(v["hovered"]["names"]) == 1
-        and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
+        and v["hovered"]["fly"] == ["Market prices", ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"], 0]
         and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
         and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1] and v["mouse"] == [True, False, True, False]
         and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
@@ -2281,7 +2281,7 @@ def package_e(browser, p, app, check):
           "open by 390 ms, never on a quick pass) and by keyboard (Escape folds it), no toggle; the page starts at 72 px or more; Downloads' note to the right "
           "of the open panel; no 800 weight on Home or Right cost, nothing under 12 px on Home (Look v2); "
           "hovering Home closes an open pop-up, a click folds it, moving on it opens it again and leaving folds it; "
-          "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
+          "Market prices' pop-up has its four links (Dashboard first, stage 3) and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
           "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
           "Right cost (raised, centre) · Rates · Purchases with New cost on Right cost's page",
           ok_, f"pictures in {shots}; low contrast {bad}; {panel}")
@@ -4977,7 +4977,7 @@ def main():
                         if addr == "dashboard":
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
-                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk",
+                            want = {a for a in ["dashboard", "market", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk",
                                                 "cotton-in", "fx-in"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")

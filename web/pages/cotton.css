@@ -35,4 +35,8 @@
 .pg .cot-son.off { color: var(--rp-text2); }
 .pg .cot-more { display: inline-block; margin-top: 8px; color: var(--rp-link); font-weight: 500; }
 @media (max-width: 999.98px) { .pg .cot-cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 699.98px) { .pg .cot-chart .rp-pchart { height: 280px; } .pg .cot-main { padding: 12px 14px; } }
+@media (max-width: 699.98px) { .pg .cot-chart .rp-pchart { height: 280px; } .pg .cot-main { padding: 12px 14px; }
+  /* the list fits a phone: tighter cells, the 1 month line narrower (nothing cut off at 390 px) */
+  .pg .cot-table th, .pg .cot-table td { padding-left: 10px; padding-right: 10px; }
+  .pg .cot-table .cot-sp { width: 72px; padding-left: 4px; }
+  .pg .cot-table .cot-sp svg { width: 100%; } }
