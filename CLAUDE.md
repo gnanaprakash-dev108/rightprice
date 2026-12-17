@@ -185,6 +185,10 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
     tab row and the sub-chips share one row with the page's main button; filter chips (e.g. Bulk / Sample / Return) sit in
     the table's toolbar; no line of text above the toolbar; small gaps; the table starts high and fills the page down to
     the bottom of the screen.
+  - Right cost is the model for space (GP, 17 Dec 2026, "right cost page utilisation is OK, ensure all pages follow same"):
+    every page has the title and its tab row on one row and the toolbar right under it; sub-tabs (e.g. Order · Order group)
+    sit in the toolbar's left as a small switch, never a row of their own; GP never accepts empty or unused area, so agents
+    check every page on desktop and phone for unused space before pictures go to GP.
   - Side panel menus open beside their item with no gap, wait 0.4 s with a safe triangle toward the menu, and a click
     keeps a menu open until a click elsewhere.
   - Return lines (series 930) show a red Return tag and their figures in brackets; Purchases › Order opens on Bulk, with
