@@ -72,7 +72,7 @@ table.grid.rpg-t { table-layout: auto; width: max-content; min-width: 100%; }
 .rpg-t tr.click:hover td, .rpg-t tr.click:focus-visible td { background: var(--selected, rgba(0,0,0,.04)); }
 .rpg-card.click { cursor: pointer; }
 .rpg-moreerr .err { color: var(--rp-red); }
-/* dec11 C15-C27 (track 1 step 2): AG Grid draws the list tables on a computer (web/pages/ag-table.js). The box hugs its
+/* dec11 C15-C27 (track 1 step 2): AG Grid draws the list tables on a computer (web/pages/ag-table.js). The box fills its card (GP, 17 Dec 2026), as wide as its
    columns and rows (its width and height set by the script); the Columns rail at its right edge; the page's own <td> sits in
    AG Grid's cell with display: contents, so its words, buttons and pills look as before. */
 .gridwrap.rpag-wrap { display: inline-flex; width: fit-content; max-width: 100%; flex: 0 1 auto; align-self: flex-start; vertical-align: top; }

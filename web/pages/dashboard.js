@@ -4,8 +4,8 @@
 (function () {
   "use strict";
   const { h, fmt, rs, day, pct, pctSigned, plural, getJSON, postJSON, toast, withTip, dataTable, how, GROUP_COLOR, can } = RP.kit;
-  // a panel's heading: its title, one plain line under it, and how it is worked out folded below that
-  const panelHead = (title, lead, ...method) => h("div", { class: "card-head" }, h("div", {}, h("h2", {}, title), h("div", { class: "sub", style: "margin:2px 0 0" }, lead), how(method)));
+  // a panel's heading: its title, and its plain line and how it is worked out behind the ⓘ beside it
+  const panelHead = (title, lead, ...method) => RP.kit.cardHead(title, [lead, ...method]);
   const state = RP.state;
   let alertsHeard = null;          // Home's listener for the shell's alerts ("rp-alerts"): one at most
 
@@ -52,8 +52,8 @@
     num.addEventListener("input", () => { slider.value = Math.max(-20, Math.min(20, Number(num.value) || 0)); run(); });
     pick.addEventListener("change", run); run();
     return h("div", { class: "card whatif" },
-      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "If yarn prices move"), h("div", { class: "sub", style: "margin:2px 0 0" }, "A yarn price move does not reach the fabric in full."),
-        how(`On the reference shirting, 10% on yarn is about ${(ref.yarn_share * 10).toFixed(1)}% on the fabric. Each Rs 10 a kilo on the warp yarn is ${rs(ref.warp_per_10)} a metre; on the weft, ${rs(ref.weft_per_10)}.`))),
+      RP.kit.cardHead("If yarn prices move", ["A yarn price move does not reach the fabric in full.",
+        `On the reference shirting, 10% on yarn is about ${(ref.yarn_share * 10).toFixed(1)}% on the fabric. Each Rs 10 a kilo on the warp yarn is ${rs(ref.warp_per_10)} a metre; on the weft, ${rs(ref.weft_per_10)}.`]),
       h("div", { class: "whatif-controls" }, h("div", { class: "field" }, h("label", { for: "wi-yarn" }, "Yarn"), pick), h("div", { class: "field grow" }, h("label", { for: "wi-pct" }, "Price change"), h("div", { class: "slider-row" }, h("span", { class: "sub", style: "margin:0" }, "−20%"), slider, h("span", { class: "sub", style: "margin:0" }, "+20%"), num, h("span", {}, "%")))),
       out);
   }
@@ -65,7 +65,7 @@
     // look v2 (10 Dec 2026): one line under the title; the lead in full and the method behind the ⓘ beside it
     const p = ins.fit, nodes = [h("p", { class: "sub db-lead" }, "What you pay against what it should cost, and what to ask before you negotiate.")];
     if (ctx && ctx.info) ctx.info("What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
-      "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""));          // stage 5: and beside Right cost's rates
+      "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""), ins.freight && ins.freight.set ? ins.freight.words : null);          // stage 5: and beside Right cost's rates
     if (RP.homeMoney) nodes.push(RP.homeMoney.card(getJSON("/api/home/money")));        // part Home money: the money tiles and Negotiate first (home-money.js)
     nodes.push(bandCard());         // part P2 (gap study row 9): the mills furthest above their own band
     // first: newly quoted fabrics that need a look before their price is accepted
@@ -91,8 +91,8 @@
         const groups = open.all ? a.groups : a.groups.slice(0, 3);
         const row = r => h("li", {}, toRightCost ? h("button", { type: "button", class: "linkish", title: "Open this fabric", onclick: () => RP.shell.go("item/" + encodeURIComponent(r.key)) }, r.code) : h("b", {}, r.code),
           ...r.flags.map(f => h("div", { class: "alert-flag" }, h("span", { class: "tag " + (f.kind === "low" || f.kind === "repeat" ? "warn" : "down") }, a.kinds[f.kind]), " " + f.text)));
-        box.replaceChildren(...[h("div", { class: "card-head" }, h("div", {}, h("h2", {}, `${plural(a.count, "new quote")} to look at`),
-            h("div", { class: "sub", style: "margin:2px 0 0" }, `Rows of the fabric list that need a look before their price is accepted: ${kinds}. ${money}`)),
+        box.replaceChildren(...[h("div", { class: "card-head" }, h("div", { class: "kit-head" }, h("h2", {}, `${plural(a.count, "new quote")} to look at`),
+            RP.kit.infoBtn([`Rows of the fabric list that need a look before their price is accepted: ${kinds}.`, money].filter(Boolean), "About the new quotes")),
             toRightCost ? h("button", { type: "button", class: "btn", onclick: () => RP.shell.showAlerts() }, "Show them in Right cost") : null),
           ...groups.map(g => { const gk = g.mill + "|" + g.upload, rows = open.groups.has(gk) ? g.rows : g.rows.slice(0, 3);
             return h("div", { class: "alert-group" }, h("div", { class: "alert-head" }, h("b", {}, millLink(g.supplier, g.mill)), h("span", { class: "sub", style: "margin:0" }, ` · ${g.upload} · ${plural(g.rows.length, "fabric")}`),
@@ -119,7 +119,8 @@
     } catch (e) { /* no alerts on this server yet */ }
     nodes.push(yarnWhatIf(ins, list));
     // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST
-    if (ins.freight) nodes.push(h("p", { class: (ins.freight.set ? "sub" : "notice warn") + " basis", role: "note" }, ins.freight.words + " ", !ins.freight.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null));
+    // set: said behind the page's ⓘ (GP, 17 Dec 2026); not set: a warning on the page, with the way to set it
+    if (ins.freight && !ins.freight.set) nodes.push(h("p", { class: "notice warn basis", role: "note" }, ins.freight.words + " ", can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null));
 
     // first: how far should-cost can be trusted (the cold review of 2 Dec 2026)
     const ac = ins.accuracy;
@@ -173,8 +174,7 @@
     // what negotiation has won, from the tracker on each fabric in Right cost
     try {
       const box = h("div", { class: "card" });
-      const paint = w => box.replaceChildren(...[h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Won in negotiation"),
-        h("div", { class: "sub", style: "margin:2px 0 0" }, "The mill's first quote less the agreed price, times the metres, from each fabric's Negotiation tab in Right cost."), how("Open negotiations are not counted."))),
+      const paint = w => box.replaceChildren(...[RP.kit.cardHead("Won in negotiation", ["The mill's first quote less the agreed price, times the metres, from each fabric's Negotiation tab in Right cost.", "Open negotiations are not counted."]),
         ...(w.fabrics ? [h("div", { class: "whatif-fig" }, h("span", { class: "lbl" }, `${plural(w.agreed, "fabric")} agreed, ${w.open} still open`),
             ...(w.agreed ? [h("b", { class: "num" + (w.won < 0 ? " loss" : "") }, `Rs ${fmt(Math.abs(w.won), 0)}`), h("span", { class: "sub", style: "margin:0" }, (w.won < 0 ? "above the mills' first quotes: a net loss" : w.won > 0 ? "below the mills' first quotes" : "against the mills' first quotes")
               + (w.lost && w.won >= 0 ? `, after Rs ${fmt(w.lost, 0)} lost on ${plural(w.lost_fabrics, "fabric")} agreed above the first quote` : ""))] : [h("span", { class: "sub", style: "margin:0" }, "Nothing agreed yet, so nothing is counted as won.")])),
@@ -194,12 +194,11 @@
     } catch (e) { /* the tracker is not on this server yet */ }
 
     // 5. supplier cost ratios, and suppliers against should-cost
-    const sup = p ? h("div", {}, h("p", { class: "sub", style: "margin:0 0 6px" }, "The mills with 15 or more fabrics costed in the last 12 months, unsure ones tagged; ", can("page:rightcost") ? h("a", { href: "#suppliers" }, "the Supplier list") : "the Supplier list", " has every mill."), h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { class: "n" }, "Fabrics costed"), h("th", { class: "n", title: "Paid against should-cost over the metres bought: the same figure as the supplier list and the supplier pages" }, "Paid above should-cost, over the metres"), h("th", { class: "n" }, "Tool within 10%"), h("th", {}, "Mostly buys"))),
+    const sup = p ? h("div", {}, can("page:rightcost") ? h("p", { class: "sub", style: "margin:0 0 6px" }, h("a", { href: "#suppliers" }, "Every mill: the Supplier list")) : null, h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { class: "n" }, "Fabrics costed"), h("th", { class: "n", title: "Paid against should-cost over the metres bought: the same figure as the supplier list and the supplier pages" }, "Paid above should-cost, over the metres"), h("th", { class: "n" }, "Tool within 10%"), h("th", {}, "Mostly buys"))),
       h("tbody", {}, p.suppliers.map(s => h("tr", {}, h("td", {}, millLink(s.supplier, s.key)), h("td", { class: "n" }, String(s.fabrics)), h("td", { class: "n" }, gapTag(s.gap, s.trust)), h("td", { class: "n" }, pct(s.within10, 1)), h("td", {}, `${s.mostly} (${pct(s.mostly_share, 1)})`))))))) : null;
-    nodes.push(h("div", { class: "card db-p5" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "5. Supplier cost ratios, % of sales"),
-        how("Whole-company figures from published accounts; they include yarn, garments and other businesses. Operating profit shows how much room a supplier has."))),
+    nodes.push(h("div", { class: "card db-p5" }, RP.kit.cardHead("5. Supplier cost ratios, % of sales", "Whole-company figures from published accounts; they include yarn, garments and other businesses. Operating profit shows how much room a supplier has."),
       dataTable(ins.benchmarks, { label: "Supplier cost ratios" }),
-      sup ? h("div", { style: "margin-top:16px" }, h("h3", {}, "Your purchases from each supplier, against should-cost"), sup) : null));
+      sup ? h("div", { style: "margin-top:16px" }, h("div", { class: "kit-head" }, h("h3", {}, "Your purchases from each supplier, against should-cost"), RP.kit.infoBtn(["The mills with 15 or more fabrics costed in the last 12 months, unsure ones tagged; the Supplier list has every mill."], "About your purchases from each supplier")), sup) : null));
     return nodes;
   });
 
@@ -207,8 +206,7 @@
      against the range of the fabrics bought from it, rules/supplier.py), as bars about 0; the Supplier list has every mill */
   function bandCard() {
     const list = h("div", { class: "bandmini" }, h("p", { class: "sub", style: "margin:0" }, "Working it out…"));
-    const box = h("div", { class: "card bandcard" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Mills against their own band"),
-      h("div", { class: "sub", style: "margin:2px 0 0" }, "Each mill's average gap to should-cost over the metres bought, against its own band: the range against should-cost of the fabrics bought from it. Red: above its band."))), list);
+    const box = h("div", { class: "card bandcard" }, RP.kit.cardHead("Mills against their own band", "Each mill's average gap to should-cost over the metres bought, against its own band: the range against should-cost of the fabrics bought from it. Red: above its band."), list);
     // asked again every 3 s while the verdicts are worked out, and only while Home is open: once the card has left the page
     // (another page opened), it stops, as the alerts' timer does
     const fillIt = async (tries = 0) => {
@@ -275,7 +273,7 @@
       ["Is there a financing charge in the price?", "The mill's sheet carries an early-payment column (C2FO at 2.84%). Compare ex-mill prices, not the financed ones, and decide the payment terms separately."],
       ["Where is the tool's figure weak, so I do not push on the wrong point?", `${ins.placeholders} rates are placeholders, mostly finishes; the cost view says so whenever one is used. Yarn dyed plain is over-costed by about 10% (most of it is in Amsler or slub yarn), and printed twill and plain by more. Poly cotton and linen run on placeholder yarn rates. On those, ask for the break-up before quoting a number.`],
     ];
-    return h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "4. Ask before you negotiate"), h("div", { class: "sub", style: "margin:2px 0 0" }, "Questions from the buyer's side, each answered with your own figures."))),
-      h("div", { class: "asks" }, items.map(([qn, an], i) => h("details", { class: "ask", open: i === 0 || null }, h("summary", {}, qn), h("p", {}, an)))));
+    return h("div", { class: "card" }, RP.kit.cardHead("4. Ask before you negotiate", "Questions from the buyer's side, each answered with your own figures."),
+      h("div", { class: "asks" }, items.map(([qn, an], i) => h("details", { class: "ask" }, h("summary", {}, qn), h("p", {}, an)))));
   }
 })();

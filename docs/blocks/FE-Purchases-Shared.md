@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Words behind the ⓘ, returns, the whole width (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+- `head()`: a page's line of words goes behind the ⓘ (GP: no explanation text on any page); a count given as a node (Fab groups) stays.
+- `qtyWords` and the new `rs0`: a return's quantity and value in brackets, red (FE-Kit's bracketNeg); `orderTypeCell`: a red Return tag (Order, the other order lines of a Fab group, a code). `ORDER_DEFAULT`, `orderChips`, `lineViews(order)`, `linesShown(L, order)` for Purchases › Order's Bulk default and chips; Order group keeps the lines that count.
+- purchases-shared.css: `.note` and `.pbar` lose their 900 px cap; `.rettag`, `.plchips`.
+
 ## Fixes after the cold review (13 Dec 2026, branch look13-stage2)
 
 - RP_PUR.waBtn and waIcon draw today's plain button until Web Awesome's components are in, or for good if they never come (offline, refused); once they are in, the plain one is swapped in place for Web Awesome's (RP_PUR.waLater: no redraw, nothing asked again), unless it has left the page or is in use. Size "s" (as track 3; Web Awesome 3.15 warns on "small"). o.pressed: a toggle's picked state put on the inner button a screen reader reads.

@@ -56,7 +56,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 Purchases › Order, Fabric, Supplier (GP, 11-12 Dec 2026): each page is titled Purchases, with the tab row and its chips; the
 crumb reads "Purchases › <chip>".
 
-- `FE-Purchases-Lines` · Purchases › Order › Order · `#purchase-lines`, `#purchase-lines/<filters>` (an order's own lines: `po=<order>`) · Uses: BE-Purchases
+- `FE-Purchases-Lines` · Purchases › Order › Order · `#purchase-lines`, `#purchase-lines/<filters>` (an order's own lines: `po=<order>`) · opens on Bulk, chips Bulk / Sample / Return; a return's Return tag and bracketed figures (FE-Kit's bracketNeg; GP, 17 Dec 2026) · Uses: BE-Purchases
 - `FE-Purchases-OrderGroups` · Purchases › Order › Order group · `#order-groups` · Uses: BE-Purchases (the purchase lines' filters, one row per order)
 - `FE-Purchases-FabLibrary` · Purchases › Fabric › Fabric list, a code's page · `#fab-library`, `#fab-library/<a code>` · Uses: BE-FabLibrary
 - `FE-Purchases-FabGroups` · Purchases › Fabric › Fabric group · `#groups` · Uses: BE-FabGroups

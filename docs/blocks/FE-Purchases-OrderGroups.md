@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A return order's figures in brackets (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
+
+Metres and Value Rs below 0 (an order of returns) in brackets and red (FE-Kit's bracketNeg). The line under the tabs is behind the ⓘ (FE-Purchases-Shared's head).
+
 ## One scroll (13 Dec 2026, branch look13-track6-fixes; GP's fix 3)
 
 - The table asks for `grow: true` (FE-Kit's ag-table.js): its box is as tall as its rows, the page the one scroll; the next

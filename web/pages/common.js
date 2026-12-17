@@ -43,6 +43,11 @@ const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone
   return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
 // big sums the Indian way in words (the cold review of 2 Dec 2026): Rs 8.31 lakh, Rs 5.34 crore; under a lakh in full
 const lakh = v => { const a = Math.abs(v || 0); return a >= 1e7 ? `Rs ${(v / 1e7).toFixed(2)} crore` : a >= 1e5 ? `Rs ${(v / 1e5).toFixed(2)} lakh` : `Rs ${n0(v || 0)}`; };
+// a figure below 0 (a return to the supplier: the purchase file gives its quantity and value below 0, kept as given) written
+// as an account writes it, in brackets and red, never with a minus sign: (46 m), (11,960) (GP, 17 Dec 2026). write: how the
+// figure itself is written (n0, n2, or with its unit), given the figure without its sign; blank stays blank
+const bracketNeg = (v, write) => { if (v === null || v === undefined || v === "") return "";
+  const t = write(Math.abs(Number(v))); return Number(v) < 0 ? h("span", { class: "negfig" }, `(${t})`) : t; };
 window.RP = (function () {
   // ------------------------------------------------------------------ the page list
   const pages = {};
@@ -448,6 +453,10 @@ window.RP = (function () {
   // (GP, 13 Dec 2026). who: the address (or "AI assistant"), name: the name the server gave for it ("" when none)
   const byWho = (who, name) => name ? h("span", { class: "bywho", title: who }, name) : (who || "");
   const byWords = v => v.by ? ["by ", byWho(v.by, v.by_name)] : [v.by_words || "with no one signed in"];
+  // when a version was saved, as GP wrote it (17 Dec 2026): "15 Dec 2026, 12:39 AM" in India time; the server's words when
+  // its time cannot be read
+  const savedAt = v => { const t = india(v.saved_at); if (!t) return v.saved_words || ""; const hr = t.getUTCHours();
+    return `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}, ${hr % 12 || 12}:${two(t.getUTCMinutes())} ${hr < 12 ? "AM" : "PM"}`; };
   async function savedLine(el, reopen) {
     let d;
     try { d = await getJSON("/api/rates/versions?limit=10"); } catch (e) { fill(el, h("p", { class: "sub" }, "Who last saved the rates could not be read: " + e.message)); return; }
@@ -465,10 +474,15 @@ window.RP = (function () {
         await reopen(); savedLine(el, reopen);
       } catch (e) { toast(e.message, false); savedLine(el, reopen); }
     };
-    fill(el, h("p", { class: "sub savedby" }, `Last saved ${u.saved_words} `, ...byWords(u), u.reason ? h("span", { class: "muted" }, ` · ${said(u)}`) : null),
-      d.can_go_back && d.earlier.length ? h("details", { class: "howfold versions" }, h("summary", {}, "Earlier versions of the rates (an admin's)"),
-        h("p", { class: "sub" }, d.note),
-        h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), " ", ...byWords(v), h("span", { class: "muted" }, ` · ${said(v)}`),
+    // the line reads "Saved <day, time>" (and "by <name>" when known) only; the version's change note is in Versions, beside
+    // the version in use (GP, 17 Dec 2026: no explanation text on a page)
+    const earlier = d.can_go_back ? d.earlier : [];
+    fill(el, h("p", { class: "sub savedby" }, `Saved ${savedAt(u)}`, ...(u.by ? [" ", ...byWords(u)] : [])),
+      // folded away until the page's Versions button opens it (rate card, Calculation settings); closing it hides it again
+      earlier.length || u.reason ? h("details", { class: "howfold versions", hidden: true, ontoggle: e => { if (!e.currentTarget.open) e.currentTarget.hidden = true; } }, h("summary", {}, "Versions"),
+        earlier.length && d.note ? h("p", { class: "sub" }, d.note) : null,
+        h("ul", { class: "verlist" }, h("li", { class: "inuse", "data-version": String(u.id) }, h("span", {}, h("b", {}, u.saved_words), u.by ? [" ", ...byWords(u)] : null, u.reason ? h("span", { class: "muted" }, ` · ${said(u)}`) : null),
+          h("span", { class: "tag ok" }, "in use")), earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), " ", ...byWords(v), h("span", { class: "muted" }, ` · ${said(v)}`),
           v.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the rates in use") : null),
           v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version"),
           // an admin's Delete forever (GP, 15-16 Dec 2026): one click; the version in use is never listed here, and the server refuses it
@@ -552,6 +566,12 @@ window.RP = (function () {
     });
     return h("nav", { class: "crumb", "aria-label": "Breadcrumb" }, out);
   }
+  // a card's heading (GP, 17 Dec 2026: no explanation text on a page): its title, and the words that sat under it behind an ⓘ
+  // beside it; tag: the heading's level (h2 by default)
+  function cardHead(title, info, tag) {
+    const parts = [info].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== "");
+    return h("div", { class: "card-head" }, h("div", { class: "kit-head" }, h(tag || "h2", {}, title), parts.length ? infoBtn(parts, "About " + (typeof title === "string" ? title : "this part")) : null));
+  }
   // the title row: the page's title, and the ⓘ beside it when there is more to say (one line on the page at most, rule 5)
   function titleRow(title, ...info) {
     const parts = info.filter(x => x !== null && x !== undefined && x !== "");
@@ -622,7 +642,7 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
-      crumb, titleRow, tabRow, chipRow, CHART, chartColor,
-      paisa, isFirm, rsShort, lakh, sameFigure, signedFigure, typedNumber } };
+      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
+      crumb, titleRow, cardHead, tabRow, chipRow, CHART, chartColor,
+      paisa, isFirm, rsShort, lakh, bracketNeg, sameFigure, signedFigure, typedNumber } };
 })();

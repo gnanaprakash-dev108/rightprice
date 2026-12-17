@@ -239,7 +239,10 @@ def views(page, app, check):
     counted = int(page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent").replace(",", ""))
     fresh(page, app)
     errors0 = len(page.errors)
-    first = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts"), page.url.split("#")[1], page.inner_text(".plshown")]
+    bulk = app.api(API + "?order_type=Bulk&limit=1")["total"]
+    # GP, 17 Dec 2026: it opens on Bulk (the Default view), "Showing bulk orders" with the chips Bulk / Sample / Return beside it
+    first = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("order_type"), page.url.split("#")[1], page.inner_text(".plshown"),
+             last_query(page).get("counts")]
     page.click(f"{T} .rctool .selbtn >> nth=0")
     offered = page.locator(rp_ui.MENU_ITEM).all_inner_texts()
     before = len(asked(page))
@@ -254,21 +257,49 @@ def views(page, app, check):
     page.click(".plshown button:has-text('Only the lines that count')")
     page.wait_for_function("() => /Showing the lines that count/.test(document.querySelector('.plshown').textContent)")
     drawn(page)
-    back = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), page.url.split("#")[1]]
+    back = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), urllib.parse.unquote(page.url.split("#")[1])]
     page.click(f"{T} .rctool .selbtn >> nth=0")
     before = len(asked(page))
     page.click(".menu :is(button, wa-dropdown-item):has-text('Default')")
     settle(page, before)
-    dflt = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("counts")]
-    check("Purchase lines: the saved views are Default, Lines that count and All lines; the page opens on Lines that count (the default: the same "
-          "number as Purchase files' \"Purchase lines that count\"), says so above the table, and All lines shows every line (#purchase-lines/all); "
-          "the old address #purchase-lines/all opens All lines, and \"Only the lines that count\" goes back; Default is the lines that count",
-          offered[:3] == ["Default", "Lines that count", "All lines"] and first[0] == "Lines that count" and first[1] == counted and first[2] == "counts"
-          and first[3] == "purchase-lines" and "Showing the lines that count in prices" in first[4]
+    dflt = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), total_said(page), last_query(page).get("order_type"), last_query(page).get("counts")]
+    check("Purchase lines: the saved views are Default, Lines that count and All lines; the page opens on Bulk (the Default: GP, 17 Dec 2026), "
+          "says so above the table, and All lines shows every line (#purchase-lines/all); the old address #purchase-lines/all opens All lines, "
+          "\"Only the lines that count\" shows the same number as Purchase files' \"Purchase lines that count\"; Default is Bulk again",
+          offered[:3] == ["Default", "Lines that count", "All lines"] and first[0] == "Default" and first[1] == bulk and first[2] == "Bulk" and first[5] is None
+          and first[3] == "purchase-lines" and "Showing bulk orders" in first[4]
           and every[0] == "All lines" and every[1] == facets and every[2] is None and every[3] == "purchase-lines/all" and every[1] > first[1]
-          and old == ["All lines", facets, True] and back == ["Lines that count", counted, "purchase-lines"] and dflt == ["Default", counted, "counts"]
+          and old == ["All lines", facets, True] and back == ["Lines that count", counted, "purchase-lines/counts=counts"] and dflt == ["Default", bulk, "Bulk", None]
           and len(page.errors) == errors0,
-          f"Purchase files {counted}; views {offered}; first {first[:4]}; all {every} of {facets}; old address {old}; back {back}; default {dflt} {page.errors[errors0:][:3]}")
+          f"Purchase files {counted}, bulk {bulk}; views {offered}; first {first}; all {every} of {facets}; old address {old}; back {back}; default {dflt} {page.errors[errors0:][:3]}")
+    # the chips (GP, 17 Dec 2026): Return, one click, shows the returns to the supplier only, each with a red Return tag and
+    # its quantity and value in brackets (never a minus sign); Bulk, one click, back to the bulk orders
+    returns = app.api(API + "?order_type=Return&limit=5")
+    before = len(asked(page))
+    page.click(".plshown .plchips .chip[data-type='Return']")
+    settle(page, before)
+    drawn(page)
+    ret = page.evaluate(f"""() => {{ const t = document.querySelector("{T}"), cells = c => [...t.querySelectorAll(`:is(td, .ag-cell)[col-id="${{c}}"], td[data-col="${{c}}"]`)].map(e => e.textContent.trim());
+        return [document.querySelector('.plshown').textContent, [...document.querySelectorAll('.plshown .plchips .chip.on')].map(e => e.textContent),
+          t.querySelectorAll('.rettag').length, cells('qty'), cells('value_rs'), [...t.querySelectorAll('.negfig')].map(e => getComputedStyle(e).color)]; }}""")
+    q_ret = last_query(page).get("order_type")
+    # GP, 17 Dec 2026 ("Use the whole page"): the table fills its card's width, the room left over in one words column
+    fills = page.evaluate("""() => { const w = document.querySelector('.gridwrap.rpag-wrap'); if (!w) return null; const p = w.parentElement, ps = getComputedStyle(p);
+        return Math.round(p.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight) - w.getBoundingClientRect().width); }""")
+    before = len(asked(page))
+    page.click(".plshown .plchips .chip[data-type='Bulk']")
+    settle(page, before)
+    bulk_again = [total_said(page), last_query(page).get("order_type")]
+    neg = [r for r in returns["rows"] if (r["qty"] or 0) < 0]
+    check("Purchase lines: the chips Bulk / Sample / Return set the order type in one click; a return line shows a red Return tag and its "
+          "negative quantity and value in brackets, in red, with no minus sign",
+          q_ret == "Return" and "Showing returns to the supplier" in ret[0] and ret[1] == ["Return"] and ret[2] >= min(returns["total"], 1)
+          and (not neg or (all(x.startswith("(") and x.endswith(")") for x in ret[3] if x) and not any("\u2212" in x or "-" in x for x in ret[3] + ret[4])
+                           and len(set(ret[5])) == 1))
+          and bulk_again == [bulk, "Bulk"] and len(page.errors) == errors0,
+          f"{q_ret} {ret} {bulk_again} {page.errors[errors0:][:3]}")
+    check("Purchase lines: the table fills the card's width (GP, 17 Dec 2026: the whole page), no room left to its right",
+          fills is not None and 0 <= fills <= 12, f"{fills} px left over")
 
 
 # ---------------------------------------------------------------- sort
@@ -311,7 +342,8 @@ def filters(page, app, check):
     page.click("#drawer .hd button[aria-label='Close']")
     sample = app.api(API + "?limit=500")["rows"]
     facets = app.api(API + "?limit=1")["facets"]
-    pick = {"order_type": facets["order_types"][0][0], "sourcing": "Domestic", "unit": next(u for u, _ in facets["units"] if u),
+    # Bulk alone is the page's own address (its default, GP 17 Dec 2026): another order type is picked
+    pick = {"order_type": next(v for v, n in facets["order_types"] if v != "Bulk" and n), "sourcing": "Domestic", "unit": next(u for u, _ in facets["units"] if u),
             "currency": next(c for c, _ in facets["currencies"] if c), "month": facets["months"][1][0], "mill": facets["mills"][0][0], "counts": "apart",
             "group": next(r["group"] for r in sample if r.get("group")), "code": sample[3]["code"]}
     bad = []
@@ -538,7 +570,7 @@ def paging(page, app, look, phone, check):
           after_fail == [2 * PAGE, 1, 1] and "Made-up failure" in words and retried == [3 * PAGE, 1, str(2 * PAGE)] and len(page.errors) == errors0,
           f"after the failure {after_fail} {words!r}, retried {retried} {page.errors[errors0:][:3]}")
 
-    # a damaged or older view kept in this browser: the default (the lines that count), without a word
+    # a damaged or older view kept in this browser: the default (Bulk), without a word
     bad = []
     for v in ("{not json", json.dumps({"v": 0, "hidden": ["code"], "sort": {"field": "nope", "dir": "up"}}), json.dumps([1, 2]),
               json.dumps({"v": 1, "order": "x", "hidden": 5, "sort": {"field": "qty", "dir": "sideways"}, "filters": {"counts": "<b>", "nope": ["x"]}, "saved": 7, "view": "?"})):
@@ -547,9 +579,9 @@ def paging(page, app, look, phone, check):
         page.goto(f"{app.base}/?at={time.time()}#purchase-lines")
         drawn(page, phone)
         q = last_query(page)
-        if not (q.get("counts") == "counts" and q.get("sort") == "date" and q.get("dir") == "desc" and page.evaluate(ROWS, phone) == PAGE
+        if not (q.get("order_type") == "Bulk" and q.get("sort") == "date" and q.get("dir") == "desc" and page.evaluate(ROWS, phone) == PAGE
                 and page.url.endswith("#purchase-lines") and len(page.errors) == errors0):
             bad.append(f"{v[:30]}: {q} {page.url} {page.errors[errors0:][:2]}")
     page.evaluate("k => localStorage.removeItem(k)", KEY)
-    check(f"Purchase lines ({look}): a damaged or older view kept in this browser gives the default view (the lines that count, newest first), without an error",
+    check(f"Purchase lines ({look}): a damaged or older view kept in this browser gives the default view (Bulk, newest first), without an error",
           not bad, "; ".join(bad))

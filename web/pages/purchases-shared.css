@@ -40,7 +40,7 @@
 /* scoped to stage 2's own pages and dialogs (web/purchases.js draws them inside .rp-purch): never other pages' notes */
 .rp-purch .err { color: #C0362C; font-size: 13px; }
 :root[data-theme="dark"] .rp-purch .err { color: #F28B82; }
-.rp-purch .note { background: var(--selected); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 13px; max-width: 900px; }
+.rp-purch .note { background: var(--selected); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 13px; }          /* the whole width (GP, 17 Dec 2026) */
 /* a long button label wraps on a phone instead of being cut off */
 .rp-purch .btn { height: auto; min-height: 34px; white-space: normal; text-align: left; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; }
 
@@ -67,7 +67,7 @@
 .fgcell .ib.pib { width: 24px; height: 24px; flex: none; }
 .fgcell .ib.pib svg { width: 15px; height: 15px; }
 /* the period "what we usually pay" rests on, and its slider (GP, 28 Nov 2026) */
-.pbar { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; margin: 8px 0 10px; background: var(--panel2); max-width: 900px; }
+.pbar { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; margin: 8px 0 10px; background: var(--panel2); }          /* the whole width (GP, 17 Dec 2026) */
 .pbar .prow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
 .pbar .prow + .prow { margin-top: 4px; }
 .pbar .pwords { font-weight: 600; }
@@ -133,3 +133,10 @@ wa-button.wab:not(:defined) { display: inline-block; font-weight: 600; padding: 
   .ktile .sb { font-size: 22px; overflow-wrap: normal; }
 }
 .pdialog .ktile .sb { font-size: 20px; line-height: 1.3; }          /* the price popup's tiles are narrow: their figure at the section's size */
+/* a return to the supplier (series 930, order type Return; GP, 17 Dec 2026): a red tag in the Order type column; its quantity
+   and value in brackets and red (RP.kit.bracketNeg) */
+.rettag { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; background: var(--rp-red-soft); color: var(--rp-red); white-space: nowrap; }
+/* Bulk / Sample / Return beside the line of what is shown: one click sets the order type (Purchases › Order) */
+.plchips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; vertical-align: middle; }
+.plchips .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
+.plchips .chip.on { background: var(--rp-aqua-soft, var(--selected)); border-color: var(--rp-aqua, #2bb9bd); font-weight: 600; }
