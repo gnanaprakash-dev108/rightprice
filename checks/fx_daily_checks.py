@@ -30,14 +30,14 @@ def fbil_rows(days):
 
 class FakeWeb:
     def __init__(self):
-        self.fbil, self.ecb, self.calls, self.fbil_down = {}, {"USD": None, "EUR": None}, [], False
+        self.fbil, self.ecb, self.calls, self.fbil_down, self.fbil_drop = {}, {"USD": None, "EUR": None}, [], False, set()
 
     def get(self, url):
         self.calls.append(url)
         if "fbil.org.in" in url:
             if self.fbil_down:
                 raise ValueError("the address answered 503")
-            return fbil_rows(self.fbil)
+            return [r for r in fbil_rows(self.fbil) if r["subProdName"][-3:] not in self.fbil_drop]
         cur = "USD" if "base=USD" in url else "EUR"
         if self.ecb[cur] is None:
             raise ValueError("the address answered 503")
@@ -207,12 +207,97 @@ def _run(c, check, k):  # noqa: C901
         picks = ["yarn:Cotton 30S", "cotton:Shankar-6", "fx:USD"]
         m_on = notify.message(picks, figs, prev, dt.date(2026, 12, 17))
         m_off = notify.message(picks, figs, prev, dt.date(2026, 12, 17), fx_first=())
+        m_off2 = notify.message(picks[:2], figs, prev, dt.date(2026, 12, 17), fx_first=())
         check(f"{k} the 7 AM message \"Market today\": USD and EUR first (the last FBIL rate, % against the working day before), then "
-              "Shankar-6 and the chosen yarns with their change %; the 7 AM switch off leaves USD and EUR out",
+              "Shankar-6 and the chosen yarns with their change %; the 7 AM switch off leaves out only the added USD and EUR line: "
+              "a person's own USD pick stays",
               m_on["title"] == "Market today"
               and m_on["body"] == "USD Rs 92.10 (+0.18%) · EUR Rs 107.42 (−0.22%)\nShankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%)"
-              and m_off["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%)" and notify.fx_first() == (),
-              m_on["body"] + " | " + m_off["body"])
+              and m_off["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%) · USD Rs 92.10 (+0.22%)"
+              and m_off2["body"] == "Shankar-6 Rs 58,900 a candy (+0.68%) · Cotton 30S Rs 268 (−1.11%)" and notify.fx_first() == (),
+              m_on["body"] + " | " + m_off["body"] + " | " + m_off2["body"])
+
+        # ---------------------------------------------------------------- who pressed Fetch now: a name, never an address
+        p2 = c.get("/api/fx-daily", headers=h(VIEW)).json()
+        check(f"{k} the last fetches name who pressed Fetch now (Fxd Admin), and no address reaches the page",
+              any(f["by"] == "Fxd Admin" for f in p2["fetches"]) and "@" not in str(p2["fetches"]), str(p2["fetches"][:2]))
+
+        # ---------------------------------------------------------------- a person's RBI rate stays in force (never change a rate unless GP asks)
+        person = c.post("/api/fx-rates", json={"currency": "EUR", "month": M2, "rate": 80.0, "source": "RBI reference rate", "note": "made up"}, headers=h(ADM))
+        usd_m2 = fx.table()[("USD", M2)]["rate"]
+        web.fbil["2019-04-09"] = (69.90, 79.50)
+        fx_daily.fetch("Fetch now", who=ADM, today=dt.date(2019, 4, 9))
+        t2 = fx.table()
+        auto_eur = [r for r in month_rates("EUR", M2) if r[3] == fx_daily.AUTO_WHO and r[4] is None]
+        check(f"{k} a month whose RBI rate a person entered keeps it (Rs 80.00 stays in force; no average entered beside it); a month with "
+              "only the fetch's average has it brought up to date",
+              person.status_code == 200 and t2[("EUR", M2)]["rate"] == 80.0 and not auto_eur and t2[("USD", M2)]["rate"] != usd_m2
+              and fx_daily.REPLACE_PERSON_RBI is False, str((t2.get(("EUR", M2)), auto_eur)))
+        fx_daily.REPLACE_PERSON_RBI = True
+        try:
+            web.fbil["2019-04-10"] = (69.95, 79.60)
+            fx_daily.fetch("Fetch now", who=ADM, today=dt.date(2019, 4, 10))
+            t3 = fx.table()[("EUR", M2)]
+        finally:
+            fx_daily.REPLACE_PERSON_RBI = False
+        check(f"{k} the one switch REPLACE_PERSON_RBI on: the average takes the place of a person's RBI rate (kept, marked replaced)",
+              t3["source"].startswith("RBI reference rate (average of") and t3["rate"] != 80.0, str(t3))
+
+        # ---------------------------------------------------------------- FBIL with USD but not EUR: FBIL's USD kept, ECB for EUR only
+        web.calls.clear()
+        web.fbil_drop, web.ecb = {"EUR"}, {"USD": None, "EUR": ("2019-04-11", 79.70)}
+        web.fbil["2019-04-11"] = (70.05, 79.65)
+        half = fx_daily.fetch("Fetch now", who=ADM, today=dt.date(2019, 4, 11))
+        web.fbil_drop = set()
+        kept4 = st._read(lambda cc: cc.all("SELECT currency, rate, source FROM fx_daily WHERE day = '2019-04-11' ORDER BY currency"))
+        check(f"{k} FBIL sends USD but not EUR: FBIL's USD is kept, ECB is asked for EUR alone (\"FBIL late for EUR · ECB used\")",
+              [tuple(x) for x in kept4] == [("EUR", 79.7, "ECB (backup)"), ("USD", 70.05, "FBIL")] and half["status"] == "FBIL late for EUR · ECB used"
+              and not [u for u in web.calls if "base=USD" in u], str((kept4, half["status"], web.calls)))
+
+        # ---------------------------------------------------------------- the fetch moves no "fx" version unless a rate changed
+        fx_daily.fetch("Fetch now", who=ADM, today=dt.date(2019, 4, 11))          # FBIL's EUR of 11 Apr takes the backup's place
+        v1 = st.version("fx")
+        same2 = fx_daily.fetch("Fetch now", who=ADM, today=dt.date(2019, 4, 11))
+        c.post("/api/fx-daily/settings", json={"notify": True}, headers=h(ADM))
+        check(f"{k} a fetch that changes no month's rate, and a switch, leave the exchange rates' version alone (the purchase lines' figures stay cached)",
+              same2["new"] == 0 and st.version("fx") == v1, str((same2, v1, st.version("fx"))))
+
+        # ---------------------------------------------------------------- a fetch that breaks after its claim: Failed, and tried again
+        real_months = fx_daily._months
+
+        def broken(months):
+            raise RuntimeError("made-up failure")
+        fx_daily._months = broken
+        try:
+            web.fbil["2019-04-12"] = (70.10, 79.75)
+            bad1 = fx_daily.tick(_ist(2019, 4, 12, 13, 50))
+        finally:
+            fx_daily._months = real_months
+        stuck = count("SELECT count(*) FROM fx_fetch WHERE status = 'Fetching'")
+        retry = fx_daily.tick(_ist(2019, 4, 12, 13, 55))
+        apr12 = fx.table()[("USD", M2)]
+        check(f"{k} a fetch that breaks after its slot is claimed says \"Failed: <why>\" (never left Fetching) and frees the slot: the next "
+              "wake tries again and brings the month's average up to date",
+              bad1 and bad1["status"] == "Failed: made-up failure" and not bad1["ok"] and stuck == 0 and retry and retry["status"] == "OK"
+              and apr12["source"].endswith("(average of 8 daily FBIL rates)"), str((bad1, stuck, retry, apr12)))
+
+        # ---------------------------------------------------------------- the fetch's own timer switch
+        calls = {"tick": 0, "run": 0}
+        real_tick, real_run = fx_daily.tick, notify.run
+        fx_daily.tick = lambda *a, **kw: calls.__setitem__("tick", calls["tick"] + 1)
+        notify.run = lambda *a, **kw: calls.__setitem__("run", calls["run"] + 1)
+        try:
+            notify.wake(1, notify_on=False, fx_on=True)
+            a = dict(calls)
+            notify.wake(1, notify_on=True, fx_on=False)
+            b = dict(calls)
+        finally:
+            fx_daily.tick, notify.run = real_tick, real_run
+        env = {x: os.environ.get(x) for x in ("RIGHTPRICE_NOTIFY_TIMER", "RIGHTPRICE_FX_TIMER")}
+        check(f"{k} RIGHTPRICE_FX_TIMER is the fetch's own switch: the message's timer off still fetches, the fetch's off still sends; "
+              "both off, no timer",
+              a == {"tick": 1, "run": 0} and b == {"tick": 1, "run": 1} and env == {"RIGHTPRICE_NOTIFY_TIMER": "off", "RIGHTPRICE_FX_TIMER": "off"}
+              and notify.start_timer() is False, str((a, b, env)))
         check(f"{k} no check reached the network, and no rate of the rate master changed",
               not reached and st.version("rates") == rates_before, str(reached))
     finally:
@@ -220,6 +305,6 @@ def _run(c, check, k):  # noqa: C901
         fx_daily.use()
         with st.tx(write=fx.KIND) as cc:
             cc.run("DELETE FROM fx_daily WHERE day LIKE '2019-%%'")
-            cc.run("DELETE FROM fx_fetch WHERE day LIKE '2019-%%' OR slot LIKE '2019-%%' OR by_whom = %s", (ADM,))
+            cc.run("DELETE FROM fx_fetch WHERE day LIKE '2019-%%' OR slot LIKE '2019-%%' OR by_whom = %s OR detail LIKE %s", (ADM, "%made-up failure%"))
             cc.run("DELETE FROM fx_rate WHERE substr(month, 1, 4) = '2019'")
             cc.run("DELETE FROM fx_daily_setting")

@@ -510,6 +510,7 @@ class App:
         # part F0: the checks upload many files from one address; the limits themselves are checked by check_server.py
         env.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
         env.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
+        env.setdefault("RIGHTPRICE_FX_TIMER", "off")         # the exchange rates' daily fetch: never the real web from a check
         env["RIGHTPRICE_MADE_UP_DATA"] = "allow"      # the made-up market file may be loaded here (paths.made_up_refusal)
         # every request's time, and whether Right cost's background work was running, for a timing check that fails
         self.timings = os.path.join(data, f"timings-{self.port}.jsonl")

@@ -1594,7 +1594,8 @@ day); each person's devices, picks and Send a test. Reads prices only.
 **Requests:** serves `GET /api/notifications/key`, `GET /api/notifications/yarn`, `POST /api/notifications/yarn/on`,
 `POST /api/notifications/yarn/off`, `POST /api/notifications/yarn/picks`, `POST /api/notifications/yarn/test`,
 `GET /api/notifications/yarn/test/{token}`, `POST /api/notifications/yarn/test/shown` (all page:prices); the timer starts
-in `server.py`'s lifespan (off with RIGHTPRICE_NOTIFY_TIMER=off).
+in `server.py`'s lifespan (the morning message off with RIGHTPRICE_NOTIFY_TIMER=off; the exchange rates' daily fetch,
+`rules/fx_daily.tick`, on the same timer, off with RIGHTPRICE_FX_TIMER=off).
 
 **Tables:** DB-Notifications'; reads DB-Rates' (the rate master's Yarn_Rates and Cotton_Prices, fx_rate) only.
 

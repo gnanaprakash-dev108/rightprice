@@ -87,7 +87,7 @@ def run(data, check, cb):
     shots = os.path.join(shots, "notify") if shots else None
     if shots:
         os.makedirs(shots, exist_ok=True)
-    app = _app(cb, data, {"RIGHTPRICE_ADMINS": ADMIN, "RIGHTPRICE_NOTIFY_TIMER": "off"})
+    app = _app(cb, data, {"RIGHTPRICE_ADMINS": ADMIN, "RIGHTPRICE_NOTIFY_TIMER": "off", "RIGHTPRICE_FX_TIMER": "off"})
     p256dh, auth = _keys()
     fake = FAKE_PUSH % json.dumps({"p256dh": p256dh, "auth": auth})
     try:
