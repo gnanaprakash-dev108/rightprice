@@ -3685,6 +3685,10 @@ def main():
                 opened = page.locator(".popup .step.open").count()
                 page.click(".popup .nc-el[data-e='5']")
                 page.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-warp-yarn'")
+                try:  # the light comes on in the next frame after the focus (cost.js drawEls: requestAnimationFrame), so wait for it, briefly
+                    page.wait_for_function("() => !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')", timeout=3000)
+                except Exception:
+                    pass
                 hot = page.evaluate("() => [document.querySelectorAll('.popup .e-chip.hot[data-e=\"5\"]').length, !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')]")
                 page.click(".popup .nc-el[data-e='3']")
                 soon = page.inner_text("#toast")
