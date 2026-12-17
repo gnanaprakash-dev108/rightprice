@@ -281,12 +281,13 @@ FX_FIRST = ("USD", "EUR")
 
 def message(picks, figs, prev=None, today=None, fx_first=FX_FIRST):
     """{title, body, figures, quiet}: the morning's "Market today" (GP, 17 Dec 2026) for these picks. Its first line: USD and
-    EUR (fx_first; () when the 7 AM switch for them is off), the last FBIL rate with its change % against the working day
+    EUR (fx_first; () when the 7 AM switch for them is off: only this added line goes, a person's own pick of them stays in
+    the second line), the last FBIL rate with its change % against the working day
     before. Its second: Shankar-6 and the chosen yarns (a yarn that moved first), each with its change % against the figure
     the previous morning message carried (prev: {pick: value}, or None for a first message), then any other currency picked."""
     today = today or india(now()).date()
     first = [f"fx:{c}" for c in fx_first if f"fx:{c}" in figs]
-    chosen = [p for p in picks if p in figs and p not in first and not (p.startswith("fx:") and p[3:] in FX_FIRST)]
+    chosen = [p for p in picks if p in figs and p not in first]      # a person's own USD or EUR pick stays when the switch is off
     carried = {p: figs[p]["value"] for p in first + chosen}
     changes = {p: _pct_of(figs[p]["value"], prev[p]) if prev and p in prev else None for p in chosen}
     quiet = bool(prev) and bool(chosen) and all(p in prev and changes[p] is None for p in chosen)
@@ -660,32 +661,46 @@ def tidy(t=None):
         dn.clean(c, day)
 
 
+def _on(name):
+    return os.environ.get(name, "").strip().lower() != "off"
+
+
+def wake(n, notify_on=True, fx_on=True):
+    """One wake of the timer: the exchange rates' fetch (fx_on), then the morning message (notify_on); n counts the wakes."""
+    try:
+        with store.own_connection("notify"):
+            if fx_on:
+                try:            # GP, 17 Dec 2026: USD and EUR fetched every working day (1:45 PM, 6:30 AM), before the 7 AM run
+                    from rules import fx_daily
+                    fx_daily.tick()
+                except Exception as e:
+                    from foundation import errors
+                    errors.note(e, source="exchange rate fetch")
+            if notify_on:
+                run()
+                if n % 288 == 0:            # once a day
+                    tidy()
+    except Exception as e:
+        try:
+            from foundation import errors
+            errors.note(e, source="yarn alert timer")
+        except Exception:
+            pass
+
+
 def start_timer():
     """The timer inside the app: a run now and every EVERY seconds (one uvicorn process; a deploy's second copy is kept
-    from sending twice by the claims). Off with RIGHTPRICE_NOTIFY_TIMER=off (the checks run it on their own clock)."""
-    if os.environ.get("RIGHTPRICE_NOTIFY_TIMER", "").strip().lower() == "off" or _timer["thread"] is not None:
+    from sending twice by the claims). Two switches, each on unless set to off: RIGHTPRICE_NOTIFY_TIMER (the morning
+    message) and RIGHTPRICE_FX_TIMER (the exchange rates fetched every working day, rules/fx_daily.tick); the checks run
+    both on their own clock."""
+    notify_on, fx_on = _on("RIGHTPRICE_NOTIFY_TIMER"), _on("RIGHTPRICE_FX_TIMER")
+    if not (notify_on or fx_on) or _timer["thread"] is not None:
         return False
 
     def loop():
         n = 0
         while True:
-            try:
-                with store.own_connection("notify"):
-                    try:                # GP, 17 Dec 2026: USD and EUR fetched every working day (1:45 PM, 6:30 AM), before the 7 AM run
-                        from rules import fx_daily
-                        fx_daily.tick()
-                    except Exception as e:
-                        from foundation import errors
-                        errors.note(e, source="exchange rate fetch")
-                    run()
-                    if n % 288 == 0:            # once a day
-                        tidy()
-            except Exception as e:
-                try:
-                    from foundation import errors
-                    errors.note(e, source="yarn alert timer")
-                except Exception:
-                    pass
+            wake(n, notify_on, fx_on)
             n += 1
             time.sleep(EVERY)
     _timer["thread"] = threading.Thread(target=loop, daemon=True, name="rightprice-yarn-alert")

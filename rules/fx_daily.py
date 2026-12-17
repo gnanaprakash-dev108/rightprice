@@ -10,8 +10,11 @@
 - Each fetch reads from the first day of last month to today, so the two months' averages are whole; a fetch that brings
   nothing new writes nothing but its line in the log.
 - The month: each month's rate the purchases use (fx_rate, rules/fx.py) is the average of that month's daily FBIL rates,
-  "RBI reference rate (average of N daily FBIL rates)", entered as "FBIL daily fetch" and kept up to date in place. A rate
-  paid a person entered is never touched (rules/fx.py: it holds over the RBI rate). ECB's backup rates are not averaged.
+  "RBI reference rate (average of N daily FBIL rates)", entered as "FBIL daily fetch" and kept up to date in place, in a
+  month with no RBI rate a person entered (REPLACE_PERSON_RBI); a person's RBI rate and a rate paid stay in force (rules/fx.py:
+  a rate paid holds over the RBI rate). ECB's backup rates are not averaged; ECB is asked only for a currency FBIL lacks.
+- Writes: the daily rates, the log and the switches under their own kind (OWN: no version moves); "fx" only when a month's
+  rate changes. A fetch that fails after its slot is claimed says "Failed: <why>" and frees the slot for a later wake.
 - Switches (Admin, do:edit_rates): "Fetch USD and EUR every working day" (on) and "7 AM notification" (on: USD and EUR in
   the 7 AM message, rules/notify.py).
 - Network: only through price_import._get (public addresses only, checked); the checks replace it (use()) and never
@@ -24,7 +27,13 @@ from foundation import clock
 from rules import common
 from rules import fx
 
-KIND = fx.KIND
+KIND = fx.KIND                 # written only when a month's rate in fx_rate changes: it moves the purchases' rupee figures
+OWN = "fx_daily"              # the daily rates, the fetch log and the switches: they wait for the rate writers but move no
+                              # version (store.LOCKS_WITH), so a fetch never makes the purchase lines work their figures out again
+# GP's rule "never change a rate unless GP asks": a month whose RBI rate a person entered (by hand or a file) keeps it; the
+# daily average only fills a month with no such rate and keeps its own earlier average up to date. True: the average
+# replaces a person's RBI rate too (kept, marked replaced). A rate paid always holds over the RBI rate (rules/fx.py).
+REPLACE_PERSON_RBI = False
 CURRENCIES = ("USD", "EUR")
 FBIL, ECB = "FBIL", "ECB (backup)"
 AUTO_WHO = "FBIL daily fetch"
@@ -76,7 +85,7 @@ def set_settings(payload, who=""):
     if not all(isinstance(v, bool) for v in todo.values()):
         raise common.Refused(400, "A switch is on (true) or off (false).")
     now = store._now()
-    with _st().tx(write=KIND) as c:
+    with _st().tx(write=OWN) as c:
         for k, v in todo.items():
             c.run("INSERT INTO fx_daily_setting (name, value, changed_at, changed_by) VALUES (%s, %s, %s, %s) "
                   "ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value, changed_at = EXCLUDED.changed_at, changed_by = EXCLUDED.changed_by",
@@ -127,31 +136,34 @@ def _first_of_last_month(today):
 
 
 def _read(today):
-    """(rows, source, words): FBIL's USD and EUR from the first day of last month to today; ECB's latest when FBIL cannot be
-    read. rows is empty, source None and words why, when neither can."""
-    why = ""
+    """(rows, source, words): rows [(currency, day, rate, source)]: FBIL's USD and EUR from the first day of last month to
+    today; ECB's latest for a currency FBIL has none of (FBIL's kept for the other). source: FBIL, ECB, or both joined by
+    " + " (FBIL's first); rows is empty, source None and words why, when neither can be read."""
+    why, rows = "", []
     try:
-        rows = parse_fbil(_hooks["get"](FBIL_URL.format(start=_first_of_last_month(today).isoformat(), end=today.isoformat())))
-        if {r[0] for r in rows} >= set(CURRENCIES):
+        rows = [r + (FBIL,) for r in parse_fbil(_hooks["get"](FBIL_URL.format(start=_first_of_last_month(today).isoformat(), end=today.isoformat())))]
+        have = {r[0] for r in rows}
+        if have >= set(CURRENCIES):
             return rows, FBIL, ""
-        why = "FBIL's answer had no USD or EUR rate"
+        why = f"FBIL's answer had no {' or '.join(c for c in CURRENCIES if c not in have)} rate"
     except Exception as e:
         why = f"FBIL could not be read ({str(e)[:120] or type(e).__name__})"
-    got = []
+    missing = [c for c in CURRENCIES if c not in {r[0] for r in rows}]
     try:
-        for cur in CURRENCIES:
-            got.append(parse_ecb(_hooks["get"](ECB_URL.format(cur=cur)), cur))
-        return got, ECB, why
+        got = [parse_ecb(_hooks["get"](ECB_URL.format(cur=cur)), cur) + (ECB,) for cur in missing]
     except Exception as e:
+        if rows:
+            return rows, FBIL, f"{why}; ECB could not be read either ({str(e)[:120] or type(e).__name__})"
         return [], None, f"{why}; ECB could not be read either ({str(e)[:120] or type(e).__name__})"
+    return rows + got, (f"{FBIL} + {ECB}" if rows else ECB), why
 
 
 # ------------------------------------------------------------------ keeping them
-def _keep(c, rows, source, now):
-    """Each day's rate kept: FBIL's takes the place of a backup or of a changed figure; a backup never takes FBIL's.
-    Returns the (currency, day) pairs that changed."""
+def _keep(c, rows, now):
+    """Each day's rate kept (rows: [(currency, day, rate, source)]): FBIL's takes the place of a backup or of a changed figure;
+    a backup never takes FBIL's. Returns the (currency, day) pairs that changed."""
     changed = []
-    for cur, day, rate in rows:
+    for cur, day, rate, source in rows:
         old = c.one("SELECT rate, source FROM fx_daily WHERE currency = %s AND day = %s", (cur, day))
         if old is not None and (old[1] == FBIL and source != FBIL or (old[1] == source and abs(float(old[0]) - rate) < 1e-9)):
             continue
@@ -167,9 +179,10 @@ def month_source(n):
 
 
 def _months(months):
-    """Each (currency, 'YYYY-MM') given: its rate in fx_rate made the average of its daily FBIL rates. The fetch's own
-    row is kept up to date in place; any other RBI rate of the month is replaced (kept, marked) by fx.add; a rate paid is
-    never touched (it holds over the RBI rate). Returns what was written."""
+    """Each (currency, 'YYYY-MM') given: its rate in fx_rate made the average of its daily FBIL rates. The fetch's own row is
+    kept up to date in place, or entered when the month has none. A month whose RBI rate a person entered keeps it
+    (REPLACE_PERSON_RBI off: GP's rule, never change a rate unless GP asks); a rate paid is never touched (it holds over
+    the RBI rate). Writes, under the "fx" kind, only what changes. Returns what was written."""
     done = []
     for cur, m in sorted(months):
         with _st().tx() as c:
@@ -181,6 +194,8 @@ def _months(months):
                           "AND entered_by <> %s AND source LIKE %s", (cur, m, AUTO_WHO, fx.RBI + "%"))[0]
         if not vals:
             continue
+        if other and not REPLACE_PERSON_RBI:
+            continue                    # a person's RBI rate stays in force
         avg, src = round(sum(vals) / len(vals), 4), month_source(len(vals))
         if mine and not other:
             if abs(float(mine[1]) - avg) < 1e-9 and mine[2] == src:
@@ -196,29 +211,55 @@ def _months(months):
 def fetch(trigger="Fetch now", who="", slot=None, want_day=None, today=None):
     """One fetch: FBIL (else ECB), kept, the months averaged, a line in the log. slot: the timer's claim (None for Fetch now).
     want_day: the day whose FBIL rate makes the fetch OK (the afternoon's: today); else the latest working day before
-    today or today. Returns the log line, or None when the slot was taken already."""
+    today or today. Returns the log line, or None when the slot was taken already. Anything that goes wrong after the claim
+    leaves the line "Failed: <why>" and frees the slot, so a later wake of the timer tries again."""
     today = today or clock.today_india()
     now = store._now()
     if slot:
-        with _st().tx(write=KIND) as c:
+        with _st().tx(write=OWN) as c:
             n = c.run("INSERT INTO fx_fetch (slot, at, trigger, status, by_whom) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (slot) DO NOTHING",
                       (slot, now, trigger, "Fetching", who or "")).rowcount
         if not n:
             return None
+    try:
+        return _fetch(trigger, who, slot, want_day, today, now)
+    except Exception as e:
+        why = (str(e).strip().splitlines() or [type(e).__name__])[0][:150]
+        status = "Failed: " + why
+        with _st().tx(write=OWN) as c:
+            if slot:            # the slot freed (renamed): the same slot may be claimed again by a later wake
+                c.run("UPDATE fx_fetch SET slot = slot || ' failed ' || id, at = %s, status = %s, ok = %s, detail = %s WHERE slot = %s",
+                      (store._now(), status, False, json.dumps({"why": why}), slot))
+                fid = c.one("SELECT max(id) FROM fx_fetch WHERE slot LIKE %s", (slot + " failed %",))[0]
+            else:
+                c.run("INSERT INTO fx_fetch (at, trigger, status, ok, source, detail, by_whom) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                      (now, trigger, status, False, "", json.dumps({"why": why}), who or ""))
+                fid = c.one("SELECT max(id) FROM fx_fetch")[0]
+        try:
+            from foundation import errors
+            errors.note(e, source="exchange rate fetch")
+        except Exception:
+            pass
+        return {"id": fid, "at": now, "trigger": trigger, "status": status, "ok": False, "day": None, "usd": None, "eur": None,
+                "source": "", "new": 0, "months": [], "why": why}
+
+
+def _fetch(trigger, who, slot, want_day, today, now):
     rows, source, why = _read(today)
-    with _st().tx(write=KIND) as c:
-        changed = _keep(c, rows, source, now) if rows else []
-    months = {(cur, day[:7]) for cur, day, _ in rows if source == FBIL} if changed else set()
+    with _st().tx(write=OWN) as c:
+        changed = _keep(c, rows, now) if rows else []
+    months = {(cur, day[:7]) for cur, day, _, src in rows if src == FBIL}     # each checked: a month left behind by a failed fetch is caught up
     written = _months(months) if months else []
     last = {}
-    for cur, day, rate in rows:
+    for cur, day, rate, _ in rows:
         if cur not in last or day > last[cur][0]:
             last[cur] = (day, rate)
     day = max((d for d, _ in last.values()), default=None)
     if source is None:
         status, ok = "Failed: " + why, False
-    elif source == ECB:
-        status, ok = "FBIL late · ECB used", True
+    elif ECB in source:
+        status, ok = ("FBIL late · ECB used" if source == ECB else
+                      "FBIL late for " + ", ".join(c for c in CURRENCIES if any(r[0] == c and r[3] == ECB for r in rows)) + " · ECB used"), True
     else:
         target = want_day or today
         status, ok = ("OK", True) if day and day >= target.isoformat() else (f"FBIL not out yet for {target.day} {target:%b}", True)
@@ -226,7 +267,7 @@ def fetch(trigger="Fetch now", who="", slot=None, want_day=None, today=None):
             status = "OK"
     detail = json.dumps({"why": why, "new": len(changed), "months": written}, ensure_ascii=False)[:2000]
     vals = (now, trigger, status, ok, day, (last.get("USD") or (None, None))[1], (last.get("EUR") or (None, None))[1], source or "", detail, who or "")
-    with _st().tx(write=KIND) as c:
+    with _st().tx(write=OWN) as c:
         if slot:
             c.run("UPDATE fx_fetch SET at = %s, trigger = %s, status = %s, ok = %s, day = %s, usd = %s, eur = %s, source = %s, detail = %s, "
                   "by_whom = %s WHERE slot = %s", vals + (slot,))
@@ -293,11 +334,19 @@ def latest(rows=None, source=FBIL):
 
 
 def fetches(n=7):
+    """The last n fetches, the newest first. Who pressed Fetch now by name (Users and roles), never the address: the page is
+    everyone's (GP, 13 Dec 2026: names, not e-mails, everywhere)."""
+    from rules import access
     with _st().tx() as c:
         rows = c.all("SELECT id, at, trigger, status, ok, day, usd, eur, source, by_whom FROM fx_fetch WHERE status <> 'Fetching' "
                      "ORDER BY at DESC, id DESC LIMIT %s", (n,))
-    return [{"id": r[0], "at": r[1], "trigger": r[2], "status": r[3], "ok": bool(r[4]), "day": r[5], "usd": r[6], "eur": r[7],
-             "source": r[8], "by": r[9]} for r in rows]
+    out = [{"id": r[0], "at": r[1], "trigger": r[2], "status": r[3], "ok": bool(r[4]), "day": r[5], "usd": r[6], "eur": r[7],
+            "source": r[8], "by": r[9]} for r in rows]
+    access.add_names(out, "by")
+    for r in out:
+        if "@" in str(r["by"] or ""):
+            r["by"] = r["by_name"]
+    return out
 
 
 def page():
