@@ -2269,7 +2269,7 @@ def package_e(browser, p, app, check):
         and v["folded"]["items"] == ["home", "costs", "market", "rates", "purchases"] and v["folded"]["foot"] == ["uploads", "downloads", "notifications"]
         and max(v["folded"]["names"]) == 0
         and v["hovered"]["open"] and v["hovered"]["rail"] == [0, 0, 232, 900] and v["hovered"]["main"] == 48 and min(v["hovered"]["names"]) == 1
-        and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
+        and v["hovered"]["fly"] == ["Market prices", ["Dashboard", "Yarn prices", "Cotton prices", "Exchange rates"], 0]
         and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
         and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1] and v["mouse"] == [True, False, True, False]
         and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
@@ -2281,7 +2281,7 @@ def package_e(browser, p, app, check):
           "open by 390 ms, never on a quick pass) and by keyboard (Escape folds it), no toggle; the page starts at 72 px or more; Downloads' note to the right "
           "of the open panel; no 800 weight on Home or Right cost, nothing under 12 px on Home (Look v2); "
           "hovering Home closes an open pop-up, a click folds it, moving on it opens it again and leaving folds it; "
-          "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
+          "Market prices' pop-up has its four links (Dashboard first, stage 3) and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
           "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
           "Right cost (raised, centre) · Rates · Purchases with New cost on Right cost's page",
           ok_, f"pictures in {shots}; low contrast {bad}; {panel}")
