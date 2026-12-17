@@ -98,7 +98,7 @@ def cost_ahead(browser, app, check, cb):
 
 def viewer(browser, app, check, cb):
     def tabs(page):
-        return page.evaluate("() => [...document.querySelectorAll('.main .framehead .tab')].map(t => t.textContent.trim())")
+        return page.evaluate("() => [...document.querySelectorAll('.main .framehead :is(.tab, .subseg-b)')].map(t => t.textContent.trim())")
     seen = {}
     for who in (VIEWER, ADMIN):
         page = tab(browser, cb, who)
