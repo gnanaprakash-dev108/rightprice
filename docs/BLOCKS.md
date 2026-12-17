@@ -300,7 +300,7 @@ maths, Rs/m, remarks); the Count breakup and Dyed coverage breakup pop-ups, the 
 
 **Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "New cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "New cost's situations through the server", "New cost's elements through the server", "Brief:"), package_d_checks.
 
-**Check tags:** check_server: brief, rightcost, package_d, p2, same_line, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
+**Check tags:** check_server: brief, rightcost, package_d, p2, same_line, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d, share
 
 ### FE-RightCost-Shared
 
@@ -406,7 +406,7 @@ the agreed prices typed back after the meeting.
 
 **Checks:** check_browser f25 ("F2.5 ...": the meeting sheet); check_server negotiate_checks.
 
-**Check tags:** check_server: rightcost, walkaway, meeting, quote_history, p1, f3b, access; check_browser: f25, p1, f3b
+**Check tags:** check_server: rightcost, walkaway, meeting, quote_history, p1, f3b, access; check_browser: f25, p1, f3b, share
 
 ### FE-Club
 
@@ -1310,7 +1310,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"), negotiate_checks (parts walkaway, meeting, quote_history, club); check_browser 2-calc, f25.
 
-**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, per_person, millcards, assistant; check_browser: 2-calc, f25, p1, f3b
+**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, per_person, millcards, share, assistant; check_browser: 2-calc, f25, p1, f3b
 
 ### BE-Pack
 

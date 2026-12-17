@@ -59,8 +59,8 @@ def change(payload: dict, who: str = ""):
         raise common.Refused(400, "At most 5,000 fabrics at a time")
     browser = bool(payload.get("from_browser"))
     from rules import rightcost
-    if browser:                 # a browser's own values for lines the person no longer sees are let go (H6)
-        changes = {k: changes[k] for k in rightcost.keys_seen(changes)}
+    if browser:                 # a browser's own values for lines the person no longer sees, or may not change, are let go (H6)
+        changes = {k: changes[k] for k in rightcost.keys_owned(changes)}      # never a line shared to look at (GP, 17 Dec 2026)
     else:
         rightcost.owned_or_404(changes)     # H9: another person's line is not found
     held = store.get().read_items()

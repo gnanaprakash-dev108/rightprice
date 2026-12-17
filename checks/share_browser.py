@@ -10,7 +10,7 @@ import urllib.parse
 import rp_ui  # noqa: E402
 from check_inputs_browser import _person, _shot
 
-GP, BUYER, VIEWER = "gp@example.com", "sy.buyer@example.com", "sy.viewer@example.com"
+GP, BUYER, VIEWER, BUYER2 = "gp@example.com", "sy.buyer@example.com", "sy.viewer@example.com", "sy.second@example.com"
 MILL = "MU Share Mill"          # made up
 
 
@@ -19,7 +19,7 @@ def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data, {"RIGHTPRICE_ADMINS": GP})
     try:
-        for email, role, name in ((GP, "Admin", "Gee Admin"), (BUYER, "Buyer", "Sy Buyer"), (VIEWER, "Viewer", "Sy Viewer")):
+        for email, role, name in ((GP, "Admin", "Gee Admin"), (BUYER, "Buyer", "Sy Buyer"), (VIEWER, "Viewer", "Sy Viewer"), (BUYER2, "Buyer", "Sy Second")):
             try:
                 app.api("/api/users/add", {"email": email, "role": role, "name": name}, who=GP)
             except Exception:  # noqa: BLE001 - already added by an earlier run on this data
@@ -40,6 +40,7 @@ def run(data, check, cb):
             page = _person(browser, cb, VIEWER)
             viewer(page, app, check, keys, "desktop")
             page.context.close()
+            buyer(browser, cb, app, check, keys)
             app.api("/api/lines/unshare", {"keys": keys, "emails": [VIEWER]}, who=GP)          # shared again on the phone
             page = _person(browser, cb, GP, "iPhone 13", p)
             admin(page, app, check, keys, "phone")
@@ -101,3 +102,43 @@ def viewer(page, app, check, keys, where):
     _shot(page, f"viewer-fabric-page-{where}.png")
     check(f"Share lines ({where}): the Viewer's fabric page is marked 'Shared by Gee Admin' and read only (no Edit status, no Remarks)",
           ro[0] == "Shared by Gee Admin" and ro[1] is False and ro[2] is False and ro[3] and not page.errors, f"{ro} {page.errors[:3]}")
+
+
+def buyer(browser, cb, app, check, keys):
+    """The cold review of 17 Dec 2026, on a computer: a Buyer a line is shared with (who may record steps and save in New cost
+    on their own lines) gets no Check the inputs on it; New cost opens it, and its Save is refused in plain words (a toast);
+    on the meeting sheet its Agreed box is shut and says it is shared."""
+    app.api("/api/lines/share", {"keys": keys[:2], "emails": [BUYER2]}, who=GP)
+    was = next(x["value"] for x in app.api("/api/calculator/settings", who=GP)["settings"] if x["name"] == "calc_feature")
+    app.api("/api/calculator/settings", {"values": {"calc_feature": "everyone"}}, who=GP)       # the meeting sheet, for everyone a moment
+    page = _person(browser, cb, BUYER2)
+    try:
+        page.goto(f"{app.base}/?at={time.time()}#item/{urllib.parse.quote(keys[0])}")
+        page.wait_for_selector(".fp-shared-chip")
+        no_check = page.evaluate("""() => ![...document.querySelectorAll('.d-acts button, .dicons button')].some(b =>
+            /Check the inputs/.test(b.textContent + ' ' + (b.getAttribute('aria-label') || '')))""")
+        page.click(".dicons button[aria-label='Open in New cost']")
+        page.wait_for_selector(".popup .nc-save:not([hidden])", timeout=60000)
+        page.click(".popup .nc-save")
+        page.wait_for_function("() => /Not saved/.test((document.querySelector('#toast') || {}).textContent || '')", timeout=30000)
+        said = page.inner_text("#toast")
+        _shot(page, "buyer-new-cost-refused-desktop.png")
+        check("Share lines (desktop): a Buyer it is shared with has no Check the inputs; New cost's Save on it is refused in a plain toast",
+              no_check and "shared with you to look at" in said and not _errors(page), f"{no_check} {said!r} {_errors(page)[:3]}")
+        mk = next(m["mill_key"] for m in app.api("/api/meeting/mills", who=BUYER2)["mills"] if m["mill"].lower().startswith("mu share"))
+        page.goto(f"{app.base}/?at={time.time()}#meeting/{urllib.parse.quote(mk, safe='')}")
+        page.wait_for_selector(".ng-fab")
+        shut = page.evaluate("""() => [...document.querySelectorAll('.ng-fab')].map(f => [(f.querySelector('.ng-agreed') || {}).disabled,
+            /Shared by Gee Admin, to look at/.test(f.textContent)])""")
+        _shot(page, "buyer-meeting-sheet-desktop.png")
+        check("Share lines (desktop): on the meeting sheet each shared line's Agreed box is shut and says 'Shared by Gee Admin, to look at'",
+              len(shut) == 2 and all(x == [True, True] for x in shut) and not _errors(page), f"{shut} {_errors(page)[:3]}")
+    finally:
+        page.context.close()
+        app.api("/api/calculator/settings", {"values": {"calc_feature": was}}, who=GP)
+        app.api("/api/lines/unshare", {"keys": keys, "emails": [BUYER2]}, who=GP)
+
+
+def _errors(page):
+    """The page's errors, but the refused Save's own 403 (the toast says it): the one answer expected here."""
+    return [e for e in page.errors if "status of 403" not in str(e)]

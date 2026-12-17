@@ -38,7 +38,7 @@ class Viewer(NamedTuple):
     email: str
     all: bool
     shared: frozenset = frozenset()
-    admin: bool = True          # an Admin (GP, 17 Dec 2026: only a line's owner or an Admin changes it); background paths count as one
+    admin: bool = False         # an Admin (GP, 17 Dec 2026: only a line's owner or an Admin changes it); EVERYONE (background paths) is one
 
     def sees(self, owner):
         """Whether a line with this owner ('' nobody's) is this viewer's to change (their own; everyone's for whoever sees
@@ -54,7 +54,7 @@ class Viewer(NamedTuple):
         return r.get("source", "Fabric list") != "Fabric list" or self.sees_line(r.get("owner_email"), r.get("id"))
 
 
-EVERYONE = Viewer("", True)         # whoever sees everyone, the fixed key, permissions off, and every background path
+EVERYONE = Viewer("", True, frozenset(), True)       # whoever sees everyone, the fixed key, permissions off, and every background path
 NOBODY = Viewer("", False)          # someone not let in: no quote line
 _request_headers = contextvars.ContextVar("rightprice_viewer_headers", default=None)
 SEE_ALL = "do:see_everyone"
@@ -605,6 +605,13 @@ def keys_seen(keys, viewer=None):
             or viewer.sees_line(own.get(str(k).split("|", 1)[1], ""), str(k).split("|", 1)[1])]
 
 
+def keys_owned(keys, viewer=None):
+    """The keys of keys the viewer may change (status and remarks moved from a browser): as keys_seen, without the lines
+    shared with them to look at (GP, 17 Dec 2026)."""
+    viewer = viewer_now() if viewer is None else viewer
+    return keys_seen(keys, viewer._replace(shared=frozenset()))
+
+
 class _Answer(dict):
     """costs()'s answer: a dict (as before), with the repeat test's order keys kept beside it (never sent: not a key)."""
     order = None
@@ -644,7 +651,14 @@ def costs_for(viewer):
         elif str(r.get("id")) in viewer.shared:         # shared with them to look at (GP, 17 Dec 2026): marked, never theirs to change
             by = (lent.get(str(r.get("id"))) or ("", ""))[0]
             mine.append(dict({k: v for k, v in r.items() if k not in OWNER_FIELDS}, shared_by=owner_name(by, names) if by else "an Admin"))
-    restep(mine, d.order or {})
+    # the repeats and replaced quotes among the viewer's own lines alone, and among the shared ones alone: a line shared to look
+    # at never marks the viewer's own quote replaced or a repeat, nor moves their totals (H7)
+    own = [r for r in mine if not r.get("shared_by")]
+    lent_rows = [r for r in mine if r.get("shared_by")]
+    restep(own, d.order or {})
+    if lent_rows:
+        restep(lent_rows, d.order or {})
+    mine = own + lent_rows
     rows = po + mine
     out = _Answer(d, rows=rows, counts={"Purchase orders": len(po), "Fabric list": len(mine)})
     out.order = d.order

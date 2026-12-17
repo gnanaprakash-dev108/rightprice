@@ -46,6 +46,10 @@ def _run(c, check, k):  # noqa: C901
           and not any("do:share_lines" in mes[e]["allowed"] for e in (OWNER, VIEW))
           and not any("do:share_lines" in access.DEFAULTS[r] for r in (access.RATES, access.BUYER, access.VIEWER)), "")
 
+    # Sia's own quote of the same mill and code as the first line, added before it (older): a shared newer line never marks it
+    # replaced (H7)
+    sia_own = str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MU-SHR-1", "Supplier": MILL}),
+                         headers=h(OTHER)).json()["id"])
     lines = [str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": f"MU-SHR-{n}", "Supplier": MILL}),
                         headers=h(OWNER)).json()["id"]) for n in (1, 2, 3)]
     keys = [f"Fabric list|{i}" for i in lines]
@@ -83,6 +87,40 @@ def _run(c, check, k):  # noqa: C901
           one.status_code == 200 and len(one.json()["rows"]) == 1 and third.status_code == 404 and log.status_code == 200
           and line.status_code == 200 and line.json()["may_change"] is False,
           f"{one.status_code} {third.status_code} {log.status_code} {line.status_code} {line.text[:120]}")
+
+    # ---------------------------------------------------------------- the cold review of 17 Dec 2026
+    from rules import rightcost
+    check(f"{k} a viewer is no Admin unless built as one; EVERYONE (the background paths) is one",
+          rightcost.EVERYONE.admin is True and rightcost.Viewer("x@example.com", True).admin is False and rightcost.NOBODY.admin is False, "")
+    sia = {str(x.get("id")): x for x in c.get("/api/costs", headers=h(OTHER)).json()["rows"] if x["source"] == "Fabric list"}
+    mine_ = sia.get(sia_own) or {}
+    check(f"{k} Sia's own older quote of the same mill and code is not marked replaced or a repeat by the newer line shared with her (H7)",
+          bool(mine_) and not mine_.get("replaced_by") and not mine_.get("duplicate_of") and not mine_.get("replaced_words")
+          and not mine_.get("shared_by"), str({kk: mine_.get(kk) for kk in ("replaced_by", "duplicate_of", "replaced_words")}))
+    lv = {str(x.get("id")): x for x in c.post("/api/list", json={}, headers=h(OTHER)).json()["rows"]}
+    check(f"{k} the list's rows (POST /api/list): the shared lines come without their owner's address, Sia's own line with hers",
+          all(i in lv and "owner" not in lv[i] for i in lines[:2]) and lines[2] not in lv and lv.get(sia_own, {}).get("owner") == OTHER,
+          str({i: lv.get(i, {}).get("owner", "-") for i in lines + [sia_own]}))
+    fb = c.post("/api/item-status", json={"from_browser": True, "changes": {keys[0]: {"status": "To negotiate"},
+                                                                            f"Fabric list|{sia_own}": {"status": "To negotiate"}}}, headers=h(OTHER))
+    check(f"{k} a browser's own status moved to the server (from_browser) is let go on a shared line, kept on Sia's own",
+          fb.status_code == 200 and count("SELECT count(*) FROM item_status WHERE key = %s", (keys[0],)) == 0
+          and count("SELECT count(*) FROM item_status WHERE key = %s", (f"Fabric list|{sia_own}",)) == 1, fb.text[:200])
+    from rules import calculator           # the meeting sheet open to everyone for a moment, as GP can set it (checks/per_person_checks.py)
+    was = calculator.settings()["calc_feature"]
+    c.post("/api/calculator/settings", json={"values": {"calc_feature": "everyone"}}, headers=h(GP))
+    try:
+        ms = c.get("/api/meeting", params={"mill": MILL}, headers=h(OTHER))
+        srow = {x["key"]: x for x in (ms.json().get("rows") or [])} if ms.status_code == 200 else {}
+        ag = c.post("/api/meeting/agreed", json={"mill": MILL, "stamp": ms.json().get("stamp") if ms.status_code == 200 else "",
+                                                 "prices": {keys[1]: 240}}, headers=h(OTHER))
+    finally:
+        c.post("/api/calculator/settings", json={"values": {"calc_feature": was}}, headers=h(GP))
+    check(f"{k} the meeting sheet marks a shared line 'Shared by'; an agreed price typed on it is refused (403, plain words), no step written",
+          ms.status_code == 200 and (srow.get(keys[1]) or {}).get("shared_by") == "Sha Admin" and ag.status_code == 403
+          and WORDS in str(ag.json().get("detail", "")).lower()
+          and count("SELECT count(*) FROM negotiation_step WHERE negotiation_key = %s", (keys[1],)) == 0,
+          f"{ms.status_code} {ms.text[:150] if ms.status_code != 200 else list(srow)} {ag.status_code} {ag.text[:200]}")
 
     # ---------------------------------------------------------------- look only: every change refused
     i0, k0 = lines[0], keys[0]
@@ -129,7 +167,6 @@ def _run(c, check, k):  # noqa: C901
     # GP, 17 Dec 2026: a role that sees everyone's lines (here the Buyer, given "See everyone's Right cost" for a moment) but
     # does not own the line is refused New cost's Save on it (403, the owner words), the line as it was; its owner and an Admin
     # save it. The third line, never shared.
-    from rules import rightcost
     i2, k2 = lines[2], keys[2]
     epi = lambda: float(c.get("/api/costs", params={"key": k2}, headers=h(OWNER)).json()["rows"][0].get("epi") or 0)
     save = lambda who, n: c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MU-SHR-3", "Supplier": MILL, "EPI": n, "_id": i2}),
@@ -164,5 +201,5 @@ def _run(c, check, k):  # noqa: C901
           and count("SELECT count(*) FROM audit_log WHERE entity = 'list_share' AND entity_id = %s", (i0,)) == 0
           and i0 not in {str(x["id"]) for x in c.get("/api/costs", headers=h(VIEW)).json()["rows"] if x["source"] == "Fabric list"}, dl.text[:200])
     # the made-up lines left go (they are nobody's business after this part)
-    c.post("/api/delete-forever", json={"kind": "line", "ids": lines[1:]}, headers=h(ADM))
+    c.post("/api/delete-forever", json={"kind": "line", "ids": lines[1:] + [sia_own]}, headers=h(ADM))
     check(f"{k} nothing of the part is left shared", count(f"SELECT count(*) FROM line_share WHERE line_id IN {store._in(3)}", lines) == 0, "")

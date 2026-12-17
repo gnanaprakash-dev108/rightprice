@@ -80,9 +80,14 @@ def _record(c, line_id, action, before, after, who):
     audit.record(ENTITY, str(line_id), action, before=before, after=after, who=who, c=c)
 
 
-def _names(emails):
+def _names_of():
+    """The people's names (rightcost.people_names), read before a write transaction opens."""
     from rules import rightcost
-    names = rightcost.people_names()
+    return rightcost.people_names()
+
+
+def _names(emails, names):
+    from rules import rightcost
     return ", ".join(rightcost.owner_name(e, names) for e in emails)
 
 
@@ -95,6 +100,7 @@ def share(payload, who=""):
     p = payload or {}
     ids = _line_ids(p.get("keys"))
     at = store._now()
+    names = _names_of()             # read before the write transaction opens (never a read inside it)
     with store.get().tx(write=dls.KIND) as c:
         emails = _emails(c, p.get("emails"))
         before = {i: sorted(e for (li, e, _, _) in dls.of_lines(c, [i])) for i in ids}
@@ -102,10 +108,10 @@ def share(payload, who=""):
         for i in ids:
             new = sorted(e for li, e in added if li == i)
             if new:
-                _record(c, i, f"Shared to look at with {_names(new)}", {"shared_with": before[i]}, {"shared_with": sorted(set(before[i]) | set(new))}, who)
+                _record(c, i, f"Shared to look at with {_names(new, names)}", {"shared_with": before[i]}, {"shared_with": sorted(set(before[i]) | set(new))}, who)
     n = len({li for li, _ in added})
     out = shares(ids)
-    out["words"] = (f"{n} {'line' if n == 1 else 'lines'} shared with {_names(emails)}, to look at." if added
+    out["words"] = (f"{n} {'line' if n == 1 else 'lines'} shared with {_names(emails, names)}, to look at." if added
                     else "Already shared with them: nothing changed.")
     return out
 
@@ -120,6 +126,7 @@ def unshare(payload, who=""):
     if len(keys) > MOST_LINES:
         raise common.Refused(400, f"At most {MOST_LINES} lines at a time.")
     ids = sorted({(str(k).split("|", 1)[1] if str(k).startswith("Fabric list|") else str(k)).strip() for k in keys} - {""})
+    names = _names_of()             # read before the write transaction opens (never a read inside it)
     with store.get().tx(write=dls.KIND) as c:
         emails = _emails(c, p.get("emails"), must_be_listed=False)
         before = {i: sorted(e for (li, e, _, _) in dls.of_lines(c, [i])) for i in ids}
@@ -127,7 +134,7 @@ def unshare(payload, who=""):
         for i in ids:
             off = sorted(e for li, e in gone if li == i)
             if off:
-                _record(c, i, f"Sharing stopped with {_names(off)}", {"shared_with": before[i]}, {"shared_with": sorted(set(before[i]) - set(off))}, who)
+                _record(c, i, f"Sharing stopped with {_names(off, names)}", {"shared_with": before[i]}, {"shared_with": sorted(set(before[i]) - set(off))}, who)
     out = shares(ids)
     n = len({li for li, _ in gone})
     out["words"] = f"{n} {'line is' if n == 1 else 'lines are'} no longer shared with them." if gone else "None of them was shared with those people."

@@ -2498,7 +2498,7 @@ CHECK_TAGS = {
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
     "check-inputs": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "BE-RightCost"],
-    "share": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "BE-RightCost"],
+    "share": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-Meeting", "FE-CreateCost", "BE-RightCost"],
     "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],

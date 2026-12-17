@@ -151,7 +151,7 @@ function renderDetail(main) {
   const acts = [r.source === "Purchase orders" ? null : ["pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }],
     ["pdf", "Print this page", () => print()], r.shared_by ? null : ["comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }],
     ["open", "Open in New cost", () => openCostPopup(r)],
-    r.source === "Fabric list" && r.id ? ["edit", "Check the inputs", () => openCheck(r)] : null,          // GP, 16 Dec 2026 (Stage 2)
+    r.source === "Fabric list" && r.id && !r.shared_by ? ["edit", "Check the inputs", () => openCheck(r)] : null,          // GP, 16 Dec 2026 (Stage 2); not on a line shared to look at
     r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ["chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)] : null].filter(Boolean);
   const actsBtn = ib("dots", "Actions", e => menu(e.currentTarget, acts.map(([, label, run]) => ({ label, run })), { right: true, title: "Actions" }));
   actsBtn.classList.add("fp-acts"); actsBtn.setAttribute("aria-haspopup", "menu");
@@ -164,7 +164,7 @@ function renderDetail(main) {
     const statusIn = fpSelect(STATUS.map(o => [o, o]), edit.status || "Not started", { id: "f-status", aria: "Status", disabled: !d.editing });
     const remIn = fpText({ id: "f-remarks", aria: "Remarks", value: edit.remarks || "", disabled: !d.editing });
     const checking = r.source === "Fabric list" && r.id && state.checkOpen === k;          // Check the inputs (GP, 16 Dec 2026)
-    const checkBtn = r.source === "Fabric list" && r.id && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
+    const checkBtn = r.source === "Fabric list" && r.id && !r.shared_by && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
     content = [checking ? checkPanel(r) : null, h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : lineCan(r, "do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
       h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (lineCan(r, "do:record_steps") ? "" : r.shared_by ? " Shared with you to look at: only its owner or an Admin changes them." : " Your role may not change them.")),

@@ -158,7 +158,7 @@ CHECK_TAGS = {
     # GP, 16 Dec 2026 (Stage 2, checks/check_inputs_checks.py): Check the inputs, its marks, Save, Close and who may
     "check_inputs": ["BE-RightCost", "FE-Fabric-Page", "FE-RightCost-List"],
     # GP, 17 Dec 2026 (checks/share_checks.py): Admin shares chosen Right cost lines with people, to look at only
-    "share": ["BE-RightCost", "BE-Access", "DB-Calculator", "FE-RightCost-List", "FE-Fabric-Page"],
+    "share": ["BE-RightCost", "BE-Access", "BE-NegoDesk", "DB-Calculator", "FE-RightCost-List", "FE-Fabric-Page"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
