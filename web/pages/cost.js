@@ -456,7 +456,6 @@
 
     const head = h("div", { class: "nc-head" },
       h("h1", {}, headTitle, h("span", { class: "nc-info", tabindex: "0", role: "img", "aria-label": INFO, title: INFO }, "i")),
-      tabRow,          // GP, 17 Dec 2026 (title and tabs on one row): the tabs beside the title, the buttons on its right
       h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
       h("button", { class: "btn nc-print", type: "button", onclick: printSheet }, "Print / PDF"),
       // the bar chart repeats the cost lines' shares: printed only when asked, so the report keeps to two pages (GP, 8 Dec 2026)
@@ -484,7 +483,7 @@
       split.style.height = box.clientWidth > 1000 ? Math.max(420, box.clientHeight - top - 14) + "px" : "";
     };
     addEventListener("resize", fit); requestAnimationFrame(() => showTab(state.ncTab)); setTimeout(fit, 300);
-    return [head, split, guideBox, similarBox, saveBar];
+    return [head, tabRow, split, guideBox, similarBox, saveBar];
   });
   const INFO = "Fill each stage; the cost updates as you type. Every cost line names the element (E-number) it follows, and every assumption is a remark you can change. Save keeps the costing, with what you changed, on its Right cost line.";
 

@@ -663,7 +663,7 @@ window.RP = (function () {
       headActs: (...nodes) => { if (box.rpToken !== token) return false; box.rpActs = nodes.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false); return placeActs(box); } });
     box.rpInfo = null; placeInfo(box);
     if (box.rpSwitch && was !== id) { box.rpSwitch = null; placeSwitch(box); }          // another page's switch goes; the same page's stays until it draws its own
-    if (box.rpActs && was !== id) { box.rpActs = null; placeActs(box); }          // and its status and buttons on the title row
+    if (box.rpActs) { box.rpActs = null; placeActs(box); }          // its status and buttons on the title row: gone on every draw, the page puts its own back
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;

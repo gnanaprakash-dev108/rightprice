@@ -134,7 +134,6 @@
 }
 /* the sheet's status and buttons on the page's title row (RPRates.headLine; GP, 17 Dec 2026): one line, the status words
    cut with "…" (whole on hover) before a button leaves the row; a phone: under the title, the buttons under the status */
-.framehead .headacts.pg { padding: 0; font-size: var(--rp-fs-label); }
 .headacts .rs-line.rs-headline { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 12px; margin: 0; min-width: 0; }
 .headacts .rs-headline > .rs-bar { margin: 0; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; }
 .headacts .rs-headline .rs-lead { flex: 0 1 auto; min-width: 0; align-items: center; white-space: nowrap; }
@@ -148,8 +147,8 @@
 .headacts .ratesaved details.versions[open] { position: absolute; top: calc(100% + 6px); right: 0; z-index: 70; width: min(640px, calc(100vw - 48px)); max-height: 60vh; overflow: auto;
   padding: 10px 14px; background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: var(--rp-radius-card); box-shadow: var(--rp-shadow-pop); white-space: normal; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .headacts .rs-line.rs-headline { flex-wrap: wrap; width: 100%; }
-  .headacts .rs-headline > .rs-bar { flex: 1 1 100%; }
+  .headacts .rs-line.rs-headline { flex-wrap: wrap; width: 100%; align-items: flex-start; }
+  .headacts .rs-headline > .rs-bar { flex: 1 1 100%; align-items: flex-start; }
   .headacts .rs-headline .rs-lead { white-space: normal; }
   .headacts .rs-headline .rs-acts { flex-wrap: wrap; }
   .headacts .ratesaved details.versions[open] { left: 0; right: auto; }

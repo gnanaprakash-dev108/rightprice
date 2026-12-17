@@ -60,10 +60,10 @@ function renderSupplier(main) {
   // part F2.5: the mill's meeting sheet, shown to whom the Negotiation desk is (FE-RightCost-Shared's negoWhenShown: a placeholder
   // until the switch is known), as a Web Awesome button with the address negoSupplierLink gives
   const meeting = typeof negoWhenShown === "function" ? negoWhenShown(() => waBtn("Meeting sheet", null, { href: "#meeting/" + encodeURIComponent(d.key) })) : null;
-  // what was paid against should-cost: behind the title's ⓘ, first (GP, 17 Dec 2026, "no explanation text"; it was the line
-  // under the title); "tool unsure" a tag beside the title; on paper, printed under the title as before
-  const lineWords = d.line && d.line.gap !== null ? `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres.` : null;
-  const line = lineWords ? h("div", { class: "millline lead1 printonly" }, lineWords) : null;
+  // what was paid against should-cost: a figure in the key-figure strip (GP, 17 Dec 2026, "no explanation text"; it was the
+  // line under the title); "tool unsure" a tag beside the title
+  const paidTile = d.line && d.line.gap !== null ? keyTile("Paid against should-cost", pc(d.line.gap), `Rs ${n2(d.line.paid)}/m against Rs ${n2(d.line.should)}/m`, d.line.gap_unsure ? "amber" : "",
+    `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres.`) : null;
   // a question for the next meeting: its rupee figure in bold and a short line; the whole question folded under it (open on paper).
   // The figure is the server's, and each rupee of it is shown once (never the same money twice, the cold review of 13 Dec
   // 2026): on the first question of each purchase (the server's figure for it, its twins at the same price already added in)
@@ -98,10 +98,10 @@ function renderSupplier(main) {
   const inList = () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; };
   const qlist = (items, figOf, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => qItem(q, figOf ? figOf(q) : null))) : h("p", { class: "muted" }, empty);
   fill(main, h("div", { class: "sp-page" }, crumbs,
-    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info([lineWords].concat(about()), "About " + d.name),
+    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)), info(about(), "About " + d.name),
         // freight not set: said beside the title (its words behind the ⓘ), as the warning it was under the title before
         fr && !fr.set ? h("span", { class: "sp-warn noprint", title: fr.words }, "Freight not set") : null,
-        d.line && d.line.gap !== null && d.line.gap_unsure ? h("span", { class: "tag warn noprint" }, "tool unsure") : null), line,
+        d.line && d.line.gap !== null && d.line.gap_unsure ? h("span", { class: "tag warn noprint" }, "tool unsure") : null),
         // on paper, what is behind the ⓘ is printed under the title, as before (the freight basis, the dates, the method)
         h("div", { class: "printonly sp-about" }, freightNote(fr), about().slice(1).filter(Boolean).map(x => h("p", { class: "muted" }, x)))),
       purchTabs(),          // Purchases' one tab row, on the title's row (GP, 17 Dec 2026, "Right cost is the model for space")
@@ -118,6 +118,7 @@ function renderSupplier(main) {
     RP.kit.kpiStrip(
       keyTile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${lakh(B.value_all ?? B.value)} paid` : "none on record",
         "", B.fabrics ? `${n0(B.metres_all ?? B.metres)} m · ${lakh(B.value_all ?? B.value)} paid.` : null),
+      paidTile,
       keyTile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : lakh(B.above_range),
         firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"}, firm` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range",
         B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : "",

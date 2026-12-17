@@ -99,11 +99,11 @@
     const template = () => save("/api/calculator/template", "RightPrice_quote_template.xlsx");
     const fabricList = async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } };
     P.bulk = bulk;
-    P.more = () => [{ label: "Download the template", run: template }, { label: "Download the fabric list", run: fabricList },
+    P.more = () => [{ label: "Download the template", run: template }, { label: "Download the rows as uploaded", run: fabricList },
       can("do:clear_uploads") && D.uploads.length ? { label: `Clear all ${D.uploads.length} uploads…`, run: () => clear({ all: true }, `all ${D.uploads.length} uploads`) } : null];
     // no upload yet (no table, so no toolbar): the buttons on the title row
     if (!d.uploads.length) ctx.headActs(bulk(), h("button", { type: "button", class: "btn", onclick: template }, "Download the template"),
-      h("button", { type: "button", class: "btn", onclick: fabricList }, "Download the fabric list"));
+      h("button", { type: "button", class: "btn", onclick: fabricList }, "Download the rows as uploaded"));
     else ctx.headActs();
     const list = d.uploads.length ? h("div", { class: "upl-kept" }, uploadsTable().node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });

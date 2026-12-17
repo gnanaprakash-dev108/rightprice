@@ -492,10 +492,12 @@ wa-checkbox { --checked-icon-color: var(--rp-on-aqua); }
 /* the page's status and buttons on the title row (RP.kit / ctx.headActs; GP, 17 Dec 2026): at the row's right, one line,
    the status words cut with "…" before a button leaves the row; a phone puts them under the title, at the left */
 .tabsrow > .headacts { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+.framehead .headacts.pg { padding: 0; font-size: var(--rp-fs-label); }          /* .pg brings the page's looks, never its padding */
 .headacts > * { flex: none; margin: 0; }
 .headacts .savedat, .headacts .headsays { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rp-text2); font-size: var(--rp-fs-label); }
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .framehead .tabsrow > .headacts { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+  .framehead .tabsrow:has(> .headacts) { flex-wrap: wrap; }          /* over rightcost.css's nowrap: the title keeps its row */
+  .framehead .tabsrow > .headacts { display: flex; grid-column: 1 / -1; flex: 1 1 100%; width: 100%; min-width: 0; justify-content: flex-start; flex-wrap: wrap; }          /* a box of its own (phone.css makes the row's divs "contents") */
 }
 /* a slim strip of key figures (RP.kit.kpiStrip; GP, 17 Dec 2026; doubled to win over the tiles' .stiles grid it keeps the class of): one bordered row, each figure its label, value and short
    line on one line, divided by a thin line; tiles' own boxes, shadows and big figures gone; a phone: two to a row */
@@ -510,6 +512,7 @@ wa-checkbox { --checked-icon-color: var(--rp-on-aqua); }
 .kpistrip.kpistrip .ss:not(.printonly) { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--rp-text2); }
 .kpistrip.kpistrip .ss.printonly { display: none; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
+  .kpistrip.kpistrip { gap: 0; }          /* the tiles' grid gap pushed every figure onto a row of its own */
   .kpistrip.kpistrip > .stile, .kpistrip.kpistrip > * { flex: 1 1 calc(50% - 1px); min-width: 0; border-left: 0; border-top: 1px solid var(--border); padding: 6px 10px; }
   .kpistrip.kpistrip > :nth-child(even) { border-left: 1px solid var(--border); }
   .kpistrip.kpistrip > :nth-child(-n+2) { border-top: 0; }

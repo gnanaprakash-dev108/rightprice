@@ -15,4 +15,5 @@
    of sight, opened by the button; the key figures one slim strip (FE-Kit's .kpistrip); the uploads' table straight under it */
 .pf-page .pf-acts { display: flex; flex: none; align-items: center; gap: 6px; }
 .pf-page .pf-file { display: none; }
+.pf-page .pf-acts .pf-chosen { flex: 0 1 auto; min-width: 0; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-page > .err { margin: 0 0 8px; }

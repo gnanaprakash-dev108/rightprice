@@ -30,7 +30,9 @@
     const top = crumbs("Purchase files");
     $("#selbar").hidden = true;
     // the one line under the title; the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
+    if (files.data && files.data.max_bytes) files.max = files.data.max_bytes;
     const title = head("Purchase files", "The purchase-order files from SAP that the purchase history is read from.", "Uploading is for an admin or a rates editor.",
+      files.max ? `Up to ${Math.floor(files.max / 1048576)} MB a file: a longer period goes in as several files, by 6 months or by year.` : null,
       "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line.",
       h("p", {}, h("b", {}, "How the files are read, and which file wins")), HOW_READ);
     if (files.error) return fillP(main, top, title, h("p", { class: needsDb(files.error) ? "note" : "err" }, files.error));
@@ -44,7 +46,7 @@
       if (files.uploadError) return;
       const fd = new FormData(); fd.append("file", input.files[0]);
       try { const r = await api("/api/purchases/upload", { method: "POST", body: fd }); files.open = r.id; files.detail = null; input.value = ""; sayFile(files, tooBig); toast("Uploaded: it is read in the background, then every purchase is costed again"); enterFiles(); }
-      catch (e) { files.serverError = e.message; sayFile(files, tooBig); }
+      catch (e) { files.serverError = e.message; input.value = ""; sayFile(files, tooBig); render(); }          // the same file can be chosen again
     };
     const readAgain = async () => {
       const ids = d.read_before_every_line || [];
@@ -68,13 +70,18 @@
         h("td", { class: "w" }, counts, u.status === "done" ? h("div", { class: "muted" }, `${n0(u.fabrics_new || 0)} new fabric codes, ${n0(u.groups_new || 0)} new Fab groups, ${n0(u.mills_new || 0)} new mills`) : null));
     };
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
-    // the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): Upload a purchase file is the head row's button
-    // (it opens the file chooser and sends the file chosen at once); "Series not kept" in the head row's ⋮; the key figures
-    // one slim strip (FE-Kit)
+    // the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): Upload a purchase file is the head row's button;
+    // it opens the file chooser, then the file chosen is named beside an Upload button that sends it (two steps, as before);
+    // "Series not kept" in the head row's ⋮; the key figures one slim strip (FE-Kit)
     const mayUpload = may("do:upload_purchases"), mayPurge = !!purgeSection.allowed();
     input.classList.add("pf-file");
-    if (!input.rpSends) { input.rpSends = true; input.addEventListener("change", async () => { if (!input.files.length) return; if (!files.uploadError) await send(); render(); }); }
-    const acts = h("div", { class: "pf-acts noprint" }, mayUpload ? [input, h("button", { type: "button", class: "fab purchup", onclick: () => input.click() }, h("span", { html: svg("upload") }), "Upload purchase file")] : null,
+    if (!input.rpShows) { input.rpShows = true; input.addEventListener("change", () => render()); }
+    const chosen = input.files && input.files[0];
+    const upActs = !mayUpload ? null : [input, chosen
+      ? [h("button", { type: "button", class: "btn pf-chosen", title: `${chosen.name}: choose another file`, onclick: () => input.click() }, chosen.name),
+         h("button", { type: "button", class: "fab pf-send", disabled: !!files.uploadError, onclick: async () => { await send(); render(); } }, h("span", { html: svg("upload") }), "Upload")]
+      : h("button", { type: "button", class: "fab purchup", onclick: () => input.click() }, h("span", { html: svg("upload") }), "Upload purchase file")];
+    const acts = h("div", { class: "pf-acts noprint" }, upActs,
       mayPurge ? ib("dots", "More", e => menu(e.currentTarget, [{ label: "Series not kept…", run: () => { purge.open = true; render(); requestAnimationFrame(() => { const el = document.querySelector(".pf-page .purge"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }); } }], { right: true })) : null);
     const headEl = title[0];
     if (headEl && headEl.classList && headEl.classList.contains("tabsrow")) headEl.append(acts); else title.push(acts);

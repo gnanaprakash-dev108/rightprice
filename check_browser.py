@@ -4809,13 +4809,15 @@ def main():
                 check("Purchase files: an upload opens to what it held; no file that came with the code is offered (part F1: retired); the same file uploaded again is read in the background and changes nothing",
                       detail.startswith(f"Upload #{shipped['id']}: ") and offered == 0 and "already in" in newest
                       and after == before and not page.errors, f"{detail!r} offered {offered} {newest[:160]!r} {page.errors[:3]}")
-                # the page's own upload: Upload purchase file in the head row (GP, 17 Dec 2026, the space rule) opens the chooser and
-                # sends the file chosen at once; the job is read in the background, its counts show
+                # the page's own upload: Upload purchase file in the head row (GP, 17 Dec 2026, the space rule) opens the chooser; the
+                # file chosen is named beside Upload, which sends it (two steps, as before); the job is read in the background, its counts show
                 with open(files["orders"], "wb") as f:
                     f.write(purchase_file(rich["code"]))
                 with page.expect_file_chooser() as fc:
                     page.click(".main .pf-acts .purchup")
                 fc.value.set_files(files["orders"])
+                page.wait_for_selector(".main .pf-acts .pf-chosen:has-text('purchase orders for the check.xlsx')")
+                page.click(".main .pf-acts .pf-send")
                 # read (three uploads, all read), or the page said why not (a refusal on the page, or a toast that nothing was sent)
                 page.wait_for_function("""() => { const t = document.querySelector('.main .grid'), toast = document.querySelector('#toast');
                     return (!!t && t.tBodies[0].rows.length === 3 && t.querySelectorAll('.upst.done').length === 3) || !!document.querySelector('.main [role=alert]')
