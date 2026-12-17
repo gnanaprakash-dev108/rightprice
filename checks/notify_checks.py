@@ -272,8 +272,8 @@ def run(c, check, server):
         notify.run()
         a3 = read("A")["body"]
         check(f"{k} nothing changed since the previous message: \"No new yarn prices since 11 Dec\" (the day a chosen figure last changed), "
-              "with the same figures, each with the Dashboard's change (stage 3: one set of figures)",
-              a3.startswith("No new yarn prices since 11 Dec\nShankar-6 ") and "Cotton 30S" in a3 and f"40S Rs {v40} (+0.59%)" in a3, a3)
+              "with the same figures, each with the Dashboard's change (stage 3: one set of figures; USD and EUR on their own line first)",
+              a3.startswith("No new yarn prices since 11 Dec\n") and "\nShankar-6 " in a3 and "Cotton 30S" in a3 and f"40S Rs {v40} (+0.59%)" in a3, a3)
         clock[0] = _ist(2026, 12, 13, 10, 0)
         late = notify.run()
         clock[0] = _ist(2026, 12, 14, 9, 59)

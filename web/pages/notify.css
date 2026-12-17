@@ -37,7 +37,7 @@
 .nt-ptext { min-width: 0; flex: 1; }
 .nt-ptop { display: flex; justify-content: space-between; gap: 8px; }
 .nt-ptop span { color: var(--rp-text2); font-size: 12px; }
-.nt-pbody { color: var(--rp-text); line-height: 1.45; overflow-wrap: anywhere; }
+.nt-pbody { color: var(--rp-text); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }          /* USD and EUR on their own line, as the phone shows it */
 
 /* which yarns */
 .nt-shead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
