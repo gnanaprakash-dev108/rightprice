@@ -21,7 +21,15 @@ from line_share when the "users" version moves); `sees_line` and `sees_row` let 
 `shared_by`, keys_seen, list_view, the tracker's read, the Log by `owned_or_404(read=True)`); every write keeps the owner test
 (`sees`, owned_or_404), which now answers 403 "This line was shared with you to look at; only its owner or an Admin can change
 it." for a shared line. Each share and stop is a change-record entry (entity list_share) on the line's Log (Admin only).
-Checked: check_server part share (checks/share_checks.py).
+Shown apart (GP, 17 Dec 2026, "No, show them apart"): a shared line is on the person's Right cost list ("Showing X of Y"
+counts it) and opens on the fabric page (its quote history too), but is in none of their own figures. `Viewer.own()` (the
+viewer without `shared`) is the one place: `calculator._rows` (and so `walkaway.rows`, `quote_totals.view`) reads own lines
+unless `shared=True` (the range download of the rows as shown, a code's quote history); `supplier.suppliers`/`supplier`,
+`tracker.negotiations_summary`, `pack.pack`, `alerts`, `home_money.figures`, the dashboard's saved costings and the
+assistant's negotiation_pack read through `own()`. So Right cost's tiles, mills and Negotiate first, Home's money, the
+supplier list and page, alerts' totals, what negotiation won, the pack, re-quote, club orders, What-if and conversion, and the
+meeting sheet (which lists no shared line) leave them out. Admin and see-everyone views are unchanged (no shared lines).
+Checked: check_server part share (checks/share_checks.py), with "a Buyer's own figures are the same before and after a share".
 
 ## The refresh button's route (17 Dec 2026, branch claude/own-figure-recalc)
 

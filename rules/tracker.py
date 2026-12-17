@@ -164,8 +164,8 @@ def negotiation_remove(payload: dict, who: str = ""):
 def negotiations_summary(viewer=None):
     """What negotiation has won, overall and by mill: against the first quote. A mill written two ways is one mill.
     Counted: agreed, with a mill quote and metres, no step to check, and not a row that repeats another order. Of the
-    negotiations the viewer sees (H6)."""
-    viewer = _viewer(viewer)
+    negotiations of the viewer's own lines (H6): a line shared with them to look at in no total (Viewer.own)."""
+    viewer = _viewer(viewer).own()
     dups = _list_duplicates(blocking=True, viewer=viewer)
     items = [_nego_view(v) for v in _negos(viewer).values() if v.get("events")]
     by, check, total, lost, lost_n = {}, [], 0, 0, 0

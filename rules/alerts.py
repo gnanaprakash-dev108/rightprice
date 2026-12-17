@@ -18,7 +18,7 @@ def _alerts_all(viewer=None):
     whether seen or agreed is marked, not filtered. Worked out afresh each time from the list as it stands, so a corrected
     sheet or a changed rate changes the alerts."""
     from rules import rightcost
-    viewer = rightcost.viewer_now() if viewer is None else viewer
+    viewer = (rightcost.viewer_now() if viewer is None else viewer).own()     # the person's own lines: never one shared to look at
     try:
         p = pack.pack({}, viewer)
     except common.Refused:

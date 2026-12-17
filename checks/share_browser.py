@@ -107,7 +107,7 @@ def viewer(page, app, check, keys, where):
 def buyer(browser, cb, app, check, keys):
     """The cold review of 17 Dec 2026, on a computer: a Buyer a line is shared with (who may record steps and save in New cost
     on their own lines) gets no Check the inputs on it; New cost opens it, and its Save is refused in plain words (a toast);
-    on the meeting sheet its Agreed box is shut and says it is shared."""
+    the meeting sheet does not list it (shown apart: never in the person's own figures)."""
     app.api("/api/lines/share", {"keys": keys[:2], "emails": [BUYER2]}, who=GP)
     was = next(x["value"] for x in app.api("/api/calculator/settings", who=GP)["settings"] if x["name"] == "calc_feature")
     app.api("/api/calculator/settings", {"values": {"calc_feature": "everyone"}}, who=GP)       # the meeting sheet, for everyone a moment
@@ -125,14 +125,10 @@ def buyer(browser, cb, app, check, keys):
         _shot(page, "buyer-new-cost-refused-desktop.png")
         check("Share lines (desktop): a Buyer it is shared with has no Check the inputs; New cost's Save on it is refused in a plain toast",
               no_check and "shared with you to look at" in said and not _errors(page), f"{no_check} {said!r} {_errors(page)[:3]}")
-        mk = next(m["mill_key"] for m in app.api("/api/meeting/mills", who=BUYER2)["mills"] if m["mill"].lower().startswith("mu share"))
-        page.goto(f"{app.base}/?at={time.time()}#meeting/{urllib.parse.quote(mk, safe='')}")
-        page.wait_for_selector(".ng-fab")
-        shut = page.evaluate("""() => [...document.querySelectorAll('.ng-fab')].map(f => [(f.querySelector('.ng-agreed') || {}).disabled,
-            /Shared by Gee Admin, to look at/.test(f.textContent)])""")
-        _shot(page, "buyer-meeting-sheet-desktop.png")
-        check("Share lines (desktop): on the meeting sheet each shared line's Agreed box is shut and says 'Shared by Gee Admin, to look at'",
-              len(shut) == 2 and all(x == [True, True] for x in shut) and not _errors(page), f"{shut} {_errors(page)[:3]}")
+        # shown apart (GP, 17 Dec 2026, "No, show them apart"): a line shared to look at is never on the person's meeting sheet
+        mills_ = [m["mill"] for m in app.api("/api/meeting/mills", who=BUYER2)["mills"]]
+        check("Share lines (desktop): the meeting sheet offers no mill for lines only shared with the Buyer (shown apart, never agreed there)",
+              not any(str(m).lower().startswith("mu share") for m in mills_), str(mills_[:5]))
     finally:
         page.context.close()
         app.api("/api/calculator/settings", {"values": {"calc_feature": was}}, who=GP)

@@ -48,9 +48,11 @@ def _run(c, check, k):  # noqa: C901
 
     # Sia's own quote of the same mill and code as the first line, added before it (older): a shared newer line never marks it
     # replaced (H7)
-    sia_own = str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "MU-SHR-1", "Supplier": MILL}),
+    # each with a quote above its range and metres, so a shared line in any of Sia's sums would move it
+    priced = {"Supplier": MILL, "Quoted price (Rs/m)": 260, "Order quantity (m)": 1000}
+    sia_own = str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **priced, **{"Fabric code": "MU-SHR-1"}),
                          headers=h(OTHER)).json()["id"])
-    lines = [str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": f"MU-SHR-{n}", "Supplier": MILL}),
+    lines = [str(c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **priced, **{"Fabric code": f"MU-SHR-{n}"}),
                         headers=h(OWNER)).json()["id"]) for n in (1, 2, 3)]
     keys = [f"Fabric list|{i}" for i in lines]
     two = keys[:2]
@@ -64,6 +66,7 @@ def _run(c, check, k):  # noqa: C901
 
     # ---------------------------------------------------------------- Admin shares 2 of the 3
     before = {e: {str(r["id"]) for r in c.get("/api/costs", headers=h(e)).json()["rows"] if r["source"] == "Fabric list"} for e in (OTHER, VIEW)}
+    figs_before = _figures(c, OTHER)
     r = c.post("/api/lines/share", json={"keys": two, "emails": [OTHER, VIEW, GONE]}, headers=h(ADM))
     check(f"{k} the Admin shares 2 lines with 3 people: answered with who each is shared with", r.status_code == 200
           and all(sorted(x["email"] for x in r.json()["shares"].get(kk, [])) == sorted([OTHER, VIEW, GONE]) for kk in two)
@@ -77,6 +80,19 @@ def _run(c, check, k):  # noqa: C901
         check(f"{k} {e.split('@')[0]}: Right cost lists exactly the 2 shared lines, each marked 'Shared by Sha Admin', not the third, no owner sent",
               set(got) == set(lines[:2]) and all(x.get("shared_by") == "Sha Admin" and "owner_email" not in x for x in got.values()),
               str({i: x.get("shared_by") for i, x in got.items()}))
+    # GP, 17 Dec 2026 ("No, show them apart"): the shared lines are on Sia's list, and in none of her own figures
+    figs_after = _figures(c, OTHER)
+    differ = sorted(n for n in figs_before if figs_before[n] != figs_after[n])
+    check(f"{k} Sia's own figures are the same as before the share: Right cost's tiles, mills and Negotiate first, Home's money, the "
+          "dashboard, the supplier list and page, the alerts' totals, what negotiation won, the pack, re-quote",
+          not differ and all(v is not None for v in figs_after.values()), str(differ) + str({n: (figs_before[n], figs_after[n]) for n in differ})[:400])
+    sam, mine_t = _figures(c, OWNER), figs_after["Right cost tiles"] or {}
+    check(f"{k} ...while the shared lines are in their owner's figures (Sam: 3 quotes above the range on the mill's page and the "
+          "tiles), and Sia's tiles count her own quote alone",
+          (sam["supplier page"] or [0])[0] == 3 and (sam["Right cost tiles"] or {}).get("above", 0) >= 3
+          and (figs_after["supplier page"] or [0])[0] == 1 and mine_t.get("above") == 1,
+          str({n: (sam[n] or {}).get("above") if n == "Right cost tiles" else (sam[n] or [None])[0] for n in ("supplier page", "Right cost tiles")})
+          + str(mine_t.get("above")))
     own = [x for x in c.get("/api/costs", headers=h(OWNER)).json()["rows"] if str(x.get("id")) in lines]
     check(f"{k} the owner still sees all 3 as their own (not marked shared)", len(own) == 3 and not any(x.get("shared_by") for x in own), str(len(own)))
     one = c.get("/api/costs", params={"key": keys[0]}, headers=h(OTHER))
@@ -116,9 +132,8 @@ def _run(c, check, k):  # noqa: C901
                                                  "prices": {keys[1]: 240}}, headers=h(OTHER))
     finally:
         c.post("/api/calculator/settings", json={"values": {"calc_feature": was}}, headers=h(GP))
-    check(f"{k} the meeting sheet marks a shared line 'Shared by'; an agreed price typed on it is refused (403, plain words), no step written",
-          ms.status_code == 200 and (srow.get(keys[1]) or {}).get("shared_by") == "Sha Admin" and ag.status_code == 403
-          and WORDS in str(ag.json().get("detail", "")).lower()
+    check(f"{k} the meeting sheet lists Sia's own quote, never a line shared with her; an agreed price typed on one is refused, no step written",
+          ms.status_code == 200 and f"Fabric list|{sia_own}" in srow and not any(kk in srow for kk in two) and ag.status_code == 400
           and count("SELECT count(*) FROM negotiation_step WHERE negotiation_key = %s", (keys[1],)) == 0,
           f"{ms.status_code} {ms.text[:150] if ms.status_code != 200 else list(srow)} {ag.status_code} {ag.text[:200]}")
 
@@ -203,3 +218,29 @@ def _run(c, check, k):  # noqa: C901
     # the made-up lines left go (they are nobody's business after this part)
     c.post("/api/delete-forever", json={"kind": "line", "ids": lines[1:] + [sia_own]}, headers=h(ADM))
     check(f"{k} nothing of the part is left shared", count(f"SELECT count(*) FROM line_share WHERE line_id IN {store._in(3)}", lines) == 0, "")
+
+
+def _figures(c, email):
+    """A person's own figures, each read as the page reads it (None: not read): the sums a line shared with them to look at must
+    never move (GP, 17 Dec 2026, "No, show them apart"). Mills, Negotiate first and the meeting sheet open to everyone for the
+    moment (calc_feature, as checks/per_person_checks.py)."""
+    from rules import calculator
+    was = calculator.settings()["calc_feature"]
+    c.post("/api/calculator/settings", json={"values": {"calc_feature": "everyone"}}, headers=h(GP))
+    try:
+        get = lambda url, **kw: (lambda r: r.json() if r.status_code == 200 else None)(c.get(url, headers=h(email), **kw))
+        calc, home, dash = get("/api/calculator"), get("/api/home/money"), get("/api/dashboard")
+        sups, page, al = get("/api/suppliers"), get("/api/supplier", params={"mill": MILL}), get("/api/alerts")
+        won, req = get("/api/negotiations/summary"), get("/api/quotes/requote")
+        pk = c.post("/api/pack", json={"empty_ok": True}, headers=h(email))
+    finally:
+        c.post("/api/calculator/settings", json={"values": {"calc_feature": was}}, headers=h(GP))
+    mill_row = lambda rows: [x for x in (rows or []) if MILL.lower() in str(x.get("name") or x.get("supplier") or x.get("mill") or "").lower()]
+    return {
+        "Right cost tiles": calc and calc["kpis"], "Right cost mills": calc and calc["mills"], "Negotiate first": calc and calc["negotiate_first"],
+        "Home money": home, "dashboard": dash and {kk: dash.get(kk) for kk in ("saved", "saved_items", "saved_count", "avg_gap_pct")},
+        "supplier list": sups and mill_row(sups.get("rows") if isinstance(sups, dict) else sups),
+        "supplier page": page and (len(page["quoted"]["rows"]), {kk: v for kk, v in page["quoted"].items() if kk != "rows"}, page["tracker"], page["sums"]),
+        "alerts": al and {kk: al.get(kk) for kk in ("count", "totals", "above_money", "above_rows", "ids")},
+        "negotiation won": won, "pack": pk.json().get("totals") if pk.status_code == 200 else None,
+        "re-quote": req and (req["count"], req["quotes"])}

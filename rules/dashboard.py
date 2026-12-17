@@ -15,7 +15,7 @@ def dashboard(viewer=None):
     viewer = rightcost.viewer_now() if viewer is None else viewer
     if not viewer.all and "Id" in log.columns:
         own = rightcost.line_owners()
-        log = log[log["Id"].map(lambda i: viewer.sees_line(own.get(str(i).split(".")[0], ""), str(i).split(".")[0])).astype(bool)]
+        log = log[log["Id"].map(lambda i: viewer.sees(own.get(str(i).split(".")[0], ""))).astype(bool)]     # own lines alone: a shared one in no figure (Viewer.own)
     gaps = pd.to_numeric(log["Gap %"], errors="coerce").dropna()
     cot = m["Cotton_Prices"].copy()
     cot["Date"] = pd.to_datetime(cot["Date"], errors="coerce")

@@ -539,7 +539,7 @@ def negotiation_pack(mill: str = "", keys: list[str] | None = None) -> dict:
     its verdict, open and aim prices, rupees at stake, the mill's own sums done again, and the questions per row.
     Give a mill name, or the keys of fabric-list rows from find_fabrics."""
     s = _s()
-    rows = [r for r in s.rightcost.costs_for(s.rightcost.viewer_now())["rows"] if r["source"] == "Fabric list"]      # H6
+    rows = [r for r in s.rightcost.costs_for(s.rightcost.viewer_now().own())["rows"] if r["source"] == "Fabric list"]      # H6; never a shared line
     want = set(keys or [])
     ids = [r["id"] for r in rows if (f"Fabric list|{r['id']}" in want if want else (mill and r["mill"] == s.mills.mill_key(mill)))]
     if not ids:

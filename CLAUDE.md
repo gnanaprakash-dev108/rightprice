@@ -262,7 +262,8 @@ GP asked for this: say it at once, kindly and in one line, when:
   why in plain words ("PPI missing").
 - **Admin may share chosen Right cost lines with any person, to look at (GP, 17 Dec 2026):** Admin ticks lines on Right cost,
   ⋮ › Share with… picks people; they see those lines marked "Shared by <Admin>" and cannot change them. Stop sharing… takes
-  them back. Only Admin shares.
+  them back. Only Admin shares. Shown apart: on the person's Right cost list and fabric page, never in the person's own totals
+  (tiles, Home, suppliers, rupees at stake, Negotiate first, the pack, the meeting sheet).
 - **Every rate edit is an Admin's alone (GP, 17 Dec 2026):** rate tables, every mill's rate card, yarn and cotton prices,
   freight, exchange rates, order types and applying mill sheet drafts; other roles see them read only.
 - **Only a line's owner or an Admin saves it in New cost (GP, 17 Dec 2026),** even for a role that sees everyone's lines.

@@ -6,8 +6,9 @@ Right cost's list, then ⋮ › "Share with…" picks people on Users and roles,
 
 - Kept in line_share (db/200, data_line_share.py): one row a line and person, with who shared it and when; written under the
   "users" kind, so each viewer's shared lines are read again at once (rules/rightcost.py shares, Viewer.shared).
-- A person a line is shared with sees it wherever they see their own lines (rightcost.Viewer.sees_line, sees_row and
-  costs_for: the list, the fabric page, the dashboard, the supplier figures), marked "Shared by <the Admin>" (shared_by).
+- A person a line is shared with sees it on Right cost's list and its fabric page (rightcost.Viewer.sees_line, sees_row and
+  costs_for), marked "Shared by <the Admin>" (shared_by); shown apart, never in their own figures (GP, 17 Dec 2026: every tile
+  and total reads through rightcost.Viewer.own()).
 - Look only: every change keeps its owner test (rightcost.owned_or_404, Viewer.sees), which refuses a shared line with
   rightcost.SHARED_WORDS (403): no New cost save, Check the inputs save or close, status and remarks, tracker steps, mill
   break-up, remove, or alerts marked seen.

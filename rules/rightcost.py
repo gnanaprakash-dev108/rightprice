@@ -53,6 +53,13 @@ class Viewer(NamedTuple):
         """A Right cost row: a purchase's always; a quote line by its owner, or shared with the viewer (sees_line)."""
         return r.get("source", "Fabric list") != "Fabric list" or self.sees_line(r.get("owner_email"), r.get("id"))
 
+    def own(self):
+        """This viewer without the lines shared with them to look at: the one place every figure of the person's own is read
+        through (GP, 17 Dec 2026, "No, show them apart"). A shared line shows on Right cost's list and opens on the fabric
+        page, and is never in their totals or tiles: Home and the dashboard, the supplier figures and pages, rupees at stake
+        and above the range, Negotiate first, the pack, what negotiation won, Plan purchases and the meeting sheet."""
+        return self._replace(shared=frozenset()) if self.shared else self
+
 
 EVERYONE = Viewer("", True, frozenset(), True)       # whoever sees everyone, the fixed key, permissions off, and every background path
 NOBODY = Viewer("", False)          # someone not let in: no quote line
@@ -609,7 +616,7 @@ def keys_owned(keys, viewer=None):
     """The keys of keys the viewer may change (status and remarks moved from a browser): as keys_seen, without the lines
     shared with them to look at (GP, 17 Dec 2026)."""
     viewer = viewer_now() if viewer is None else viewer
-    return keys_seen(keys, viewer._replace(shared=frozenset()))
+    return keys_seen(keys, viewer.own())
 
 
 class _Answer(dict):

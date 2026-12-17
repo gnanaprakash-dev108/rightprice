@@ -1588,10 +1588,12 @@ def price_items(items, m, sim=None):
 
 
 # ------------------------------------------------------------------ the page
-def _rows(viewer=None):
-    """Right cost's quote lines: a viewer's (H6: rightcost.costs_for), or every line (None: the background paths, Clear)."""
+def _rows(viewer=None, shared=False):
+    """Right cost's quote lines: a viewer's own (H6: rightcost.costs_for), or every line (None: the background paths, Clear).
+    The lines shared with the viewer to look at only when shared is asked (the rows a list shows): never in a tile or a total
+    (GP, 17 Dec 2026: rightcost.Viewer.own)."""
     from rules import rightcost
-    d = rightcost.costs() if viewer is None else rightcost.costs_for(viewer)
+    d = rightcost.costs() if viewer is None else rightcost.costs_for(viewer if shared else viewer.own())
     return [r for r in d["rows"] if r["source"] == "Fabric list"]
 
 
@@ -1877,7 +1879,7 @@ def whatif(payload, viewer=None):
     rows = [r for r in _rows(viewer) if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     res = wi.compute(p, rows, today)
     moves = wi.moves_of(p, today)
-    used = sorted(fabric_list.list_view({}, viewer).get("yarns_in_use") or [])
+    used = sorted(fabric_list.list_view({}, viewer.own()).get("yarns_in_use") or [])
     res["yarns"] = [{"key": k, "today": (today.get(k) or {}).get("rate"), "moved_pct": moves.get(k, moves.get("*", 0.0)),
                      "new_price": None if k not in moves or not (today.get(k) or {}).get("rate") else round(today[k]["rate"] * (1 + moves[k] / 100), 2)}
                     for k in used]
@@ -1992,7 +1994,7 @@ def download(payload, viewer=None):
     kind = p.get("kind") or "range"
     if kind not in DOWNLOADS:
         raise common.Refused(400, "Choose one of: " + ", ".join(DOWNLOADS))
-    rows = _rows(viewer)
+    rows = _rows(viewer, shared=kind == "range" and bool(p.get("keys")))     # the list's rows as shown: with the shared ones
     if p.get("upload_id") not in (None, ""):
         rows = [r for r in rows if str(r.get("upload_id")) == str(p["upload_id"])]
     if kind == "workbook":
