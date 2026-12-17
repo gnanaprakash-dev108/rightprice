@@ -27,10 +27,11 @@
     const held = d.rates.filter(r => r.in_force), kept = d.rates.filter(r => !r.in_force);
     ctx.info("Rupees per unit of each currency. USD and EUR are fetched every working day: FBIL's reference rate (the RBI reference rate), ECB's as a marked backup when FBIL cannot be read. Each month's rate, the one the import purchase lines are shown in rupees on, is the average of its daily FBIL rates; a rate paid, where entered, holds for its month.", d.rule);
     const last = dd.last_fetch;
-    const line = h("div", { class: "fx-line sub" }, "FBIL reference rate" + (last ? ` · fetched ${when(last.at)}` : " · not fetched yet"));
-    return [h("div", { class: "fx-page" }, line,
+    // the source and the last fetch: in the chart card's head, no line of its own above the page (GP, 17 Dec 2026, compact head)
+    const line = h("span", { class: "fx-line sub" }, "FBIL reference rate" + (last ? ` · fetched ${when(last.at)}` : " · not fetched yet"));
+    return [h("div", { class: "fx-page" },
       h("div", { class: "fx-cols" },
-        h("div", { class: "fx-left" }, h("div", { class: "fx-tiles" }, CURS.map(c => tile(c, dd.latest[c], held))), chartCard(dd, held)),
+        h("div", { class: "fx-left" }, h("div", { class: "fx-tiles" }, CURS.map(c => tile(c, dd.latest[c], held))), chartCard(dd, held, line)),
         h("div", { class: "fx-right" }, monthCard(held, d.needed), detailsOf(held, kept))))];
   });
 
@@ -58,7 +59,7 @@
     return [...byMonth.values(), ...byDay.values()].sort((a, b) => a.t - b.t);
   }
 
-  function chartCard(dd, held) {
+  function chartCard(dd, held, line) {
     const pts = points(dd, held);
     const box = h("div", { class: "chart fx-chart" });
     const RANGES = { "1M": 31, "6M": 183, "1Y": 366, "5Y": 1827, All: 1e6 };
@@ -71,7 +72,7 @@
     const chips = h("div", { class: "seg fx-range", role: "group", "aria-label": "Period" });
     for (const r of Object.keys(RANGES)) chips.append(h("button", { type: "button", "aria-pressed": String(r === range), onclick: e => { range = r; [...chips.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); draw(); } }, r));
     draw();
-    return h("div", { class: "card fx-chart-card" }, h("div", { class: "card-head" }, h("h2", {}, "USD and EUR"), chips), box);
+    return h("div", { class: "card fx-chart-card" }, h("div", { class: "card-head" }, h("div", { class: "fx-ch-t" }, h("h2", {}, "USD and EUR"), line), chips), box);
   }
 
   function lineChart(pts) {
