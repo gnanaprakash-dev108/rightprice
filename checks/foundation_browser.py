@@ -70,6 +70,22 @@ def run(data, check, cb):
                     good = heading in txt and wide <= 1 and not page.errors and "could not be loaded" not in txt
                     check(f"F0 pages: {heading} draws on {label}, no error, nothing sideways", good, f"{wide} px {page.errors[:3]} {txt[:120]!r}")
                 page.context.close()
+            # the space rule (GP, 17 Dec 2026, "Right cost is the model for space"; cb.SPACE_RULE): at 1366 x 800 each admin page's
+            # list starts at 160 px or higher, with no paragraph of more than one line between the title and it
+            page, space = person(admin, {"viewport": {"width": 1366, "height": 800}}), {}
+            for addr in ("audit", "switches", "health", "errors"):
+                page.goto(f"{app.base}/?at={time.time()}#{addr}")
+                try:          # a page that asks the server first (Health's own checks) draws its list a moment later
+                    page.wait_for_function("() => [...document.querySelectorAll('.main :is(.ag-root-wrapper, table, .rpt)')].some(e => e.getClientRects().length && e.getBoundingClientRect().height > 0)", timeout=30000)
+                except Exception:  # noqa: BLE001 - said by the check
+                    pass
+                page.wait_for_timeout(1200)
+                got = page.evaluate(cb.SPACE_RULE)
+                space[addr] = [got["top"] is not None and got["top"] <= 160 and not got["tall"], got]
+            check("F0 pages, the space rule (GP, 17 Dec 2026): at 1366 x 800 Change record, Feature switches, Database health and Error log "
+                  "each start their list at 160 px or higher, with no paragraph of more than one line between the title and it",
+                  all(v[0] for v in space.values()) and not page.errors, f"{ {k: v for k, v in space.items() if not v[0]} } {page.errors[:3]}")
+            page.context.close()
             page = person(admin)
             page.goto(f"{app.base}/?at={time.time()}#health")
             page.wait_for_function("() => /All well|needs a look/.test(document.querySelector('.main').textContent)")

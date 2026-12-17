@@ -505,8 +505,16 @@
     return { node, line, save: run, say, msg, count };
   }
 
+  /* the sheet's status (Saved <day, time> and its ⓘ) and its buttons on the page's title row (GP, 17 Dec 2026, "Right cost
+     is the model for space"; FE-Kit's ctx.headActs); where the page has no frame heading, the line they made on the page */
+  function headLine(ctx, ...nodes) {
+    nodes = nodes.flat(Infinity).filter(Boolean);
+    if (ctx && ctx.headActs && ctx.headActs(h("div", { class: "rs-line rs-headline" }, nodes))) return null;
+    return h("div", { class: "rs-line" }, nodes);
+  }
+
   // a sheet's tab row (Standard, each mill ...): buttons that change the address, asking first when something is unsaved
   async function leaveOk() { return confirmLeave(); }
 
-  window.RPRates = { info, bar, ui, sheet, actions, guard, confirmLeave, leaveOk, leaveTo, go, numText, pctText, isPh, PH_WORDS, words };
+  window.RPRates = { info, bar, ui, sheet, actions, headLine, guard, confirmLeave, leaveOk, leaveTo, go, numText, pctText, isPh, PH_WORDS, words };
 })();

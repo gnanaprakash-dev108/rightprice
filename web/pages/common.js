@@ -601,6 +601,30 @@ window.RP = (function () {
     row.querySelectorAll(":scope > .subseg:not(.secseg)").forEach(e => e.remove());          // the shell's own (a section's) stays
     if (box.rpSwitch) row.append(box.rpSwitch);
   }
+  /* the page's status and its main buttons on the title row (GP, 17 Dec 2026, "Right cost is the model for space": Saved <date>
+     and Save beside the title, never a row of their own), at the row's right; put back by the shell when it draws the
+     heading again over the same page (as the ⓘ and the switch are). A page with no frame heading (a popup) keeps them where
+     it drew them. */
+  function placeActs(box) {
+    const head = box && box.previousElementSibling, row = head && head.classList.contains("framehead") ? head.querySelector(".tabsrow") : null;
+    if (!row) return false;
+    row.querySelectorAll(":scope > .headacts").forEach(e => e.remove());
+    if (box.rpActs && box.rpActs.length) row.append(h("div", { class: "headacts pg" }, box.rpActs));          // .pg: the page's own looks (and names) reach them
+    return true;
+  }
+  /* a slim strip of key figures (GP, 17 Dec 2026: no tiles taking a third of the screen): one row, each figure its label,
+     its value and its short line, the line cut with "…" and whole on hover; the tiles' own ⓘ kept. items: .stile nodes
+     (the purchases' keyTile, a page's own tile) or [label, value, line, cls]. */
+  function kpiStrip(...items) {
+    const one = x => {
+      if (!Array.isArray(x)) return x;
+      const [label, value, line, cls] = x;
+      return h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, value), line ? h("div", { class: "ss" }, line) : null);
+    };
+    const kids = items.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false).map(one);
+    kids.forEach(k => { const ss = k.querySelector && k.querySelector(":scope > .ss:not(.printonly)"); if (ss && !ss.title) ss.title = ss.textContent; });
+    return h("div", { class: "kpistrip stiles", role: "group", "aria-label": "Key figures" }, kids);          // .stiles: still the page's key figures (the checks, print)
+  }
   function slideRow(el, cls, picked) {
     if (!el || el.rpTabRow) return el;
     el.rpTabRow = true; el.classList.add(cls);
@@ -635,9 +659,11 @@ window.RP = (function () {
     box.dataset.page = id;
     ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx),
       info: (...parts) => { if (box.rpToken !== token) return; box.rpInfo = parts.filter(x => x !== null && x !== undefined && x !== ""); placeInfo(box); },
-      headSwitch: node => { if (box.rpToken !== token) return; box.rpSwitch = node || null; placeSwitch(box); } });
+      headSwitch: node => { if (box.rpToken !== token) return; box.rpSwitch = node || null; placeSwitch(box); },
+      headActs: (...nodes) => { if (box.rpToken !== token) return false; box.rpActs = nodes.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false); return placeActs(box); } });
     box.rpInfo = null; placeInfo(box);
     if (box.rpSwitch && was !== id) { box.rpSwitch = null; placeSwitch(box); }          // another page's switch goes; the same page's stays until it draws its own
+    if (box.rpActs) { box.rpActs = null; placeActs(box); }          // its status and buttons on the title row: gone on every draw, the page puts its own back
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
@@ -662,7 +688,7 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo, placeSwitch,
+      mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo, placeSwitch, placeActs, kpiStrip,
       crumb, titleRow, cardHead, tabRow, chipRow, subSwitch, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, bracketNeg, sameFigure, signedFigure, typedNumber } };
 })();

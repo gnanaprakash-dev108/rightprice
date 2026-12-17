@@ -25,3 +25,6 @@
   .pg details.cs-row > summary { display: block; }
   .pg details.cs-row > summary .tag { display: inline-block; margin: 6px 0 0 !important; }
 }
+/* the upload and the template on the title row (GP, 17 Dec 2026, the space rule) */
+.headacts .cs-headbar { display: flex; align-items: center; gap: 8px; margin: 0; flex-wrap: nowrap; }
+.headacts .cs-headbar .cs-up { flex-wrap: nowrap; }

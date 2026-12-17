@@ -155,9 +155,9 @@
     const last = hist.length ? hist[0].at : null;
     const lead = h("span", {}, "Every mill · ", d.set ? `${set} of ${d.lanes.length} lanes have a rate` : h("span", { class: "rs-warn" }, `No lane has a rate yet (0 of ${d.lanes.length})`),
       last ? ` · last saved ${when(last)}` : "");
-    const out = [h("div", { class: "rs-line" }, RPRates.bar(lead, [d.set ? null : "Until one is entered, a price paid's difference includes freight.", d.set ? d.words : null, d.rule,
+    const out = [RPRates.headLine(ctx, RPRates.bar(lead, [d.set ? null : "Until one is entered, a price paid's difference includes freight.", d.set ? d.words : null, d.rule,
         "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.",
-        df.words, edit ? null : "An admin enters the rates."]), acts.node),
+        df.words, edit ? null : "An admin enters the rates."]), acts.node),          // on the title row (GP, 17 Dec 2026)
       acts.line,
       h("div", { class: "rs-sheet fr-sheet" }, h("div", { class: "rs-cols fr-cols" }, h("div", { class: "rs-col fr-left" }, lanesCard), h("div", { class: "rs-col fr-right" }, defCard, upload(), history)))];
     acts.node.querySelector("[data-act='undo']")?.addEventListener("click", () => { typedFrom.clear(); setTimeout(dress, 0); });

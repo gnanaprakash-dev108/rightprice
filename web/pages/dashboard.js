@@ -62,8 +62,8 @@
     // offline (web/offline.js) the fabric list cannot be asked for (it is a POST, never kept): the rest of the page still shows
     const [ins, list] = await Promise.all([getJSON("/api/insights"), postJSON("/api/list", {}).then(r => r.json()).catch(e => { if (navigator.onLine === false) return { rows: [] }; throw e; })]);
     state.list = list;
-    // look v2 (10 Dec 2026): one line under the title; the lead in full and the method behind the ⓘ beside it
-    const p = ins.fit, nodes = [h("p", { class: "sub db-lead" }, "What you pay against what it should cost, and what to ask before you negotiate.")];
+    // GP, 17 Dec 2026 (no explanation text on a page): no line under the title; the lead and the method behind the ⓘ beside it
+    const p = ins.fit, nodes = [];
     if (ctx && ctx.info) ctx.info("What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
       "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""), ins.freight && ins.freight.set ? ins.freight.words : null);          // stage 5: and beside Right cost's rates
     if (RP.homeMoney) nodes.push(RP.homeMoney.card(getJSON("/api/home/money")));        // part Home money: the money tiles and Negotiate first (home-money.js)

@@ -22,6 +22,14 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 17-18 Dec 2026: Market prices like a trading app
+
+Built in 4 stages plus a page-space pass, each cold-reviewed, merged on GP's "ok make it live" (PRs 127-130 and the
+page-space PR). Rules are in CLAUDE.md section 5 ("Market prices like a trading app"). Timers: exchange-rate fetch and
+cotton site reads run in the notifications wake (RIGHTPRICE_FX_TIMER); weekly yarn web reads on their own timer
+(RIGHTPRICE_YARN_WEB_TIMER). Cotton and yarn web readings always wait for a person's Keep. Only CAI cotton and the built-in
+yarn readers really read; a person-added address is stored as "reader to be built".
+
 ## Who and what
 
 - **GP** owns RightPrice and is a fabric buyer. He uses it to know the fair ex-mill price (Rs/m) of woven fabric and to

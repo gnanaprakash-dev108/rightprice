@@ -177,8 +177,9 @@
       } });
     showSaved();
     const body = cardsOf(s, null);
-    const node = [h("div", { class: "rs-line" }, RPRates.bar(saved, INFO), acts.node), acts.line, h("div", { class: "rs-sheet rc-sheet" }, body)];
-    return { node, scroll: want };
+    // the status on the title row, Save on the sheet tabs' row (GP, 17 Dec 2026, "Right cost is the model for space")
+    const node = [acts.line, h("div", { class: "rs-sheet rc-sheet" }, body)];
+    return { node, scroll: want, head: RPRates.bar(saved, INFO), acts: acts.node };
   }
 
   // ------------------------------------------------------------------ a mill's sheet
@@ -240,8 +241,8 @@
     let lineInfo = RPRates.info(`${name}'s card`, CARD_INFO);
     const lead = h("p", { class: "rc-line" }, `${name} · ${differWords(d.differ)} from Standard`, lineInfo);
     const body = cardsOf(s, key, null);
-    return { node: [h("div", { class: "rs-line" }, h("div", { class: "rs-bar" }, h("div", { class: "rs-lead" }, lead)), acts.node), acts.line, vers,
-      h("div", { class: "rs-sheet rc-sheet rc-mill", "data-mill": key }, body)] };
+    return { node: [acts.line, vers, h("div", { class: "rs-sheet rc-sheet rc-mill", "data-mill": key }, body)],
+      head: h("div", { class: "rs-bar" }, h("div", { class: "rs-lead" }, lead)), acts: acts.node };
   }
 
   // ------------------------------------------------------------------ the mills with a card (Mill cost sheets' picker too)
@@ -257,7 +258,8 @@
       got = await standard(mill ? "" : want, cards, ctx);
     }
     const here = mill && cards.some(c => c.key === mill) ? mill : "";
-    const out = [tabs(cards, here, can("do:edit_rates")), ...got.node];
+    const head = RPRates.headLine(ctx, got.head);
+    const out = [h("div", { class: "rc-tabline" }, tabs(cards, here, can("do:edit_rates")), got.acts), head, ...got.node].filter(Boolean);
     // an old address of a table or chip: Standard scrolled to that table (E8)
     const table = got.scroll && (OLD_CHIPS[got.scroll] || (SHEETS.includes(got.scroll) ? got.scroll : null));
     if (table) setTimeout(() => {

@@ -3,11 +3,22 @@
    and FE-Rates-Shared (web/pages/rates-shared.css). It is drawn inside Calculation settings' chip card: its pairs and folds
    are blocks with a line between them, not cards (no card in a card). Colours: FE-Kit's --rp-* only. */
 .pg .cc-h { font-size: var(--rp-fs-section); line-height: var(--rp-lh-section); font-weight: var(--rp-fw-section); margin: 22px 0 8px; }
+.pg .cc-h.cc-first { margin-top: 0; display: flex; align-items: center; gap: 4px; }
+/* the weave pairs: one table row each (GP, 17 Dec 2026) */
+.pg .cc-pairs { width: 100%; border-collapse: collapse; }
+.pg .cc-pairs th, .pg .cc-pairs td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.pg .cc-pairs th { font-size: var(--rp-fs-label); font-weight: 500; color: var(--rp-label); }
+.pg .cc-pairs td.cc-pairname { font-weight: 600; white-space: nowrap; }
+.pg .cc-pairs td.cc-act { width: 1%; white-space: nowrap; }
+.pg .cc-pairs .cc-routes { font-size: var(--rp-fs-caption); color: var(--rp-text2); margin-top: 2px; }
+.pg .cc-pairs tr.cc-pair td.cc-act .row-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin: 0; }
+.pg .cc-pairs tr.cc-pair td.cc-act .row-actions > * { flex: none; margin: 0; }
+.pg .cc-pairs tr.cc-pair td.cc-act :is(select, wa-select) { width: 200px; }
 .pg .cc-pair h3.cc-pairname { font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); font-weight: 600; color: var(--text); margin: 0 0 4px; }          /* the pair's names: body 14/600, not a 12 px label */
 .pg .cc-pair .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pg .cc-keep { width: 220px; }
 .pg .cc-keep::part(form-control-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }          /* its name for a screen reader only: "or merge, keeping" says it */
-.pg .cc-pair { border: 0; border-top: 1px solid var(--rp-line); border-radius: 0; box-shadow: none; background: none; padding: 14px 0; margin: 0; }
+
 .pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: var(--rp-fs-body); width: auto; }          /* Look v2's body size (it was 13 px) */
 .pg .cc-diff th, .pg .cc-diff td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: left; }
 .pg .cc-diff .n { text-align: right; }
@@ -28,4 +39,9 @@
   .pg table.cc-limits td[data-label]::before { content: attr(data-label); display: block; color: var(--rp-text2); font-size: 12px; }
   .pg table.cc-limits .cc-num { width: 100%; min-height: 44px; font-size: 16px; }
   .pg .cc-keep { width: 100%; }
+  .pg table.cc-pairs thead { display: none; }
+  .pg table.cc-pairs, .pg table.cc-pairs tbody, .pg table.cc-pairs tr, .pg table.cc-pairs td { display: block; width: auto; white-space: normal; }
+  .pg table.cc-pairs tr { padding: 10px 0; border-bottom: 1px solid var(--rp-line); }
+  .pg table.cc-pairs td { border: 0; padding: 2px 0; }
+  .pg .cc-pairs tr.cc-pair td.cc-act .row-actions { flex-wrap: wrap; }
 }

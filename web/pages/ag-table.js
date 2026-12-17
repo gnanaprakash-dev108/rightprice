@@ -448,7 +448,10 @@
       const hb = host.getBoundingClientRect(), wrap = host.closest(".gridwrap"), below = wrap ? Math.max(0, wrap.getBoundingClientRect().bottom - hb.bottom) : 0;
       const top = hb.top, foot = 12 + below;
       const room = Math.max(260, innerHeight - Math.max(top, 0) - foot);
-      host.style.height = Math.ceil(Math.min(headH + rowsH + sbX + 2, room)) + "px";
+      // a page whose list is the page (RP.table's fillPage: Uploads, Change record ...; GP, 17 Dec 2026): its card reaches the
+      // screen's foot however few its rows, on a computer
+      const fillPage = !!host.closest(".rpt-fill") && innerWidth >= 700 && innerHeight >= 500;
+      host.style.height = Math.ceil(fillPage ? room : Math.min(headH + rowsH + sbX + 2, room)) + "px";
     };
     size();
     requestAnimationFrame(() => { size(); requestAnimationFrame(size); });

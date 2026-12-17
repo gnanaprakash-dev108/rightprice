@@ -59,7 +59,7 @@
       const mp = picker("Mill", (smp.list.mills || []).map(([k, n]) => [k, n, k === smp.millKey]), k => { smp.millKey = k; smp.millData = null; render(); enterSamples(); });
       const md = smp.millData;
       return fillP(main, top, head, lead, h("div", { class: "toolbar smpbar" }, seg, mp),
-        md && md.groups.length ? h("div", { class: "stiles" }, keyTile("Samples, median", md.sample_median ? `Rs ${n2(md.sample_median)}/m` : "None", `${n0(md.samples)} used` + (md.outliers ? `, ${n0(md.outliers)} more left out` : "")),
+        md && md.groups.length ? RP.kit.kpiStrip(keyTile("Samples, median", md.sample_median ? `Rs ${n2(md.sample_median)}/m` : "None", `${n0(md.samples)} used` + (md.outliers ? `, ${n0(md.outliers)} more left out` : "")),
           keyTile("Bulk, median", md.bulk_median ? `Rs ${n2(md.bulk_median)}/m` : "None", `${n0(md.bulk)} bulk lines`),
           keyTile("Samples against bulk", md.sample_vs_bulk === null ? "Not comparable" : pc(md.sample_vs_bulk), `the medians, across ${n0(md.groups.length)} Fab ${md.groups.length === 1 ? "group" : "groups"}`)) : null,
         !md ? h("div", { class: "empty" }, "Loading…") : !md.groups.length ? h("p", { class: "muted" }, `${md.mill} has no Fab group with both samples and bulk purchases.`)
@@ -78,21 +78,23 @@
     const pts = shown.map(x => ({ date: x.date, price: x.price, metres: x.metres, series: x.kind, text: `${x.kind === "sample" ? "Sample" : "Bulk"} · ${x.code} · ${x.mill}` }));
     const marks = [d.should ? { y: d.should, label: "Should-cost (the group's)", cls: "should" } : null, d.bulk_median ? { y: d.bulk_median, label: "Bulk median", cls: "median" } : null].filter(Boolean);
     return fillP(main, top, head, lead, h("div", { class: "toolbar smpbar" }, seg, pick, millPick),
-      h("div", { class: "stiles" }, keyTile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "sample").length)} compared`, "",
+      RP.kit.kpiStrip(keyTile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "sample").length)} compared`, "",
         d.sample_lines !== null && d.sample_lines !== undefined ? `${n0(d.sample_lines)} samples: ${n0(shown.filter(x => x.kind === "sample").length)} compared, ${n0(far.length)} far off, ${n0(d.not_compared)} not in rupees a metre or free.` : `${n0(shown.filter(x => x.kind === "sample").length)} compared, ${n0(far.length)} far off.`),
         keyTile("Bulk, median", d.bulk_median ? `Rs ${n2(d.bulk_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "bulk").length)} bulk lines`),
         keyTile("Samples against bulk", d.sample_vs_bulk === null ? "Not comparable" : pc(d.sample_vs_bulk), "the medians, in rupees a metre"),
         keyTile("Should-cost", d.should ? `Rs ${n2(d.should)}${per}` : d.unreliable ? "Not reliable" : "Not costed", d.unreliable ? "the data conflicts, as its page says" : "the group's, as its page shows it", d.unreliable ? "amber" : "")),
+      // the chart and the mills' table side by side on a wide screen (GP, 17 Dec 2026, the space audit: 495 px unused at the right)
+      h("div", { class: "smp-pair" }, h("div", { class: "smp-chart" },
       pts.length ? priceChart({ points: pts, series, marks, label: `Samples and bulk purchases of ${d.group} by date`, height: 300, unit: per, legendMarks: true, countsFrom: 480 }) : h("p", { class: "muted" }, "No line to show."),
-      h("p", { class: "muted chartcap" }, (matchMedia("(hover: none)").matches ? "Tap a dot" : "Point at a dot") + " for its purchases."),
+      h("p", { class: "muted chartcap" }, (matchMedia("(hover: none)").matches ? "Tap a dot" : "Point at a dot") + " for its purchases.")),
+      h("section", { class: "sec smp-mills" }, h("h2", {}, "By mill"),
+        table(["Mill", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk"],
+          d.mills.map(m => [millLink(m.name, m.key), n0(m.samples), m.sample_median === null ? "" : n2(m.sample_median), n0(m.bulk), m.bulk_median === null ? "" : n2(m.bulk_median),
+            m.sample_vs_bulk === null ? "" : pc(m.sample_vs_bulk)]), [1, 2, 3, 4, 5]))),
       far.length ? h("section", { class: "sec" }, h("h2", {}, "Samples far off the bulk (left out of the medians and the chart)"),
         table(["Date", "Mill", "Price Rs/m", "Lines", "Fabric codes", "Metres"], Object.values(far.reduce((a, x) => { const k = x.date + "|" + x.mill + "|" + x.price;
           const g = a[k] = a[k] || { date: x.date, mill: x.mill, price: x.price, n: 0, codes: [], metres: 0 }; g.n++; g.codes.push(x.code); g.metres += x.metres || 0; return a; }, {}))
-          .map(g => [day(g.date), millName(g.mill), n2(g.price), n0(g.n), g.codes.length > 3 ? `${g.codes.slice(0, 3).join(", ")} and ${g.codes.length - 3} more` : g.codes.join(", "), n0(g.metres)]), [2, 3, 5])) : null,
-      h("section", { class: "sec" }, h("h2", {}, "By mill"),
-        table(["Mill", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk"],
-          d.mills.map(m => [millLink(m.name, m.key), n0(m.samples), m.sample_median === null ? "" : n2(m.sample_median), n0(m.bulk), m.bulk_median === null ? "" : n2(m.bulk_median),
-            m.sample_vs_bulk === null ? "" : pc(m.sample_vs_bulk)]), [1, 2, 3, 4, 5])));
+          .map(g => [day(g.date), millName(g.mill), n2(g.price), n0(g.n), g.codes.length > 3 ? `${g.codes.slice(0, 3).join(", ")} and ${g.codes.length - 3} more` : g.codes.join(", "), n0(g.metres)]), [2, 3, 5])) : null);
   }
 
   // ---------------------------------------------------------------- what the shell sees

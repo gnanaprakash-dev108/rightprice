@@ -35,7 +35,11 @@
       c.left_out.length ? h("p", { class: "muted" }, "Not in the club: " + c.left_out.map(x => `${x.code} (${x.why})`).join("; ")) : null);
     // look v2 (10 Dec 2026): the one line (the figures) stays; how it is worked out goes behind the ⓘ beside the title
     if (d.how) ctx.info(d.how);
-    return [h("p", { class: "sub" }, d.count ? `${fmt(d.count, 0)} ${d.count === 1 ? "club" : "clubs"} reach a better band: Rs ${fmt(d.saving_sure, 0)} the tool is sure of` + (d.saving_unsure ? `, and apart Rs ${fmt(d.saving_unsure, 0)} it is unsure of` : "") + "." : "No fabrics to club: none would reach a better band together."),
+    // GP, 17 Dec 2026 (no line of text above the content): the figures as a small tag on the title row
+    const sum = d.count ? `${fmt(d.count, 0)} ${d.count === 1 ? "club" : "clubs"} reach a better band: Rs ${fmt(d.saving_sure, 0)} the tool is sure of` + (d.saving_unsure ? `, and apart Rs ${fmt(d.saving_unsure, 0)} it is unsure of` : "") + "." : "No fabrics to club: none would reach a better band together.";
+    const tag = h("wa-tag", { class: "club-sum", size: "small", variant: d.count ? "brand" : "neutral", appearance: "filled-outlined", role: "status" }, sum);
+    const onHead = ctx.headActs ? ctx.headActs(tag) : false;
+    return [onHead ? null : h("p", { class: "sub" }, sum),
       d.group ? h("p", {}, h("a", { href: "#club" }, "Every Items group"), " · ", h("a", { href: "#group/" + encodeURIComponent(d.group) }, `The group's page (${d.group})`)) : null,
       d.clubs.length ? h("div", { class: "ng-clubs" }, d.clubs.map(club)) : emptyState({ icon: "inbox", title: "Nothing to club", line: "Two or more fabrics of one Items group from one mill whose metres together reach a better quantity band come here." })];
   });

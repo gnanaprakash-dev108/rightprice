@@ -152,7 +152,9 @@ function renderUsers(main) {
     h("p", {}, "Always Admin, named in the web app's settings: ", h("b", {}, v.setting_admins.join(", ") || "(no address)"), ". Add yourself below as Admin too, so you stay an admin if that setting is changed."),
     v.marks_note, h("p", {}, "The always-admins are listed in the web app's settings in Azure, in the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), ". The deployment guide's section “Users and roles” has the steps.")]
     : ["Until it is on, RightPrice cannot tell an admin from anyone else, so nothing can be changed on this page: what is shown is how it will start.", v.marks_note, setting];
-  const line = editable ? h("p", { class: "sub" }, "Who may use RightPrice, and what each role may do.")
+  // no line under the title (GP, 17 Dec 2026, "no explanation text"): it is the ⓘ's first line
+  if (editable) info.unshift("Who may use RightPrice, and what each role may do.");
+  const line = editable ? null
     : h("div", { class: "notice info" }, h("b", {}, "Users and roles is switched off. "), "Nothing can be changed here yet.");
   const ignored = v.setting_ignored.length ? h("p", { class: "ua-bad", role: "alert" }, `Not read as an e-mail address in the app setting, so ignored: ${v.setting_ignored.join(", ")}`) : null;
   // add a person

@@ -84,6 +84,9 @@
     search: { placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", label: "Search the Fab library",
       like: "Search: the code or its construction contains the words", exact: "Exact search: the fabric code is one of those typed", exactWord: "Exact code" },
     sort: { field: "bought", dir: "desc" },
+    // GP, 1 Dec 2026: the purchase codes the library lacks, or holds without a construction field the costing needs, for GP to
+    // complete (each such code is left un-costed until the library gives it); in the ⋮ since 17 Dec 2026 (no card of its own)
+    more: () => [{ label: "Download purchase codes to complete (Excel)", run: () => { const a = h("a", { href: "/api/purchases/plm-missing", download: "" }); document.body.append(a); a.click(); a.remove(); } }],
     filters: [{ id: "bought", label: "Bought or not", values: () => [["yes", "Bought", null], ["no", "Not bought", null]] }],
     views: [{ name: "Default", filters: {} }, { name: "Bought", filters: { bought: ["yes"] } }, { name: "Not bought", filters: { bought: ["no"] } }],
     // the card (cards, a phone's Detailed) and a phone's compact row (the code, the first three figures, the first line):
@@ -128,16 +131,17 @@
     const d = lib.data;
     if (!d.available) return fillP(main, top, title, h("p", { class: "note" }, d.why));
     const latest = d.uploads.find(u => u.id === d.latest);
+    // the space rule (GP, 17 Dec 2026, "Right cost is the model for space"): the key figures one slim strip (FE-Kit), the table
+    // straight under it with no card round it, the purchase codes to complete in the table's ⋮
+    // on a wide screen the strip sits in the head row beside the tabs (FE-Kit's .kpistrip.inhead), so the table starts high
+    const strip = RP.kit.kpiStrip(tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
+      tile("Latest list", latest ? `#${latest.id}` : "None", latest ? [day(latest.uploaded_at), byWho(latest.uploaded_by, latest.uploaded_by_name)] : ""),
+      tile("Specifications come from", d.latest ? "The Fab library" : "No list yet", d.source));
+    const headEl = Array.isArray(title) ? title[0] : title, inHead = innerWidth >= 1200 && !!(headEl && headEl.classList && headEl.classList.contains("tabsrow"));
+    if (inHead) { strip.classList.add("inhead"); headEl.append(strip); }
     fillP(main, top, title,
-
-      h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
-        tile("Latest list", latest ? `#${latest.id}` : "None", latest ? [day(latest.uploaded_at), byWho(latest.uploaded_by, latest.uploaded_by_name)] : ""),
-        tile("Specifications come from", d.latest ? "The Fab library" : "No list yet", d.source)),
-      // GP, 1 Dec 2026: the purchase codes the library lacks, or holds without their construction, for GP to complete
-      h("section", { class: "sec plmmissing" }, window.RP_PUR.secHead("h2", "Purchase codes to complete",
-        "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
-        h("a", { class: "btn line", href: "/api/purchases/plm-missing", download: "" }, "Download the list (Excel)")),
-      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, window.RP_PUR.ticks(libTable()))),
+      inHead ? null : strip,
+      h("div", { class: "libfound" }, window.RP_PUR.ticks(libTable())),
       may("do:upload_fab_library") ? uploadBox(d) : h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the library but not upload a list: that is an admin action.`),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"),
         d.uploads.length ? h("div", { class: "gridscroll sup pgt libups" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(uploadRow))))

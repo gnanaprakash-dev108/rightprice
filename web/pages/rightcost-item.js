@@ -158,14 +158,14 @@ function renderDetail(main) {
   const headIcons = h("div", { class: "dicons fp-icons" }, acts.map(([icon, label, run]) => ib(icon, label, run)), actsBtn);
   const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), shareLine(r), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true, true), typeof chkTag === "function" ? [" ", chkTag(r)] : null) : null, verdictTodo(r), moneyStrip(r)), headIcons);
   const tabs = RP.kit.tabRow(h("div", { class: "tabs dtabs", role: "tablist", "aria-label": r.code }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l))));
-  let content;
+  let content, tabActs = null;          // tabActs: the tab's buttons, on the tab row's right (GP, 17 Dec 2026, the space rule)
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
     const statusIn = fpSelect(STATUS.map(o => [o, o]), edit.status || "Not started", { id: "f-status", aria: "Status", disabled: !d.editing });
     const remIn = fpText({ id: "f-remarks", aria: "Remarks", value: edit.remarks || "", disabled: !d.editing });
     const checking = r.source === "Fabric list" && r.id && state.checkOpen === k;          // Check the inputs (GP, 16 Dec 2026)
     const checkBtn = r.source === "Fabric list" && r.id && !r.shared_by && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
-    content = [checking ? checkPanel(r) : null, h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : lineCan(r, "do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
+    content = [checking ? checkPanel(r) : null, tabActs = h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : lineCan(r, "do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
       h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (lineCan(r, "do:record_steps") ? "" : r.shared_by ? " Shared with you to look at: only its owner or an Admin changes them." : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
@@ -205,7 +205,9 @@ function renderDetail(main) {
     const all = [...mine, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
     content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${whenOf(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), no change of status or remarks, and no choice changed in New cost."));
   }
-  fill(main, crumbs, head, tabs, content);
+  // the tabs and the tab's buttons on one row (GP, 17 Dec 2026, "Right cost is the model for space")
+  if (tabActs) content = content.filter(x => x !== tabActs);
+  fill(main, crumbs, head, h("div", { class: "dtabrow" }, tabs, tabActs), content);
   renderSelbar();
 }
 function costingTab(r, when) {
