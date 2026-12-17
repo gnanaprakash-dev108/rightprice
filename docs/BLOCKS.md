@@ -504,7 +504,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-Dashboard
 
-**Purpose:** Market prices > Dashboard (`#market`, `#market/<id>` on a phone; GP 17 Dec 2026, "Market prices like a trading app"): four tiles (USD, EUR, Shankar-6, one yarn), the chips Yarn · Cotton · Exchange rate, a watchlist beside the picked price's chart and key figures; a phone's list and a price's own view. The phone's Prices opens it.
+**Purpose:** Market prices > Dashboard (`#market`, `#market/<id>` on a phone; GP 17 Dec 2026, "Market prices like a trading app"): four tiles (USD, EUR, Shankar-6, one yarn), a watchlist (its toolbar: the switch Yarn · Cotton · Exchange rate and the Updated line) beside the picked price's chart and key figures; a phone's list and a price's own view. The phone's Prices opens it.
 
 **Files:**
 - `web/pages/market.js`
