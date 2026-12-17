@@ -1639,6 +1639,7 @@ def _latest(rows, key):
     out = {}
     for r in rows:
         k = key(r) if r.get("code") not in (None, "", "(no code)") else ("row", r.get("id"))
+        k = (k, bool(r.get("shared_by")))      # a line shared to look at (GP, 17 Dec 2026) never takes the place of the person's own
         if k not in out or id_order(r) > id_order(out[k]):
             out[k] = r
     return list(out.values())
