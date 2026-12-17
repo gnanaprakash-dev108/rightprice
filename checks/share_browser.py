@@ -18,6 +18,7 @@ def run(data, check, cb):
     import masters
     from playwright.sync_api import sync_playwright
     app = cb.App(data, {"RIGHTPRICE_ADMINS": GP})
+    ids = []
     try:
         for email, role, name in ((GP, "Admin", "Gee Admin"), (BUYER, "Buyer", "Sy Buyer"), (VIEWER, "Viewer", "Sy Viewer"), (BUYER2, "Buyer", "Sy Second")):
             try:
@@ -50,6 +51,10 @@ def run(data, check, cb):
             page.context.close()
             browser.close()
     finally:
+        try:            # the made-up lines go with the section, so a later section on this data sees no line of theirs
+            app.api("/api/delete-forever", {"kind": "line", "ids": ids}, who=GP)
+        except Exception:  # noqa: BLE001 - never added (the setup failed earlier)
+            pass
         app.stop()
 
 
