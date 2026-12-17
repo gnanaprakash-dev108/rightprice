@@ -178,12 +178,12 @@ def run(data, check, cb):
                               shell: (document.querySelector('.main .framehead .tabs[role=tablist]') || {}).ariaLabel || null, own: r.getAttribute('aria-label'),
                               sideways: document.documentElement.scrollWidth - innerWidth }; }""", sel)
                     good = all(v["tops"] == 1 and v["first"] and v["fits"] and v["toolRows"] == 1 and v["inView"] and v["slides"] and v["tall"] >= 44 and v["sideways"] <= 1 for v in rows_.values())
-                    # the shell's tab row is named by its section (Yarn prices), the page's switch by the page (Yarn forecast): two names
-                    good = good and rows_["forecast/settings"]["shell"] == "Yarn prices" and rows_["forecast/settings"]["own"] == "Yarn forecast"
+                    # the shell's tab row is named by its menu (Market prices: its sections, GP 17 Dec 2026 stage 3), the page's switch by the page (Yarn forecast)
+                    good = good and rows_["forecast/settings"]["shell"] == "Market prices" and rows_["forecast/settings"]["own"] == "Yarn forecast"
                     check("iPhone 13: a page's sub-tabs are one switch, 44 px to tap (GP, 17 Dec 2026): Purchases' Order · Order group at the "
                           "start of the table's toolbar, the toolbar one row that fits the screen, the switch sliding sideways; Yarn forecast's (no toolbar) under the tab row, "
                           "sliding sideways; the tab picked in view, nothing sideways on the page; on Yarn forecast the shell's tab row is named "
-                          "Yarn prices (its section), the switch Yarn forecast",
+                          "Market prices (its menu's sections), the switch Yarn forecast",
                           good and not page.errors, f"{rows_} {page.errors[:3]}")
                 else:
                     # GP, 13 Dec 2026: Mill rate card's browser tab says "Mill rate card" (as its menu and its title); a sortable

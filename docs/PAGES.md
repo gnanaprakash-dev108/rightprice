@@ -32,13 +32,14 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Market prices
 
+- `FE-Market-Dashboard` · Market prices › Dashboard (the first tab; a phone's Prices opens it) · `#market` (a phone's price view: `#market/<id>`, e.g. `#market/fx:USD`) · Uses: BE-Rates (rules/market.py: the yarn, cotton and exchange-rate prices with their change, the same figures as the bell's Market today and the 7 AM message)
 - `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (this month), `#yarn/<YYYY-MM>` (a month; `#yarn/blends`, `#yarn/cotton` and `#blendyarns` open this month) · Uses: BE-Rates (the month's yarn prices: `/api/yarn-prices`, the Rs 1 placeholder, similar names, migrate, upload; Fibre_Factors; Change history from the blend yarn prices' log)
 - `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast (titled "Yarn forecast", crumb Market prices › Yarn forecast, 13 Dec 2026) · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
 - `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
 - `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` (`#intake/sources`, `#intake/mills`: Data sources and Our mills' prices; `#forecast/sources` and `#forecast/mills` open them) · Uses: BE-Rates, BE-Forecast
-- `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
+- `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Rates (rules/market.py: the cottons' prices and change; rules/cotton_sites.py: the sites read every day)
 - Market prices › Cotton prices › Cotton forecast: not built (Coming soon)
-- `FE-Market-CottonIn` · Market prices › Cotton prices › Bring in prices · `#cotton-in` · Uses: BE-Rates
+- `FE-Market-CottonIn` · Market prices › Cotton prices › Bring in prices · `#cotton-in` · Uses: BE-Rates (rules/cotton_sites.py: the sites read every day, their switches, the readings kept or dropped; rules/rates.py: a price added)
 - `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates (rules/fx.py, rules/fx_daily.py: the daily FBIL rates and their month averages)
 - Market prices › Exchange rates › Exchange rate forecast: not built (Coming soon)
 - `FE-Market-FXIn` · Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · Uses: BE-Rates (rules/fx.py, rules/fx_daily.py: the fetch, its two switches, the last 7 fetches)
@@ -86,7 +87,7 @@ crumb reads "Purchases › <chip>".
 - `FE-Purchases-PricePopup` · The price popup (price over time) · opens from a fabric code · Uses: BE-Purchases, BE-FabGroups
 - `FE-Fabric-Page` · Right cost's quick view · opens from a Right cost row · Uses: as a fabric's page
 - `FE-RightCost-List` · Right cost's Filters drawer · opens from Right cost's Filters · Uses: BE-RightCost
-- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet · Uses: BE-Notifications
+- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet; Market today at its top, 17 Dec 2026 · Uses: BE-Notifications, BE-Rates (rules/market.py)
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 

@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
+
+- The bell's panel opens with "Market today": USD, EUR, Shankar-6 and one yarn, each with its price, % and sparkline (GET /api/market?view=today); a row opens it on the Dashboard.
+
+Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
+
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
 
 Type only: 11.5 px raised to 12 px.

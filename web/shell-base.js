@@ -132,7 +132,7 @@ const CONFIG = {
   rail: [
     { id: "home", icon: "home", label: "Home", hash: "dashboard", page: "dashboard" },
     { id: "costs", icon: "list", label: "Right cost", hash: "rightcost", page: "rightcost" },
-    { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market" },
+    { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market", phoneHash: "market" },          // a phone's Prices opens the Dashboard (GP, 17 Dec 2026, stage 3)
     { id: "rates", icon: "table", label: "Rates and settings", short: "Rates", fly: "rates" },
     { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
   ],
@@ -148,7 +148,7 @@ const CONFIG = {
      1); Purchases' as it was. A link names a section (below) by its first tab's address. */
   flyouts: {
     market: { title: "Market prices", icon: "chart", groups: [
-      ["", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },
+      ["", [["Dashboard", "#market"], ["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },          // Dashboard first (GP, 17 Dec 2026, stage 3)
     rates: { title: "Rates and settings", icon: "table", groups: [
       ["", [["Mill rate card", "#ratecard"], ["Freight charges", "#freight"], ["Calculation settings", "#settings"]]]] },
     // dec11 J1: Order, Fabric, Supplier, nothing else. A tab's links are its chips' pages in order: web/access.js keeps those
@@ -164,6 +164,7 @@ const CONFIG = {
      (GP, 13 Dec 2026: Yarn forecast, Mill cost sheets); its crumb is then Menu › Tab. */
   sections: {
     dashboard: { menu: "home", title: "Home", tabs: [["dashboard", "Home"]] },          // GP, 13 Dec 2026: Home, as its menu (the address stays #dashboard)
+    market: { menu: "market", title: "Market prices", tabs: [["market", "Dashboard"]] },          // GP, 17 Dec 2026 (stage 3): Market prices opens on its Dashboard
     yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast", { own: true }], ["intake", "Bring in prices"]] },
     cotton: { menu: "market", title: "Cotton prices", tabs: [["cotton", "Cotton prices"], ["cotton-forecast", "Cotton forecast", { soon: true }], ["cotton-in", "Bring in prices"]] },
     fx: { menu: "market", title: "Exchange rates", tabs: [["fx", "Exchange rates"], ["fx-forecast", "Exchange rate forecast", { soon: true }], ["fx-in", "Bring in exchange rates"]] },
