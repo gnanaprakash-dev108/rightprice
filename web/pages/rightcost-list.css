@@ -53,6 +53,7 @@ table.grid:is(.rc-v-costing, .rc-v-list) td.rc-verdict .pill .pt { white-space: 
 .rctool.rc-bare { display: flex; justify-content: flex-end; margin: 8px 0 4px; }
 /* GP, 17 Dec 2026: the refresh button turns while the figures are recalculated */
 .ib.rc-refresh.spin svg { animation: rc-spin 1.2s linear infinite; }
+.chips .ib.rc-refresh { margin: -8px 0; }          /* the phone's count line: a 44 px target that adds no height to the line */
 @keyframes rc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ib.rc-refresh.spin svg { animation: none; opacity: .5; } }
 .chip.rc-updating { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--rp-amber-soft); color: var(--rp-amber); white-space: nowrap; }
