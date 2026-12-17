@@ -708,6 +708,12 @@ def costs_status():
     return {"ready": not busy, "updating": busy}
 
 
+@app.post("/api/costs/recalculate")
+def costs_recalculate():
+    # Right cost's refresh button (GP, 17 Dec 2026): the costings looked at now (rules/rightcost.py recalculate)
+    return rightcost.recalculate()
+
+
 @app.post("/api/costs/download")
 def costs_download(payload: dict = Body(default={})):
     return _file(rightcost.costs_download(payload))

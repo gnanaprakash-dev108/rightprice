@@ -1445,11 +1445,13 @@ def price_items(items, m, sim=None):
     # IA v3 F5: each row on the card of the mill named on it (its Supplier, else its upload's Mill), else Standard rates
     mill_of = lambda i: i["supplier"] or (((place_.get(i["id"]) or {}).get("upload") or {}).get("mill")) or ""
     # GP, 16 Dec 2026 (Stage 1): a line changed and saved again in New cost is costed on its own saved choices, the figure New
-    # cost gave, even for a code the brain holds (rules/brain.py). Lines never saved again keep the brain's costing as before
-    # (no figure already shown moves until GP says so)
-    own = lambda i: bool(i.get("own_choices"))
-    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i), own(i)) for i in items
+    # cost gave, even for a code the brain holds (rules/brain.py). GP, 17 Dec 2026: so too a line added one at a time (from
+    # Create cost / New cost) whose choices are not its code's purchases'; uploaded sheets keep the brain's costing (part F2)
+    own_line = lambda i: bool(i.get("own_choices")) or ((place_.get(i["id"]) or {}).get("upload") or {}).get("kind") == ONE_AT_A_TIME
+    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i), own_line(i)) for i in items
             if i["inputs"] is not None and not i["problems"]}
+    for i in items:
+        i["own_line"] = own_line(i)         # Right cost's row carries it: its cost lines are worked out the same way (fabric_detail)
     got = brain.quote_costings(want, m)
     names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))
     from rules import fab_groups

@@ -98,6 +98,7 @@ def buyer(page, app, check, ids, key):
     tags = page.evaluate("""() => [...document.querySelectorAll('.grid :is(tbody tr, .ag-row)')].map(t => [(t.querySelector('td .code') || {}).textContent,
         !!t.querySelector('.chk-tag')]).filter(x => x[0])""")
     _shot(page, "list-desktop.png")
+    refresh(page, check, "desktop")
     _view(page, "To check")
     page.wait_for_timeout(500)
     shown = page.evaluate("() => [filtered().map(r => r.code), (document.querySelector('.rctool .count, .main .count') || {}).textContent || '']")
@@ -170,6 +171,7 @@ def phone(page, app, check, key):
     _list(page, app)
     page.wait_for_selector(".rc-card .chk-tag")
     _shot(page, "list-phone.png")
+    refresh(page, check, "phone")
     page.goto(f"{app.base}/?at={time.time()}#item/{urllib.parse.quote(key)}")
     page.wait_for_selector(".dhead h1")
     page.click(".d-acts .chk-open")
@@ -182,3 +184,20 @@ def phone(page, app, check, key):
     _shot(page, "panel-change-phone.png")
     check("Check the inputs on a phone (iPhone 13): the marker on the card; the panel full width with no sideways scroll",
           w[0] >= w[1] - 40 and w[2] <= w[1] and not page.errors, f"{w} {page.errors[:3]}")
+
+
+def refresh(page, check, where):
+    """GP, 17 Dec 2026: the refresh button by the count says the figures are up to date and, clicked, recalculates them now
+    (POST /api/costs/recalculate) and says so; nothing moves when nothing changed."""
+    b = page.locator("button.rc-refresh").first
+    tip = b.get_attribute("aria-label")
+    before = page.evaluate("() => state.rows.filter(r => r.source === 'Fabric list').map(r => [r.id, r.should])")
+    b.click()
+    page.wait_for_function("() => /Recalculat/.test((document.querySelector('#toast') || {}).textContent || '') && !state.recalcing")
+    toast = page.inner_text("#toast")
+    after = page.evaluate("() => state.rows.filter(r => r.source === 'Fabric list').map(r => [r.id, r.should])")
+    _shot(page, f"refresh-{where}.png")
+    check(f"Refresh button ({where}): beside the count it says the figures are up to date; a click recalculates, says so, and moves "
+          "nothing when nothing changed",
+          tip == "Figures are up to date. Click to recalculate now" and "Recalculated" in toast and sorted(before) == sorted(after)
+          and not page.errors, f"{tip!r} {toast!r} {page.errors[:3]}")

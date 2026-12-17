@@ -369,6 +369,7 @@ def _costs():
             "range": None if b is None else [b["band"]["lo"] * 100, b["band"]["hi"] * 100], "buckets": None,
             "problems": i["problems"], "added": i["added"], "choices": inp, "why_unsure": None if b is None else b["weak"],
             "ask_first": bool(b and b.get("ask_first")),
+            "own_line": bool(i.get("own_line")),        # costed on its own choices (rules/calculator.py price_items)
             "rates": dated.today_rates(),
             # whose line it is (H2, db/180): only whoever sees everyone is sent these (costs_for, GP's answer 9a)
             "owner_email": i.get("owner") or "", "owner_name": owner_name(i.get("owner") or "", names)})
@@ -531,6 +532,19 @@ def keys_seen(keys, viewer=None):
 class _Answer(dict):
     """costs()'s answer: a dict (as before), with the repeat test's order keys kept beside it (never sent: not a key)."""
     order = None
+
+
+def recalculate():
+    """POST /api/costs/recalculate: Right cost's refresh button (GP, 17 Dec 2026). The figures already follow every change
+    by themselves (a rate or a mill's card saved, a mill named on a line: rules/brain.py starts a run a few seconds after
+    the last change, and the list is priced again on its next read); the button makes sure of it now: the brain is asked
+    to look at once and the list's kept answer is dropped, so the next read prices every line afresh. Changes no data.
+    Returns {ready, updating} as GET /api/costs/status."""
+    from rules import brain
+    brain.ensure()
+    _costs_memo["key"] = None
+    busy = brain.busy()
+    return {"ready": not busy, "updating": busy}
 
 
 def costs_for(viewer):

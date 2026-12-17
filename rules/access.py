@@ -190,7 +190,8 @@ ROUTES = {
     "GET /api/insights": "page:dashboard",
     "GET /api/negotiations/summary": "page:dashboard",
     "GET /api/costs": "page:rightcost",
-    "GET /api/costs/status": "page:rightcost",          # track 5: whether the costings are being brought up to date (the shell asks it off Right cost)
+    "GET /api/costs/status": "page:rightcost",
+    "POST /api/costs/recalculate": "page:rightcost",      # GP, 17 Dec 2026: the refresh button (changes no data)          # track 5: whether the costings are being brought up to date (the shell asks it off Right cost)
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
@@ -348,7 +349,7 @@ ROUTES = {
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
     "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
-    "page:rightcost": ["GET /api/costs", "GET /api/costs/status", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
+    "page:rightcost": ["GET /api/costs", "GET /api/costs/status", "POST /api/costs/recalculate", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
                        "GET /api/item-status", "GET /api/item-status/log",
                        "GET /api/check-inputs", "GET /api/check-inputs/line",       # Check the inputs (rules/check_inputs.py, GP 16 Dec 2026)
                        "POST /api/costs/download", "GET /api/purchases/history",
