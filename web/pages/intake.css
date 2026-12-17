@@ -106,6 +106,9 @@
   .pg table.ib-sitetable td { display: block; padding: 0; border: 0; min-width: 0; max-width: none; }
   .pg table.ib-sitetable td[data-label]:not([data-label="Site"]):not([data-label="On"])::before { content: attr(data-label) " "; font-size: 12px; font-weight: 500; color: var(--muted); }
   .pg .ib-sitetable .ib-on { grid-row: 1; grid-column: 2; }
+  /* a phone's card: the site and its switch on the first line, every other figure on a line of its own across the card */
+  .pg table.ib-sitetable td:not(.ib-on):not([data-label="Site"]) { grid-column: 1 / -1; }
+  .pg .ib-sitetable .ib-gives { min-width: 0; max-width: none; }
   .pg .ib-sitetable .ib-acts .btn { min-height: 44px; }
   .pg .ib-page .table-wrap:has(table.ib-sitetable) { max-height: none; overflow: visible; border: 0; }
 }
