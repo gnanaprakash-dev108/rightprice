@@ -72,6 +72,8 @@ async def lifespan(_app):
         threading.Thread(target=_quote_job.resume_at_start, daemon=True).start()
         # Yarn prices by month (GP, 14 Dec 2026): the current month filled once from today's yarn master, while no month has prices
         threading.Thread(target=yarn_prices.first_fill_at_start, daemon=True).start()
+        from rules import yarn_web as _yarn_web        # stage 4 (GP, 17 Dec 2026): the yarn web sites that are on, read once a week into review
+        _yarn_web.start_timer()
     try:
         if _mcp_app is not None:
             async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
@@ -535,6 +537,7 @@ import foundation.parts; foundation.parts.include(app, "rules.connector_routes")
 import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
 import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
 import foundation.parts; foundation.parts.include(app, "rules.delete_forever")  # noqa: E402,E702  Admin may delete anything forever (GP, 15-16 Dec 2026)
+import foundation.parts; foundation.parts.include(app, "rules.yarn_sheet_routes")  # noqa: E402,E702  stage 4 (GP, 17 Dec 2026): yarn mill sheets, From the web, Suggestions, Web sites
 import foundation.parts; foundation.parts.include(app, "rules.check_inputs")  # noqa: E402,E702  Check the inputs of a Right cost line (GP, 16 Dec 2026, Stage 2)
 import foundation.parts; foundation.parts.include(app, "rules.line_share")  # noqa: E402,E702  Admin shares Right cost lines to look at (GP, 17 Dec 2026)
 

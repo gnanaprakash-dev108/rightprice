@@ -48,7 +48,8 @@
 .pg .yarnp .yp-box:focus { outline: none; border-color: var(--rp-aqua); background: var(--panel); }
 .pg .yarnp .yp-box.yp-rate { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
 .pg .yarnp .yp-box.yp-dye { width: 120px; }
-.pg .yarnp .yp-box.yp-similar { width: 100%; min-width: 150px; }
+.pg .yarnp .yp-box.yp-similar { width: 100%; min-width: 110px; }
+.pg .yarnp .rpag-measure .yp-box.yp-similar { width: auto; min-width: 60px; field-sizing: content; }          /* measured at its words: a 100% box would measure at its stretched width */
 .pg .yarnp .yp-ph + .yp-box.yp-rate:not(.yp-changed) { color: var(--amber); font-weight: 600; }
 .pg .yarnp .yp-box.yp-changed { background: var(--rp-aqua-soft); border-color: var(--rp-aqua); }
 .pg .yarnp .yp-box.yp-bad { border-color: var(--above); }
@@ -92,3 +93,37 @@
 }
 /* the page's own primary buttons (Save, Migrate yarn price data): aqua with navy words (GP, 11 Dec 2026) */
 .pg .yarnp .btn.fill { background: var(--rp-aqua); border-color: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 600; }
+/* stage 4 (GP, 17 Dec 2026): the chips (In-house · From the web · Suggestions · Yarn forecast · Bring in prices), In-house's
+   sheet tabs like the Mill rate card's (Standard first, a tab per mill, + Create new), the change % pill (one green, one red)
+   and the 12 months' small line */
+.pg .yarnp .yp-chips { margin: 0 0 12px; }
+.pg .yarnp .yp-chips .chip { text-decoration: none; display: inline-flex; align-items: center; }
+.pg .yarnp .yp-chips .chip.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.pg .yarnp .yp-sheetrow { display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid var(--border); margin: 0 0 12px; }
+.pg .yarnp .yp-sheettabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.pg .yarnp .yp-stab { border: 1px solid transparent; border-bottom: 0; background: none; color: var(--text2); font: inherit; font-weight: 500; padding: 8px 14px;
+  border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.pg .yarnp .yp-stab:hover { color: var(--text); background: var(--rp-hover); }
+.pg .yarnp .yp-stab.on { background: var(--panel); color: var(--text); font-weight: 600; border-color: var(--border); box-shadow: inset 0 3px 0 var(--rp-aqua); }
+.pg .yarnp .yp-stab:focus-visible, .pg .yarnp .yp-create:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: -2px; }
+.pg .yarnp .yp-create { border: 0; background: none; color: var(--rp-link); font: inherit; font-weight: 500; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+.pg .yarnp .yp-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--rp-fs-label); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg .yarnp .yp-pill.up { color: var(--rp-green); background: color-mix(in srgb, var(--rp-green) 12%, transparent); }
+.pg .yarnp .yp-pill.down { color: var(--rp-red); background: var(--rp-red-soft); }
+.pg .yarnp .yp-pill.flat { color: var(--text2); background: var(--selected); }
+.pg .yarnp .yp-gap { font-variant-numeric: tabular-nums; font-weight: 500; }
+.pg .yarnp .yp-gap.up { color: var(--rp-red); }          /* web above Standard: dearer */
+.pg .yarnp .yp-gap.down { color: var(--rp-green); }
+.pg .yarnp .yp-spark { display: inline-flex; align-items: center; }
+.pg .yarnp .yp-spark.up { color: var(--rp-green); }
+.pg .yarnp .yp-spark.down { color: var(--rp-red); }
+.pg .yarnp .yp-none-fig { color: var(--text2); }
+.pg .yarnp .yp-keep { min-height: 28px; padding: 2px 10px; font-size: var(--rp-fs-label); }
+.yp-dialog .yp-field { display: flex; flex-direction: column; gap: 4px; }
+.yp-dialog .yp-name { height: 40px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; background: var(--panel); color: var(--text); font: inherit; font-size: var(--rp-fs-body); }
+@media (max-width: 699.98px) {
+  .pg .yarnp .yp-stab { min-height: 44px; padding: 10px 12px; }
+  .pg .yarnp .yp-create { min-height: 44px; }
+  .pg .yarnp .yp-keep { min-height: 44px; margin-top: 6px; align-self: flex-start; }
+  .yp-dialog .yp-name { height: 44px; font-size: 16px; }
+}

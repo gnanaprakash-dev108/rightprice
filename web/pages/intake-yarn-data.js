@@ -3,10 +3,12 @@
    their permission, page:forecast (part D8): Bring in prices (web/pages/intake.js) draws them for a role with it, beside the
    three ways in of do:edit_rates. Every figure is the server's (rules/yarn_data.py); a reading is reviewed before it is
    kept, and keeping works the forecast out again. Seen outside: window.RPYarnData.sources(box, ctx) and .mills(box, ctx),
-   each filling its box. */
+   each filling its box. Stage 4 (GP, 17 Dec 2026): .sites(box, ctx), Bring in prices > Web sites: a row a yarn web site (name,
+   web address, what it gives, how often, last read, prices held, on/off for an Admin), + Add a web address (Admin; stored, its
+   reader to be built), and Waiting for your OK (each reading of a site: Keep or Skip, an Admin's). rules/yarn_web.py. */
 (function () {
   "use strict";
-  const { h, fill, fmt, day, getJSON, postJSON, toast, dataGrid, can, infoBtn } = RP.kit;
+  const { h, fill, fmt, day, when, getJSON, postJSON, toast, dataGrid, can, infoBtn } = RP.kit;
   const { exp, err, note, wv, btn, pick } = RP_FC;          // the forecast pages' helpers (web/pages/forecast-shared.js): the lists' Export is theirs
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ml = m => m ? `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "—";
@@ -97,5 +99,59 @@
       h("div", { class: "ib-sites" }, h("h3", {}, "Price sites' data"), list(site, "Price sites' data")));
   }
 
-  window.RPYarnData = { sources, mills };
+  // ------------------------------------------------------------------ Web sites (stage 4): the table, + Add a web address, Waiting for your OK
+  async function sites(body, ctx) {
+    const d = await getJSON("/api/yarn-web/sites");
+    const admin = !!d.can_edit;
+    const msg = h("div", { "aria-live": "polite" });
+    const sw = s => h("wa-switch", { class: "ib-switch", "data-site": s.id, checked: s.on || null, disabled: !admin || null, onchange: async e => {
+      const box = e.currentTarget;
+      try { await postJSON("/api/yarn-web/sites/switch", { id: s.id, on: box.checked }); toast(`${s.name}: ${box.checked ? "on" : "off"}`); }
+      catch (err) { box.checked = !box.checked; fill(msg, h("div", { class: "notice err", role: "alert" }, err.message)); }
+    } }, h("span", { class: "visually-hidden" }, s.name + " on"));
+    const short = u => String(u || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+    const rows = d.sites.map(s => h("tr", { "data-site": s.id },
+      h("td", { "data-label": "Site" }, h("b", {}, s.name), s.why_off ? infoBtn([s.why_off], "Why " + s.name + " is off") : null),
+      h("td", { "data-label": "Web address" }, s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener", class: "ib-url", title: s.url }, short(s.url)) : "—"),
+      h("td", { "data-label": "Gives", class: "ib-gives" }, h("span", { class: "ib-cut", title: s.gives || "" }, s.gives || "—")),
+      h("td", { "data-label": "How often", class: "nw" }, s.reader ? s.how_often : h("span", { class: "ib-tobuild" }, s.how_often)),
+      h("td", { "data-label": "Last read", class: "nw" }, s.last_read ? when(s.last_read) : "—"),
+      h("td", { "data-label": "Prices", class: "n" }, fmt(s.prices || 0, 0)),
+      h("td", { "data-label": "On", class: "ib-on" }, sw(s))));
+    const form = admin ? (() => {
+      const f = (id, label, attrs) => h("label", { class: "ib-f" }, h("span", { class: "ib-lbl" }, label), h("input", Object.assign({ id, type: "text", class: "ib-sel" }, attrs)));
+      const box = h("div", { class: "ib-addsite", hidden: true },
+        f("ws-name", "Site", { placeholder: "Name" }), f("ws-url", "Web address", { placeholder: "https://…" }), f("ws-gives", "Gives", { placeholder: "e.g. cotton yarn 20s-40s" }),
+        h("div", { class: "ib-tacts" }, h("button", { type: "button", class: "btn fill", "data-act": "add-site", onclick: async () => {
+          try {
+            await postJSON("/api/yarn-web/sites", { name: box.querySelector("#ws-name").value, url: box.querySelector("#ws-url").value, gives: box.querySelector("#ws-gives").value });
+            toast("Web address added: its reader is to be built"); ctx.reload();
+          } catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
+        } }, "Add")));
+      const open = h("button", { type: "button", class: "ib-addlink", "aria-expanded": "false", onclick: e => { box.hidden = !box.hidden; e.currentTarget.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) box.querySelector("input").focus(); } }, "+ Add a web address");
+      return [open, box];
+    })() : null;
+    const decide = (f, how) => async () => {
+      try { const r = await (how === "keep" ? await postJSON("/api/yarn-web/keep", { fetch_id: f.fetch_id }) : await postJSON("/api/yarn-web/skip", { fetch_id: f.fetch_id })).json();
+        toast(how === "keep" ? `${fmt(r.kept, 0)} figures kept` : "Skipped"); ctx.reload(); }
+      catch (e) { toast(e.message, false); }
+    };
+    const waiting = d.waiting.length ? h("div", { class: "table-wrap ib-plain", tabindex: "0", role: "region", "aria-label": "Waiting for your OK" },
+      h("table", { class: "ib-sitetable ib-waiting" }, h("thead", {}, h("tr", {}, ["Site", "Read on", "Figures", "Through", ""].map(c => h("th", { scope: "col", class: c === "Figures" ? "n" : null }, c)))),
+        h("tbody", {}, d.waiting.map(f => h("tr", { "data-fetch": String(f.fetch_id) },
+          h("td", { "data-label": "Site" }, f.site),
+          h("td", { "data-label": "Read on", class: "nw" }, when(f.read_at)),
+          h("td", { "data-label": "Figures", class: "n" }, `${fmt(f.points, 0)} (${fmt(f.counts.new || 0, 0)} new, ${fmt(f.counts.changed || 0, 0)} changed)`),
+          h("td", { "data-label": "Through", class: "nw" }, ml(f.last)),
+          h("td", { class: "ib-acts" }, admin ? [h("button", { type: "button", class: "btn line", "data-act": "keep", onclick: decide(f, "keep") }, "Keep"),
+            h("button", { type: "button", class: "btn line", "data-act": "skip", onclick: decide(f, "skip") }, "Skip")] : null))))))
+      : h("p", { class: "empty ib-none" }, "Nothing waiting.");
+    fill(body, h("div", { class: "card ib-sitescard" },
+      h("div", { class: "table-wrap ib-plain ib-wide", tabindex: "0", role: "region", "aria-label": "Web sites" },
+        h("table", { class: "ib-sitetable" }, h("thead", {}, h("tr", {}, ["Site", "Web address", "Gives", "How often", "Last read", "Prices", "On"].map(c => h("th", { scope: "col", class: c === "Prices" ? "n" : null }, c)))),
+          h("tbody", {}, rows))), form, msg),
+      h("div", { class: "card ib-waitcard" }, h("div", { class: "card-head" }, h("h2", {}, "Waiting for your OK")), waiting));
+  }
+
+  window.RPYarnData = { sources, mills, sites };
 })();
