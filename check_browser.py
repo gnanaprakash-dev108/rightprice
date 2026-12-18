@@ -1913,7 +1913,7 @@ def package_e(browser, p, app, check):
     # 3c. the follow-up to the final review of 4abcd6c: the Filters sheet's controls and the list's chips 44 px; unapplied picks
     # counted in Sort and filter; the table's codes whole and its sort marks 12 px; a fabric's tabs say which is selected
     page = ctx_page("iPhone 13")
-    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")          # the rows, not the grey ones while loading
     page.evaluate("state.filters = { route: [String(val(state.rows[0], 'route') ?? '')] }; state.search.active = { text: state.rows[0].code, mode: 'like' }; render();"); page.wait_for_timeout(500)
     chips = page.evaluate("""() => [...document.querySelectorAll('.chips .chip > button, .chips .chiplink')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]; })""")
     page.evaluate("state.filters = {}; state.search.active = null; state.search.text = ''; render();"); page.wait_for_timeout(400)
