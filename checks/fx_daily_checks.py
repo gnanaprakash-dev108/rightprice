@@ -56,6 +56,77 @@ def run(c, check, server):
         access.assistant_reset(mark)
 
 
+def _fx_alert(c, check, k, web, st, fx_daily, notify, count):
+    """"Exchange rate today": pushed once a device once today's FBIL rate is in (never ECB's, never a weekend), until 6 PM, its
+    own switch; on a made-up clock and a fake push service (notify.use), a device of the made-up Admin."""
+    import json
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from rules import webpush
+    got, script = [], []
+
+    def post(endpoint, headers, body, timeout=15.0):
+        got.append((endpoint, body))
+        if script and endpoint == ep:
+            kind, status = script.pop(0)
+            return webpush.Outcome(kind=kind, status=status, text="", error="")
+        return webpush.Outcome(kind="answer", status=201, text="")
+    clock = [_ist(2019, 4, 13, 14, 0)]
+    notify.use(clock=lambda: clock[0], post=post)
+    ua, auth = ec.generate_private_key(ec.SECP256R1()), os.urandom(16)
+    ep = "https://fcm.googleapis.com/fcm/send/made-up-fx-device"
+    try:
+        on = c.post("/api/notifications/yarn/on", headers=h(ADM), json={"subscription": {"endpoint": ep, "keys": {
+            "p256dh": webpush.b64u(webpush.public_bytes(ua.public_key())), "auth": webpush.b64u(auth)}}, "public_key": notify.server_key()[1]})
+        mine = lambda: [json.loads(webpush.decrypt(b, ua, auth)) for e, b in got if e == ep]
+
+        def at(y, mo, d, hh, mi):
+            clock[0] = _ist(y, mo, d, hh, mi)
+            fx_daily.tick(clock[0])
+            return notify.fx_run(clock[0])
+        sat = at(2019, 4, 13, 14, 0)                            # a Saturday: no FBIL rate of the day
+        web.fbil_down, web.ecb = True, {"USD": ("2019-04-15", 70.25), "EUR": ("2019-04-15", 79.80)}
+        ecb = at(2019, 4, 15, 13, 35)                           # FBIL late: ECB's backup kept, no push
+        web.fbil_down = False
+        web.fbil["2019-04-15"] = (70.30, 79.70)
+        first = at(2019, 4, 15, 13, 40)                         # FBIL's rate in: pushed
+        again = at(2019, 4, 15, 13, 45)
+        twin = notify.fx_run(clock[0])                          # a second copy of the app on the same wake
+        msgs = mine()
+        check(f"{k} 1:31 PM (GP, 18 Dec 2026): no push on a Saturday or on ECB's backup; once FBIL's rate of the day is in, \"Exchange "
+              "rate today\" once per device (USD and EUR with their change against the FBIL day before), never twice across two runs",
+              on.status_code == 200 and sat.get("skipped") == "weekend" and ecb.get("skipped") == "no FBIL rate of today"
+              and first.get("sent", 0) >= 1 and again.get("sent") == 0 and twin.get("sent") == 0 and len(msgs) == 1
+              and msgs[0]["title"] == "Exchange rate today" and msgs[0]["body"] == "USD Rs 70.30 (+0.20) · EUR Rs 79.70 (−0.05) · FBIL 15 Apr"
+              and msgs[0]["url"] == "/#fx", str((on.status_code, sat, ecb, first, again, twin, msgs)))
+        web.fbil["2019-04-16"] = (70.35, 79.70)
+        fx_daily.tick(_ist(2019, 4, 16, 13, 30))
+        clock[0] = _ist(2019, 4, 16, 18, 0)
+        after6 = notify.fx_run(clock[0])                        # first woken at 6 PM: dropped
+        script[:] = [("answer", 429)]
+        web.fbil["2019-04-17"] = (70.20, 79.90)
+        busy = at(2019, 4, 17, 17, 0)                           # late, and the push service busy: tried again on the next wake
+        late = at(2019, 4, 17, 17, 55)
+        msgs2 = mine()
+        check(f"{k} 1:31 PM: a rate first pushed at or after 6 PM is dropped; a late rate goes when it lands, until 6 PM; a 429 is tried "
+              "again on the next wake (no change: \"(0.00)\")",
+              after6 == {"day": "2019-04-16", "window": False} and busy.get("freed") == 1 and late.get("sent", 0) >= 1 and len(msgs2) == 3
+              and msgs2[-1] == msgs2[-2] and msgs2[-1]["body"] == "USD Rs 70.20 (−0.15) · EUR Rs 79.90 (+0.20) · FBIL 17 Apr", str((after6, busy, late, msgs2[1:])))       # the 429'd try and the one taken
+        sw = c.post("/api/fx-daily/settings", json={"fx_notify": False}, headers=h(ADM))
+        bad = c.post("/api/fx-daily/settings", json={"fx_notify": False}, headers=h(BUY)).status_code
+        web.fbil["2019-04-18"] = (70.10, 79.95)
+        off = at(2019, 4, 18, 13, 35)
+        c.post("/api/fx-daily/settings", json={"fx_notify": True}, headers=h(ADM))
+        labels = c.get("/api/fx-daily", headers=h(VIEW)).json()["labels"]
+        check(f"{k} 1:31 PM: its own switch (an Admin's), \"1:31 PM notification: USD and EUR\": off, nothing is pushed",
+              sw.status_code == 200 and sw.json()["settings"]["fx_notify"] is False and bad == 403 and off.get("skipped") == "switched off"
+              and len(mine()) == 3 and labels.get("fx_notify") == "1:31 PM notification: USD and EUR", str((sw.text[:200], bad, off, labels)))
+    finally:
+        notify.use()
+        c.post("/api/notifications/yarn/off", headers=h(ADM), json={"endpoint": ep})
+        with st.tx(write="notify") as cc:
+            cc.run("DELETE FROM notify_claim WHERE day LIKE '2019-%%'")
+
+
 def _run(c, check, k):  # noqa: C901
     import price_import
     import store
@@ -99,9 +170,9 @@ def _run(c, check, k):  # noqa: C901
         refused = [c.post(p, json=b, headers=h(who)).status_code for who in (BUY, VIEW)
                    for p, b in (("/api/fx-daily/settings", {"fetch": False}), ("/api/fx-daily/fetch", {}))]
         d0 = view.json() if view.status_code == 200 else {}
-        check(f"{k} anyone who opens Market prices reads the daily rates and the switches (both on at first); a Buyer's or a Viewer's "
+        check(f"{k} anyone who opens Market prices reads the daily rates and the switches (all on at first); a Buyer's or a Viewer's "
               "switch or Fetch now is refused (403): every rate edit is an Admin's",
-              view.status_code == 200 and d0.get("settings") == {"fetch": True, "notify": True} and refused == [403] * 4
+              view.status_code == 200 and d0.get("settings") == {"fetch": True, "notify": True, "fx_notify": True} and refused == [403] * 4
               and access.ROUTES["POST /api/fx-daily/settings"] == access.ROUTES["POST /api/fx-daily/fetch"] == "do:edit_rates"
               and not web.calls, str((view.status_code, d0.get("settings"), refused)))
 
@@ -163,24 +234,35 @@ def _run(c, check, k):  # noqa: C901
               [tuple(x) for x in kept2] == [("EUR", 79.0, "FBIL"), ("USD", 69.6, "FBIL")] and kept3 == kept2
               and e3["status"].startswith("Failed: FBIL could not be read") and not e3["ok"], str((kept2, kept3, e3["status"])))
 
-        # ---------------------------------------------------------------- the timer: 1:45 PM and 6:30 AM, working days, its switch
+        # ---------------------------------------------------------------- the timer: 1:30 PM and 6:30 AM, working days, its switch
         web.calls.clear()
         web.fbil["2019-04-03"] = (69.65, 79.05)
-        t_sat, t_early = fx_daily.tick(_ist(2019, 4, 6, 13, 50)), fx_daily.tick(_ist(2019, 4, 3, 13, 40))
+        t_sat, t_early = fx_daily.tick(_ist(2019, 4, 6, 13, 50)), fx_daily.tick(_ist(2019, 4, 3, 13, 25))
         pm1 = fx_daily.tick(_ist(2019, 4, 3, 13, 50))
         pm2 = fx_daily.tick(_ist(2019, 4, 3, 14, 30))
         am1, am2 = fx_daily.tick(_ist(2019, 4, 4, 6, 35)), fx_daily.tick(_ist(2019, 4, 4, 6, 40))
-        check(f"{k} the timer: nothing on a Saturday or before 1:45 PM; at 1:50 PM one fetch (today's FBIL rate in: OK) and none after it "
+        check(f"{k} the timer: nothing on a Saturday or before 1:30 PM; at 1:50 PM one fetch (today's FBIL rate in: OK) and none after it "
               "that day; at 6:35 AM the catch-up once (its slot claimed: never twice)",
               t_sat is None and t_early is None and pm1 and pm1["status"] == "OK" and pm2 is None and am1 and am1["status"] == "OK" and am2 is None
               and len([u for u in web.calls if "fbil" in u]) == 2, str((t_sat, t_early, pm1, pm2, am1, am2, web.calls)))
-        late = fx_daily.tick(_ist(2019, 4, 5, 13, 50))           # FBIL not out yet for 5 Apr: tried again 30 minutes on
-        late_same = fx_daily.tick(_ist(2019, 4, 5, 14, 5))
+        late = fx_daily.tick(_ist(2019, 4, 5, 13, 30))           # GP, 18 Dec 2026: from 1:30 PM, every 5 minutes until 3 PM
+        late_same = fx_daily.tick(_ist(2019, 4, 5, 13, 34))
+        late_5 = fx_daily.tick(_ist(2019, 4, 5, 13, 35))
         web.fbil["2019-04-05"] = (69.70, 79.20)
-        late_next = fx_daily.tick(_ist(2019, 4, 5, 14, 20))
-        check(f"{k} FBIL not out yet at 1:50 PM: said so, tried again in the next half hour (not every 5 minutes) until today's rate is in",
-              late and late["status"].startswith("FBIL not out yet for 5 Apr") and late_same is None and late_next and late_next["status"] == "OK",
-              str((late, late_same, late_next)))
+        late_next = fx_daily.tick(_ist(2019, 4, 5, 13, 40))
+        late_done = fx_daily.tick(_ist(2019, 4, 5, 13, 45))
+        slots = [fx_daily.pm_slot(x) for x in ((13, 30), (13, 34), (13, 35), (14, 55), (14, 59), (15, 0), (15, 29), (15, 30), (17, 59))]
+        check(f"{k} from 1:30 PM (GP, 18 Dec 2026): FBIL not out yet said so and tried again 5 minutes on (one try per 5 minutes) until "
+              "today's rate is in, then no more that day; every 5 minutes until 3 PM, then every 30 minutes until 6 PM",
+              late and late["status"].startswith("FBIL not out yet for 5 Apr") and late["trigger"] == "Every day, 1:30 PM" and late_same is None
+              and late_5 and late_5["status"].startswith("FBIL not out yet") and late_next and late_next["status"] == "OK" and late_done is None
+              and slots == [0, 0, 1, 17, 17, 18, 18, 19, 23] and fx_daily.tick(_ist(2019, 4, 5, 18, 0)) is None,
+              str((late, late_same, late_5, late_next, late_done, slots)))
+        t15a, t15b, t15c = (fx_daily.tick(_ist(2019, 4, 8, 15, m)) for m in (2, 25, 31))       # 8 Apr's rate not out yet
+        with st.tx(write=fx.KIND) as cc:        # this made-up afternoon's tries taken away (the rest of the part counts its own)
+            cc.run("DELETE FROM fx_fetch WHERE slot LIKE '2019-04-08 pm%%'")
+        check(f"{k} after 3 PM the afternoon's fetch tries once a half hour (15:02 and 15:31 try, 15:25 does not)",
+              t15a and t15b is None and t15c, str((t15a, t15b, t15c)))
 
         off = c.post("/api/fx-daily/settings", json={"fetch": False}, headers=h(ADM))
         n_calls = len(web.calls)
@@ -190,7 +272,7 @@ def _run(c, check, k):  # noqa: C901
         check(f"{k} \"Fetch USD and EUR every working day\" off (an Admin's switch): the timer fetches nothing; a switch is on or off "
               "(anything else refused, 400)",
               off.status_code == 200 and off.json()["settings"]["fetch"] is False and t_off == {"skipped": "switched off"}
-              and len(web.calls) == n_calls and badset == 400 and on.json()["settings"] == {"fetch": True, "notify": False}, str((off.json(), t_off)))
+              and len(web.calls) == n_calls and badset == 400 and on.json()["settings"] == {"fetch": True, "notify": False, "fx_notify": True}, str((off.json(), t_off)))
 
         # ---------------------------------------------------------------- the page's answer and the 7 AM message
         p = c.get("/api/fx-daily", headers=h(VIEW)).json()
@@ -282,22 +364,27 @@ def _run(c, check, k):  # noqa: C901
               bad1 and bad1["status"] == "Failed: made-up failure" and not bad1["ok"] and stuck == 0 and retry and retry["status"] == "OK"
               and apr12["source"].endswith("(average of 8 daily FBIL rates)"), str((bad1, stuck, retry, apr12)))
 
+        # ---------------------------------------------------------------- the 1:31 PM "Exchange rate today" (GP, 18 Dec 2026)
+        _fx_alert(c, check, k, web, st, fx_daily, notify, count)
+
         # ---------------------------------------------------------------- the fetch's own timer switch
         calls = {"tick": 0, "run": 0}
         real_tick, real_run = fx_daily.tick, notify.run
         fx_daily.tick = lambda *a, **kw: calls.__setitem__("tick", calls["tick"] + 1)
+        real_fx_run = notify.fx_run
         notify.run = lambda *a, **kw: calls.__setitem__("run", calls["run"] + 1)
+        notify.fx_run = lambda *a, **kw: calls.__setitem__("fx_run", calls.get("fx_run", 0) + 1)
         try:
             notify.wake(1, notify_on=False, fx_on=True)
             a = dict(calls)
             notify.wake(1, notify_on=True, fx_on=False)
             b = dict(calls)
         finally:
-            fx_daily.tick, notify.run = real_tick, real_run
+            fx_daily.tick, notify.run, notify.fx_run = real_tick, real_run, real_fx_run
         env = {x: os.environ.get(x) for x in ("RIGHTPRICE_NOTIFY_TIMER", "RIGHTPRICE_FX_TIMER")}
         check(f"{k} RIGHTPRICE_FX_TIMER is the fetch's own switch: the message's timer off still fetches, the fetch's off still sends; "
               "both off, no timer",
-              a == {"tick": 1, "run": 0} and b == {"tick": 1, "run": 1} and env == {"RIGHTPRICE_NOTIFY_TIMER": "off", "RIGHTPRICE_FX_TIMER": "off"}
+              a == {"tick": 1, "run": 0} and b == {"tick": 1, "run": 1, "fx_run": 1} and env == {"RIGHTPRICE_NOTIFY_TIMER": "off", "RIGHTPRICE_FX_TIMER": "off"}
               and notify.start_timer() is False, str((a, b, env)))
         check(f"{k} no check reached the network, and no rate of the rate master changed",
               not reached and st.version("rates") == rates_before, str(reached))

@@ -1,6 +1,6 @@
 /* Market prices > Exchange rates > Bring in exchange rates (FE-Market-FXIn). GP, 17 Dec 2026 ("Market prices like a trading
-   app", picture 3): rates are fetched, never typed. Card "Fetch every day": the two switches (Fetch USD and EUR every working
-   day; 7 AM notification: USD and EUR), the source, the fetch time, the last fetch, Fetch now and Upload a file (an Admin's:
+   app", picture 3): rates are fetched, never typed. Card "Fetch every day": the three switches (Fetch USD and EUR every working
+   day; 7 AM notification: USD and EUR; 1:31 PM notification: USD and EUR, GP 18 Dec 2026), the source, the fetch time, the last fetch, Fetch now and Upload a file (an Admin's:
    do:edit_rates, as the page itself: web/access.js). Upload a file opens the two earlier forms (IA v3 part D6: "Bring in a table of
    rates" and "Enter a rate"), kept for old months. Card "Last 7 fetches": Date, USD, EUR, Status. GET /api/fx-daily,
    POST /api/fx-daily/settings and /api/fx-daily/fetch (rules/fx_daily.py); GET /api/fx-rates, POST /api/fx-rates and
@@ -14,7 +14,7 @@
 
   RP.page("fx-in", { title: "Bring in exchange rates", section: "Prices", v3: true }, async (arg, ctx) => {
     const [d, dd] = await Promise.all([getJSON("/api/fx-rates"), getJSON("/api/fx-daily")]);
-    ctx.info("USD and EUR are fetched every working day from FBIL (the RBI reference rate), at 1:45 PM India time and again at 6:30 AM to catch up; when FBIL cannot be read, ECB's rate is kept instead, marked as a backup, until FBIL's comes. Each month's rate is the average of its daily FBIL rates; a rate paid, where entered, holds for its month. Upload a file is for old months.",
+    ctx.info("USD and EUR are fetched every working day from FBIL (the RBI reference rate), from 1:30 PM India time and again at 6:30 AM to catch up; when FBIL cannot be read, ECB's rate is kept instead, marked as a backup, until FBIL's comes. Each month's rate is the average of its daily FBIL rates; a rate paid, where entered, holds for its month. Upload a file is for old months.",
       "A table of rates: a .csv or .xlsx with one rate per row: the month (written year first, as 2026-10 for Oct 2026), currency, rate or rate_inr (rupees per unit), and its source (a source column, or days or method for RBI's monthly average), and a note or source_url. Every row is checked first: nothing is entered unless all read.");
     const admin = can("do:edit_rates");
     const forms = h("div", { class: "fxin-forms", hidden: true }, rateForm(d), importForm());
@@ -48,6 +48,7 @@
         row("Source", dd.source),
         row("Fetch time", dd.fetch_time),
         row(dd.labels.notify, sw("notify")),
+        row(dd.labels.fx_notify, sw("fx_notify")),
         row("Last fetch", lastWords, f ? (good(f) ? "fx-ok" : "fx-bad") : "")),
       admin ? h("div", { class: "fxin-actions" }, busy, upload) : null, msg);
   }

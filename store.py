@@ -86,6 +86,9 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               # the 7 AM yarn prices (BE-Notifications, db/110): a person's own devices and choices, each morning's claims (no page
               # rests on them, so no version moves and no other writer waits)
               "notify": None,
+              # messages between people (BE-Messages, db/220): each change one statement on its own rows (no page's figures rest
+              # on them, so no version moves and no other writer waits)
+              "messages": None,
               # the Uploads page's log (DB-Uploads, db/100): each change one statement on its own rows (a batch, its lines); no
               # page's figures rest on it, so no version moves and no other writer waits
               "uploads": None, "uploads_alive": None,

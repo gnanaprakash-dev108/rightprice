@@ -88,6 +88,7 @@ crumb reads "Purchases › <chip>".
 - `FE-Fabric-Page` · Right cost's quick view · opens from a Right cost row · Uses: as a fabric's page
 - `FE-RightCost-List` · Right cost's Filters drawer · opens from Right cost's Filters · Uses: BE-RightCost
 - `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet; Market today at its top, 17 Dec 2026; Market changes under it and a dot on the bell, 18 Dec 2026 · Uses: BE-Notifications, BE-Rates (rules/market.py)
+- `FE-Messages` · Messages (the inbox list, New message with a pasted Excel table and the @ picker, Apply to Yarn prices; the fabric page's "Messages on this line" card) · opens from the bell (wiring later) and a Right cost line's Item tab · Uses: BE-Messages, BE-Rates (the month's yarn prices, saved through the Yarn prices page's rule)
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 
