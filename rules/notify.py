@@ -711,6 +711,8 @@ def fx_run(t=None):
     out = {"day": day.isoformat(), "window": at < end}
     if not out["window"]:
         return out
+    if day.weekday() >= 5:                     # FBIL publishes Monday to Friday: a Saturday's Fetch now never pushes
+        return dict(out, skipped="weekend")
     if not fx_daily.settings()["fx_notify"]:
         return dict(out, skipped="switched off")
     msg = fx_message(day)

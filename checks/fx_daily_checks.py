@@ -94,7 +94,7 @@ def _fx_alert(c, check, k, web, st, fx_daily, notify, count):
         msgs = mine()
         check(f"{k} 1:31 PM (GP, 18 Dec 2026): no push on a Saturday or on ECB's backup; once FBIL's rate of the day is in, \"Exchange "
               "rate today\" once per device (USD and EUR with their change against the FBIL day before), never twice across two runs",
-              on.status_code == 200 and sat.get("skipped") == "no FBIL rate of today" and ecb.get("skipped") == "no FBIL rate of today"
+              on.status_code == 200 and sat.get("skipped") == "weekend" and ecb.get("skipped") == "no FBIL rate of today"
               and first.get("sent", 0) >= 1 and again.get("sent") == 0 and twin.get("sent") == 0 and len(msgs) == 1
               and msgs[0]["title"] == "Exchange rate today" and msgs[0]["body"] == "USD Rs 70.30 (+0.20) · EUR Rs 79.70 (−0.05) · FBIL 15 Apr"
               and msgs[0]["url"] == "/#fx", str((on.status_code, sat, ecb, first, again, twin, msgs)))
