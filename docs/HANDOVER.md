@@ -29,6 +29,18 @@ drew under the clock, and Home's Price change wrapped on narrow phones. Android 
 follows the phone on both. Sticky table headings inside pages (New cost's pane heads, `.pg th`) still stick at the very top in
 the installed app, under the status-bar strip: not changed, tell GP if it shows.
 
+## 18 Dec 2026: messages between people, the bell's tabs, the 1:31 PM push (PR 135)
+
+- Plan GP approved: https://claude.ai/artifact/2fnm5dgC4JUwY6Hqz7evc5 (pictures /mnt/project-files/dec18/notifications/).
+- BE-Messages / FE-Messages (new): @ messages, Everyone (Admin only), messages on a Right cost line (only people who can see
+  it; hidden again if they lose sight), an Excel table (heading + 200 rows x 15 columns), push to devices (words + "Table:
+  N rows"), Admin delete forever, Admin's Apply to Yarn prices (review, the message's own prices, one save, once a month).
+- The bell (FE-Notifications): Today (Market today + Market changes) · Messages · Settings; unread count on the bell.
+- fx_daily: fetch from 1:30 PM every 5 min to 3 PM, then 30 min to 6 PM; "Exchange rate today" push once FBIL's rate is in
+  (never ECB, weekends, after 6 PM); "Yarn prices changed" push for a move of 3% or more in the month in use.
+- Open for GP: a role without Market prices has no bell, so cannot read messages (today all default roles but the Viewer
+  may have it: check).
+
 ## 18 Dec 2026: a line's change log (PR 132)
 
 GP: a Right cost line is one line forever; corrected inputs only add to its Log. The fabric page's Log tab is a WFX-style

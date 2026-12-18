@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The 1:31 PM rate and big yarn moves (18 Dec 2026, branch rate-push; GP's plan "Messages, @mentions and the 1:31 PM rate", sections 1 and 2b; not merged)
+
+`rules/notify.py`: "Exchange rate today" (`fx_run`, on every wake after the fetch): once FBIL's own USD and EUR rate of today is in (never ECB's backup; a weekend or holiday has none), "USD Rs 90.46 (+0.11) · EUR Rs 105.97 (−0.08) · FBIL 18 Dec" to every device turned on, claimed "fx-alert-<date>-<device>", until 6 PM (then dropped); off with fx_daily's "1:31 PM notification" switch. "Yarn prices changed" (`yarn_moved`, from rules/yarn_prices.py): up to 3 yarns, biggest move first, claimed "yarn-move-<rate version>-<device>" (once a save). Both through `_broadcast`; the push service's answers are handled by one rule for all three messages (`_settle`: 429/5xx/not sent freed, 404/410 device removed, no answer kept, other refusals kept and logged). Checked: check_server parts notifications and fx_daily on a made-up clock and a fake push service.
+
 ## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
 
 - The 7 AM figures are rules/market.py's (the Dashboard's): yarn vs last month, cotton vs the previous reading; the quiet line and the order still follow the change since the previous morning. The timer also reads the cotton sites (rules/cotton_sites.tick).

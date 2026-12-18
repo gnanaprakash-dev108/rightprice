@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The 1:31 PM rate and big yarn moves (18 Dec 2026, branch rate-push; GP's plan "Messages, @mentions and the 1:31 PM rate", sections 1 and 2b; not merged)
+
+`checks/fx_daily_checks.py`: the timer from 1:30 PM (every 5 minutes, after 3 PM every 30 minutes, `pm_slot`), the third switch; "Exchange rate today": no push on a Saturday or on ECB's backup, once per device after FBIL's rate lands, never twice across two runs, dropped from 6 PM, a 429 tried again, switch off = no push (a fake push service, notify.use). `checks/notify_checks.py`: big yarn moves (2.9% no, 3.1% once, Rs 1 either side never, several yarns one push), everything put back; the made-up devices removed at the part's end. `checks/market_browser.py`: Bring in exchange rates shows three switches.
+
 ## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
 
 - `checks/market_today_checks.py` (part market_today); notify_checks, ordergroups_browser and market_browser follow the new tab row and figures.
