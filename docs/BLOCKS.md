@@ -1683,7 +1683,7 @@ yarn prices applied to Yarn prices by an Admin, through the Yarn prices page's o
 upload's), in one save; an Admin's Delete forever. The rules are M1-M10 in `rules/messages.py`.
 
 **Files:**
-- `db/220_messages.sql` (message, message_to)
+- `db/220_messages.sql` (message, message_to, message_applied)
 - `data_messages.py` (their SQL)
 - `rules/messages.py` (the rules: who may send and see, the limits, a line's people, the push, yarn tables, Apply, delete)
 - `rules/messages_routes.py` (the addresses, put on the app with one line in `server.py`; NOT_MIRRORED entries, one line in `mcp_server.py`)
@@ -1692,7 +1692,7 @@ upload's), in one save; an Admin's Delete forever. The rules are M1-M10 in `rule
 `POST /api/messages`, `POST /api/messages/read` (anyone let in: each person's own), `DELETE /api/messages/{message_id}`
 (do:delete_forever), `GET /api/messages/{message_id}/yarn`, `POST /api/messages/{message_id}/yarn` (do:edit_rates).
 
-**Tables:** its own (message, message_to); through Apply, DB-Rates' (a rate version, the month's dated yarn rates, the change
+**Tables:** its own (message, message_to, message_applied); through Apply, DB-Rates' (a rate version, the month's dated yarn rates, the change
 record); through the push, DB-Notifications' notify_device (a device a push service no longer knows is removed).
 
 **Depends on:** BE-Access (who is asking, `person_by_email`), BE-RightCost (`rightcost.costs`, `_viewer`, `Viewer.sees_line`:
@@ -2231,7 +2231,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/190_line_understood.sql` | upload_log_line.understood (DB-Uploads) |
 | `db/200_line_share.sql` | line_share (DB-Calculator) |
-| `db/220_messages.sql` | message, message_to (BE-Messages) |
+| `db/220_messages.sql` | message, message_to, message_applied (BE-Messages) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `db/180_line_owner.sql` | calc_row.owner_email, quote_history.owner_email (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |

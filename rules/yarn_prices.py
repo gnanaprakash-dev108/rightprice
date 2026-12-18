@@ -233,11 +233,13 @@ def follows_today(c, month):
                      "LIMIT 1", (COSTING, month + "-01", this_month() + "-01"))
 
 
-def _commit(month, build, who, reason):
+def _commit(month, build, who, reason, guard=None, done=None):
     """build(yarn list, the month's dated rates in force, stamp, today) -> (the new yarn list or None, dated entries, audit lines,
     out), today: follows_today (R2),
     run on the latest rate version inside one transaction that holds the rate master's lock and the dated rates' lock: the yarn
-    list (one new rate version) and the month's prices are written together or not at all."""
+    list (one new rate version) and the month's prices are written together or not at all. guard(c) runs first and done(c, out,
+    version) last, in that same transaction and under those locks (a message's Apply: refused when already applied to the month,
+    and its record written with the save)."""
     st = store.get()
     version = None
     with st.tx(write="rates") as c:
@@ -245,6 +247,8 @@ def _commit(month, build, who, reason):
         row = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
         m = pd.read_excel(io.BytesIO(bytes(row[1])), sheet_name=None)
         yarn_seed.yarn_columns(m)
+        if guard is not None:
+            guard(c)
         cur = _active(c, month)
         yr = _object(m["Yarn_Rates"])
         new, entries, notes, out = build(yr, cur, _stamp(yr, cur), follows_today(c, month))
@@ -256,6 +260,8 @@ def _commit(month, build, who, reason):
             data_dated.add_within(c, entries, who)
         for key, action, before, after, detail in notes:
             audit.record(AUDIT, key, action, before, dict(after, rate_version=version), who=who, c=c, detail=detail)
+        if done is not None:
+            done(c, out, version)
     if version is not None or entries:
         common._cache.pop("#rates", None)
         try:
@@ -563,14 +569,14 @@ def upload(month, filename, data, who=""):
     return out
 
 
-def save_rows(month, rows, who, reason, how, detail):
+def save_rows(month, rows, who, reason, how, detail, guard=None, done=None):
     """Rows in the template's columns saved in one go, all or nothing, by the upload's own rule (_taking): prices applied from a
     message (rules/messages.py, GP 18 Dec 2026). One transaction; one rate version when the yarn list changes (R2). Returns
-    {taken, added, keys, rate_version, ...}."""
+    {taken, added, keys, rate_version, ...}. guard, done: _commit's, in the save's own transaction."""
     month = month_ok(month)
     if not rows:
         raise common.Refused(400, "No yarn price to save.")
-    return _commit(month, _taking(rows, month, who, how, detail, all_or_nothing=True), who, reason[:400])
+    return _commit(month, _taking(rows, month, who, how, detail, all_or_nothing=True), who, reason[:400], guard=guard, done=done)
 
 
 # ------------------------------------------------------------------ the first fill (GP, 14 Dec 2026)

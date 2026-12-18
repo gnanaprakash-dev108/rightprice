@@ -9,7 +9,8 @@ Who and what:
 - M3. A message on a Right cost line: the sender must see the line, and each person named must see it already (its owner, an
   Admin, a role with "See everyone's Right cost", or someone it is shared with: rules/rightcost.py Viewer, the same rule Right
   cost uses, with the Right cost page ticked); a name who cannot is refused. Messages on a line are read by everyone who can
-  see the line (GET /api/messages/line/...) and land in each named person's inbox. An @ never gives sight of a line.
+  see the line (GET /api/messages/line/...) and land in each named person's inbox, shown there (and to its sender) only while
+  they can see the line. An @ never gives sight of a line.
 - M4. Limits: words at most 2,000 letters; one table, its heading row and at most 200 rows under it, x 15 columns, each cell at
   most 200 letters. Over a limit is refused (400) in plain words; nothing is kept.
 - M5. Read: opening the list marks the shown ones read (POST read); the unread count is the person's deliveries not read.
@@ -25,8 +26,9 @@ Who and what:
 - M10. Apply to Yarn prices (an Admin's alone, every rate edit is, GP 17 Dec 2026): never by itself. The preview shows each row,
   the month's price now and the change (over 10% flagged); the Admin ticks rows, picks a yarn for one not found or "Add as new",
   picks the month; Save goes through the Yarn prices page's own rule (rules/yarn_prices.py save_rows, the upload's), all or
-  nothing, in one transaction (one rate version when the yarn list changes), with the note "From <sender>'s message". A price
-  of 1 is the Rs 1 placeholder. The message then shows "Applied by <name> · <date>" to its sender and to Admins."""
+  nothing, in one transaction (one rate version when the yarn list changes), with the note "From <sender>'s message", at the
+  message's own prices (never a price the request sends); once a month per message; "Add as new" of a yarn the list has changes
+  its price alone. A price of 1 is the Rs 1 placeholder. The message then shows "Applied by <name> · <date>" to its sender and to Admins."""
 import json
 import re
 import threading
@@ -270,20 +272,38 @@ def _view(m, to, me, names, lines):
             "can_delete": me.on and "do:delete_forever" in me.allowed}
 
 
-def _views(c_msgs, me):
+def _views(c_msgs, me, lines=None):
     with store.get().tx() as c:
         to = dm.to_of(c, [m["id"] for m in c_msgs])
-    names, lines = _names(), {}
+    names, lines = _names(), ({} if lines is None else lines)
     return [_view(m, to.get(m["id"], []), me, names, lines) for m in c_msgs]
 
 
-def _visible(m, to_emails, me):
-    """M2, M3: the sender, a person it was delivered to, or (a line's) whoever can see the line."""
-    if m["sender"] == me.email or me.email in to_emails:
-        return True
+def _sees_line_id(me, line_id, lines, sees):
+    """Whether this person can see this line now, the line and the answer kept for the call (lines, sees)."""
+    lid = str(line_id)
+    if lid not in sees:
+        if lid not in lines:
+            lines[lid] = _line(lid)
+        sees[lid] = sees_line(me.email, lines[lid])
+    return sees[lid]
+
+
+def _visible(m, to_emails, me, lines=None, sees=None):
+    """M2, M3: a message on a line, only while the person can see the line (its sender and the people it names too: an @ never
+    gives sight of a line, and losing sight of it hides its messages); any other, its sender or a person it was delivered to."""
     if m.get("line_id"):
-        return sees_line(me.email, _line(m["line_id"]))
-    return False
+        return _sees_line_id(me, m["line_id"], {} if lines is None else lines, {} if sees is None else sees)
+    return m["sender"] == me.email or me.email in to_emails
+
+
+def _unread(me, lines, sees):
+    """M5: the person's deliveries not read, less those on a line they cannot see now (never shown, so never marked read)."""
+    with store.get().tx() as c:
+        n = dm.unread(c, me.email)
+        on_lines = dm.unread_on_lines(c, me.email)
+    hidden = sum(1 for _, lid in on_lines if not _sees_line_id(me, lid, lines, sees))
+    return max(0, n - hidden)
 
 
 def _one(mid, me):
@@ -323,10 +343,16 @@ def box(headers, which="inbox", before=None, limit=PAGE):
     if not me.on or not me.let_in or not me.email:
         return {"messages": [], "unread": 0, "more": False}
     lim = _limit(limit)
-    with store.get().tx() as c:
-        got = (dm.sent if which == "sent" else dm.inbox)(c, me.email, _before(before), lim)
-        unread = dm.unread(c, me.email)
-    return {"messages": _views(got[:lim], me), "unread": unread, "more": len(got) > lim}
+    lines, sees, shown, at = {}, {}, [], _before(before)
+    fetch = (dm.sent if which == "sent" else dm.inbox)
+    while len(shown) <= lim:       # a message on a line the person cannot see now is left out: pages on until the page is full
+        with store.get().tx() as c:
+            got = fetch(c, me.email, at, lim)
+        shown += [m for m in got[:lim] if not m.get("line_id") or _sees_line_id(me, m["line_id"], lines, sees)]
+        if len(got) <= lim:
+            break
+        at = got[lim - 1]["id"]
+    return {"messages": _views(shown[:lim], me, lines), "unread": _unread(me, lines, sees), "more": len(shown) > lim}
 
 
 def line_box(headers, line_key):
@@ -480,8 +506,7 @@ def mark_read(headers, body):
         raise common.Refused(400, "A message is named by its number.")
     with store.get().tx(write=dm.KIND) as c:
         dm.mark_read(c, me.email, ids, store._now())
-        n = dm.unread(c, me.email)
-    return {"unread": n}
+    return {"unread": _unread(me, {}, {})}
 
 
 # ------------------------------------------------------------------ Delete forever (M7)
@@ -546,14 +571,10 @@ def yarn_preview(headers, mid, month=None):
     month = yarn_prices.month_ok(month or yarn_prices.this_month())
     m = common.get_masters()
     held = {r["key"]: r["rate"] for r in yarn_prices.page(month)["rows"]}
-    yr = m["Yarn_Rates"]
-    today = {str(k): v for k, v in zip(yr["Yarn key"], yr["Rate Rs/kg"])}
     rows = []
     for _, given, price in got:
         key, via = match(m, given)
-        now = held.get(key) if key else None
-        if key and now is None and masters.has_price(today.get(key)):
-            now = float(today[key])
+        now = held.get(key) if key else None          # the month's price only: a month with none shows no "now" and no change
         change = pct = None
         if now is not None:
             change = round(price - now, 2)
@@ -569,7 +590,7 @@ def yarn_apply(headers, mid, body):
     prices through the page's own rule, all or nothing; {saved, added, version}. A row with no yarn picked and not "Add as new"
     is not saved."""
     from rules import yarn_prices
-    me, m, _ = _yarn_message(headers, mid)
+    me, m, got = _yarn_message(headers, mid)
     p = body if isinstance(body, dict) else {}
     month = yarn_prices.month_ok(p.get("month") or yarn_prices.this_month())
     rows = p.get("rows")
@@ -577,24 +598,31 @@ def yarn_apply(headers, mid, body):
         raise common.Refused(400, "Tick the rows to save first. Nothing was saved.")
     if len(rows) > MAX_ROWS:
         raise common.Refused(400, f"At most {MAX_ROWS} rows at a time. Nothing was saved.")
+    # each row's price is the message's own (its table), never the one sent with the request; a name not in the table is refused
+    given_price = {}
+    for _, g, pr in got:
+        given_price.setdefault(masters.name_key(g), pr)
+    yarns = common.get_masters()
     take = []
     for n, r in enumerate(rows, start=1):
         if not isinstance(r, dict):
             raise common.Refused(400, "Each row is {given, price, yarn, add_new}. Nothing was saved.")
         given, yarn = str(r.get("given") or "").strip(), str(r.get("yarn") or "").strip()
+        price = given_price.get(masters.name_key(given)) if given else None
+        if price is None:
+            raise common.Refused(400, f"Row {n}: \"{given}\" is not a yarn price in this message. Nothing was saved.")
         if not yarn and not r.get("add_new"):
             continue
-        price = price_of(r.get("price"))
-        if price is None:
-            raise common.Refused(400, f"Row {n} ({given or yarn}): the price must be a number above 0. Nothing was saved.")
+        if not yarn:            # "Add as new" of a yarn the list has (by Yarn or a Similar name): its price alone, never its other columns
+            yarn = masters.find_yarn(yarns, given) or ""
         if yarn:
             take.append({"row": n, "Yarn": yarn, "Rs/kg": price, "price_only": True})
             continue
-        got = yarn_prices.read_name(given)
-        if got is None:
+        found = yarn_prices.read_name(given)
+        if found is None:
             raise common.Refused(400, f"Row {n}: the count of \"{given}\" does not read, so it cannot be added. Pick a yarn of the list. "
                                       "Nothing was saved.")
-        comp, count, c = got
+        comp, count, c = found
         take.append({"row": n, "Yarn": given, "Similar names": "", "Composition": comp, "Count": count,
                      "Resultant count in Ne": round(float(c["ne"]), 2), "Rs/kg": price, "Dye charge": yarn_prices.TBA})
     if not take:
@@ -602,8 +630,18 @@ def yarn_apply(headers, mid, body):
     names = _names()
     sender = names.get(m["sender"]) or m["sender"]
     note = f"From {sender}'s message"
+    at = store._now()
+
+    def guard(c):           # in the save's own transaction, under the rate master's lock: one Apply a month per message
+        done = dm.applied_to(c, m["id"], month)
+        if done:
+            raise common.Refused(400, f"Already applied to {yarn_prices.label(month)} by {names.get(done[0]) or done[0]}. Nothing was saved.")
+
+    def record(c, out, version):
+        if not dm.add_applied(c, m["id"], month, me.email, at, out.get("taken", 0), version):
+            raise common.Refused(400, f"Already applied to {yarn_prices.label(month)}. Nothing was saved.")
+        dm.set_applied(c, m["id"], me.email, at, out.get("taken", 0), version)
+
     out = yarn_prices.save_rows(month, take, me.email, f"{note}: Yarn prices {yarn_prices.label(month)}, {len(take)} saved",
-                                f"from {sender}'s message,", {"message": m["id"]})
-    with store.get().tx(write=dm.KIND) as c:
-        dm.set_applied(c, m["id"], me.email, store._now(), out.get("taken", 0), out.get("rate_version"))
+                                f"from {sender}'s message,", {"message": m["id"]}, guard=guard, done=record)
     return {"saved": out.get("taken", 0), "added": out.get("added", 0), "version": out.get("rate_version"), "note": note}

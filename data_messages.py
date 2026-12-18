@@ -84,6 +84,25 @@ def set_applied(c, message_id, by, at, count, version):
           (by, at, int(count), version, int(message_id)))
 
 
+def applied_to(c, message_id, month):
+    """(who, when) applied this message's yarn prices to this month; None when not yet."""
+    r = c.one("SELECT applied_by, applied_at FROM message_applied WHERE message_id = %s AND month = %s", (int(message_id), str(month)))
+    return (r[0], r[1]) if r else None
+
+
+def add_applied(c, message_id, month, by, at, count, version):
+    """This message applied to this month (one row a month); False when it was already (the row is there)."""
+    return c.run("INSERT INTO message_applied (message_id, month, applied_by, applied_at, applied_count, applied_version) "
+                 "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                 (int(message_id), str(month), by, at, int(count), version)).rowcount == 1
+
+
+def unread_on_lines(c, email):
+    """[(id, line id)] of the messages on a Right cost line delivered to this person and not read yet."""
+    return [(int(i), str(lid)) for i, lid in c.all("SELECT m.id, m.line_id FROM message_to t JOIN message m ON m.id = t.message_id "
+                                                   "WHERE t.email = %s AND t.read_at IS NULL AND m.line_id IS NOT NULL", (email,))]
+
+
 def delete(c, ids):
     """These messages and their deliveries, for good. Returns how many messages went."""
     ids = sorted({int(i) for i in ids})

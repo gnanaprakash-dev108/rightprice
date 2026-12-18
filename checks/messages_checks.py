@@ -5,7 +5,9 @@ Checked: send and each person's inbox (unread first); a third person sees nothin
 (2,001 letters, a heading and 201 rows, 16 columns, a 201-letter cell, nobody named, a person not on Users and roles); read marks and the
 unread count; a reply goes back to the sender; a line's @ list offers only who sees the line and the server refuses the rest;
 Web Push to the recipient's device with the words cut and "Table: N rows", never the table (a fake push service); a yarn table's
-preview by name, by Similar name and not found; Apply writes one rate version noted "From <sender>'s message", Admin's alone;
+preview by name, by Similar name and not found; Apply writes one rate version noted "From <sender>'s message", Admin's alone, at
+the message's own prices, once a month per message, "Add as new" of a listed yarn its price alone; a line's message leaves the
+inbox of one who no longer sees the line;
 Admin's Delete forever (one message, a line's messages, a person's deliveries). The rates are put back after (RATES_PUT_BACK)."""
 import json
 import os
@@ -152,6 +154,15 @@ def _run(c, check, k):  # noqa: C901
     check(f"{k} once the Admin shares the line with Vic, Vic can see it: offered, named, and he reads the line's messages",
           sh.status_code == 200 and pl2.get(VIC) is True and vic_line.status_code == 200
           and c.get(f"/api/messages/line/{key}", headers=h(VIC)).status_code == 200, vic_line.text[:200])
+    vlid = vic_line.json().get("id") if vic_line.status_code == 200 else None
+    vu0 = box(VIC)["unread"]
+    un = c.post("/api/lines/unshare", json={"keys": [key], "emails": [VIC]}, headers=h(GP))
+    gone = [vlid in ids(VIC), c.post("/api/messages", json={"reply_to": vlid, "text": "still here?"}, headers=h(VIC)).status_code,
+            box(VIC)["unread"], c.get(f"/api/messages/line/{key}", headers=h(VIC)).status_code]
+    check(f"{k} once the line is no longer shared with Vic, its message to him leaves his inbox and his unread count, a reply to it "
+          "is 404 and the line's messages 403; Amy (its owner) still has it",
+          un.status_code == 200 and gone[0] is False and gone[1] == 404 and gone[2] == vu0 - 1 and gone[3] == 403
+          and vlid in ids(AMY, "sent"), f"{un.status_code} {gone} {vu0}")
 
     # ---------------------------------------------------------------- a yarn table: preview and Apply
     now = yarn_prices.this_month()
@@ -166,15 +177,16 @@ def _run(c, check, k):  # noqa: C901
           and adm_view.get("can_apply") is True and adm_view.get("can_delete") is True, ys.text[:200] + sim.text[:100])
     pv = c.get(f"/api/messages/{yid}/yarn", headers=h(ADM))
     rows = {x["given"]: x for x in pv.json().get("rows", [])} if pv.status_code == 200 else {}
-    check(f"{k} the preview finds Cotton 60S by its name, \"mu c50\" by its Similar name (Cotton 50S), Cotton 44S not at all; each "
-          "with the month's price now and the change; this month first in the months",
+    month_had = {r["key"]: r["rate"] for r in yarn_prices.page(now)["rows"]}.get("Cotton 60S")
+    check(f"{k} the preview finds Cotton 60S by its name, \"mu c50\" by its Similar name (Cotton 50S), Cotton 44S not at all; a month "
+          "with no price for the yarn shows no price now and no change (not today's yarn-list price); this month first in the months",
           pv.status_code == 200 and pv.json()["month"] == now and pv.json()["months"][0] == now
           and rows.get("Cotton 60S", {}).get("yarn") == "Cotton 60S" and rows["Cotton 60S"]["via"] == "name" and rows["Cotton 60S"]["price"] == 700
           and rows.get("mu c50", {}).get("yarn") == "Cotton 50S" and rows["mu c50"]["via"] == "similar"
           and rows.get("Cotton 44S", {}).get("yarn") is None and rows["Cotton 44S"]["price"] == 1234
-          and rows["Cotton 60S"]["now"] is not None and rows["Cotton 60S"]["change"] == round(700 - rows["Cotton 60S"]["now"], 2),
+          and month_had is None and rows["Cotton 60S"]["now"] is None and rows["Cotton 60S"]["change"] is None,
           pv.text[:400])
-    body = {"month": now, "rows": [{"given": "Cotton 60S", "price": 700, "yarn": "Cotton 60S", "add_new": False},
+    body = {"month": now, "rows": [{"given": "Cotton 60S", "price": 999, "yarn": "Cotton 60S", "add_new": False},     # 999: ignored
                                    {"given": "mu c50", "price": 555, "yarn": "Cotton 50S", "add_new": False},
                                    {"given": "Cotton 44S", "price": 1234, "yarn": None, "add_new": True}]}
     refused = [c.get(f"/api/messages/{yid}/yarn", headers=h(AMY)).status_code, c.post(f"/api/messages/{yid}/yarn", json=body, headers=h(AMY)).status_code]
@@ -187,21 +199,55 @@ def _run(c, check, k):  # noqa: C901
     common._cache.pop("#rates", None)
     held = {r["key"]: r for r in yarn_prices.page(now)["rows"]}
     check(f"{k} Apply is the Admin's alone (Amy 403 for the preview and the save); the Admin's Save writes ONE rate version noted "
-          "\"From Amy Buyer's message\": Cotton 60S Rs 700 and Cotton 50S Rs 555 this month, Cotton 44S added at Rs 1,234",
+          "\"From Amy Buyer's message\": Cotton 60S Rs 700 (the message's price, not the 999 the request sent) and Cotton 50S Rs 555 "
+          "this month, Cotton 44S added at Rs 1,234",
           refused == [403, 403] and ap.status_code == 200 and ap.json()["saved"] == 3 and ap.json()["added"] == 1
           and len(v1) == len(v0) + 1 and ap.json()["version"] == v1[-1][0] and v1[-1][1].startswith("From Amy Buyer's message")
           and held.get("Cotton 60S", {}).get("rate") == 700 and held.get("Cotton 50S", {}).get("rate") == 555
           and held.get("Cotton 44S", {}).get("rate") == 1234, f"{refused} {ap.text[:300]}")
+    pv2 = {x["given"]: x for x in c.get(f"/api/messages/{yid}/yarn", headers=h(ADM)).json().get("rows", [])}
+    check(f"{k} once the month has the price, the preview shows it now with the change (Cotton 60S: Rs 700 now, change 0)",
+          pv2.get("Cotton 60S", {}).get("now") == 700 and pv2["Cotton 60S"]["change"] == 0, str(pv2.get("Cotton 60S")))
     shown = {e: next((m for m in box(e, w)["messages"] if m["id"] == yid), {}) for e, w in ((AMY, "sent"), (ADM, "inbox"))}
     check(f"{k} the message then shows \"Applied by Mia Admin\" with the count, to its sender and the Admin",
           all((shown[e].get("applied") or {}).get("by") == "Mia Admin" and shown[e]["applied"]["count"] == 3 for e in shown), str(shown)[:300])
-    nothing = c.post(f"/api/messages/{yid}/yarn", json={"month": now, "rows": [{"given": "Cotton 44S", "price": 1, "yarn": None, "add_new": False}]},
+    twice = c.post(f"/api/messages/{yid}/yarn", json=body, headers=h(ADM))
+    check(f"{k} a second Apply of the same message to the same month is refused (400, \"Already applied to <month> by Mia Admin\"); "
+          "no version written",
+          twice.status_code == 400 and twice.json().get("error", "").startswith(f"Already applied to {yarn_prices.label(now)} by Mia Admin")
+          and len(versions()) == len(v1), twice.text[:200])
+    y, mo = int(now[:4]), int(now[5:7])
+    last = f"{y - 1:04d}-12" if mo == 1 else f"{y:04d}-{mo - 1:02d}"
+    other = c.post(f"/api/messages/{yid}/yarn", json={"month": last, "rows": [{"given": "Cotton 60S", "price": 700, "yarn": "Cotton 60S",
+                                                                                "add_new": False}]}, headers=h(ADM))
+    check(f"{k} the same message applied to another month is allowed",
+          other.status_code == 200 and other.json()["saved"] == 1, other.text[:200])
+    nothing = c.post(f"/api/messages/{yid}/yarn", json={"month": last, "rows": [{"given": "Cotton 44S", "price": 1, "yarn": None, "add_new": False}]},
                      headers=h(ADM))
-    bad = c.post(f"/api/messages/{yid}/yarn", json={"month": now, "rows": [{"given": "MU Mystery", "price": 300, "yarn": None, "add_new": True}]},
+    bad = c.post(f"/api/messages/{yid}/yarn", json={"month": last, "rows": [{"given": "MU Mystery", "price": 300, "yarn": None, "add_new": True}]},
                  headers=h(ADM))
-    check(f"{k} a row with no yarn picked and not Add as new is not saved (400: nothing to save); a name whose count does not read "
-          "cannot be added (400); no version written for either",
-          nothing.status_code == 400 and bad.status_code == 400 and len(versions()) == len(v1), nothing.text[:150] + bad.text[:150])
+    check(f"{k} a row with no yarn picked and not Add as new is not saved (400: nothing to save); a name that is not in the message "
+          "is refused (400); no version written for either",
+          nothing.status_code == 400 and bad.status_code == 400 and "not a yarn price in this message" in bad.json().get("error", "")
+          and len(versions()) == len(v1), nothing.text[:150] + bad.text[:150])
+
+    def yarn_row(name):
+        common._cache.pop("#rates", None)
+        yr = common.get_masters()["Yarn_Rates"]
+        hit = yr[yr["Yarn key"].astype(str) == name]
+        return {col: str(hit.iloc[0][col]) for col in ("Blend", "Count", "Count Ne (resultant)", "Similar names", "Dye charge")
+                if col in hit.columns} if len(hit) else None
+    before60 = yarn_row("Cotton 60S")
+    ys2 = send(AMY, to=[ADM], text="One more", table=[["Yarn", "Rs/kg"], ["Cotton 60S", "710"]])
+    y2 = ys2.json().get("id") if ys2.status_code == 200 else None
+    an = c.post(f"/api/messages/{y2}/yarn", json={"month": now, "rows": [{"given": "Cotton 60S", "price": 710, "yarn": None, "add_new": True}]},
+                headers=h(ADM))
+    common._cache.pop("#rates", None)
+    check(f"{k} \"Add as new\" of a yarn the list has (Cotton 60S) changes its price alone: nothing added, its Blend, Count, Ne, "
+          "Similar names and Dye charge as they were",
+          an.status_code == 200 and an.json()["saved"] == 1 and an.json()["added"] == 0 and before60 is not None
+          and yarn_row("Cotton 60S") == before60
+          and {r["key"]: r for r in yarn_prices.page(now)["rows"]}.get("Cotton 60S", {}).get("rate") == 710, f"{an.text[:200]} {before60}")
     no_yarn = c.get(f"/api/messages/{m1.get('id')}/yarn", headers=h(ADM))
     check(f"{k} a table with no yarn prices: Apply refused (404 to the Admin, who was not sent it; 400 to one who was)",
           no_yarn.status_code in (400, 404), no_yarn.text[:150])
