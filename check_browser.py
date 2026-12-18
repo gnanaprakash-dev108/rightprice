@@ -635,6 +635,9 @@ def smoke(browser, p, app, rich, check):
             page.errors = []
             page.on("console", lambda m, pg_=page: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
             page.on("pageerror", lambda e, pg_=page: pg_.errors.append(str(e)))
+            # a request that never finished is named in the detail, so a script cut off on GitHub says which one and why
+            page.failed = []
+            page.on("requestfailed", lambda r, pg_=page: pg_.failed.append(f"{urllib.parse.urlsplit(r.url).path} {r.failure}"))
             # dec11 check 12: no request to any other site (the libraries and their icons are the app's own files)
             page.away = set()
             page.on("request", lambda r, pg_=page: pg_.away.add(urllib.parse.urlsplit(r.url).netloc) if r.url.startswith("http") and not r.url.startswith(app.base) else None)
@@ -648,7 +651,7 @@ def smoke(browser, p, app, rich, check):
             good = not page.errors and wide <= 1 and "could not be loaded" not in txt and bool(txt.strip()) and not page.away and not blank
             check(f"Smoke: {addr.split('|')[0] if addr.startswith('item/') else addr} opens on {label} ({block}): drawn, no error, nothing sideways, "
                   "no request to another site, every icon drawn", good,
-                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, other sites {sorted(page.away)}, blank icons {blank[:5]}, text {txt[:120]!r}")
+                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, other sites {sorted(page.away)}, blank icons {blank[:5]}, failed requests {page.failed[:5]}, text {txt[:120]!r}")
             page.close()
         ctx.close()
     look_c12(browser, app, check)
