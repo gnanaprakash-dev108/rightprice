@@ -55,6 +55,8 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 ## To-do, ranked (GP sets the order; Claude updates it at the end of every job)
 
+- 18 Dec 2026: Messages (@, line messages, Excel paste, Apply to Yarn prices), the bell's Today · Messages · Settings and the 1:31 PM push: PR 135 (see HANDOVER).
+
 **Done 17-18 Dec 2026, "Market prices like a trading app" (GP's go; plan doc https://claude.ai/artifact/UHVtvbpFE5JPUTDDo57iCF):**
 stage 1 PR 127 (no explanation text, side panel menus, full-width tables, compact head, sub-tabs as a toolbar switch,
 returns in brackets), stage 2 PR 128 (FBIL USD/EUR fetched daily, ECB backup, 7 AM "Market today"), stage 3 PR 129
