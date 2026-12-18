@@ -116,7 +116,9 @@
       h("td", { "data-label": "Web address" }, s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener", class: "ib-url", title: s.url }, short(s.url)) : "—"),
       h("td", { "data-label": "Gives", class: "ib-gives" }, h("span", { class: "ib-cut", title: s.gives || "" }, s.gives || "—")),
       h("td", { "data-label": "How often", class: "nw" }, s.reader ? s.how_often : h("span", { class: "ib-tobuild" }, s.how_often)),
-      h("td", { "data-label": "Last read", class: "nw" }, s.last_read ? when(s.last_read) : "—"),
+      // a last reading that failed says so in a few words, the whole error on hover (18 Dec 2026: the WPI's certificate)
+      h("td", { "data-label": "Last read", class: "nw" }, s.last_read ? when(s.last_read) : "—",
+        s.last_status ? h("span", { class: "ib-failed", title: s.last_error || s.last_status }, " · " + s.last_status) : null),
       h("td", { "data-label": "Prices", class: "n" }, fmt(s.prices || 0, 0)),
       h("td", { "data-label": "On", class: "ib-on" }, sw(s)),
       // an admin's Delete forever (GP, 15-16 Dec 2026): an address a person added, one click; never a built-in reader

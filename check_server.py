@@ -4184,11 +4184,32 @@ def forecast_checks(c, check):
         roots = open(certifi.where(), "rb").read()
         ok_inter = [pi.intermediate_ok(inter, roots, leaf_c), pi.intermediate_ok(leaf_c, roots), pi.intermediate_ok(inter, roots + b"\n" + inter.public_bytes(
             __import__("cryptography.hazmat.primitives.serialization", fromlist=["Encoding"]).Encoding.PEM), leaf_c)]
+        cross = open(os.path.join(HERE, "checks", "fixtures", "isrg_root_yr_by_x1.der"), "rb").read()
+        web_ca = {"http://yr1.i.lencr.org/": inter.public_bytes(__import__("cryptography.hazmat.primitives.serialization", fromlist=["Encoding"]).Encoding.DER),
+                  "http://yr.i.lencr.org/": cross}
+        asked = []
+        chain = pi.issuer_chain(leaf, roots, lambda u: asked.append(u) or web_ca[u])
+        wrong = pi.issuer_chain(leaf, roots, lambda u: web_ca["http://yr1.i.lencr.org/"])         # YR1 handed back for its own issuer
+        from cryptography.x509 import DNSName as _dns
+        from cryptography.x509.verification import PolicyBuilder as _pb, Store as _store
+        import datetime as _dtc
+        shipped = _x509.load_pem_x509_certificates(open(os.path.join(HERE, "certs", "letsencrypt_yr1_chain.pem"), "rb").read())
+        verifier = _pb().store(_store(_x509.load_pem_x509_certificates(roots))).time(_dtc.datetime(2026, 12, 18)).build_server_verifier(_dns("eaindustry.nic.in"))
+        full = len(verifier.verify(leaf_c, shipped))
+        bundle = pi.roots_for("eaindustry.nic.in", certifi.where())
+        scoped = pi.roots_for("example.org", certifi.where()) == certifi.where() and open(bundle, "rb").read().startswith(roots)
     ck("a site that sends its certificate without its issuer's (eaindustry.nic.in): the issuer's address is read from its certificate, "
        "and a fetched issuer is used only when it is a certificate authority's, in date, that signed the site's certificate and is "
-       "signed by a trusted root; Let's Encrypt's YR1 is signed by ISRG Root YR, which certifi does not hold yet, so it is refused "
-       "(the WPI is then read from its saved copy); a site's own certificate is refused; the fetched certificate is never itself a root",
+       "signed by a trusted root; Let's Encrypt's YR1 is signed by ISRG Root YR, which certifi does not hold yet, so YR1 alone is refused; "
+       "a site's own certificate is refused; the fetched certificate is never itself a root",
        pi.issuer_address(leaf) == "http://yr1.i.lencr.org/" and ok_inter == [False, False, False], str(ok_inter))
+    ck("the WPI's certificate (18 Dec 2026, live: 'unable to get local issuer certificate'): the issuers are read up from the site's "
+       "certificate, YR1 then ISRG Root YR cross-signed by ISRG Root X1 (in certifi), each checked as the signer of the one below; a "
+       "wrong issuer gives nothing; the two public certificates shipped in certs/ complete the chain to a trusted root, added to the "
+       "roots for eaindustry.nic.in only (verification stays on)",
+       [c.subject.rfc4514_string() for c in chain] == ["CN=YR1,O=Let's Encrypt,C=US", "CN=Root YR,O=ISRG,C=US"]
+       and asked == ["http://yr1.i.lencr.org/", "http://yr.i.lencr.org/"] and wrong == [] and full == 4 and scoped,
+       str((asked, len(chain), full, scoped)))
     # ---- GP's rule, on made-up series: a strongly seasonal price is better forecast by the same month last year; a random walk is not
     import math as _m
     import random as _r
@@ -5391,7 +5412,7 @@ def assistant_checks():
               len(cot) == cot0 + 2 and cot[-1] == cot[-2] and cm["added"]["Price"] == 55555 and cm["added"]["row"] == cot0 + 1
               and cm["latest_before"]["row"] == newest + 1 and cm["latest_before"]["Date"] == cot_before["rows"][newest][di]
               and cm["latest_before"]["Price"] == cot_before["rows"][newest][pi_]
-              and vv[-2][1:] == (AI, f"Cotton price added: {day}, Rs 55555") and vv[-1][1] == "gp@example.com"
+              and vv[-2][1:] == (AI, f"Cotton price added: {day}, Rs 55,555") and vv[-1][1] == "gp@example.com"
               and same_refusal(call("add_cotton_price", date="not a date", price_per_candy=5), web("POST", "/api/cotton", json={"date": "not a date", "price": 5}))
               and same_refusal(call("add_cotton_price", date=day, price_per_candy=-5), web("POST", "/api/cotton", json={"date": day, "price": -5})), str(cm)[:200])
 

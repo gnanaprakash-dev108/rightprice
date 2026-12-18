@@ -420,7 +420,9 @@ def read_rate_master_cotton(table):
     raw = []
     for r in table.to_dict("records"):
         d = pd.to_datetime(r.get("Date"), errors="coerce")
-        if pd.isna(d) or "shankar" not in str(r.get("Variety", "")).lower():
+        v = r.get("Variety")
+        v = "" if v is None or (isinstance(v, float) and math.isnan(v)) else str(v)
+        if pd.isna(d) or re.sub(r"[^a-z0-9]", "", v.lower()) not in ("", "shankar6"):     # Shankar-6 alone (blank is Shankar-6), as rules/common.cotton_variety
             continue
         raw.append(("rm.s6", _month(d.year, d.month), _num(r.get("Price")), {}))
     return _monthly(raw), {"rm.s6": {"label": "Rate master: Shankar-6 cotton price history", "unit": "Rs/candy", "fibre": "cotton",

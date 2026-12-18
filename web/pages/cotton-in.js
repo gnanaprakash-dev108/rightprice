@@ -1,8 +1,8 @@
 /* Market prices > Cotton prices > Bring in prices (FE-Market-CottonIn; IA v3 part D5). GP, 17 Dec 2026 ("Market prices like a
-   trading app", stage 3): "Sites read every day": CAI's upcountry spot rates, CCI's daily sale prices, MCX cotton candy and
-   ICE cotton No. 2 / Cotlook A, each with its link, how often, when it was last read and an on/off switch (an Admin's,
-   do:edit_rates; stored on the server, rules/cotton_sites.py). CAI is read for real (its dated Upcountry Spot Rates PDF);
-   the others have no free page to read yet: Read now on them says Coming soon (only when clicked). A site's readings wait
+   trading app", stage 3): "Sites read every day": CAI's upcountry spot rates, CCI's daily sale prices, MCX cotton candy, ICE cotton
+   No. 2 and the Cotlook A Index, each with its link, how often, when it was last read and an on/off switch (an Admin's,
+   do:edit_rates; stored on the server, rules/cotton_sites.py). CAI, CCI and Cotlook are read for real (18 Dec 2026); MCX
+   and ICE have no free page a program may read: Read now on them says Coming soon (only when clicked). A site's readings wait
    for a person's OK, every time (Keep / Discard); kept, they join the cotton prices. Under it, folded under "Add a price",
    the form to add a Shankar-6 price by hand (POST /api/cotton, the rate master's cotton prices, as before). */
 (function () {
@@ -10,7 +10,7 @@
   const { $, h, fmt, day, when, getJSON, postJSON, toast, can } = RP.kit;
 
   RP.page("cotton-in", { title: "Bring in prices", section: "Prices", v3: true }, async (arg, ctx) => {
-    ctx.info("CAI's upcountry spot rates are read once a day from 4 PM India time (CAI publishes at about 3 PM), Monday to Saturday, for a site switched on (tried again until 8 PM while nothing new has come): Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. Every reading waits for a person's OK (Keep) before it joins the cotton prices. No yarn rate changes with a cotton price.");
+    ctx.info("Each site switched on is read once a day from 4 PM India time, Monday to Saturday (tried again until 8 PM while nothing new has come). CAI: Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. CCI: its floor price for e-auction, a price per branch and variety, rupees a candy. Cotlook: the A Index, world cotton in US cents a pound (published at 2:30 PM GMT, so the day before's is read), its own series. MCX and ICE have no free page a program may read. Every reading waits for a person's OK (Keep) before it joins the cotton prices. No yarn rate changes with a cotton price.");
     let d = null;
     try { d = await getJSON("/api/cotton-sites"); } catch (e) { d = null; }
     const admin = can("do:edit_rates");
@@ -47,6 +47,9 @@
           h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Read now")), h("th", { scope: "col" }, "On"))), h("tbody", {}, d.sites.map(row)))), msg);
   }
 
+  // a reading's figure: rupees a candy, or a world index in its own unit (Cotlook's A Index, US cents a pound)
+  const money = r => /candy/i.test(r.unit || "") || /^Rs/.test(r.unit || "") ? `Rs ${fmt(r.price, 0)}` : `${fmt(r.price, 2)} ${r.unit}`;
+
   function readingsCard(d, admin, ctx) {
     const msg = h("div", { "aria-live": "polite" });
     const decide = async (id, keep) => {
@@ -56,11 +59,11 @@
     const waiting = d.waiting || [], recent = (d.recent || []).filter(r => r.status !== "waiting");
     return h("div", { class: "card cotin-readings" }, h("h2", {}, waiting.length ? `Waiting for your OK (${waiting.length})` : "Readings"),
       waiting.length ? h("ul", { class: "cotin-wait" }, waiting.map(r => h("li", { "data-reading": r.id },
-        h("span", {}, h("b", {}, `${r.variety} Rs ${fmt(r.price, 0)}`), h("span", { class: "sub" }, ` ${day(r.day)} · ${r.site.toUpperCase()}`)),
+        h("span", {}, h("b", {}, `${r.variety} ${money(r)}`), h("span", { class: "sub" }, ` ${day(r.day)} · ${r.site.toUpperCase()}`)),
         admin ? h("span", { class: "cotin-btns" }, h("wa-button", { size: "small", variant: "brand", onclick: () => decide(r.id, true) }, "Keep"),
           h("wa-button", { size: "small", variant: "neutral", appearance: "outlined", onclick: () => decide(r.id, false) }, "Discard")) : null)))
         : h("p", { class: "empty" }, "Nothing waiting."),
-      recent.length ? h("ul", { class: "cotin-recent" }, recent.slice(0, 5).map(r => h("li", {}, `${day(r.day)} · ${r.variety} Rs ${fmt(r.price, 0)}`, h("span", { class: "sub" }, ` ${r.status === "kept" ? "Kept" : r.status === "discarded" ? "Discarded" : r.status}`)))) : null, msg);
+      recent.length ? h("ul", { class: "cotin-recent" }, recent.slice(0, 5).map(r => h("li", {}, `${day(r.day)} · ${r.variety} ${money(r)}`, h("span", { class: "sub" }, ` ${r.status === "kept" ? "Kept" : r.status === "discarded" ? "Discarded" : r.status}`)))) : null, msg);
   }
 
   // the form to add a price by hand, folded (GP, 17 Dec 2026); Enter in a box adds the price, as before

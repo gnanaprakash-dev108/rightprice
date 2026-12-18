@@ -4,6 +4,8 @@ the readers are yarn_sources.py's, the readings and their review rules/yarn_data
 W1. The table of yarn web sites: the readers built into the code that give yarn prices or indices (yarn_sources.SOURCES:
     the wholesale price index's yarn items, the Textile Commissioner's cotton yarn prices) and the web addresses a person added
     (db/212_yarn_sheets.sql yarn_web_site). Each: name, web address, what it gives, how often, last read, prices held, on/off.
+    A last reading that failed says so in a few words beside its time ("Failed: certificate", failed_words), the error in full
+    on hover; the next week's reading tries again.
     Cotton's sites are Cotton's (GP: cotton and yarn never mix), so they are not listed here.
 W2. On/off (do:edit_rates, an Admin's alone): a built-in reader's switch is the yarn data's own source switch (rules/yarn_data.py
     change_settings: off, it is not read and what was kept from it is left out of the forecast); an added address's is its own.
@@ -70,20 +72,37 @@ def sites_page(can_edit=False):
     """GET /api/yarn-web/sites (W1, W4)."""
     st = yarn_data._settings()
     held = yarn_data.held_summary()
-    last = {}
-    for f in data_yarn.fetches(200):
-        if f["status"] in ("review", "kept", "discarded") and f["source"] not in last:
+    last, why = {}, {}
+    for f in data_yarn.fetches(200):            # newest first: each reader's last reading that ended
+        if f["status"] in ("review", "kept", "discarded", "failed") and f["source"] not in last:
             last[f["source"]] = f["asked_at"]
+            if f["status"] == "failed":
+                why[f["source"]] = (failed_words(f.get("error")), str(f.get("error") or "")[:300])
     rows = []
     for k in YARN_READERS:
         s = ys.SOURCES[k]
         rows.append({"id": "src:" + k, "name": s["name"], "url": s["url"], "gives": s["what"], "how_often": "Weekly",
-                     "last_read": last.get(k), "prices": sum(x["months"] for x in held.get(k, [])), "on": yarn_data.source_on(k, st),
+                     "last_read": last.get(k), "last_status": why.get(k, ("", ""))[0], "last_error": why.get(k, ("", ""))[1], "prices": sum(x["months"] for x in held.get(k, [])), "on": yarn_data.source_on(k, st),
                      "reader": True, "why_off": "" if yarn_data.source_on(k, st) else (s["why_off"] or "")})
     for a in _added():
         rows.append({"id": f"web:{a['id']}", "name": a["name"], "url": a["url"], "gives": a["gives"], "how_often": "Reader to be built",
                      "last_read": None, "prices": 0, "on": a["on"], "reader": False, "why_off": ""})
     return {"sites": rows, "waiting": waiting(), "can_edit": bool(can_edit)}
+
+
+def failed_words(error):
+    """W1: a failed reading in a few plain words for Last read ("Failed: certificate"); the whole error is kept beside it."""
+    e = str(error or "")
+    if re.search(r"CERTIFICATE_VERIFY_FAILED|SSLError|certificate", e, re.I):
+        return "Failed: certificate"
+    if re.search(r"timed? ?out|Timeout", e, re.I):
+        return "Failed: timed out"
+    hit = re.search(r"answered (\d{3})", e)
+    if hit:
+        return f"Failed: the site answered {hit.group(1)}"
+    if re.search(r"could not be found|NameResolution|getaddrinfo|ConnectionError|Connection refused|NewConnectionError", e, re.I):
+        return "Failed: site not reached"
+    return "Failed: could not read"
 
 
 def _not_public(url):

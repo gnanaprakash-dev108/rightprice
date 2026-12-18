@@ -3,13 +3,19 @@
 - The sites: CAI's upcountry spot rates (caionline.in), CCI's daily sale prices (cotcorp.org.in), MCX's cotton candy and
   ICE cotton No. 2 / Cotlook A. Each has an on/off switch (an Admin's, do:edit_rates), off at first (CAI's terms allow
   personal, non-commercial use: GP's decision of 29 Nov 2026 kept CAI off until he turns it on).
-- Read for real: CAI only. CAI publishes its "Upcountry Spot Rates" as a dated PDF each working day at about 3 PM, linked
-  from its home page (https://caionline.in/uploads/cards/doc/<16th_December_2026>_CAI_Upcountry_Spot_Rates.pdf). The reader
-  finds the newest link on the home page, reads the PDF (pymupdf) and takes Shankar-6: Gujarat (GUJ) ICS-105, 29 mm, rupees
-  a candy, the current season's column (the same grade yarn_sources.cai_shankar6 reads from CAI's daily JSON).
-  CCI, MCX and ICE / Cotlook have no free page a server may read (CCI's sale results come as daily notices that change form,
-  MCX's and ICE's figures are licensed market data, Cotlook's A Index is for subscribers): a switch and a link only, and
-  "Coming soon" when Read now is asked of them.
+- Read for real (18 Dec 2026): CAI, CCI and Cotlook's A Index.
+  - CAI publishes its "Upcountry Spot Rates" as a dated PDF each working day at about 3 PM, linked from its home page
+    (https://caionline.in/uploads/cards/doc/<16th_December_2026>_CAI_Upcountry_Spot_Rates.pdf). The reader finds the newest
+    link on the home page, reads the PDF (pymupdf) and takes Shankar-6: Gujarat (GUJ) ICS-105, 29 mm, rupees a candy, the
+    current season's column (the same grade yarn_sources.cai_shankar6 reads from CAI's daily JSON).
+  - CCI posts its "Floor price for e-auction" (its daily sale price) as a dated PDF linked from its home page
+    (https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_<n>_FLOOR_PRICE__<17.12.2026>_<season>.pdf): a row per
+    branch and variety, rupees a candy. Each row is its own series, "CCI <branch> <variety> <staple> mm" (robots.txt allows all).
+  - Cotlook's home page (https://www.cotlook.com/) shows the A Index, US cents a pound, with its date (about 2:30 PM GMT, so
+    the 4 PM India time read finds the day before's): its own series, "Cotlook A Index", never mixed with the rupee ones.
+    Cotlook's terms allow reasonable automated reading, the content for personal, non-commercial use (as CAI's): off at first.
+  - MCX and ICE: no free page a server may read (MCX's site answers 403 to a program, its figures are licensed market data;
+    ICE's terms forbid robots and data mining): a switch and a link only, and "Coming soon" when Read now is asked of them.
 - When: on the notifications' timer (rules/notify.py, every 5 minutes), from 4 PM India time, Monday to Saturday, for a
   site switched on (each try claimed: two copies of the app never read twice). "Read now" (Admin) at once.
 - A person's OK, always: every reading waits (cotton_reading, status 'waiting') until a person keeps or discards it on
@@ -37,13 +43,22 @@ RETRY_EVERY = 30               # minutes between those tries
 # kept, its later readings go into the cotton prices by themselves (off until GP says so).
 AUTO_KEEP_AFTER_FIRST = False
 LIMITS = (20000.0, 200000.0)    # a candy's price that reads as one (rupees)
+CENTS = (20.0, 400.0)           # US cents a pound that read as the A Index
+CANDY, CENTS_LB = "Rs per candy", "US cents/lb"
+CCI_HOME = "https://cotcorp.org.in/"
+CCI_PDF = re.compile(r"""(?:https?://cotcorp\.org\.in/)?/?(storage/[^"'<>\s]*FLOOR_PRICE[^"'<>\s]*\.pdf)""", re.I)
+COTLOOK_HOME = "https://www.cotlook.com/"
 
 SITES = [
     {"id": "cai", "name": "CAI upcountry spot rates", "url": "https://caionline.in/details/cai/spot-rates", "how": "Daily, 3 PM",
      "what": "Shankar-6 (GUJ ICS-105, 29 mm), Rs per candy", "reader": True},
-    {"id": "cci", "name": "CCI daily sale prices", "url": "https://cotcorp.org.in/", "how": "Daily", "what": "CCI's sale prices", "reader": False},
+    {"id": "cci", "name": "CCI daily sale prices", "url": "https://cotcorp.org.in/", "how": "Daily",
+     "what": "Floor price for e-auction by branch and variety, Rs per candy", "reader": True},
     {"id": "mcx", "name": "MCX cotton candy", "url": "https://www.mcxindia.com/", "how": "Daily close", "what": "MCX cotton candy futures", "reader": False},
-    {"id": "ice", "name": "ICE cotton No. 2 / Cotlook A", "url": "https://www.cotlook.com/", "how": "Daily close", "what": "World cotton, US cents a pound", "reader": False},
+    {"id": "ice", "name": "ICE cotton No. 2", "url": "https://www.ice.com/products/254/Cotton-No-2-Futures", "how": "Daily close",
+     "what": "World cotton futures, US cents a pound", "reader": False},
+    {"id": "cotlook", "name": "Cotlook A Index", "url": "https://www.cotlook.com/", "how": "Daily, 2:30 PM GMT",
+     "what": "World cotton, US cents a pound", "reader": True},
 ]
 BY_ID = {s["id"]: s for s in SITES}
 
@@ -159,6 +174,119 @@ def read_cai_pdf(data):
     return day, shankar6(rows)
 
 
+# ------------------------------------------------------------------ CCI's floor price PDF
+def dotted_day(text):
+    """The first dd.mm.yyyy date in a text (CCI's file names and sheets) as 'YYYY-MM-DD', or None."""
+    for m in re.finditer(r"(?<!\d)(\d{1,2})[.](\d{1,2})[.](\d{4})(?!\d)", str(text or "")):
+        try:
+            return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def cci_link(html, today=None):
+    """The newest floor price PDF CCI's home page links to (by the date in its file name), or None. With today, a sheet
+    dated still to come (CCI posts some ahead of their auction) is passed over for the newest one up to today."""
+    links = list(dict.fromkeys(CCI_HOME + m.group(1) for m in CCI_PDF.finditer(html or "")))
+    dated = [(dotted_day(x), -i, x) for i, x in enumerate(links) if dotted_day(x)]
+    if today is not None:
+        dated = [d for d in dated if d[0] <= today.isoformat()]
+    return max(dated)[2] if dated else (links[0] if links else None)
+
+
+def parse_cci_text(text):
+    """The words of CCI's floor price sheet -> (day or None, rows [{branch, variety, staple, price}]): each row is a branch
+    written "<Hindi>/<English>", its variety, staple (mm), micronaire range and price in rupees a candy."""
+    lines = [x.strip() for x in str(text or "").splitlines() if x.strip()]
+    day = dotted_day(" ".join(lines))
+    rows = []
+    for i in range(len(lines) - 4):
+        br = re.search(r"/\s*([A-Za-z][A-Za-z .()-]*?)\s*$", lines[i])
+        staple, mic, price = lines[i + 2], lines[i + 3], _num(lines[i + 4])
+        if not br or not re.fullmatch(r"\d{2}(?:\.\d)?\+?", staple) or not re.fullmatch(r"\d(?:\.\d+)?\s*-\s*\d(?:\.\d+)?", mic):
+            continue
+        if price is None or not LIMITS[0] <= price <= LIMITS[1]:
+            continue
+        rows.append({"branch": br.group(1).strip(), "variety": re.sub(r"\s+", " ", lines[i + 1]), "staple": staple, "price": price})
+    return day, rows
+
+
+def read_cci_pdf(data):
+    import pymupdf
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        return parse_cci_text("\n".join(p.get_text() for p in doc))
+
+
+def cci_name(r):
+    return f"CCI {r['branch']} {r['variety']} {r['staple']} mm"
+
+
+# ------------------------------------------------------------------ Cotlook's A Index (its home page)
+def parse_cotlook(html):
+    """Cotlook's home page -> (day 'YYYY-MM-DD' or None, the A Index in US cents a pound or None)."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html or "", "lxml")
+    when = soup.find(id="indexDate")
+    row = soup.find(id="aIndex")
+    parts = [x.get_text(" ").strip() for x in (when, row) if x]
+    text = " ".join(parts) if any(parts) else soup.get_text(" ")       # the whole page only when neither part is there
+    day = None
+    m = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})", text)
+    if m:
+        mo = next((v for k, v in MONTHS.items() if k.startswith(m.group(2).lower()[:3])), None)
+        try:
+            day = dt.date(int(m.group(3)), mo, int(m.group(1))).isoformat() if mo else None
+        except ValueError:
+            day = None
+    v = re.search(r"A Index\s+(\d{2,3}(?:\.\d+)?)", text)
+    value = float(v.group(1)) if v else None
+    return day, (value if value is not None and CENTS[0] <= value <= CENTS[1] else None)
+
+
+# ------------------------------------------------------------------ each site's reader: today -> its readings
+def _text(url):
+    return _hooks["get"](url).decode("utf8", "replace")
+
+
+def _read_cai(today):
+    link = cai_link(_text(CAI_HOME))
+    if not link:
+        raise ValueError("CAI's home page links no Upcountry Spot Rates sheet")
+    sheet_day, price = read_cai_pdf(_hooks["get"](link))
+    day = name_day(link) or sheet_day          # the file name's date first: the sheet's words can carry other dates
+    if not day or not price:
+        raise ValueError("the sheet has no Shankar-6 (GUJ ICS-105, 29 mm) rate")
+    return [{"day": day, "variety": "Shankar-6", "price": price, "unit": CANDY, "source": f"CAI upcountry spot rates, {day} (caionline.in)"}]
+
+
+def _read_cci(today):
+    link = cci_link(_text(CCI_HOME), today)
+    if not link:
+        raise ValueError("CCI's home page links no floor price sheet")
+    sheet_day, rows = read_cci_pdf(_hooks["get"](link))
+    day = dotted_day(link.rsplit("/", 1)[-1]) or sheet_day
+    if not day or not rows:
+        raise ValueError("the floor price sheet has no price a candy")
+    return [{"day": day, "variety": cci_name(r), "price": r["price"], "unit": CANDY, "source": f"CCI floor price for e-auction, {day} (cotcorp.org.in)"}
+            for r in rows]
+
+
+def _read_cotlook(today):
+    day, value = parse_cotlook(_text(COTLOOK_HOME))
+    if not day or value is None:
+        raise ValueError("Cotlook's home page shows no A Index with its date")
+    return [{"day": day, "variety": "Cotlook A Index", "price": value, "unit": CENTS_LB, "source": f"Cotlook A Index, {day} (cotlook.com)"}]
+
+
+READERS = {"cai": _read_cai, "cci": _read_cci, "cotlook": _read_cotlook}
+
+
+def money(price, unit):
+    """A reading's figure in words: "Rs 61,700" for rupees, "98.50 US cents/lb" for the A Index."""
+    return f"Rs {common.inr(price, 0)}" if "candy" in str(unit).lower() or str(unit).startswith("Rs") else f"{price:.2f} {unit}"
+
+
 # ------------------------------------------------------------------ the switches and what was read
 def _sites(c):
     got = {r[0]: r for r in c.all("SELECT site, on_off, trusted, last_read, last_status, changed_at, changed_by FROM cotton_site")}
@@ -199,7 +327,7 @@ def set_switch(payload, who=""):
     p = payload if isinstance(payload, dict) else {}
     site, on = p.get("site"), p.get("on")
     if site not in BY_ID or not isinstance(on, bool):
-        raise common.Refused(400, "Say which site (cai, cci, mcx or ice) and on (true) or off (false).")
+        raise common.Refused(400, "Say which site (" + ", ".join(BY_ID) + ") and on (true) or off (false).")
     with _st().tx(write=KIND) as c:
         c.run("INSERT INTO cotton_site (site, on_off, changed_at, changed_by) VALUES (%s, %s, %s, %s) ON CONFLICT (site) DO UPDATE "
               "SET on_off = EXCLUDED.on_off, changed_at = EXCLUDED.changed_at, changed_by = EXCLUDED.changed_by", (site, on, store._now(), who or ""))
@@ -217,56 +345,62 @@ def _keep(reading, who):
     """A reading into the rate master's cotton prices (rules/rates.add_cotton: one rate version)."""
     from rules import rates
     return rates.add_cotton({"date": reading["day"], "price": reading["price"], "variety": reading["variety"],
-                             "source": reading["source"]}, who=who or AUTO_WHO)
+                             "unit": reading.get("unit") or CANDY, "source": reading["source"]}, who=who or AUTO_WHO)
 
 
 def read(site="cai", who="", today=None, stamp=None):
-    """Read a site now: {site, status, day, price, kept, waiting}. A site with no reader says Coming soon."""
+    """Read a site now: {site, status, day, price, kept, waiting, readings}. A site with no reader says Coming soon. Each of its
+    readings (a variety on a day) waits for a person's OK; one already read is not read again."""
     if site not in BY_ID:
         raise common.Refused(400, "No such site.")
-    if not BY_ID[site]["reader"]:
+    if not BY_ID[site]["reader"] or site not in READERS:
         raise common.Refused(400, f"Coming soon: {BY_ID[site]['name']} has no free page RightPrice may read yet.")
     today = today or clock.today_india()
     try:
-        link = cai_link(_hooks["get"](CAI_HOME).decode("utf8", "replace"))
-        if not link:
-            raise ValueError("CAI's home page links no Upcountry Spot Rates sheet")
-        sheet_day, price = read_cai_pdf(_hooks["get"](link))
-        day = name_day(link) or sheet_day          # the file name's date first: the sheet's words can carry other dates
-        if not day or not price:
-            raise ValueError("the sheet has no Shankar-6 (GUJ ICS-105, 29 mm) rate")
-        if day > today.isoformat():
-            raise ValueError(f"the sheet's date {day} is still to come")
+        got = READERS[site](today)
+        if not got:
+            raise ValueError("nothing to read")
+        ahead = [r for r in got if r["day"] > today.isoformat()]
+        got = [r for r in got if r["day"] <= today.isoformat()]      # a row dated still to come is left out, the rest kept
+        if not got:
+            raise ValueError(f"the sheet's date {max(r['day'] for r in ahead)} is still to come")
+        day = max(r["day"] for r in got)
     except Exception as e:
         status = f"Failed: {str(e)[:160] or type(e).__name__}"
         with _st().tx(write=KIND) as c:
             _mark(c, site, status, stamp)
         return {"site": site, "status": status, "ok": False}
-    reading = {"day": day, "price": price, "variety": "Shankar-6", "source": f"CAI upcountry spot rates, {day} (caionline.in)"}
     with _st().tx(write=KIND) as c:
         trusted = AUTO_KEEP_AFTER_FIRST and bool((c.one("SELECT trusted FROM cotton_site WHERE site = %s", (site,)) or [False])[0])
-        new = c.run("INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (site, day, variety) DO NOTHING", (site, day, "Shankar-6", price, "Rs per candy", reading["source"],
-                                                                  "keeping" if trusted else "waiting", store._now())).rowcount
-    kept = False
+        new = [r for r in got if c.run(
+            "INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (site, day, variety) DO NOTHING", (site, r["day"], r["variety"], r["price"], r["unit"], r["source"],
+                                                          "keeping" if trusted else "waiting", store._now())).rowcount]
+    kept = []
     if new and trusted:
-        try:
-            _keep(reading, AUTO_WHO)
-            kept = True
-        except Exception as e:             # the reading waits for a person instead; the site says why
-            with _st().tx(write=KIND) as c:
-                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = %s AND day = %s AND variety = %s AND status = 'keeping'",
-                      (site, day, "Shankar-6"))
-                status = f"Failed: keeping Shankar-6 ({day}): {str(e)[:120] or type(e).__name__}"
-                _mark(c, site, status, stamp)
-            return {"site": site, "status": status, "ok": False, "day": day, "price": price, "kept": False, "waiting": True}
+        for r in new:
+            try:
+                _keep(r, AUTO_WHO)
+                kept.append(r)
+            except Exception as e:             # this reading and the rest wait for a person instead; the site says why
+                with _st().tx(write=KIND) as c:
+                    c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = %s AND status = 'keeping'", (site,))
+                    for k in kept:
+                        c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s AND variety = %s",
+                              (store._now(), AUTO_WHO, site, k["day"], k["variety"]))
+                    status = f"Failed: keeping {r['variety']} ({r['day']}): {str(e)[:120] or type(e).__name__}"
+                    _mark(c, site, status, stamp)
+                return {"site": site, "status": status, "ok": False, "day": r["day"], "price": r["price"], "kept": False, "waiting": True}
+    first = got[0]
     status = ("Kept" if kept else "Waiting for an OK") if new else ("Nothing new" if day < today.isoformat() else "Already read")
+    what = f"{first['variety']} {money(first['price'], first['unit'])}" if len(got) == 1 else f"{len(new) or len(got)} prices"
     with _st().tx(write=KIND) as c:
-        if kept:
+        for k in kept:
             c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s AND variety = %s",
-                  (store._now(), AUTO_WHO, site, day, "Shankar-6"))
-        _mark(c, site, f"{status}: Shankar-6 Rs {common.inr(price, 0)} ({day})", stamp)
-    return {"site": site, "status": status, "ok": True, "day": day, "price": price, "kept": kept, "waiting": bool(new and not trusted)}
+                  (store._now(), AUTO_WHO, site, k["day"], k["variety"]))
+        _mark(c, site, f"{status}: {what} ({day})", stamp)
+    return {"site": site, "status": status, "ok": True, "day": day, "price": first["price"], "kept": bool(kept),
+            "waiting": bool(new and not trusted), "readings": len(new)}
 
 
 def read_now(payload, who=""):
@@ -281,15 +415,15 @@ def decide(payload, who=""):
     if not isinstance(keep, bool) or not isinstance(rid, int):
         raise common.Refused(400, "Say which reading (id) and keep (true) or discard (false).")
     with _st().tx(write=KIND) as c:
-        got = c.one("SELECT site, day, variety, price, source FROM cotton_reading WHERE id = %s AND status = 'waiting'", (rid,))
+        got = c.one("SELECT site, day, variety, price, source, unit FROM cotton_reading WHERE id = %s AND status = 'waiting'", (rid,))
         if not got:
             raise common.Refused(409, "That reading was decided already.")
         c.run("UPDATE cotton_reading SET status = %s, decided_at = %s, decided_by = %s WHERE id = %s",
               ("keeping" if keep else "discarded", store._now(), who or "", rid))
-    site, day, variety, price, source = got
+    site, day, variety, price, source, unit = got
     if keep:
         try:
-            _keep({"day": day, "price": float(price), "variety": variety, "source": source}, who)
+            _keep({"day": day, "price": float(price), "variety": variety, "source": source, "unit": unit}, who)
         except Exception:
             with _st().tx(write=KIND) as c:
                 c.run("UPDATE cotton_reading SET status = 'waiting', decided_at = NULL, decided_by = '' WHERE id = %s", (rid,))

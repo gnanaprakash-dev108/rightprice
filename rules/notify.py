@@ -265,7 +265,9 @@ def message(picks, figs, prev=None, today=None, fx_first=FX_FIRST):
             text = f"{f['count'] if short else f['name']} Rs {_money(f['value'], 'yarn')}"
             blend = f["blend"]
         elif f["kind"] == "cotton":
-            text = f"{f['name']} Rs {_money(f['value'], 'cotton')} a candy"
+            unit = str(f.get("unit") or "Rs/candy")          # a world index (Cotlook's A Index) in its own unit, never rupees
+            text = (f"{f['name']} Rs {_money(f['value'], 'cotton')} a candy" if "candy" in unit.lower()
+                    else f"{f['name']} {f['value']:.2f} {unit}")
         else:
             text = f"{f['name']} Rs {_money(f['value'], 'fx')}"
         extra = [x for x in (changes[p], f.get("label")) if x]

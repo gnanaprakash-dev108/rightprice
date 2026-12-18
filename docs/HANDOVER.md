@@ -30,6 +30,14 @@ cotton site reads run in the notifications wake (RIGHTPRICE_FX_TIMER); weekly ya
 (RIGHTPRICE_YARN_WEB_TIMER). Cotton and yarn web readings always wait for a person's Keep. Only CAI cotton and the built-in
 yarn readers really read; a person-added address is stored as "reader to be built".
 
+**18 Dec 2026 (GP's two items):** (1) the weekly WPI read failed on live with "certificate verify failed: unable to get local
+issuer certificate": eaindustry.nic.in sends only its own certificate (Let's Encrypt YR1), and YR1's issuer ISRG Root YR is not in
+certifi yet. Fixed with verification on: `certs/letsencrypt_yr1_chain.pem` (YR1 + Root YR cross-signed by ISRG Root X1) added to
+the roots for that host only (`price_import.EXTRA_CA`), and the issuer walk now follows up to 3 levels. A failed reading shows on
+Bring in prices > Web sites as "Failed: certificate". (2) Cotton readers: CCI's daily floor price PDF (a series per branch and
+variety, Rs/candy) and Cotlook's A Index (home page, US cents/lb, its own series) now read; MCX (403 to programs, licensed data) and
+ICE (terms forbid robots) stay a link and a switch. Every reading still waits for a person's Keep.
+
 ## Who and what
 
 - **GP** owns RightPrice and is a fabric buyer. He uses it to know the fair ex-mill price (Rs/m) of woven fabric and to

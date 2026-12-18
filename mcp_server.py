@@ -815,11 +815,15 @@ def purchase_costing_status() -> dict:
 @tool(mirrors="GET /api/cotton")
 def cotton_prices(last: int = 60) -> dict:
     """Cotton prices held in the rate master (Shankar-6, rupees per candy), oldest to newest: the last `last` of them, how
-    many there are, the unit and the latest source. A price is added with add_cotton_price."""
+    many there are, the unit and the latest source. Any other variety kept (a CCI floor price, Cotlook's A Index in US
+    cents/lb) is under other_varieties, each with its own unit: never compare it with Shankar-6. A price is added with
+    add_cotton_price."""
     c = _s().dashboard.cotton()
     n = max(1, min(int(last or 60), 5000))
     return {"prices": [{"date": d, "price": p} for d, p in c["points"][-n:]], "held": len(c["points"]),
-            "first_date": c["points"][0][0] if c["points"] else None, "unit": c["unit"], "latest_source": c["source"]}
+            "first_date": c["points"][0][0] if c["points"] else None, "unit": c["unit"], "latest_source": c["source"],
+            "other_varieties": [{"variety": o["variety"], "unit": o["unit"], "latest_source": o["source"], "held": len(o["points"]),
+                                 "prices": [{"date": d, "price": p} for d, p in o["points"][-n:]]} for o in c.get("others", [])]}
 
 
 @tool(mirrors="GET /api/suppliers")
@@ -1106,9 +1110,9 @@ def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_
     gave; if anyone saved the rates since, nothing is added (409). Recorded as "AI assistant" on the database."""
     import pandas as pd
     s = _s()
-    cot = s.common.get_masters()["Cotton_Prices"]
-    dates = pd.to_datetime(cot["Date"], errors="coerce")
-    newest = None if dates.isna().all() else int(dates.reset_index(drop=True).idxmax())
+    cot = s.common.get_masters()["Cotton_Prices"].reset_index(drop=True)
+    s6 = s.common.shankar6_prices(cot)          # the newest Shankar-6 price: never a CCI or Cotlook row kept beside it
+    newest = None if s6.empty else int(s6.index[-1])
     was = None if newest is None else _rows_as_dicts(s.common.records(cot.iloc[[newest]]), newest + 1)[0]
     x, y = _num((was or {}).get("Price")), _num(price_per_candy)
     try:            # a bad date, a date to come, or a price of 0 or below: the rule's own refusal comes first

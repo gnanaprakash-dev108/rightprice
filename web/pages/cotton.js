@@ -20,17 +20,20 @@
     let picked = list.find(it => it.id === decodeURIComponent(arg || "")) || list[0], chart = null;
     const left = h("div", { class: "card cot-main" }), rows = h("tbody", {});
     const unitWords = it => /candy/i.test(it.unit) ? "Rs per candy (356 kg)" : it.unit;
+    // a world index (Cotlook's A Index, US cents a pound, 18 Dec 2026) never reads as rupees
+    const rs = it => /candy/i.test(it.unit) || /^Rs/.test(it.unit || "");
+    const money = (it, v) => rs(it) ? "Rs " + fmt(v, 0) : "US¢ " + fmt(v, 2);
     function drawLeft() {
       if (chart) chart.destroy();
       const it = picked, old = Math.round((Date.now() - Date.parse(it.date)) / 864e5);
-      const big = h("span", { class: "cot-big num" }, "Rs " + fmt(it.value, 0)), ch = h("span", { class: "cot-ch" }), box = h("div", { class: "cot-chart" });
+      const big = h("span", { class: "cot-big num" }, money(it, it.value)), ch = h("span", { class: "cot-ch" }), box = h("div", { class: "cot-chart" });
       left.replaceChildren(h("div", { class: "cot-lbl" }, `${it.name} · ${unitWords(it)}`), h("div", { class: "cot-bigrow" }, big, ch),
         h("div", { class: "cot-asof" + (old > 30 ? " cot-stale" : "") }, "As of " + day(it.date) + (old > 30 ? ` · ${old} days old` : "")), box);
       let last = null;
       const show = info => { last = info; if (info.change === null) { ch.className = "cot-ch rp-flat-t"; ch.textContent = ""; return; }
-        ch.className = "cot-ch rp-" + upDown(Math.round(info.change)) + "-t"; ch.textContent = `${info.change > 0 ? "+" : info.change < 0 ? "−" : ""}${fmt(Math.abs(info.change), 0)} (${pctSigned(info.pct, 2)}) ${info.range}`; };
-      chart = lastChart = RP.priceChart(box, { points: it.points, range: "1Y", digits: 0, label: `${it.name} over time`, onRange: show,
-        onHover: p => { if (p) { big.textContent = "Rs " + fmt(p.value, 0); ch.className = "cot-ch rp-flat-t"; ch.textContent = day(p.day); } else { big.textContent = "Rs " + fmt(it.value, 0); if (last) show(last); } } });
+        ch.className = "cot-ch rp-" + upDown(Math.round(info.change)) + "-t"; ch.textContent = `${info.change > 0 ? "+" : info.change < 0 ? "−" : ""}${fmt(Math.abs(info.change), rs(it) ? 0 : 2)} (${pctSigned(info.pct, 2)}) ${info.range}`; };
+      chart = lastChart = RP.priceChart(box, { points: it.points, range: "1Y", digits: rs(it) ? 0 : 2, label: `${it.name} over time`, onRange: show,
+        onHover: p => { if (p) { big.textContent = money(it, p.value); ch.className = "cot-ch rp-flat-t"; ch.textContent = day(p.day); } else { big.textContent = money(it, it.value); if (last) show(last); } } });
     }
     function drawRows() {
       rows.replaceChildren(...list.map(it => {

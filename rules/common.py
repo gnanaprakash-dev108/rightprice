@@ -109,6 +109,26 @@ def get_masters():
     return get_masters_at()[1]
 
 
+SHANKAR6 = "Shankar-6"
+
+
+def cotton_variety(v):
+    """A cotton price row's variety as one name: blank, or Shankar-6 written any way, is "Shankar-6"; any other as written."""
+    s = "" if v is None or (isinstance(v, float) and math.isnan(v)) else str(v).strip()
+    return SHANKAR6 if re.sub(r"[^a-z0-9]", "", s.lower()) in ("", "nan", "none", "shankar6") else s
+
+
+def shankar6_prices(cot):
+    """The rate master's Shankar-6 cotton prices alone (a blank variety is Shankar-6), dated and priced, oldest first. Every
+    reader of "the cotton price" (Home's tile, Insights, /api/cotton, add_cotton_price's check) goes through this, so a CCI
+    floor price or Cotlook's A Index (US cents/lb) kept beside them is never taken for Shankar-6."""
+    cot = cot.copy()
+    if "Variety" in cot.columns:
+        cot = cot[cot["Variety"].map(cotton_variety) == SHANKAR6]
+    cot = cot.assign(Date=pd.to_datetime(cot["Date"], errors="coerce"), Price=pd.to_numeric(cot["Price"], errors="coerce"))
+    return cot.dropna(subset=["Date", "Price"]).sort_values("Date", kind="stable")
+
+
 def clean(v):
     """A value JSON can carry: no NaN, no numpy or pandas types."""
     if v is None:
