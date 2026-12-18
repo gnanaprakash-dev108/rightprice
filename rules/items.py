@@ -31,7 +31,7 @@ def item_log(key: str):
         raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
     from rules import rightcost
     rightcost.owned_or_404([key], read=True)        # H9 (a line shared with the person to look at: its Log too)
-    log = _status_rows(store.get().read_item_log(key))
+    log = _status_rows(store.get().read_item_log(key, limit=None))
     if key.startswith("Fabric list|"):      # GP, 16 Dec 2026: each choice changed in New cost ("PPI 90 → 80"), with who and when
         from rules import fabric_list
         from foundation import audit
@@ -51,7 +51,11 @@ def item_log(key: str):
         if made:
             log.append(dict(made, key=key))
     names = rightcost.people_names()
+    looker = rightcost.viewer_now()
+    shared = key.startswith("Fabric list|") and not rightcost.keys_owned([key], looker)     # only shared with them to look at
     for e in log:
+        if shared and (e.get("by") or "").lower() != looker.email:       # who else changed it is not said (OWNER_FIELDS, 17 Dec)
+            e["by"], e["hidden"] = "", True
         e["by_name"] = rightcost.owner_name(e.get("by") or "", names) if e.get("by") else ""
     log.sort(key=lambda e: (str(e["at"]), e.get("action") != "Created"), reverse=True)
     return {"key": key, "log": log}
@@ -65,7 +69,7 @@ def _status_rows(kept):
         if not changed:                     # set again to the same: still a row, as before (nothing changed in it)
             changed = [("status", was["status"], e.get("status") or "")]
         out.append(dict(e, action="Changed", kind="status", field=" and ".join(f.capitalize() for f, _, _ in changed),
-                        **{"from": "; ".join((a or "(blank)") for _, a, _ in changed),
+                        **{"from": "; ".join((a or ("Not started" if f == "status" else "(blank)")) for f, a, _ in changed),
                            "to": "; ".join((b or ("Not started" if f == "status" else "(blank)")) for f, _, b in changed)}))
         was = {"status": e.get("status") or "", "remarks": e.get("remarks") or ""}
     return out[::-1]
@@ -96,8 +100,13 @@ def _created(line_id):
     import datetime as dt
     from foundation import clock
     from rules import calculator
-    p = calculator.placing().get(str(line_id)) or {}
-    up = p.get("upload") or {}
+    import data_calculator as dc
+    with store.get().tx() as c:          # this one line and its upload, not every row (cold review)
+        got = c.one(f"SELECT r.owner_email, {', '.join('u.' + x.strip() for x in dc.UPLOAD.split(','))} FROM calc_row r "
+                    "LEFT JOIN calc_upload u ON u.id = r.upload_id WHERE r.quote_id = %s", (str(line_id),))
+    cols = [x.strip() for x in dc.UPLOAD.split(",")]
+    p = {"owner_email": got[0]} if got else {}
+    up = dict(zip(cols, got[1:])) if got else {}
     try:
         at = dt.datetime.strptime(str(line_id)[:14], "%Y%m%d%H%M%S").replace(tzinfo=clock.IST)
         at = at.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")

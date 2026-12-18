@@ -199,10 +199,10 @@ function renderDetail(main) {
     if (kept === undefined) loadItemLog(k);
     // GP, 18 Dec 2026: the Log as WFX's change log: When · Action · Changed by · Field · From · To · Where, newest first
     const how = e => e.how && e.how !== "typed" ? e.how : "";
-    const changes = (kept || []).map(e => ({ at: e.at, kind: e.kind || (e.change ? "inputs" : "status"), action: e.action || "Changed", by: e.by_name || e.by || "",
+    const changes = (kept || []).map(e => ({ at: e.at, kind: e.kind || (e.change ? "inputs" : "status"), action: e.action || "Changed", by: e.hidden ? "\u2014" : e.by_name || e.by || "",
       field: e.field != null ? e.field : e.change ? "" : "Status", from: e.from || "", to: e.to != null ? e.to : e.change || e.status || "Not started", how: how(e) }));
     const ng = state.negos[k] || {}, stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
-    const nego = (at, action, by, e) => ({ at, kind: "nego", action, by: by || "", field: "Negotiation step", from: action === "Removed" ? stepText(e) : "", to: action === "Removed" ? "" : stepText(e), how: "" });
+    const nego = (at, action, by, e) => ({ at, kind: "nego", action, by: r.shared_by ? "\u2014" : by || "", field: "Negotiation step", from: action === "Removed" ? stepText(e) : "", to: action === "Removed" ? "" : stepText(e), how: "" });
     const steps = [...(ng.events || []).map(e => nego(e.at, "Recorded", e.by, e)),
       ...(ng.removed || []).flatMap(e => [nego(e.at, "Recorded", e.by, e), nego(e.removed_at, "Removed", e.removed_by, e)])];
     const old = mine.map(x => ({ at: x.at, kind: "status", action: "Changed", by: "", field: "", from: "", to: x.text, how: "This browser only" }));
