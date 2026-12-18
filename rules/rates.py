@@ -512,6 +512,34 @@ def add_cotton(payload: dict, who: str = ""):
     return {"saved": True, "rate_version": new}
 
 
+def add_cottons(rows, who="", reason=""):
+    """Many cotton prices as one rate version (Cotton > Bring in prices' gap fill, GP 18 Dec 2026): rows of {date, price,
+    variety, unit, source}; a day the variety already holds is left out. Returns the new version, or None when none was new."""
+    at, m = common.get_masters_at()
+    m = dict(m)
+    cot = m["Cotton_Prices"]
+    var = cot["Variety"].map(common.cotton_variety) if len(cot) and "Variety" in cot.columns else pd.Series([common.SHANKAR6] * len(cot), index=cot.index)
+    have = set(zip(pd.to_datetime(cot["Date"], errors="coerce").dt.date.astype(str), var)) if len(cot) else set()
+    new = []
+    for r in rows:
+        date, variety = pd.Timestamp(r["date"]).date().isoformat(), common.cotton_variety(r.get("variety"))
+        if (date, variety) in have or date > clock.today_iso() or float(r["price"]) <= 0:
+            continue
+        have.add((date, variety))
+        new.append({"Date": date, "Variety": variety, "Price": float(r["price"]), "Unit": str(r.get("unit") or "Rs per candy"),
+                    "Source": str(r.get("source") or "").strip() or "Typed in the tool"})
+    if not new:
+        return None
+    add = pd.DataFrame(new)
+    for c in cot.columns:
+        if c not in add.columns:
+            add[c] = None
+    m["Cotton_Prices"] = pd.concat([cot, add[cot.columns]], ignore_index=True)
+    days = sorted(r["Date"] for r in new)
+    words = reason or f"Cotton prices added: {len(new)} ({days[0]} to {days[-1]})"
+    return save_masters(m, reason=words, who=who, base=at)
+
+
 # What the server read from each document brought in (stage 5): read token -> the dates found in it and the month it
 # decided on. "Add as dated yarn rates" trusts only these, never a flag the page sends (rules/dated.py intake_add).
 _reads = {}

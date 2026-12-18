@@ -18,6 +18,8 @@
     ICE's terms forbid robots and data mining): a switch and a link only, and "Coming soon" when Read now is asked of them.
 - When: on the notifications' timer (rules/notify.py, every 5 minutes), from 4 PM India time, Monday to Saturday, for a
   site switched on (each try claimed: two copies of the app never read twice). "Read now" (Admin) at once.
+- CAI's Shankar-6 goes in by itself (AUTO_SITES, GP 18 Dec 2026, "why cotton price is not fetching"), and a gap of more than
+  GAP days in it is filled from CAI's rates by date, a few days a wake (fill). The other sites:
 - A person's OK, always: every reading waits (cotton_reading, status 'waiting') until a person keeps or discards it on
   Bring in prices (GP's rule: never change a rate unless GP asks). AUTO_KEEP_AFTER_FIRST (off) would let a site whose
   reading was kept once put its later readings in by themselves; it stays off unless GP says so. A kept reading is a row
@@ -42,6 +44,12 @@ RETRY_EVERY = 30               # minutes between those tries
 # GP's rule "never change a rate unless GP asks": every reading waits for a person's Keep. True: once a site's reading was
 # kept, its later readings go into the cotton prices by themselves (off until GP says so).
 AUTO_KEEP_AFTER_FIRST = False
+# GP, 18 Dec 2026 ("why cotton price is not fetching"): CAI's Shankar-6 goes into the cotton prices by itself, with no OK
+AUTO_SITES = ("cai",)
+FILL_DAYS = 30                  # days asked of CAI per wake while a gap is filled (rules/cotton_sites.fill)
+FILL_BACK = 400                 # never further back than this many days
+GAP = 7                         # days with no Shankar-6 price that make a gap to fill
+CAI_DAY = "https://caionline.in/details/cai/spot-rates/by/date"
 LIMITS = (20000.0, 200000.0)    # a candy's price that reads as one (rupees)
 CENTS = (20.0, 400.0)           # US cents a pound that read as the A Index
 CANDY, CENTS_LB = "Rs per candy", "US cents/lb"
@@ -69,12 +77,24 @@ def _real_get(url):
     return reply.content
 
 
-_hooks = {"get": _real_get}
+def _real_post(url, form):
+    import price_import
+    reply, _ = price_import._get(url, timeout=30, method="POST", fields=form)
+    return reply.content
 
 
-def use(get=None):
-    """Replace the web read (a function of an address giving its bytes); None puts the real one back. The checks only."""
+_hooks = {"get": _real_get, "post": _real_post}
+
+
+def use(get=None, post=None):
+    """Replace the web read (a function of an address giving its bytes; post: of an address and a form); None puts the real
+    one back. The checks only."""
     _hooks["get"] = get or _real_get
+    _hooks["post"] = post or (_real_post if get is None else _no_post)         # a check's stand-in never reaches the web
+
+
+def _no_post(url, form):
+    raise OSError("no web in the checks")
 
 
 def _st():
@@ -189,6 +209,8 @@ def cci_link(html, today=None):
     """The newest floor price PDF CCI's home page links to (by the date in its file name), or None. With today, a sheet
     dated still to come (CCI posts some ahead of their auction) is passed over for the newest one up to today."""
     links = list(dict.fromkeys(CCI_HOME + m.group(1) for m in CCI_PDF.finditer(html or "")))
+    # the floor price for export (CFR, US cents a pound) sits beside the e-auction one since 18 Dec 2026: never read it
+    links = [x for x in links if "export" not in x.rsplit("/", 1)[-1].lower()]
     dated = [(dotted_day(x), -i, x) for i, x in enumerate(links) if dotted_day(x)]
     if today is not None:
         dated = [d for d in dated if d[0] <= today.isoformat()]
@@ -371,7 +393,7 @@ def read(site="cai", who="", today=None, stamp=None):
             _mark(c, site, status, stamp)
         return {"site": site, "status": status, "ok": False}
     with _st().tx(write=KIND) as c:
-        trusted = AUTO_KEEP_AFTER_FIRST and bool((c.one("SELECT trusted FROM cotton_site WHERE site = %s", (site,)) or [False])[0])
+        trusted = site in AUTO_SITES or (AUTO_KEEP_AFTER_FIRST and bool((c.one("SELECT trusted FROM cotton_site WHERE site = %s", (site,)) or [False])[0]))
         new = [r for r in got if c.run(
             "INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (site, day, variety) DO NOTHING", (site, r["day"], r["variety"], r["price"], r["unit"], r["source"],
@@ -435,12 +457,91 @@ def decide(payload, who=""):
     return page(can_edit=True)          # do:edit_rates only
 
 
+# ------------------------------------------------------------------ the gap (GP, 18 Dec 2026)
+_asked_empty = set()            # days CAI had no Shankar-6 for (a holiday), in this run of the app: not asked again
+
+
+def gap_days(today):
+    """The working days (Monday to Saturday) with no Shankar-6 price, from the start of the newest gap of more than GAP days
+    (else the day after the newest price) up to yesterday, at most FILL_BACK days back."""
+    from rules import common as cm
+    cot = cm.shankar6_prices(cm.get_masters()["Cotton_Prices"])
+    held = sorted({str(x)[:10] for x in cot["Date"]}) if len(cot) else []
+    floor = (today - dt.timedelta(days=FILL_BACK)).isoformat()
+    held = [d for d in held if floor <= d < today.isoformat()]
+    start = None
+    for a, b in zip(held, held[1:]):
+        if (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days > GAP:
+            start = dt.date.fromisoformat(a) + dt.timedelta(days=1)
+    if start is None:
+        start = dt.date.fromisoformat(held[-1]) + dt.timedelta(days=1) if held else dt.date.fromisoformat(floor)
+    have = set(held)
+    out, d = [], start
+    while d < today:
+        if d.weekday() != 6 and d.isoformat() not in have and d.isoformat() not in _asked_empty:
+            out.append(d)
+        d += dt.timedelta(days=1)
+    return out
+
+
+def fill(today=None, limit=FILL_DAYS):
+    """Fill the gap in Shankar-6 from CAI's rates by date (the oldest days first, `limit` a wake), into the cotton prices as one
+    rate version (AUTO_SITES), else as readings waiting for a person's OK. Only while CAI is switched on. Returns what it did."""
+    import json
+    import yarn_sources as ys
+    today = today or clock.today_india()
+    with _st().tx() as c:
+        if not any(s["id"] == "cai" and s["on"] for s in _sites(c)):
+            return None
+        read = {str(r[0])[:10] for r in c.all("SELECT day FROM cotton_reading WHERE site = 'cai' AND status <> 'discarded'")}
+    days = [d for d in gap_days(today) if d.isoformat() not in read or "cai" in AUTO_SITES][:limit]
+    if not days:
+        return None
+    got = []
+    for d in days:
+        try:
+            v = ys.cai_shankar6(json.loads(_hooks["post"](CAI_DAY, {"date": d.strftime("%d-%m-%Y")}).decode("utf8")))
+        except (ValueError, OSError):
+            v = None
+        if v and LIMITS[0] <= v <= LIMITS[1]:
+            got.append({"day": d.isoformat(), "variety": "Shankar-6", "price": v, "unit": CANDY, "source": f"CAI spot rates, {d.isoformat()} (caionline.in)"})
+        else:
+            _asked_empty.add(d.isoformat())
+    if not got:
+        return {"asked": len(days), "found": 0}
+    auto = "cai" in AUTO_SITES
+    with _st().tx(write=KIND) as c:
+        for r in got:
+            c.run("INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                  "ON CONFLICT (site, day, variety) DO NOTHING", ("cai", r["day"], r["variety"], r["price"], r["unit"], r["source"],
+                                                                "keeping" if auto else "waiting", store._now()))
+    if auto:
+        from rules import rates
+        try:
+            rates.add_cottons([{"date": r["day"], "price": r["price"], "variety": r["variety"], "unit": r["unit"], "source": r["source"]} for r in got],
+                              who=AUTO_WHO, reason=f"Cotton prices filled from CAI: Shankar-6, {got[0]['day']} to {got[-1]['day']}")
+        except Exception:           # they wait for a person's OK instead
+            with _st().tx(write=KIND) as c:
+                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = 'cai' AND status = 'keeping'")
+            raise
+        with _st().tx(write=KIND) as c:
+            for r in got:
+                c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = 'cai' AND day = %s "
+                      "AND variety = %s AND status IN ('keeping', 'waiting')", (store._now(), AUTO_WHO, r["day"], r["variety"]))
+    return {"asked": len(days), "found": len(got), "kept": auto}
+
+
 # ------------------------------------------------------------------ the timer
 def tick(t=None):
     """One wake of the timer (rules/notify.py's): from 4 PM India time, Monday to Saturday, each site switched on that has a
     reader and was not read today is read (claimed by its stamp); one that found nothing new or failed is read again every
     RETRY_EVERY minutes until 8 PM. One site's error never skips the others. Returns what it did (None: nothing due)."""
     at = dt.datetime.fromtimestamp(t, clock.IST) if t is not None else clock.now_india()
+    try:                # the gap first, any hour (GP, 18 Dec 2026): a few days of it each wake until it is filled
+        fill(at.date())
+    except Exception as e:
+        from foundation import errors
+        errors.note(e, source="cotton gap fill")
     if at.weekday() == 6 or (at.hour, at.minute) < READ_FROM:
         return None
     today = at.date()
