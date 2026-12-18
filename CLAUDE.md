@@ -299,6 +299,9 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **Every rate edit is an Admin's alone (GP, 17 Dec 2026):** rate tables, every mill's rate card, yarn and cotton prices,
   freight, exchange rates, order types and applying mill sheet drafts; other roles see them read only.
 - **Only a line's owner or an Admin saves it in New cost (GP, 17 Dec 2026),** even for a role that sees everyone's lines.
+- **One line forever, with a change log (GP, 18 Dec 2026):** editing a line's inputs (New cost, Check the inputs) never adds a
+  line; the same line changes and its Log tab records it, as GP's WFX log: When · Action · Changed by · Field · From · To ·
+  Where, a row per input changed and the should-cost was → now, the oldest row Created; All · Inputs · Status · Negotiation.
 
 ## 14. Claude's side of the work, followed every time (GP, 13 Dec 2026)
 

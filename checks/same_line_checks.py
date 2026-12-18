@@ -53,6 +53,17 @@ def run(c, check, ready_costs):
           st.get("status") == "In negotiation" and st.get("remarks") == "made-up remark"
           and any(e.get("change") == words and e.get("at") for e in log) and any(e.get("status") == "In negotiation" for e in log),
           str(st) + str(log)[:300])
+    # GP, 18 Dec 2026: the Log as WFX's change log: each row says action, field, from, to; the save's should-cost was -> now;
+    # the line's Created row (when it was added, how)
+    ep = next((e for e in log if e.get("field") == "EPI"), {})
+    sc = next((e for e in log if e.get("field") == fabric_list.SHOULD_FIELD), {})
+    made = [e for e in log if e.get("action") == "Created"]
+    check(f"{k} its Log rows say Changed EPI {epi:g} → {epi - 12:g}, the should-cost Rs {got['before']} → Rs {got['after']}, and one Created row (the oldest)",
+          ep.get("action") == "Changed" and ep.get("from") == f"{epi:g}" and ep.get("to") == f"{epi - 12:g}" and ep.get("kind") == "inputs"
+          and sc.get("kind") == "cost" and float(sc.get("from")) == got["before"] and float(sc.get("to")) == got["after"]
+          and len(made) == 1 and made[0] is log[-1] and made[0].get("how") == "New cost" and "by_name" in made[0]
+          and any(e.get("kind") == "status" and e.get("field") == "Status and Remarks" and e.get("to", "").startswith("In negotiation") for e in log),
+          str(log)[:600])
     moved = {i: (v, next((r["should"] for r in fl if r["id"] == i), "gone")) for i, v in others.items()
              if next((r["should"] for r in fl if r["id"] == i), "gone") != v}
     check(f"{k} no other line's figure moves, and Qlty-1 is the same (Rs {qlty1})", not moved

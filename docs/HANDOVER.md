@@ -22,6 +22,13 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 18 Dec 2026: a line's change log (PR 132)
+
+GP: a Right cost line is one line forever; corrected inputs only add to its Log. The fabric page's Log tab is a WFX-style
+table (When · Action · Changed by · Field · From · To · Where; All · Inputs · Status · Negotiation), each save logs the
+should-cost was → now, the oldest row is Created; a line shared to look at never names who owns or changed it. Own figures
+(PR 125) and owner-or-Admin save (PR 126) were already live. Should-cost moves from a rate change are not logged.
+
 ## 17-18 Dec 2026: Market prices like a trading app
 
 Built in 4 stages plus a page-space pass, each cold-reviewed, merged on GP's "ok make it live" (PRs 127-130 and the
