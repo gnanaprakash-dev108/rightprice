@@ -87,6 +87,7 @@ def _list_add(sel, m, replace, who, via=""):
 # changed is one entry of the line's Log tab ("PPI 90 → 80", who and when: rules/items.py item_log). OWN marks a line changed
 # so: it is costed on its own choices from then on, even for a code the brain holds (rules/calculator.py price_items).
 OWN = "Own choices"
+SHOULD_FIELD = "Should-cost Rs/m"       # its Log row after each save that moved it (GP, 18 Dec 2026)
 LOG_ENTITY = "list_line"                # its entries in the change record (foundation/audit.py), by the line's Id
 CHANGED = ("Fabric code", "Description", "Supplier", "Quoted Rs/m", "Should-cost Rs/m", "Should-cost Rs/kg", "Gap Rs/m", "Gap %",
            "Inputs", "Result", "Problems")             # a mill sheet's import Notes stay (cold review)
@@ -140,7 +141,11 @@ def _list_update(line_id, old, sel, m, who, via=""):
         desk.sync(who)
     except Exception:
         pass
-    return {"saved": True, "id": line_id, "updated": True, "before": was, "after": _should_shown(line_id), "changes": words}
+    now = _should_shown(line_id)
+    if changes and was != now:          # GP, 18 Dec 2026: the Log shows the should-cost each save moved (WFX's From / To)
+        calculator.record(LOG_ENTITY, line_id, f"{SHOULD_FIELD} {_shown(was)} → {_shown(now)}", before={SHOULD_FIELD: was},
+                          after=dict({SHOULD_FIELD: now}, **({"via": via} if via else {})), who=who)
+    return {"saved": True, "id": line_id, "updated": True, "before": was, "after": now, "changes": words}
 
 
 def _should_shown(line_id):

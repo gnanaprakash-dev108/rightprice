@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The Log tab as WFX's change log (18 Dec 2026, branch claude/project-thread-kysmiv; not merged)
+
+GP, 18 Dec 2026, with WFX's item log as the picture: a line is one line forever; a correction of its inputs only adds to its
+log. The Log tab is now a compact table, newest first: When · Action · Changed by · Field · From · To · Where (New cost, Check
+the inputs, the upload's name). A switch on the tab row (All · Inputs · Status · Negotiation) is WFX's "Show log for". Each
+save gives a row per input changed and a "Should-cost Rs/m" row (was → now, in bold); the oldest row is the line's Created.
+On a phone each change is one short card (field, from → to, then when, who, where). Styles in rightcost-item.css (lg-*).
+Checked: check_browser sections check-inputs (pictures log-desktop.png, log-phone.png) and 2-packageb.
+
 ## A shared line's page is read only (17 Dec 2026, branch claude/share-lines; not merged)
 
 A line shared with the person shows "Shared by <Admin>" under its title; no Edit status and remarks, no Remarks action, no

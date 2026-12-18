@@ -341,6 +341,9 @@ RC_FIT = """() => { const sc = document.querySelector(':is(.gridscroll, .ag-grid
   const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => (t.getAttribute('aria-describedby') ? (document.getElementById(t.getAttribute('aria-describedby')) || {}).textContent : t.getAttribute('aria-label')) === 'Cost break-up, Rs per metre');          // AG Grid's heading: its help is its description (C16)
   return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
 # the new look (13 Dec 2026): a page drawing Web Awesome's controls is drawn again once they are in; a check acts after that
+# the fabric page's Log tab (GP, 18 Dec 2026, as WFX's change log): a row whose Field, From and To are these
+LOG_ROW = """([f, a, b]) => [...document.querySelectorAll('.main table.lg tbody tr')].some(t => t.querySelector('.lg-field').textContent === f
+    && t.querySelector('.lg-from').textContent === a && t.querySelector('.lg-to').textContent === b)"""
 WA_SETTLED = "() => !window.RP_WA || RP_WA.on()"
 # a choice set in a select, a plain one or Web Awesome's, as a person's pick does (its change event)
 SET_VALUE = "([sel, v]) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); return el.value; }"
@@ -3948,7 +3951,7 @@ def main():
                 page.click(".main .tabs .tab:has-text('Log')")
                 words_ = f"EPI {epi0:g} → {epi0 - 12:g}"
                 try:
-                    page.wait_for_function("w => ((document.querySelector('.main .log') || {}).textContent || '').includes(w)", arg=words_, timeout=30000)
+                    page.wait_for_function(LOG_ROW, arg=["EPI", f"{epi0:g}", f"{epi0 - 12:g}"], timeout=30000)        # GP, 18 Dec 2026: the WFX-style table
                     logged_ = True
                 except Exception:
                     logged_ = False
@@ -4403,14 +4406,15 @@ def main():
                 other.click(".main .d-acts :is(button.btn.fill, wa-button[variant=brand]):has-text('Save')")
                 other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed')", timeout=30000)
                 other.click(".main .tabs .tab:has-text('Log')")
-                other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
-                other.wait_for_function("() => { const d = [...document.querySelectorAll('.main .log > div')]; return d.length && d.every(x => !/Loading/.test(x.textContent)) && d.some(x => /Status Agreed/.test(x.textContent)); }", timeout=30000)
-                log_lines = other.evaluate("() => [...document.querySelectorAll('.main .log > div')].map(d => d.textContent)")
-                agreed = [x for x in log_lines if "Status Agreed" in x]
-                check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 26 11:43 AM\", India time), "
-                      "and never a change of this browser as if it were from before the server kept them",
-                      len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines) and any("Status Agreed" in x and "(not signed in)" in x for x in log_lines)
-                      and all(re.match(r"^\d\d [A-Z][a-z]{2} \d\d \d{1,2}:\d\d [AP]M · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
+                other.wait_for_function("() => [...document.querySelectorAll('.main table.lg tbody tr')].some(t => /Status/.test(t.querySelector('.lg-field').textContent) && /^Agreed/.test(t.querySelector('.lg-to').textContent))", timeout=30000)
+                log_lines = other.evaluate("() => [...document.querySelectorAll('.main table.lg tbody tr')].map(t => [...t.cells].map(c => c.textContent))")
+                agreed = [x for x in log_lines if "Status" in x[3] and x[5].startswith("Agreed")]
+                check("Package B: the Log tab (GP, 18 Dec 2026: a table as WFX's, When · Action · Changed by · Field · From · To · Where) shows each change of "
+                      "status and remarks once, with who made it and when as the app writes a time (\"30 Nov 26 11:43 AM\", India time), and never a change of "
+                      "this browser as if it were from before the server kept them",
+                      len(agreed) == 1 and not any(x[6] == "This browser only" for x in log_lines) and any(x[2] == "buyer.b@example.com" for x in log_lines)
+                      and any(x[2] == "Not signed in" for x in agreed) and all(re.match(r"^\d\d [A-Z][a-z]{2} \d\d \d{1,2}:\d\d [AP]M$", x[0]) for x in log_lines)
+                      and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
                 other.context.close()
                 app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
                 # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does

@@ -133,12 +133,25 @@ def buyer(page, app, check, ids, key):
     page.wait_for_function("f => [...document.querySelectorAll('.form2 .f')].some(e => /Should-cost Rs\\/m/.test(e.textContent) && e.textContent.includes(f))", arg=fig)
     same = [r for r in app.costs(who=BUYER) if r["source"] == "Fabric list"]
     page.click(".main .tabs .tab:has-text('Log')")
-    words = f"PPI {ppi:g} → {ppi - 4:g}"
-    page.wait_for_function("w => ((document.querySelector('.main .log') || {}).textContent || '').includes(w)", arg=words)
-    log = page.inner_text(".main .log")
+    page.wait_for_function(cb.LOG_ROW, arg=["PPI", f"{ppi:g}", f"{ppi - 4:g}"])          # GP, 18 Dec 2026: the WFX-style Log table
+    rows = page.evaluate("() => [...document.querySelectorAll('.main table.lg tbody tr')].map(t => [...t.cells].map(c => c.textContent))")
+    log = " | ".join(" · ".join(x) for x in rows)
+    ppi_row = next((x for x in rows if x[3] == "PPI"), [])
+    cost_row = next((x for x in rows if x[3] == "Should-cost Rs/m"), [])
+    check("Check the inputs: the Log tab is a table as GP's WFX log (When · Action · Changed by · Field · From · To · Where): PPI's row and the "
+          "should-cost's row (was → now) say Check the inputs, and the line's Created row is the oldest",
+          ppi_row[1:3] == ["Changed", "Cy Buyer"] and ppi_row[6] == "Check the inputs" and cost_row and cost_row[6] == "Check the inputs"
+          and abs(float(cost_row[5].replace(",", "")) - want) < 0.006 and rows[-1][1] == "Created" and not page.errors,
+          f"{rows[:6]} {page.errors[:3]}")
+    _shot(page, "log-desktop.png")
+    page.click(".lg-seg button:has-text('Status')")
+    only = page.evaluate("() => [...document.querySelectorAll('.main table.lg tbody tr')].map(t => t.querySelector('.lg-field').textContent)")
+    check("Check the inputs: the Log's Status switch shows only status and remarks rows (or says none yet)",
+          all("Status" in f or "Remarks" in f for f in only) and not page.errors, str(only))
+    page.click(".lg-seg button:has-text('All')")
     check("Check the inputs: Save keeps the same line (no new one), the page shows the new figure without a reload, and its Log names the "
           "change as made in Check the inputs",
-          "→" in toast and fig in toast and len(same) == 2 and any(r["id"] == ids["hi"] for r in same) and "in Check the inputs" in log
+          "→" in toast and fig in toast and len(same) == 2 and any(r["id"] == ids["hi"] for r in same) and "Check the inputs" in log
           and urllib.parse.unquote(page.url).endswith(key) and not page.errors, f"{toast!r} {len(same)} {log[:200]!r} {page.errors[:3]}")
     page.click(".main .tabs .tab:has-text('Item')")          # the panel stays open on the Item tab
     page.wait_for_selector(".chk-panel .chk-reason")
@@ -184,6 +197,14 @@ def phone(page, app, check, key):
     _shot(page, "panel-change-phone.png")
     check("Check the inputs on a phone (iPhone 13): the marker on the card; the panel full width with no sideways scroll",
           w[0] >= w[1] - 40 and w[2] <= w[1] and not page.errors, f"{w} {page.errors[:3]}")
+    page.click(".main .tabs .tab:has-text('Log')")          # GP, 18 Dec 2026: the Log as one short card a change on a phone
+    page.wait_for_selector(".main table.lg tbody tr")
+    page.evaluate("() => window.scrollTo(0, 0)")
+    lw = page.evaluate("""() => [[...document.querySelectorAll('.main table.lg tbody tr')].every(t => t.getBoundingClientRect().width <= innerWidth),
+        document.documentElement.scrollWidth, innerWidth, getComputedStyle(document.querySelector('.main table.lg thead')).display]""")
+    _shot(page, "log-phone.png")
+    check("Check the inputs on a phone: the Log is one card a change (no table head), with no sideways scroll",
+          lw[0] and lw[1] <= lw[2] and lw[3] == "none" and not page.errors, f"{lw} {page.errors[:3]}")
 
 
 def refresh(page, check, where):
