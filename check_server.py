@@ -166,6 +166,8 @@ CHECK_TAGS = {
     "check_inputs": ["BE-RightCost", "FE-Fabric-Page", "FE-RightCost-List"],
     # GP, 17 Dec 2026 (checks/share_checks.py): Admin shares chosen Right cost lines with people, to look at only
     "share": ["BE-RightCost", "BE-Access", "BE-NegoDesk", "DB-Calculator", "FE-RightCost-List", "FE-Fabric-Page"],
+    # GP, 18 Dec 2026 (checks/messages_checks.py): messages between people, a line's @ list, push, Apply to Yarn prices
+    "messages": ["BE-Messages", "BE-Rates"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -279,7 +281,7 @@ def _lap(label, since):
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
 # cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
-RATES_PUT_BACK = ("costsheets", "yarnsheets")
+RATES_PUT_BACK = ("costsheets", "yarnsheets", "messages")
 
 
 def _guard_rates(c, check):
@@ -1224,6 +1226,9 @@ def main():
         if TAGS.unit("share"):              # GP, 17 Dec 2026: Admin shares Right cost lines to look at (checks/share_checks.py)
             __import__("checks.share_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("share_checks", lap)
+        if TAGS.unit("messages"):           # GP, 18 Dec 2026: messages between people (checks/messages_checks.py)
+            __import__("checks.messages_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("messages_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

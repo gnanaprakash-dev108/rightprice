@@ -461,6 +461,93 @@ def _counts(out, args=None):
             "saved": bool(out.get("taken")), "lines": lines, "summary": {"words": out.get("words")}}
 
 
+def _taking(rows, month, who, how, detail, all_or_nothing=False):
+    """The build (for _commit) of rows in the template's columns ({"row", "Yarn", "Similar names", "Composition", "Count",
+    "Resultant count in Ne", "Rs/kg", "Dye charge"}), the one rule for an upload and for prices applied from a message: each
+    good row, a yarn of the list (by Yarn or a Similar name) gets its price for the month, its Dye charge, Similar names,
+    Composition, Count and Ne; a new yarn is added. A row with "price_only" (a message's) names a yarn of the list and changes
+    its price alone. how: the Basis's words ("from <file>,"); detail: the change log's. all_or_nothing: a row breaking a rule
+    refuses the whole save (nothing written)."""
+    def build(yr, cur, stamp, today):
+        yr0 = yr
+        mm = {"Yarn_Rates": yr}
+        entries, notes, rejected, taken, added, seen = [], [], [], 0, 0, {}
+        for r in rows:
+            n = r["row"]
+            price_only = bool(r.get("price_only"))
+            missing = [] if price_only else [c for c in REQUIRED if _blank(r.get(c))]
+            if missing:
+                rejected.append({"row": n, "why": "; ".join(f"{c} missing" for c in missing)})
+                continue
+            try:
+                if not price_only:
+                    ne = _number(r["Resultant count in Ne"])
+                    if ne == "bad" or not ne > 0:
+                        raise ValueError("Resultant count in Ne must be a number above 0")
+                rate = rate_of(r.get("Rs/kg"), "Rs/kg")
+                if not price_only:
+                    dye = dye_of(r["Dye charge"], "Dye charge")
+            except ValueError as e:
+                rejected.append({"row": n, "why": str(e).replace("Rs/kg: the Rs/kg", "Rs/kg").replace("Dye charge: the Dye charge", "Dye charge")})
+                continue
+            yarn, sim = _text(r.get("Yarn")), ([] if price_only else masters.similar_names(r.get("Similar names")))
+            hits = {k for k in (masters.find_yarn(mm, x) for x in [yarn] + sim) if k is not None}
+            if len(hits) > 1:
+                rejected.append({"row": n, "why": f"its names find two yarns of the list ({', '.join(sorted(hits))})"})
+                continue
+            if price_only and not hits:
+                rejected.append({"row": n, "why": f"{yarn or 'a row with no yarn'} is not a yarn of the list"})
+                continue
+            key = hits.pop() if hits else yarn
+            if key in seen:
+                rejected.append({"row": n, "why": f"{key} is already in row {seen[key]} of this file"})
+                continue
+            trial = yr.copy()
+            new = not (trial["Yarn key"].astype(str) == key).any()
+            if not price_only:
+                fields = {"Blend": _text(r["Composition"]), "Count": _text(r["Count"]), "Count Ne (resultant)": round(float(ne), 2),
+                          yarn_seed.DYE: dye}
+                if sim:
+                    fields[yarn_seed.SIMILAR] = "; ".join(x for x in sim if masters.name_key(x) != masters.name_key(key)) or None
+                if new:
+                    trial = pd.concat([trial, pd.DataFrame([dict(fields, **{"Yarn key": key, "Rate Rs/kg": None, "Rate date": None, "Basis": masters.RS1_BASIS})])
+                                       .reindex(columns=trial.columns)], ignore_index=True)
+                else:
+                    hit = trial["Yarn key"].astype(str) == key
+                    for col, v in fields.items():
+                        trial.loc[hit, col] = v
+            clash = _new_clashes(yr, trial)
+            if clash:
+                rejected.append({"row": n, "why": "a Similar name must find one yarn only: " + "; ".join(clash[:3])})
+                continue
+            basis = masters.RS1_BASIS if rate is None or masters.is_rs1(rate) else _typed_basis(month, who, how)
+            rate = masters.RS1 if rate is None else rate
+            if today:
+                _set_today(trial, key, rate, basis)
+            elif new:           # a past month's new yarn: no price of today's yet (R3)
+                _set_today(trial, key, masters.RS1, masters.RS1_BASIS)
+            yr = trial
+            mm = {"Yarn_Rates": yr}
+            seen[key] = n
+            entries.append(_entry(key, month, rate, basis, "yarn prices", dict(detail)))
+            notes.append((key, "yarn added" if new else "price uploaded", {"rate": (cur.get(key) or {}).get("rate")},
+                          {"month": month, "rate": rate, "basis": basis}, dict(detail, row=n)))
+            taken += 1
+            added += new
+        for x in rejected:
+            x["text"] = f"Row {x['row']}: {x['why']}"
+        if rejected and all_or_nothing:
+            raise common.Refused(400, "; ".join(x["text"] for x in rejected[:5]) + ". Nothing was saved.")
+        words = f"{taken} taken" + (f" ({added} new)" if added else "") + (f" · {len(rejected)} not taken" if rejected else "")
+        out = {"taken": taken, "added": added, "rejected": rejected, "words": words, "month": month, "label": label(month),
+               "keys": list(seen)}
+        # a new rate version only when the yarn list changes: a yarn added, a Similar name, Composition, Count, Ne or Dye charge
+        # changed, or the month is today's (R2); a past month's prices alone are its dated rates only (R2)
+        list_changed = bool(added) or (today and taken > 0) or _stamp(yr0, {}) != _stamp(yr, {})
+        return (yr if list_changed else None), entries, notes, out
+    return build
+
+
 @upload_log.logs("Yarn prices", counts=_counts)
 def upload(month, filename, data, who=""):
     """POST /api/yarn-prices/{month}/upload (do:edit_rates, Y7): the template filled in. Each good row: a yarn of the list (by Yarn
@@ -470,76 +557,20 @@ def upload(month, filename, data, who=""):
     rows = read_rows(filename, data)
     if not rows:
         raise common.Refused(400, f"{filename or 'The file'} has the headings but no yarn under them.")
+    out = _commit(month, _taking(rows, month, who, f"from {filename or 'an upload'},", {"file": filename or ""}), who,
+                  f"Yarn prices {label(month)}: uploaded from {filename or 'a file'}")
+    out.pop("keys", None)
+    return out
 
-    def build(yr, cur, stamp, today):
-        yr0 = yr
-        mm = {"Yarn_Rates": yr}
-        entries, notes, rejected, taken, added, seen = [], [], [], 0, 0, {}
-        for r in rows:
-            n = r["row"]
-            missing = [c for c in REQUIRED if _blank(r[c])]
-            if missing:
-                rejected.append({"row": n, "why": "; ".join(f"{c} missing" for c in missing)})
-                continue
-            ne = _number(r["Resultant count in Ne"])
-            try:
-                if ne == "bad" or not ne > 0:
-                    raise ValueError("Resultant count in Ne must be a number above 0")
-                rate = rate_of(r["Rs/kg"], "Rs/kg")
-                dye = dye_of(r["Dye charge"], "Dye charge")
-            except ValueError as e:
-                rejected.append({"row": n, "why": str(e).replace("Rs/kg: the Rs/kg", "Rs/kg").replace("Dye charge: the Dye charge", "Dye charge")})
-                continue
-            yarn, sim = _text(r["Yarn"]), masters.similar_names(r["Similar names"])
-            hits = {k for k in (masters.find_yarn(mm, x) for x in [yarn] + sim) if k is not None}
-            if len(hits) > 1:
-                rejected.append({"row": n, "why": f"its names find two yarns of the list ({', '.join(sorted(hits))})"})
-                continue
-            key = hits.pop() if hits else yarn
-            if key in seen:
-                rejected.append({"row": n, "why": f"{key} is already in row {seen[key]} of this file"})
-                continue
-            trial = yr.copy()
-            fields = {"Blend": _text(r["Composition"]), "Count": _text(r["Count"]), "Count Ne (resultant)": round(float(ne), 2),
-                      yarn_seed.DYE: dye}
-            if sim:
-                fields[yarn_seed.SIMILAR] = "; ".join(x for x in sim if masters.name_key(x) != masters.name_key(key)) or None
-            new = not (trial["Yarn key"].astype(str) == key).any()
-            if new:
-                trial = pd.concat([trial, pd.DataFrame([dict(fields, **{"Yarn key": key, "Rate Rs/kg": None, "Rate date": None, "Basis": masters.RS1_BASIS})])
-                                   .reindex(columns=trial.columns)], ignore_index=True)
-            else:
-                hit = trial["Yarn key"].astype(str) == key
-                for col, v in fields.items():
-                    trial.loc[hit, col] = v
-            clash = _new_clashes(yr, trial)
-            if clash:
-                rejected.append({"row": n, "why": "a Similar name must find one yarn only: " + "; ".join(clash[:3])})
-                continue
-            basis = masters.RS1_BASIS if rate is None or masters.is_rs1(rate) else _typed_basis(month, who, f"from {filename or 'an upload'},")
-            rate = masters.RS1 if rate is None else rate
-            if today:
-                _set_today(trial, key, rate, basis)
-            elif new:           # a past month's new yarn: no price of today's yet (R3)
-                _set_today(trial, key, masters.RS1, masters.RS1_BASIS)
-            yr = trial
-            mm = {"Yarn_Rates": yr}
-            seen[key] = n
-            entries.append(_entry(key, month, rate, basis, "yarn prices", {"file": filename or ""}))
-            notes.append((key, "yarn added" if new else "price uploaded", {"rate": (cur.get(key) or {}).get("rate")},
-                          {"month": month, "rate": rate, "basis": basis}, {"file": filename or "", "row": n}))
-            taken += 1
-            added += new
-        for x in rejected:
-            x["text"] = f"Row {x['row']}: {x['why']}"
-        words = f"{taken} taken" + (f" ({added} new)" if added else "") + (f" · {len(rejected)} not taken" if rejected else "")
-        out = {"taken": taken, "added": added, "rejected": rejected, "words": words, "month": month, "label": label(month)}
-        # a new rate version only when the yarn list changes: a yarn added, a Similar name, Composition, Count, Ne or Dye charge
-        # changed, or the month is today's (R2); a past month's prices alone are its dated rates only (R2)
-        list_changed = bool(added) or (today and taken > 0) or _stamp(yr0, {}) != _stamp(yr, {})
-        return (yr if list_changed else None), entries, notes, out
 
-    return _commit(month, build, who, f"Yarn prices {label(month)}: uploaded from {filename or 'a file'}")
+def save_rows(month, rows, who, reason, how, detail):
+    """Rows in the template's columns saved in one go, all or nothing, by the upload's own rule (_taking): prices applied from a
+    message (rules/messages.py, GP 18 Dec 2026). One transaction; one rate version when the yarn list changes (R2). Returns
+    {taken, added, keys, rate_version, ...}."""
+    month = month_ok(month)
+    if not rows:
+        raise common.Refused(400, "No yarn price to save.")
+    return _commit(month, _taking(rows, month, who, how, detail, all_or_nothing=True), who, reason[:400])
 
 
 # ------------------------------------------------------------------ the first fill (GP, 14 Dec 2026)

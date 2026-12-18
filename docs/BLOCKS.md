@@ -90,7 +90,7 @@ each block's Check tags line.
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
   [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect),
-  [BE-Notifications](#be-notifications), [BE-Uploads](#be-uploads)
+  [BE-Notifications](#be-notifications), [BE-Uploads](#be-uploads), [BE-Messages](#be-messages)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
   [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform),
   [DB-Connect](#db-connect), [DB-Notifications](#db-notifications), [DB-Uploads](#db-uploads)
@@ -1247,7 +1247,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1645,6 +1645,36 @@ search, sort and paging), DB-Uploads, DB-Store.
 
 **Check tags:** check_server: uploads, per_person, yarnlist, assistant; check_browser: uploads
 
+### BE-Messages
+
+**Purpose:** messages between the people on Users and roles (GP, 18 Dec 2026): to people named, to everyone (an Admin's
+alone), or on a Right cost line (only people who can already see the line may be named; the line's messages are read by
+everyone who sees it); words up to 2,000 letters and one table up to 200 rows x 15 columns; read marks and the unread count;
+replies; a Web Push to each recipient's devices (rules/notify.py's devices and sending, never its 7 AM claims); a table of
+yarn prices applied to Yarn prices by an Admin, through the Yarn prices page's own rule (`yarn_prices.save_rows`, the
+upload's), in one save; an Admin's Delete forever. The rules are M1-M10 in `rules/messages.py`.
+
+**Files:**
+- `db/220_messages.sql` (message, message_to)
+- `data_messages.py` (their SQL)
+- `rules/messages.py` (the rules: who may send and see, the limits, a line's people, the push, yarn tables, Apply, delete)
+- `rules/messages_routes.py` (the addresses, put on the app with one line in `server.py`; NOT_MIRRORED entries, one line in `mcp_server.py`)
+
+**Requests:** serves `GET /api/messages`, `GET /api/messages/line/{line_key}`, `GET /api/messages/people`,
+`POST /api/messages`, `POST /api/messages/read` (anyone let in: each person's own), `DELETE /api/messages/{message_id}`
+(do:delete_forever), `GET /api/messages/{message_id}/yarn`, `POST /api/messages/{message_id}/yarn` (do:edit_rates).
+
+**Tables:** its own (message, message_to); through Apply, DB-Rates' (a rate version, the month's dated yarn rates, the change
+record); through the push, DB-Notifications' notify_device (a device a push service no longer knows is removed).
+
+**Depends on:** BE-Access (who is asking, `person_by_email`), BE-RightCost (`rightcost.costs`, `_viewer`, `Viewer.sees_line`:
+who sees a line; `people_names`), BE-Rates (`yarn_prices.save_rows`, `read_name`, `masters.find_yarn`), BE-Notifications
+(`notify.server_key`, `notify._send`), DB-Users, DB-Store.
+
+**Checks:** check_server messages part (`checks/messages_checks.py`, "Messages:").
+
+**Check tags:** check_server: messages
+
 ---
 
 ## Database
@@ -2000,6 +2030,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/same_line_checks.py` (check_server.py's part "same_line", 16 Dec 2026: a Right cost line saved again from New cost is that same line, on its own choices, its Log naming each choice changed)
 - `checks/check_inputs_checks.py` (check_server.py's part "check_inputs", 16 Dec 2026: Check the inputs of a Right cost line: the marks, Save, Close with a reason, who may)
 - `checks/share_checks.py` (check_server.py's part "share", 17 Dec 2026: Admin shares Right cost lines to look at: who sees them, every change refused, unshare, Delete forever, who may share)
+- `checks/messages_checks.py` (check_server.py's part "messages", 18 Dec 2026: messages between people: inbox, privacy, Everyone, limits, read, reply, a line's @ list, the push, a yarn table's preview and Apply, Delete forever)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
@@ -2169,6 +2200,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/190_line_understood.sql` | upload_log_line.understood (DB-Uploads) |
 | `db/200_line_share.sql` | line_share (DB-Calculator) |
+| `db/220_messages.sql` | message, message_to (BE-Messages) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `db/180_line_owner.sql` | calc_row.owner_email, quote_history.owner_email (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
