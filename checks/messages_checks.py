@@ -272,9 +272,11 @@ def _run(c, check, k):  # noqa: C901
 
     # ---------------------------------------------------------------- put back (the rate master: RATES_PUT_BACK; the month's prices here)
     with store.get().tx(write="dated") as tx:
+        # the rows these checks entered go first, then the ones they replaced come back (the other way round, a replaced
+        # row comes back beside its live replacement and the database refuses it: one live row a yarn and month)
+        tx.run("DELETE FROM yarn_rate_dated WHERE entered_by = %s", (ADM,))
         tx.run("UPDATE yarn_rate_dated SET removed_at = NULL, removed_by = NULL, removed_why = NULL WHERE removed_by = %s "
                "AND removed_why = 'replaced'", (ADM,))
-        tx.run("DELETE FROM yarn_rate_dated WHERE entered_by = %s", (ADM,))
     common._cache.pop("#rates", None)
 
 
