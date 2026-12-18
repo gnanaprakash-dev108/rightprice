@@ -199,7 +199,8 @@
     const pickable = it => it.everyone || it.can_see !== false;
     P.show = (people, q) => {
       q = String(q || "").toLowerCase();
-      const items = people.filter(p => !q || String(p.name || "").toLowerCase().includes(q) || String(p.email || "").toLowerCase().startsWith(q));
+      const found = people.filter(p => !q || String(p.name || "").toLowerCase().includes(q) || String(p.email || "").toLowerCase().startsWith(q));
+      const items = found.filter(pickable).concat(found.filter(p => !pickable(p)));      // who can see the line first, the greyed after
       P.items = items; P.at = Math.max(0, items.findIndex(pickable));
       if (!items.length) { P.hide(); return; }
       fill(P.el, opts.head ? h("div", { class: "msg-pick-h" }, opts.head) : null,
