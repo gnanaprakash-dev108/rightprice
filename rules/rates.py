@@ -490,17 +490,20 @@ def add_cotton(payload: dict, who: str = ""):
         raise common.Refused(400, "The price must be above zero")
     if date > clock.today_iso():
         raise common.Refused(400, f"The date {date} is still to come: a cotton price is for a day that has been")
-    last = cot.iloc[-1] if len(cot) else {"Variety": "Shankar-6", "Unit": "Rs per candy", "Source": ""}
-    # a variety named (a site's reading, rules/cotton_sites.py, GP 17 Dec 2026): written as its own rows write it, with their unit
-    variety, name = str(payload.get("variety") or "").strip(), None
-    if variety:
-        bare = lambda v: re.sub(r"[^a-z0-9]", "", str(v).lower())  # noqa: E731
-        mine = cot[cot["Variety"].map(bare) == bare(variety)] if len(cot) and "Variety" in cot.columns else cot.iloc[0:0]
-        if len(mine):
-            last = mine.iloc[-1]
-        else:
-            name = variety
-    row = {"Date": date, "Variety": name or last["Variety"], "Price": price, "Unit": last["Unit"],
+    # the variety named (a site's reading, rules/cotton_sites.py, GP 17 Dec 2026), Shankar-6 when none is (the form on Bring in
+    # prices): written as its own rows write it, with their unit; a new variety with the unit its reading gives (18 Dec 2026: the
+    # CCI floor prices, Rs per candy; Cotlook's A Index, US cents/lb, its own series). Never the last row's variety or unit.
+    variety = str(payload.get("variety") or "").strip() or "Shankar-6"
+    bare = lambda v: re.sub(r"[^a-z0-9]", "", str(v).lower())  # noqa: E731
+    if len(cot) and "Variety" in cot.columns:
+        mine = cot[cot["Variety"].map(bare) == bare(variety)]
+    elif len(cot) and bare(variety) == "shankar6":
+        mine = cot                      # an older master with no Variety column: every row is Shankar-6
+    else:
+        mine = cot.iloc[0:0]
+    unit = str(payload.get("unit") or "").strip() or "Rs per candy"
+    last = mine.iloc[-1] if len(mine) else {"Variety": variety, "Unit": unit}
+    row = {"Date": date, "Variety": last.get("Variety", variety), "Price": price, "Unit": last.get("Unit", unit) or unit,
            "Source": str(payload.get("source") or "").strip() or "Typed in the tool"}
     m["Cotton_Prices"] = pd.concat([cot, pd.DataFrame([row])[cot.columns]], ignore_index=True)
     new = save_masters(m, reason=f"Cotton price added: {date}, Rs {price:g}", who=who, base=seen if seen is not None else at, seen=seen)

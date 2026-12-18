@@ -229,7 +229,7 @@ def figures(today=None):
     for i in cottons():
         d = dt.date.fromisoformat(i["date"])
         out[i["id"]] = {"name": i["name"], "kind": "cotton", "value": i["value"], "date": i["date"], "pct": i["pct"], "span": i["span"],
-                        "label": _old(d, today)}
+                        "label": _old(d, today), "unit": i["unit"]}
     for i in currencies():
         d = dt.date.fromisoformat(i["date"])
         if i.get("daily"):

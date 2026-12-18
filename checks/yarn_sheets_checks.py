@@ -231,6 +231,27 @@ def _run(c, check, k):  # noqa: C901
         check(f"{k} a reading waits for an OK (Waiting for your OK: its site, 1 figure, 1 new); Skip discards it, nothing kept",
               any(x["fetch_id"] == fid and x["points"] == 1 and x["counts"].get("new") == 1 for x in wt) and sk.status_code == 200
               and data_yarn.fetch(fid, full=False)["status"] == "discarded" and not data_yarn.points(series=["wpi.mu_yarn"]), f"{wt} {sk.text[:200]}")
+        # ------------------------------------------------------------ a failed reading says why (18 Dec 2026: the WPI's certificate on live)
+        import urllib3
+
+        def bad_certificate(url, **kw):
+            raise urllib3.exceptions.SSLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1018)")
+        price_import._get = bad_certificate
+        try:
+            ffid = data_yarn.new_fetch("wpi", "web", "ys.checks")
+            yarn_data._work(ffid, "wpi", "web")
+        finally:
+            price_import._get = no_network
+        fw = {s_["id"]: s_ for s_ in c.get("/api/yarn-web/sites", headers=h(ADM)).json()["sites"]}.get("src:wpi", {})
+        words = [yarn_web.failed_words(e) for e in ("ReadTimeoutError: timed out", "ValueError: the address answered 503", "ValueError: odd")]
+        nxt = yarn_web.tick(day + dt.timedelta(days=21), start=fake_start)
+        check(f"{k} a reading that fails on the site's certificate (a made-up SSL failure, no network) shows on Web sites as Last read "
+              "'Failed: certificate', the whole error on hover; nothing waits for an OK; the next week reads it again",
+              data_yarn.fetch(ffid, full=False)["status"] == "failed" and fw.get("last_status") == "Failed: certificate"
+              and "CERTIFICATE_VERIFY_FAILED" in fw.get("last_error", "") and fw.get("last_read")
+              and not any(x["fetch_id"] == ffid for x in c.get("/api/yarn-web/sites", headers=h(ADM)).json()["waiting"])
+              and words == ["Failed: timed out", "Failed: the site answered 503", "Failed: could not read"] and nxt == ["wpi"],
+              f"{fw} {words} {nxt}")
     finally:
         price_import._get = real_get
         forecast.start = real_start

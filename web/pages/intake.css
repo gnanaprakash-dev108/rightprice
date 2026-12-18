@@ -88,6 +88,7 @@
 .pg .ib-sitetable .ib-gives { min-width: 160px; max-width: 320px; }
 .pg .ib-sitetable .ib-cut { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pg .ib-sitetable .ib-tobuild { color: var(--amber); }
+.pg .ib-sitetable .ib-failed { color: var(--red); }
 .pg .ib-sitetable .ib-on { text-align: right; width: 1%; }
 .pg .ib-sitetable .ib-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .pg .ib-addlink { border: 0; background: none; color: var(--rp-link); font: inherit; font-weight: 500; padding: 10px 0 0; cursor: pointer; }

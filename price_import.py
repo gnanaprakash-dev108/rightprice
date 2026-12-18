@@ -255,8 +255,9 @@ def _get(url, headers=None, timeout=20, method="GET", fields=None):
     host only. No proxy is used: the connection goes straight to the checked address. method="POST" with fields (a form)
     posts it to the first address (stage 6: CAI's spot rates). The certificates trusted are certifi's, or the bundle the
     app setting RIGHTPRICE_CA_BUNDLE names (a company proxy's); a site that sends its certificate without the one that
-    signed it (eaindustry.nic.in, 29 Nov 2026) is completed from the address its certificate names (_issuer_bundle), as a
-    browser does, and checked in full as before."""
+    signed it is completed, and checked in full as before: for a host named in EXTRA_CA with the public issuing certificates
+    shipped in the code (eaindustry.nic.in, 18 Dec 2026), else from the address its certificate names (_issuer_bundle), as a
+    browser does."""
     import certifi
     import urllib3
     from urllib.parse import urljoin
@@ -268,7 +269,7 @@ def _get(url, headers=None, timeout=20, method="GET", fields=None):
         default = (scheme, port) in (("https", 443), ("http", 80))
         hosted = (f"[{host}]" if ":" in host else host) + ("" if default else f":{port}")
         verb, data, extra = ("POST", *_form(fields)) if method == "POST" and host == first and fields is not None else ("GET", None, {})
-        roots = os.environ.get("RIGHTPRICE_CA_BUNDLE") or certifi.where()
+        roots = roots_for(host, os.environ.get("RIGHTPRICE_CA_BUNDLE") or certifi.where())
         r, body = _fetch_once(urllib3, scheme, ip, port, host, hosted, path, verb, data, extra, mine, roots, timeout)
         if len(body) > MAX_FETCH:
             raise ValueError("the page is larger than 20 MB")
@@ -280,6 +281,36 @@ def _get(url, headers=None, timeout=20, method="GET", fields=None):
             raise ValueError(f"the address answered {r.status}")
         return _Reply(r.status, hd, body), url
     raise ValueError("the page sends RightPrice on too many times")
+
+
+# Sites that send their own certificate without the one that signed it, and the public issuing certificates shipped for them
+# (certs/, each with its name, fingerprint and dates). Added to the trusted roots for these hosts only; the chain must still end
+# at a trusted root. eaindustry.nic.in (the WPI): Let's Encrypt YR1 and ISRG Root YR cross-signed by ISRG Root X1 (18 Dec 2026:
+# the weekly WPI reading failed with "unable to get local issuer certificate", as certifi does not hold ISRG Root YR yet).
+EXTRA_CA = {"eaindustry.nic.in": "certs/letsencrypt_yr1_chain.pem", "www.eaindustry.nic.in": "certs/letsencrypt_yr1_chain.pem"}
+_bundles = {}
+
+
+def roots_for(host, roots):
+    """The trust bundle for a host: the roots, plus, for a host named in EXTRA_CA, the issuing certificates shipped for it
+    (one file per roots and certificates, written once a run)."""
+    extra = EXTRA_CA.get(str(host or "").lower())
+    if not extra:
+        return roots
+    key = (roots, extra)
+    path = _bundles.get(key)
+    if path and os.path.exists(path):
+        return path
+    import tempfile
+    with open(roots, "rb") as f:
+        data = f.read()
+    with open(os.path.join(HERE, extra), "rb") as f:
+        data += b"\n" + f.read()
+    fd, path = tempfile.mkstemp(prefix="rightprice-ca-", suffix=".pem")
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    _bundles[key] = path
+    return path
 
 
 def _fetch_once(urllib3, scheme, ip, port, host, hosted, path, verb, data, extra, mine, roots, timeout):
@@ -333,38 +364,88 @@ def issuer_address(der):
     return next((d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS), None)
 
 
+def _in_date(cert):
+    import datetime as _dt
+    now = _dt.datetime.now(_dt.timezone.utc)
+    return cert.not_valid_before_utc <= now <= cert.not_valid_after_utc
+
+
+def _issued_by(child, ca):
+    """Whether ca may have signed child: a certificate authority's (basic constraints CA), in its validity dates, and child's
+    signature checks against it."""
+    from cryptography import x509
+    try:
+        if not ca.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
+            return False
+        if not _in_date(ca):
+            return False
+        child.verify_directly_issued_by(ca)
+        return True
+    except Exception:
+        return False
+
+
+def _root_signed(inter, roots_pem):
+    """Whether one of the trusted roots signed this certificate directly."""
+    from cryptography import x509
+    for root in x509.load_pem_x509_certificates(roots_pem):
+        if root.subject == inter.issuer:
+            try:
+                inter.verify_directly_issued_by(root)
+                return True
+            except Exception:
+                continue
+    return False
+
+
 def intermediate_ok(inter, roots_pem, leaf=None):
     """Whether a fetched issuing certificate may complete a site's chain: it is a certificate authority's (basic
     constraints CA), in its validity dates, signed directly by one of the trusted roots (roots_pem), and, given the
     site's own certificate, the one that signed it. Nothing fetched is trusted on its own word."""
-    import datetime as _dt
     from cryptography import x509
     try:
-        bc = inter.extensions.get_extension_for_class(x509.BasicConstraints).value
-        if not bc.ca:
+        if not inter.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
             return False
-        now = _dt.datetime.now(_dt.timezone.utc)
-        if not (inter.not_valid_before_utc <= now <= inter.not_valid_after_utc):
+        if leaf is not None and not _issued_by(leaf, inter):
             return False
-        if leaf is not None:
-            leaf.verify_directly_issued_by(inter)
-        for root in x509.load_pem_x509_certificates(roots_pem):
-            if root.subject == inter.issuer:
-                try:
-                    inter.verify_directly_issued_by(root)
-                    return True
-                except Exception:
-                    continue
+        return _in_date(inter) and _root_signed(inter, roots_pem)
     except Exception:
         return False
-    return False
+
+
+MAX_ISSUERS = 3          # issuing certificates fetched at most for one site (YR1, then ISRG Root YR cross-signed)
+
+
+def issuer_chain(leaf_der, roots_pem, fetch):
+    """The issuing certificates a site left out, read up from its own certificate: each fetched from the address the one
+    below it names (fetch(url) -> bytes), each a certificate authority's, in date and the signer of the one below it, until
+    one is signed by a trusted root (roots_pem); at most MAX_ISSUERS. [] when the chain cannot be completed so."""
+    from cryptography import x509
+    cur, chain = x509.load_der_x509_certificate(leaf_der), []
+    from cryptography.hazmat.primitives.serialization import Encoding
+    for _ in range(MAX_ISSUERS):
+        where = issuer_address(cur.public_bytes(Encoding.DER))
+        if not where or not where.startswith("http://"):
+            return []
+        got = fetch(where)
+        try:
+            inter = x509.load_der_x509_certificate(got)
+        except ValueError:
+            inter = x509.load_pem_x509_certificate(got)
+        if not _issued_by(cur, inter):
+            return []
+        chain.append(inter)
+        if _root_signed(inter, roots_pem):
+            return chain
+        cur = inter
+    return []
 
 
 def _issuer_bundle(ip, port, host, ca, timeout):
-    """A trust bundle that adds the issuing certificate a site left out: its certificate is read (not trusted: nothing
-    from that connection is used but the address of its issuer), the issuer fetched from that public address (plain
-    http, as certificate authorities publish them), and the site then checked in full against the trusted roots plus it.
-    None when it cannot be completed."""
+    """A trust bundle that adds the issuing certificates a site left out: its certificate is read (not trusted: nothing
+    from that connection is used but the address of its issuer), the issuers fetched from those public addresses (plain
+    http, as certificate authorities publish them; issuer_chain), and the site then checked in full against the trusted
+    roots plus them. None when it cannot be completed."""
     import socket
     import ssl
     import tempfile
@@ -373,20 +454,13 @@ def _issuer_bundle(ip, port, host, ca, timeout):
         ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
         with socket.create_connection((ip, port), timeout=timeout) as raw, ctx.wrap_socket(raw, server_hostname=host) as tls:
             leaf = tls.getpeercert(binary_form=True)
-        where = issuer_address(leaf)
-        if not where or not where.startswith("http://"):
-            return None
-        got, _ = _get(where, timeout=timeout)
-        from cryptography import x509
         from cryptography.hazmat.primitives.serialization import Encoding
-        try:
-            inter = x509.load_der_x509_certificate(got.content)
-        except ValueError:
-            inter = x509.load_pem_x509_certificate(got.content)
-        if not intermediate_ok(inter, open(ca, "rb").read(), leaf=x509.load_der_x509_certificate(leaf)):
+        roots_pem = open(ca, "rb").read()
+        chain = issuer_chain(leaf, roots_pem, lambda u: _get(u, timeout=timeout)[0].content)
+        if not chain:
             return None
         f = tempfile.NamedTemporaryFile("wb", suffix=".pem", delete=False)
-        f.write(open(ca, "rb").read() + b"\n" + inter.public_bytes(Encoding.PEM))
+        f.write(roots_pem + b"".join(b"\n" + c.public_bytes(Encoding.PEM) for c in chain))
         f.close()
         return f.name
     except Exception:

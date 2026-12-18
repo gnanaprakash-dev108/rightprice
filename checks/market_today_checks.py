@@ -3,7 +3,8 @@ rules/cotton_sites.py): the Dashboard's one endpoint (GET /api/market), the bell
 read the same figures; a yarn's "Today %" is against last month (1M); Cotton › Bring in prices' sites: CAI's Upcountry Spot
 Rates sheet read (a made-up sheet, made here as a PDF), every reading waiting for a person's OK (GP's rule: never change a rate
 unless GP asks); a read with nothing new tried again until 8 PM; a failed keep put back to waiting; one site's error never
-skips the others; an Admin's switch; the sites with no reader say Coming soon; a Rs 1 yarn never in the 7 AM figures. Made-up
+skips the others; CCI's floor prices and Cotlook's A Index read (made-up pages), the A Index its own series in US cents/lb; an
+Admin's switch; the sites with no reader say Coming soon; a Rs 1 yarn never in the 7 AM figures. Made-up
 rates, people and days (2019 for cotton, made-up FBIL rates); the web is replaced by a fake and any real web read fails the
 part. Everything it wrote is taken away at the end, the made-up 2019 cotton prices too (one more rate version)."""
 import datetime as dt
@@ -43,14 +44,32 @@ def sheet_pdf(lines):
     return data
 
 
+# a made-up CCI floor price sheet (made-up branches and prices) and a made-up Cotlook home page
+def cci_lines(day_dotted, p1, p2):
+    return [f"Date {day_dotted}", "FLOOR PRICE FOR E-AUCTION - STOCK OF 2018-19", "Br/Branch", "Variety", "Staple Length (mm)", "Mic.",
+            "Ap/Alphapur", "S6 SUP", "28", "3.6-4.8", str(p1), "Bt/Betapur", "MECH MOD", "29.5+", "3.5-4.7", str(p2)]
+
+
+def cotlook_page(day_words, value):
+    return (f'<p><strong id="indexDate"><span>. Date of index value: </span>14:30 GMT {day_words}</strong></p>'
+            f'<table><tr id="aIndex"><th scope="row">A Index</th><td>{value}</td><td>(-0.75)</td></tr></table>')
+
+
 class FakeWeb:
     def __init__(self):
         self.home, self.pdf, self.calls = "", b"", []
+        self.cci_home, self.cci_pdf, self.cotlook = "", b"", ""
 
     def get(self, url):
         self.calls.append(url)
         if url == "https://caionline.in/":
             return self.home.encode()
+        if url == "https://cotcorp.org.in/":
+            return self.cci_home.encode()
+        if url == "https://www.cotlook.com/":
+            return self.cotlook.encode()
+        if "FLOOR_PRICE" in url:
+            return self.cci_pdf
         if url.endswith(".pdf"):
             return self.pdf
         raise ValueError("the address answered 404")
@@ -159,9 +178,10 @@ def _run(c, check, k):  # noqa: C901
         on = c.post("/api/cotton-sites/switch", json={"site": "cai", "on": True}, headers=h(ADM))
         bad = c.post("/api/cotton-sites/switch", json={"site": "cai", "on": "yes"}, headers=h(ADM)).status_code
         soon = c.post("/api/cotton-sites/read", json={"site": "mcx"}, headers=h(ADM))
-        check(f"{k} the four sites (CAI, CCI, MCX, ICE / Cotlook) are listed, each off at first; a Viewer's switch is refused (403), an "
-              "Admin's is kept; a site with no reader says Coming soon",
-              v == 403 and [s["id"] for s in p0["sites"]] == ["cai", "cci", "mcx", "ice"] and not any(s["on"] for s in p0["sites"])
+        check(f"{k} the five sites (CAI, CCI, MCX, ICE, Cotlook) are listed, each off at first; a Viewer's switch is refused (403), an "
+              "Admin's is kept; a site with no reader (MCX, ICE) says Coming soon",
+              v == 403 and [s["id"] for s in p0["sites"]] == ["cai", "cci", "mcx", "ice", "cotlook"] and not any(s["on"] for s in p0["sites"])
+              and [s["id"] for s in p0["sites"] if s["reader"]] == ["cai", "cci", "cotlook"]
               and on.status_code == 200 and on.json()["sites"][0]["on"] is True and bad == 400 and soon.status_code == 400
               and "Coming soon" in soon.json().get("detail", ""), str((v, on.status_code, bad, soon.text[:120])))
 
@@ -226,7 +246,6 @@ def _run(c, check, k):  # noqa: C901
             cotton_sites._keep = real_keep
             cotton_sites.AUTO_KEEP_AFTER_FIRST = False
             c.post("/api/cotton-sites/switch", json={"site": "cci", "on": True}, headers=h(ADM))
-            cotton_sites.BY_ID["cci"]["reader"] = True
 
             def one_fails(site, **kw):
                 if site == "cai":
@@ -238,14 +257,59 @@ def _run(c, check, k):  # noqa: C901
                 cai9 = cc.one("SELECT last_status FROM cotton_site WHERE site = 'cai'")[0]
         finally:
             cotton_sites._keep, cotton_sites.AUTO_KEEP_AFTER_FIRST, cotton_sites.read = real_keep, real_auto, real_read
-            cotton_sites.BY_ID["cci"]["reader"] = False
         check(f"{k} a reading whose keep fails goes back to waiting for a person and its site says Failed; one site's error is noted "
               "on it and the other sites are still read",
               f1["ok"] is False and st8 and st8[0] == "waiting" and last8.startswith("Failed: keeping")
               and both and [x["site"] for x in both] == ["cai", "cci"] and both[0]["ok"] is False and both[1]["ok"] is True
               and cai9.startswith("Failed: CAI's page changed") and ("2019-03-08", 61700.0) not in cot(),
               str((f1, st8, last8, both, cai9)))
-        check(f"{k} no check reached the network (CAI read only through the fake)", not reached and len(web.calls) == 12, str((reached, web.calls)))
+        cai_calls = len(web.calls)
+
+        # ---------------------------------------------------------------- CCI's floor prices and Cotlook's A Index (18 Dec 2026)
+        cday, crows = cotton_sites.parse_cci_text("\n".join(cci_lines("12.03.2019", 61400, 60800)))
+        clink = cotton_sites.cci_link('<a href="https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_1_FLOOR_PRICE__11.03.2019_2018-19.pdf">'
+                                      '<a href="/storage/AnnouncementDocument/Announcement_2_FLOOR_PRICE__12.03.2019_2018-19.pdf">'
+                                      '<a href="https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_3_Notice.pdf">')
+        lday, lval = cotton_sites.parse_cotlook(cotlook_page("11th Mar, 2019", "71.25"))
+        check(f"{k} CCI's floor price sheet reads a row per branch and variety (staple, micronaire, Rs per candy), its newest sheet found by "
+              "the date in its file name; Cotlook's home page gives the A Index (US cents a pound) and its date",
+              cday == "2019-03-12" and [(r["branch"], r["variety"], r["staple"], r["price"]) for r in crows]
+              == [("Alphapur", "S6 SUP", "28", 61400.0), ("Betapur", "MECH MOD", "29.5+", 60800.0)]
+              and clink == "https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_2_FLOOR_PRICE__12.03.2019_2018-19.pdf"
+              and (lday, lval) == ("2019-03-11", 71.25), str((cday, crows, clink, lday, lval)))
+        s6_before = next((i["points"] for i in market.cottons() if i["id"] == "cotton:Shankar-6"), None)
+        web.cci_home = f'<a href="{clink}">'
+        web.cci_pdf = sheet_pdf(cci_lines("12.03.2019", 61400, 60800))
+        web.cotlook = cotlook_page("11th Mar, 2019", "71.25")
+        rc = cotton_sites.read("cci", today=dt.date(2019, 3, 12), stamp="2019-03-12T10:35:00")
+        rc2 = cotton_sites.read("cci", today=dt.date(2019, 3, 12), stamp="2019-03-12T11:05:00")
+        rl = cotton_sites.read("cotlook", today=dt.date(2019, 3, 12), stamp="2019-03-12T10:36:00")
+        wait = {w["variety"]: w for w in c.get("/api/cotton-sites", headers=h(ADM)).json()["waiting"]}
+        names = ["CCI Alphapur S6 SUP 28 mm", "CCI Betapur MECH MOD 29.5+ mm", "Cotlook A Index"]
+        check(f"{k} CCI and Cotlook are read (through the fake): each CCI row and the A Index wait for a person's OK with their unit "
+              "(Rs per candy; US cents/lb), none in the cotton prices yet; a second read the same day finds them read already",
+              rc["ok"] and rc["status"] == "Waiting for an OK" and rc["readings"] == 2 and rc2["status"] == "Already read"
+              and rl["ok"] and rl["status"] == "Waiting for an OK" and all(n in wait for n in names)
+              and wait[names[0]]["unit"] == "Rs per candy" and wait[names[2]]["unit"] == "US cents/lb" and wait[names[2]]["price"] == 71.25
+              and not any(str(x[0])[:10] == "2019-03-11" and float(x[1]) == 71.25 for x in common.get_masters()["Cotton_Prices"][["Date", "Price"]].values.tolist()),
+              str((rc, rc2, rl, sorted(wait))))
+        for n in names[:1] + names[2:]:
+            c.post("/api/cotton-sites/decide", json={"id": wait[n]["id"], "keep": True}, headers=h(ADM))
+        from rules import rates
+        rates.add_cotton({"date": "2019-03-13", "price": 61900, "source": "CAI upcountry spot rates, 2019-03-13 (typed, market check)"}, who=ADM)
+        cmap = {i["id"]: i for i in market.cottons()}
+        cl, cc1, s6 = cmap.get("cotton:Cotlook A Index") or {}, cmap.get("cotton:" + names[0]) or {}, cmap.get("cotton:Shankar-6") or {}
+        figs2 = market.figures()
+        msg2 = notify.message(["cotton:Cotlook A Index"], figs2, None, dt.date(2019, 3, 14))
+        check(f"{k} kept, the A Index is its own cotton series in US cents/lb and a CCI row its own in Rs/candy, never mixed into "
+              "Shankar-6 (its points unchanged but for the price typed after them, which still goes to Shankar-6); the 7 AM message "
+              "writes the A Index in its unit, not rupees",
+              cl.get("unit") == "US cents/lb" and cl.get("value") == 71.25 and cc1.get("unit") == "Rs/candy" and cc1.get("value") == 61400
+              and [p for p in s6.get("points", []) if p[0] != "2019-03-13"] == s6_before and ["2019-03-13", 61900.0] in s6.get("points", [])
+              and "Cotlook A Index 71.25 US cents/lb" in msg2["body"] and "Rs" not in msg2["body"].split("Cotlook A Index")[1][:20],
+              str((cl.get("unit"), cl.get("value"), cc1.get("unit"), msg2["body"][:200])))
+        check(f"{k} no check reached the network (CAI, CCI and Cotlook read only through the fake)", not reached and cai_calls == 12
+              and len(web.calls) - cai_calls == 5, str((reached, web.calls)))
     finally:
         price_import._get = real_get
         cotton_sites.use()
@@ -266,7 +330,7 @@ def _drop_2019_cotton():
     cot = m["Cotton_Prices"]
     if not len(cot) or "Source" not in cot.columns:
         return
-    mine = cot["Source"].astype(str).str.startswith("CAI upcountry spot rates, 2019-")
+    mine = cot["Source"].astype(str).str.startswith(("CAI upcountry spot rates, 2019-", "CCI floor price for e-auction, 2019-", "Cotlook A Index, 2019-"))
     if mine.any():
         m = dict(m)
         m["Cotton_Prices"] = cot[~mine].reset_index(drop=True)
