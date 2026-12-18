@@ -215,7 +215,27 @@ CHANGE_DAYS = 31        # Market changes: the last month's
 CHANGE_MAX = 400        # every yarn of the master can change on the 1st: the cap only guards the sheet's length
 
 
+_changes_memo = {}         # (today, days) -> (when, what it rests on, the answer): the bell asks at every page start
+CHANGES_FRESH = 60        # seconds: the daily exchange rates are read at most every half hour
+
+
 def changes(today=None, days=CHANGE_DAYS):
+    """changes_now(), kept a minute for the same rates and dated yarn rates (each page's start asks it for the bell's dot)."""
+    import time
+    import data_dated
+    key = (today, days)
+    rests = (common.rates_key(), data_dated.version())
+    hit = _changes_memo.get(key)
+    if hit and hit[1] == rests and time.monotonic() - hit[0] < CHANGES_FRESH:
+        return hit[2]
+    got = changes_now(today, days)
+    if len(_changes_memo) > 8:
+        _changes_memo.clear()
+    _changes_memo[key] = (time.monotonic(), rests, got)
+    return got
+
+
+def changes_now(today=None, days=CHANGE_DAYS):
     """Market changes (GP, 18 Dec 2026): {changes: [{id, kind, name, unit, date, old, new, change, pct}] newest first, newest,
     sig (a fingerprint of every change: the bell's dot shows when it differs from the one last seen, so an older-dated change
     or a price corrected in place lights it too)}.
