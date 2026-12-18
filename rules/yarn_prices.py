@@ -233,15 +233,16 @@ def follows_today(c, month):
                      "LIMIT 1", (COSTING, month + "-01", this_month() + "-01"))
 
 
-def _commit(month, build, who, reason, guard=None, done=None):
+def _commit(month, build, who, reason, guard=None, done=None, push=False):
     """build(yarn list, the month's dated rates in force, stamp, today) -> (the new yarn list or None, dated entries, audit lines,
     out), today: follows_today (R2),
     run on the latest rate version inside one transaction that holds the rate master's lock and the dated rates' lock: the yarn
     list (one new rate version) and the month's prices are written together or not at all. guard(c) runs first and done(c, out,
     version) last, in that same transaction and under those locks (a message's Apply: refused when already applied to the month,
-    and its record written with the save)."""
+    and its record written with the save). push: a Save, an upload or a message's Apply (not Migrate, the first fill or a costing's
+    yarn): a yarn of the month in use (today, R2) moved 3% or more pushes "Yarn prices changed" once, after the commit (_push)."""
     st = store.get()
-    version = None
+    version, moved = None, []
     with st.tx(write="rates") as c:
         c.run("SELECT pg_advisory_xact_lock(%s)", (st.LOCK_KEY + 1 + store.KINDS.index("dated"),))
         row = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
@@ -251,7 +252,9 @@ def _commit(month, build, who, reason, guard=None, done=None):
             guard(c)
         cur = _active(c, month)
         yr = _object(m["Yarn_Rates"])
-        new, entries, notes, out = build(yr, cur, _stamp(yr, cur), follows_today(c, month))
+        today = follows_today(c, month)
+        held = dict(zip(yr["Yarn key"].astype(str), yr["Rate Rs/kg"])) if push and today else {}      # the prices in use before the save
+        new, entries, notes, out = build(yr, cur, _stamp(yr, cur), today)
         if new is not None:
             m["Yarn_Rates"] = new
             st._insert_rates(c, masters.workbook(m), reason[:400], who)
@@ -262,6 +265,10 @@ def _commit(month, build, who, reason, guard=None, done=None):
             audit.record(AUDIT, key, action, before, dict(after, rate_version=version), who=who, c=c, detail=detail)
         if done is not None:
             done(c, out, version)
+        if held and entries and version is not None:
+            moved = _moves(held, entries)
+    if moved:
+        _push(moved, version)
     if version is not None or entries:
         common._cache.pop("#rates", None)
         try:
@@ -270,6 +277,39 @@ def _commit(month, build, who, reason, guard=None, done=None):
         except Exception:
             pass
     return dict(out, rate_version=version)
+
+
+def _moves(held, entries):
+    """The big moves of a save (rules/notify.yarn_moves): each yarn's new price against its price in use before it."""
+    try:
+        from rules import notify
+        return notify.yarn_moves(held, {e["yarn_key"]: e["rate"] for e in entries})
+    except Exception:
+        return []
+
+
+_pushing = {"last": None}       # the last push's thread (the checks wait for it)
+
+
+def _push(moved, version):
+    """"Yarn prices changed" sent in the background after the save committed (GP, 18 Dec 2026, plan Q4): a failure is logged,
+    never the save's."""
+    def work():
+        try:
+            from rules import notify
+            notify.yarn_moved(moved, version)
+        except Exception as e:
+            try:
+                from foundation import errors
+                errors.note(e, source="yarn move alert")
+            except Exception:
+                pass
+    try:
+        t = threading.Thread(target=store.in_own("notify-moves", work), daemon=True, name="rightprice-yarn-move")
+        t.start()
+        _pushing["last"] = t
+    except Exception:
+        pass
 
 
 def _set_today(yr, key, rate, basis):
@@ -361,7 +401,7 @@ def save(month, payload, who=""):
             raise common.Refused(400, "A Similar name must find one yarn only: " + "; ".join(clash[:5]) + ". Nothing was saved.")
         return (yr if list_changed else None), entries, notes, {"saved": len(notes)}
 
-    out = _commit(month, build, who, f"Yarn prices {label(month)}: {len(changes)} changed")
+    out = _commit(month, build, who, f"Yarn prices {label(month)}: {len(changes)} changed", push=True)
     return dict(page(month, True), **out)
 
 
@@ -564,7 +604,7 @@ def upload(month, filename, data, who=""):
     if not rows:
         raise common.Refused(400, f"{filename or 'The file'} has the headings but no yarn under them.")
     out = _commit(month, _taking(rows, month, who, f"from {filename or 'an upload'},", {"file": filename or ""}), who,
-                  f"Yarn prices {label(month)}: uploaded from {filename or 'a file'}")
+                  f"Yarn prices {label(month)}: uploaded from {filename or 'a file'}", push=True)
     out.pop("keys", None)
     return out
 
@@ -576,7 +616,7 @@ def save_rows(month, rows, who, reason, how, detail, guard=None, done=None):
     month = month_ok(month)
     if not rows:
         raise common.Refused(400, "No yarn price to save.")
-    return _commit(month, _taking(rows, month, who, how, detail, all_or_nothing=True), who, reason[:400], guard=guard, done=done)
+    return _commit(month, _taking(rows, month, who, how, detail, all_or_nothing=True), who, reason[:400], guard=guard, done=done, push=True)
 
 
 # ------------------------------------------------------------------ the first fill (GP, 14 Dec 2026)

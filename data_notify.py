@@ -119,8 +119,9 @@ def claim(c, name, device_id, day, now):
 
 
 def inherit_claims(c, old_id, new_id):
-    """A device that replaces another (subscribed again) takes over its claims: the same morning is never sent twice."""
-    c.run("INSERT INTO notify_claim (claim, device_id, day, claimed_at, state, status, detail) SELECT 'yarn-alert-' || day || '-' || %s, %s, "
+    """A device that replaces another (subscribed again) takes over its claims, each under its own name ("yarn-alert-<day>-",
+    "fx-alert-<day>-", "yarn-move-<version>-" and the new device's id): the same message is never sent twice."""
+    c.run("INSERT INTO notify_claim (claim, device_id, day, claimed_at, state, status, detail) SELECT regexp_replace(claim, '-[0-9]+$', '') || '-' || %s, %s, "
           "day, claimed_at, state, status, detail FROM notify_claim WHERE device_id = %s ON CONFLICT (claim) DO NOTHING",
           (str(new_id), new_id, old_id))
 
