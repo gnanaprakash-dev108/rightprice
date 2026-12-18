@@ -4919,7 +4919,7 @@ def main():
                 vpage = vctx.new_page()
                 vpage.goto(f"{app.base}/?at={time.time()}#dashboard")
                 vpage.wait_for_selector('.rail .item[data-id="costs"]', state="visible", timeout=60000)
-                vpage.wait_for_function("() => { const r = document.querySelector('.rail .item[data-id=\\"rates\\"]'); return !!r && r.hidden; }", timeout=60000)          # the menus follow the role once /me is in
+                vpage.wait_for_function("() => { const r = document.querySelector('.rail .item[data-id=rates]'); return !!r && r.hidden; }", timeout=60000)          # the menus follow the role once /me is in
                 vbar = vpage.evaluate("""() => { const r = s => document.querySelector(`.rail .item[data-id="${s}"]`), rates = r('rates'), c = r('costs').getBoundingClientRect();
                     return { hidden: rates.hidden, kept: getComputedStyle(rates).display !== 'none' && getComputedStyle(rates).visibility === 'hidden', off: Math.abs(c.left + c.width / 2 - innerWidth / 2) }; }""")
                 check("Roles: a Viewer's phone bar keeps Rates' place empty, Right cost in the centre (GP, 18 Dec 2026)",
