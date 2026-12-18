@@ -87,7 +87,7 @@ crumb reads "Purchases › <chip>".
 - `FE-Purchases-PricePopup` · The price popup (price over time) · opens from a fabric code · Uses: BE-Purchases, BE-FabGroups
 - `FE-Fabric-Page` · Right cost's quick view · opens from a Right cost row · Uses: as a fabric's page
 - `FE-RightCost-List` · Right cost's Filters drawer · opens from Right cost's Filters · Uses: BE-RightCost
-- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet; Market today at its top, 17 Dec 2026 · Uses: BE-Notifications, BE-Rates (rules/market.py)
+- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet; Market today at its top, 17 Dec 2026; Market changes under it and a dot on the bell, 18 Dec 2026 · Uses: BE-Notifications, BE-Rates (rules/market.py)
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 

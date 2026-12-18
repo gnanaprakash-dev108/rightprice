@@ -207,6 +207,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
     (no mills); both by Year and Month with change %. Suggestions sets web prices beside In-house. Bring in prices has
     three ways: Upload, Web sites (each on/off, readings wait for a person's OK), API (Coming soon). Web prices never go
     into a costing by themselves; the Dashboard's yarn price is the Standard sheet's.
+- **Market changes in the bell (GP, 18 Dec 2026):** the Notifications sheet lists each new USD/EUR rate and each kept yarn or
+  cotton price change (old → new, %), for everyone who may open Market prices, from the Dashboard's figures; a dot on the bell
+  marks ones not seen yet.
 
 ## 6. Reporting
 

@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
 
-- TradingView Lightweight Charts 5.4.0 (Apache 2.0) copied into `web/vendor/lightweight-charts-5.4.0/` with its LICENSE and NOTICE, the TradingView logo on; `web/pages/price-chart.js`: RP.priceChart (area line, ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, resize; loaded when first drawn), RP.kit.sparkline, changePill, upDown; their look in common.css (`--rp-green-soft`).
+- uPlot 1.6.32 (MIT) copied into `web/vendor/uplot-1.6.32/` with its LICENSE, no mark on the chart (GP, 18 Dec 2026: replaced TradingView Lightweight Charts, whose logo made the charts hard to read); `web/pages/price-chart.js`: RP.priceChart (area line, ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, last price's tag, resize; loaded when first drawn), RP.kit.sparkline, changePill, upDown; their look in common.css (`--rp-green-soft`).
 
 Checked: ruff; check_server (BE-Notifications blocks: part market_today, notifications); check_browser market ("Market prices (GP 17 Dec 2026)"); blocks_check.
 
