@@ -103,6 +103,10 @@ def _run(c, check, k):  # noqa: C901
           one.status_code == 200 and len(one.json()["rows"]) == 1 and third.status_code == 404 and log.status_code == 200
           and line.status_code == 200 and line.json()["may_change"] is False,
           f"{one.status_code} {third.status_code} {log.status_code} {line.status_code} {line.text[:120]}")
+    seen = log.json()["log"] if log.status_code == 200 else []
+    check(f"{k} its Log (GP, 18 Dec 2026, WFX's change log) has its Created row and never says who owns or changed it (no owner's e-mail or name)",
+          any(e.get("action") == "Created" for e in seen) and all(not e.get("by") and not e.get("by_name") for e in seen)
+          and OWNER not in log.text and "Sam" not in log.text, log.text[:300])
 
     # ---------------------------------------------------------------- the cold review of 17 Dec 2026
     from rules import rightcost
