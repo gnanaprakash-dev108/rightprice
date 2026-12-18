@@ -135,7 +135,8 @@ table.lg tr.lg-cost td.lg-field, table.lg tr.lg-cost td.lg-to { font-weight: 600
   table.lg td { display: block; padding: 0; border: 0; max-width: none; width: auto; white-space: normal; font-size: 15px; }
   table.lg td:empty { display: none; }
   table.lg td.lg-field { order: 1; flex: 1 0 100%; font-weight: 600; }
-  table.lg td.lg-from { order: 2; width: auto; }
+  table.lg td.lg-from, table.lg td.lg-to { max-width: none; width: auto; overflow: visible; }
+  table.lg td.lg-from { order: 2; }
   table.lg td.lg-from:not(:empty)::after { content: " \2192"; }
   table.lg td.lg-to { order: 3; width: auto; flex: 1 1 auto; }
   table.lg tr::before { content: ""; order: 4; flex-basis: 100%; height: 0; }          /* the line break before when, who, where */

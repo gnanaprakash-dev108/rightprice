@@ -45,7 +45,7 @@ def item_log(key: str):
             got += audit.rows(limit=200, entity=line_share.ENTITY, entity_id=line_id)["rows"]
         how = lambda r: ("Share" if r["entity"] == line_share.ENTITY else check_inputs.HOW if r["entity"] == check_inputs.ENTITY
                          or (r.get("after") or {}).get("via") == check_inputs.HOW else "New cost")
-        log += [dict({"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"]},
+        log += [dict({"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"], "_n": int(r.get("id") or 0)},
                      **_audit_cols(r, line_share.ENTITY, check_inputs.ENTITY)) for r in got]
         made = _created(line_id)
         if made:
@@ -57,7 +57,7 @@ def item_log(key: str):
         if shared and (e.get("by") or "").lower() != looker.email:       # who else changed it is not said (OWNER_FIELDS, 17 Dec)
             e["by"], e["hidden"] = "", True
         e["by_name"] = rightcost.owner_name(e.get("by") or "", names) if e.get("by") else ""
-    log.sort(key=lambda e: (str(e["at"]), e.get("action") != "Created"), reverse=True)
+    log.sort(key=lambda e: (str(e["at"]), e.get("action") != "Created", e.pop("_n", 0)), reverse=True)     # same second: as recorded
     return {"key": key, "log": log}
 
 
