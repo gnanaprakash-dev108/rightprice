@@ -40,6 +40,8 @@
     document.dispatchEvent(new CustomEvent("rp:messages-unread", { detail: { unread: n } }));
   }
   async function unread() {
+    // offline: no ask (it is never kept, so it would make the offline bar say a page part is missing); the last count stands
+    if (navigator.onLine === false) return lastUnread || 0;
     try { const d = await call("?box=inbox&limit=1"); tellUnread(d.unread); return d.unread || 0; }
     catch (e) { return lastUnread || 0; }
   }
