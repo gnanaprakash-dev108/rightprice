@@ -22,14 +22,16 @@ def items(viewer=None):
 
 
 def item_log(key: str):
-    """One fabric's changes, newest first (who, when, what it became, and how); a Right cost line's also each choice changed
-    in New cost ({"change": "PPI 90 → 80", "at", "by", "how": "New cost"}, rules/fabric_list.py)."""
+    """One fabric's changes, newest first. Each entry keeps its old words ("change", or "status" / "remarks", "at", "by", "how")
+    and, as GP's WFX log has them (GP, 18 Dec 2026), "action" (Created / Changed / Shared / Closed...), "field", "from", "to",
+    "kind" (inputs / status / share / check) and "by_name". A Right cost line's Log also holds each choice changed in New cost
+    or Check the inputs, the should-cost each save moved, and the line's Created row (when it was added, by whom, how)."""
     key = str(key or "")
     if not KEY.match(key):
         raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
     from rules import rightcost
     rightcost.owned_or_404([key], read=True)        # H9 (a line shared with the person to look at: its Log too)
-    log = store.get().read_item_log(key)
+    log = _status_rows(store.get().read_item_log(key, limit=None))
     if key.startswith("Fabric list|"):      # GP, 16 Dec 2026: each choice changed in New cost ("PPI 90 → 80"), with who and when
         from rules import fabric_list
         from foundation import audit
@@ -43,9 +45,80 @@ def item_log(key: str):
             got += audit.rows(limit=200, entity=line_share.ENTITY, entity_id=line_id)["rows"]
         how = lambda r: ("Share" if r["entity"] == line_share.ENTITY else check_inputs.HOW if r["entity"] == check_inputs.ENTITY
                          or (r.get("after") or {}).get("via") == check_inputs.HOW else "New cost")
-        log = sorted(log + [{"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"]} for r in got],
-                     key=lambda e: str(e["at"]), reverse=True)
+        log += [dict({"key": key, "at": r["at"], "by": r["who"], "how": how(r), "change": r["action"], "_n": int(r.get("id") or 0)},
+                     **_audit_cols(r, line_share.ENTITY, check_inputs.ENTITY)) for r in got]
+        made = _created(line_id)
+        if made:
+            log.append(dict(made, key=key))
+    names = rightcost.people_names()
+    looker = rightcost.viewer_now()
+    shared = key.startswith("Fabric list|") and not rightcost.keys_owned([key], looker)     # only shared with them to look at
+    for e in log:
+        if shared and (e.get("by") or "").lower() != looker.email:       # who else changed it is not said (OWNER_FIELDS, 17 Dec)
+            e["by"], e["hidden"] = "", True
+        e["by_name"] = rightcost.owner_name(e.get("by") or "", names) if e.get("by") else ""
+    log.sort(key=lambda e: (str(e["at"]), e.get("action") != "Created", e.pop("_n", 0)), reverse=True)     # same second: as recorded
     return {"key": key, "log": log}
+
+
+def _status_rows(kept):
+    """Status and remarks changes as the Log's rows: each entry says what it became; what it was is the entry before it."""
+    out, was = [], {"status": "", "remarks": ""}
+    for e in reversed(kept):                # oldest first, so each knows the one before it
+        changed = [(f, was[f], e.get(f) or "") for f in ("status", "remarks") if (e.get(f) or "") != was[f]]
+        if not changed:                     # set again to the same: still a row, as before (nothing changed in it)
+            changed = [("status", was["status"], e.get("status") or "")]
+        out.append(dict(e, action="Changed", kind="status", field=" and ".join(f.capitalize() for f, _, _ in changed),
+                        **{"from": "; ".join((a or ("Not started" if f == "status" else "(blank)")) for f, a, _ in changed),
+                           "to": "; ".join((b or ("Not started" if f == "status" else "(blank)")) for f, _, b in changed)}))
+        was = {"status": e.get("status") or "", "remarks": e.get("remarks") or ""}
+    return out[::-1]
+
+
+def _audit_cols(r, share_entity, check_entity):
+    """action, field, from, to, kind of one change-record row of a line."""
+    before, after = dict(r.get("before") or {}), dict(r.get("after") or {})
+    after.pop("via", None)
+    if r["entity"] == share_entity:
+        return {"action": "Shared", "kind": "share", "field": "Shared with", "from": ", ".join(before.get("shared_with") or []),
+                "to": ", ".join(after.get("shared_with") or [])}
+    if r["entity"] == check_entity:
+        closed = bool(after.get("closed"))
+        return {"action": "Closed" if closed else "Opened again", "kind": "check", "field": "Check the inputs",
+                "from": "" if closed else "Closed", "to": after.get("reason") or "" if closed else "To check"}
+    if len(after) == 1 and set(before) <= set(after):
+        (f, b), = after.items()
+        from rules import fabric_list
+        return {"action": "Changed", "kind": "cost" if f == fabric_list.SHOULD_FIELD else "inputs", "field": f,
+                "from": fabric_list._shown(before.get(f)), "to": fabric_list._shown(b)}
+    return {"action": "Changed", "kind": "inputs", "field": "", "from": "", "to": r["action"]}
+
+
+def _created(line_id):
+    """The line's Created row: when it was added (its Id is the India time it was added), by whom (its owner, else who uploaded
+    it), how (added in New cost, or the upload's name), and the should-cost it was added at. None when not known."""
+    import datetime as dt
+    from foundation import clock
+    from rules import calculator
+    import data_calculator as dc
+    with store.get().tx() as c:          # this one line and its upload, not every row (cold review)
+        got = c.one(f"SELECT r.owner_email, {', '.join('u.' + x.strip() for x in dc.UPLOAD.split(','))} FROM calc_row r "
+                    "LEFT JOIN calc_upload u ON u.id = r.upload_id WHERE r.quote_id = %s", (str(line_id),))
+    cols = [x.strip() for x in dc.UPLOAD.split(",")]
+    p = {"owner_email": got[0]} if got else {}
+    up = dict(zip(cols, got[1:])) if got else {}
+    try:
+        at = dt.datetime.strptime(str(line_id)[:14], "%Y%m%d%H%M%S").replace(tzinfo=clock.IST)
+        at = at.astimezone(dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+    except ValueError:
+        at = up.get("uploaded_at")
+    if not at:
+        return None
+    kind = up.get("kind") or ""
+    how = "New cost" if kind == calculator.ONE_AT_A_TIME else (up.get("filename") or up.get("label") or "Upload")
+    return {"at": str(at), "by": p.get("owner_email") or up.get("uploaded_by") or "", "how": how, "action": "Created",
+            "kind": "inputs", "field": "", "from": "", "to": "Added in " + how if kind == calculator.ONE_AT_A_TIME else "Uploaded: " + how,
+            "change": "Created"}
 
 
 def change(payload: dict, who: str = ""):

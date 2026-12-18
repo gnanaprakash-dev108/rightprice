@@ -190,20 +190,35 @@ function renderDetail(main) {
     // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
     const movedAt = (store.get("edits-moved", null) || {}).at || "9999";
-    const mine = state.log.filter(x => !x.server && x.text.startsWith(r.code + ": status") && x.at < movedAt).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) + " (kept in this browser only, before status and remarks were kept on the server)" }));
+    const mine = state.log.filter(x => !x.server && x.text.startsWith(r.code + ": status") && x.at < movedAt).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) }));
     // asked again once the line's choices change (saved from New cost, GP 16 Dec 2026): its Log then names each choice changed
     const sig = JSON.stringify([r.choices || null, r.should]), sigs = state.itemLogSig = state.itemLogSig || {};
     if (sigs[k] !== undefined && sigs[k] !== sig && (state.itemLog || {})[k]) delete state.itemLog[k];
     sigs[k] = sig;
     const kept = (state.itemLog || {})[k];
     if (kept === undefined) loadItemLog(k);
-    const changes = (kept || []).map(e => e.change ? { at: e.at, text: `${e.change} (${e.by || "not signed in"}, in ${e.how || "New cost"})` }
-      : { at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"} (${e.by || "not signed in"})${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` });
-    const ng = state.negos[k] || {}, who = x => x ? ` (${x})` : "", stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
-    const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
-      ...(ng.removed || []).flatMap(e => [{ at: e.at, text: `Negotiation step recorded${who(e.by)}, since removed: ${stepText(e)}` }, { at: e.removed_at, text: `Negotiation step removed${who(e.removed_by)}: ${stepText(e)}` }])];
-    const all = [...mine, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${whenOf(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), no change of status or remarks, and no choice changed in New cost."));
+    // GP, 18 Dec 2026: the Log as WFX's change log: When · Action · Changed by · Field · From · To · Where, newest first
+    const how = e => e.how && e.how !== "typed" ? e.how : "";
+    const changes = (kept || []).map(e => ({ at: e.at, kind: e.kind || (e.change ? "inputs" : "status"), action: e.action || "Changed", by: e.hidden ? "\u2014" : e.by_name || e.by || "",
+      field: e.field != null ? e.field : e.change ? "" : "Status", from: e.from || "", to: e.to != null ? e.to : e.change || e.status || "Not started", how: how(e) }));
+    const ng = state.negos[k] || {}, stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
+    const nego = (at, action, by, e) => ({ at, kind: "nego", action, by: r.shared_by ? "\u2014" : by || "", field: "Negotiation step", from: action === "Removed" ? stepText(e) : "", to: action === "Removed" ? "" : stepText(e), how: "" });
+    const steps = [...(ng.events || []).map(e => nego(e.at, "Recorded", e.by, e)),
+      ...(ng.removed || []).flatMap(e => [nego(e.at, "Recorded", e.by, e), nego(e.removed_at, "Removed", e.removed_by, e)])];
+    const old = mine.map(x => ({ at: x.at, kind: "status", action: "Changed", by: "", field: "", from: "", to: x.text, how: "This browser only" }));
+    const all = [...old, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const SHOW = [["all", "All"], ["inputs", "Inputs"], ["status", "Status"], ["nego", "Negotiation"]];
+    const show = SHOW.some(([v]) => v === d.logShow) ? d.logShow : "all";
+    const inShow = x => show === "all" || (show === "inputs" ? ["inputs", "cost", "check"].includes(x.kind) : x.kind === show);
+    const rows = all.filter(inShow);
+    tabActs = h("div", { class: "d-acts lg-acts" }, h("div", { class: "lg-seg", role: "group", "aria-label": "Show log for" }, SHOW.map(([v, l]) =>
+      h("button", { type: "button", "aria-pressed": String(show === v), onclick: () => { d.logShow = v; render(); } }, l))));
+    const cell = (cls, v, blank) => h("td", { class: cls, title: v || null }, v ? v : blank ? h("span", { class: "lg-blank" }, blank) : "");
+    content = [tabActs, !kept && !all.length ? h("div", { class: "empty" }, "Loading\u2026")
+      : !rows.length ? h("div", { class: "empty" }, show === "all" ? "Nothing recorded yet." : "Nothing of this kind recorded yet.")
+      : h("div", { class: "lg-wrap" }, h("table", { class: "lg" }, h("thead", {}, h("tr", {}, ["When", "Action", "Changed by", "Field", "From", "To", "Where"].map(t => h("th", {}, t)))),
+        h("tbody", {}, rows.map(x => h("tr", { class: "lg-" + x.kind }, cell("lg-when", whenOf(x.at)), cell("lg-act", x.action), cell("lg-by", x.by, "Not signed in"),
+          cell("lg-field", x.field), cell("lg-from", x.from, x.action === "Changed" && x.field ? "(blank)" : ""), cell("lg-to", x.to), cell("lg-how", x.how))))))];
   }
   // the tabs and the tab's buttons on one row (GP, 17 Dec 2026, "Right cost is the model for space")
   if (tabActs) content = content.filter(x => x !== tabActs);

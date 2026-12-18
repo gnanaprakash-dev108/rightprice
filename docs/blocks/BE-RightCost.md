@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A line's change log: should-cost was → now, Created, WFX's columns (18 Dec 2026, branch claude/project-thread-kysmiv; not merged)
+
+GP, 18 Dec 2026: every line is one line forever; editing inputs never adds a line; a per-line log of who, when, which input
+old → new and should-cost old → new, as WFX's log. `fabric_list._list_update` records, after a save that changed a choice and
+moved the figure, one `list_line` entry "Should-cost Rs/m was → now" (SHOULD_FIELD; its "via" when made in Check the inputs).
+`items.item_log` gives each entry action, field, from, to, kind (inputs / cost / status / check / share) and by_name, keeping the
+old words; status and remarks rows say what they were (the entry before); a Fabric list line gets its Created row (the line's
+Id is the India time it was added; its owner, else the uploader; New cost or the upload's name). Should-cost moves from a rate
+change are not logged (only saves). Checked: check_server part same_line.
+
 ## Only a line's owner or an Admin saves it in New cost (17 Dec 2026, branch claude/share-lines; not merged)
 
 GP, 17 Dec 2026: "Only a line's owner or an Admin saves a line in New cost". `rightcost.Viewer` holds `admin`;
