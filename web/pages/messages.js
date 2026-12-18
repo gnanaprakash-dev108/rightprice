@@ -274,8 +274,8 @@
     if (cols < 2) return null;
     rows = rows.map(r => { const x = r.slice(0, cols); while (x.length < cols) x.push(""); return x; });
     if (cols > MAX_COLS) return { refused: `That table has ${cols} columns: a message may hold at most ${MAX_COLS}. Use Upload for wider tables.` };
-    const total = rows.length, cut = total > MAX_ROWS;
-    return { rows: cut ? rows.slice(0, MAX_ROWS) : rows, cols, total, cut };
+    const total = rows.length, cut = total - 1 > MAX_ROWS;          // rows[0] is the heading: up to 200 rows under it
+    return { rows: cut ? rows.slice(0, MAX_ROWS + 1) : rows, cols, total, cut };
   }
   // what a paste holds: a table (Excel's cells), or null for plain words (pasted as they are)
   function tableFromClipboard(text, html) {
@@ -298,8 +298,9 @@
     const box = h("textarea", { class: "msg-text", rows: "3", maxlength: String(MAX_WORDS), "aria-label": "Message", placeholder: "Write a message. Ctrl+V pastes Excel cells as a table." });
     box.value = opts.text || "";
     const tslot = h("div", { class: "msg-tslot" });
-    const msgBox = h("div", { class: "msg-box", onclick: e => { if (e.target === msgBox) box.focus(); } }, box, tslot);
-    const boxWrap = h("div", { class: "msg-pickhost" }, msgBox);
+    // the @ list opens right under the words (above a pasted table), so it never covers the counter or Send
+    const textWrap = h("div", { class: "msg-pickhost" }, box);
+    const msgBox = h("div", { class: "msg-box", onclick: e => { if (e.target === msgBox) box.focus(); } }, textWrap, tslot);
     const counter = h("span", { class: "msg-count" });
     const errLine = h("p", { class: "msg-line msg-bad", role: "alert", hidden: true });
     const sendBtn = h("button", { type: "button", class: "btn fill msg-send", onclick: () => send() }, "Send");
@@ -330,7 +331,7 @@
     const loadPeople = () => people(opts.line).then(d => { C.ppl = d.people || []; C.offerAll = !!d.everyone && !opts.line; return C.ppl; });
     const choices = () => (C.offerAll && !C.everyone ? [{ everyone: true, name: "Everyone", role: "The whole team", email: "*" }] : []).concat((C.ppl || []).filter(p => !C.to.some(x => x.email === p.email)));
     const toPick = picker(toWrap, { pick: p => { addTo(p); toIn.value = ""; toPick.hide(); toIn.focus(); } });
-    const boxPick = picker(boxWrap, { head: opts.line ? "Can see this line" : null, pick: p => { putMention(box, p); addTo(p); boxPick.hide(); box.focus(); } });
+    const boxPick = picker(textWrap, { head: opts.line ? "Can see this line" : null, pick: p => { putMention(box, p); addTo(p); boxPick.hide(); box.focus(); } });
     toIn.addEventListener("input", () => { const q = toIn.value.replace(/^@/, "").trim(); if (!toIn.value) { toPick.hide(); return; } loadPeople().then(() => toPick.show(choices(), q)).catch(e => showErr(e.message)); });
     toIn.addEventListener("keydown", e => {
       if (toPick.key(e)) return;
@@ -381,7 +382,7 @@
     const title = opts.title || "New message";
     const form = h("div", { class: "msg-compose" },
       h("label", { class: "msg-lbl" }, "To"), toWrap,
-      h("label", { class: "msg-lbl" }, "Message"), boxWrap,
+      h("label", { class: "msg-lbl" }, "Message"), msgBox,
       h("div", { class: "msg-under" }, counter, phoneNow ? h("span", {}, "Up to 200 rows") : h("span", {}, "Ctrl+V pastes a table")),
       phoneNow ? h("div", { class: "msg-tools" }, pasteBtn, mentionBtn) : null,
       errLine,
