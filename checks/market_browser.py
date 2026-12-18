@@ -321,8 +321,9 @@ def fx_pages(browser, app, check, cb):
                  and ph["fx"]["right"][1] > ph["fx"]["left"][1] and abs(ph["fx"]["right"][0] - ph["fx"]["left"][0]) < 2 and ph["fx"]["page"]
                  and v["fx"]["tiles"] == a["fx"]["tiles"] and not any(x["fx"]["errors"] for x in (a, ph, v)))
         ok_in = (a["fxin"]["cards"][1][0] > a["fxin"]["cards"][0][0] and abs(a["fxin"]["cards"][1][1] - a["fxin"]["cards"][0][1]) < 2
-                 and a["fxin"]["switches"] == [["fetch", True, False], ["notify", True, False]]
-                 and a["fxin"]["rows"] == ["Fetch USD and EUR every working day", "Source", "Fetch time", "7 AM notification: USD and EUR", "Last fetch"]
+                 and a["fxin"]["switches"] == [["fetch", True, False], ["notify", True, False], ["fx_notify", True, False]]
+                 and a["fxin"]["rows"] == ["Fetch USD and EUR every working day", "Source", "Fetch time", "7 AM notification: USD and EUR",
+                                          "1:31 PM notification: USD and EUR", "Last fetch"]
                  and len(a["fxin"]["last"]) == 3 and a["fxin"]["last"][0][1:] == ["69.65", "78.95", "OK"] and a["fxin"]["fetchNow"] and a["fxin"]["forms"] is True
                  and a["fxin"].get("forms_open") is True and ph["fxin"]["cards"][1][1] > ph["fxin"]["cards"][0][1]
                  and not any(x["fxin"]["errors"] for x in (a, ph)))
@@ -331,7 +332,7 @@ def fx_pages(browser, app, check, cb):
     check("Exchange rates (GP, 17 Dec 2026, picture 2): two columns on a desktop, the USD and EUR tiles (last FBIL rate, change and % 1D, "
           "green up, red down) and the chart of both with 1M to All on the left, the month table on the right; one column on a phone",
           ok_fx, json.dumps({k: x.get("fx") for k, x in seen.items()})[:900])
-    check("Bring in exchange rates (GP, 17 Dec 2026, picture 3): \"Fetch every day\" (two switches, source, fetch time, last fetch) beside "
+    check("Bring in exchange rates (GP, 17 Dec 2026, picture 3): \"Fetch every day\" (three switches (GP, 18 Dec 2026: the 1:31 PM's), source, fetch time, last fetch) beside "
           "\"Last 7 fetches\"; an Admin has Fetch now and Upload a file (it opens the earlier forms); one column on a phone "
           "(a Viewer reads the same tiles on Exchange rates; Bring in exchange rates stays an Admin's page)",
           ok_in, json.dumps({k: x.get("fxin") for k, x in seen.items()})[:900])

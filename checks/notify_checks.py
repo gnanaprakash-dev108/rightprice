@@ -36,6 +36,67 @@ class FakePush:
         return [g for g in self.got if g[0] == endpoint]
 
 
+def _yarn_moves(c, check, k, st, notify, fake, subscribe, devices):
+    """"Yarn prices changed": a Save of the month in use moving a yarn 3% or more pushes once (in the background, after the save),
+    2.9% does not, a Rs 1 placeholder on either side never; several yarns in one save, one push. Everything written is put back:
+    the rate master as it was, the month's dated rates as they were, the claims gone."""
+    import json
+    from rules import common, webpush, yarn_prices
+    who = "checks: yarn move"
+    month = yarn_prices.this_month()
+    rates0 = st.read_rates()
+    with st.tx() as cc:
+        top = cc.one("SELECT COALESCE(max(id), 0) FROM yarn_rate_dated")[0]
+    try:
+        subscribe("K", 3)
+        ep = devices["K"]["endpoint"]
+
+        def held(key):
+            yr = common.get_masters()["Yarn_Rates"]
+            return float(yr.loc[yr["Yarn key"].astype(str) == key, "Rate Rs/kg"].iloc[0])
+
+        def save(changes):
+            t0 = yarn_prices._pushing["last"]
+            n0 = len(fake.to(ep))
+            yarn_prices.save(month, {"based_on": yarn_prices.page(month)["stamp"], "changes": changes}, who=who)
+            t1 = yarn_prices._pushing["last"]
+            if t1 is not None and t1 is not t0:
+                t1.join(20)
+            return [json.loads(webpush.decrypt(b, devices["K"]["ua"], devices["K"]["auth"])) for _, _, b in fake.to(ep)[n0:]]
+        base = held("Cotton 40S")
+        r29 = round(base * 1.029, 2)
+        small = save([{"key": "Cotton 40S", "rate": r29}])
+        r31 = round(r29 * 1.031, 2)
+        big = save([{"key": "Cotton 40S", "rate": r31}])
+        same = save([{"key": "Cotton 40S", "rate": r31}])
+        to1 = save([{"key": "Cotton 40S", "rate": ""}])          # a blank is Rs 1, a placeholder
+        from1 = save([{"key": "Cotton 40S", "rate": round(base * 1.5, 2)}])
+        b30, b60, b40 = held("Cotton 30S"), held("Cotton 60S"), held("Cotton 40S")
+        many = save([{"key": "Cotton 30S", "rate": round(b30 * 1.05, 2)}, {"key": "Cotton 60S", "rate": round(b60 * 0.96, 2)},
+                     {"key": "Cotton 40S", "rate": round(b40 * 1.10, 2)}])
+        check(f"{k} big yarn moves (GP, 18 Dec 2026): a Save of the month in use moving a yarn 2.9% pushes nothing, 3.1% pushes once "
+              "\"Yarn prices changed\" (\"Cotton 40S Rs ... (+3.1%)\"); the same price again, and a Rs 1 placeholder on either side, never",
+              not small and len(big) == 1 and big[0]["title"] == "Yarn prices changed"
+              and big[0]["body"] == f"Cotton 40S Rs {notify._money(r31, 'yarn')} (+3.1%)" and big[0]["url"] == "/#yarn"
+              and not same and not to1 and not from1, str((small, big, same, to1, from1)))
+        check(f"{k} big yarn moves: several yarns moved in one save make one push, the biggest move first (up to 3 yarns)",
+              len(many) == 1 and many[0]["body"].startswith("Cotton 40S Rs ") and many[0]["body"].count(" · ") == 2
+              and "(+10.0%)" in many[0]["body"] and "(+5.0%)" in many[0]["body"] and "(−4.0%)" in many[0]["body"], str(many))
+        moves = notify.yarn_moves({"A": 100.0, "B": 100.0, "C": 1.0, "D": 200.0, "E": 50.0}, {"A": 103.0, "B": 102.9, "C": 50.0, "D": 1.0, "F": 9.0})
+        check(f"{k} big yarn moves: 3% or more against the price before the save (3.0% yes, 2.9% no), Rs 1 on either side never, a new yarn never",
+              [m[0] for m in moves] == ["A"], str(moves))
+    finally:
+        if st.read_rates() != rates0:
+            st.write_rates(rates0, reason="Checks: the rates put back after the big yarn moves' check")
+            common._cache.pop("#rates", None)
+        with st.tx(write="dated") as cc:
+            cc.run("DELETE FROM yarn_rate_dated WHERE id > %s", (top,))
+            cc.run("UPDATE yarn_rate_dated SET removed_at = NULL, removed_by = NULL, removed_why = NULL WHERE removed_by = %s", (who,))
+        with st.tx(write="notify") as cc:
+            cc.run("DELETE FROM notify_claim WHERE claim LIKE 'yarn-move-%%'")
+        common._cache.pop("#rates", None)
+
+
 def run(c, check, server):
     import store
     from cryptography.hazmat.primitives import hashes
@@ -385,6 +446,11 @@ def run(c, check, server):
               claims_left == 0 and mornings == [("buyer1@made-up.example", "2026-12-14")], str((claims_left, mornings))[:300])
         check(f"{k} it reads prices only: the rate master and the exchange rates did not change",
               st.version("rates") == rates_before and st.version("fx") == fx_before)
+
+        # ---------------------------------------------------------------- big yarn moves (GP, 18 Dec 2026, plan Q4): put back at the end
+        _yarn_moves(c, check, k, st, notify, fake, subscribe, devices)
     finally:
         notify.figures = real_figures
         notify.use()
+        with st.tx(write=dn.KIND) as cc:        # the made-up devices go: no later part's save or rate reaches a push service
+            cc.run("DELETE FROM notify_device WHERE endpoint LIKE %s", ("%made-up-device-%",))
