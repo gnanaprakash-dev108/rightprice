@@ -1232,7 +1232,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, millcards, yarnlist, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, rate_month, millcards, yarnlist, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -1276,7 +1276,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, rate_month, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1806,7 +1806,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, rate_month, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
 
 ### DB-Purchases
 
