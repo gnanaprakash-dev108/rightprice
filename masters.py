@@ -152,10 +152,20 @@ def save(masters, reason="Rate master saved", who="", backup=None, backup_if_abs
 OVERHEAD_SETTING = "Overhead on"      # GP's method setting (CLAUDE.md section 12)
 # GP, 16 Dec 2026 ("Drop the setting, keep today"): "PPI is" and the Finishing shrinkage it used are no longer settings. A
 # Settings table (or a mill's card) that still holds them keeps the rows; they are not shown (web/pages/settings.js) and never read.
+# Rate card by month (GP, 18 Dec 2026; rules/rate_month.py): which rate card a costing on a date reads
+MONTH_SETTING, MONTH_TODAY, MONTH_BY = "Rates for older costings", "Today's standard", "By month"
 METHOD_SETTINGS = [
     (OVERHEAD_SETTING, engine.OVERHEAD_ON[0], "Base = mill overhead is a share of the base (yarn, dyeing, sizing, weaving, "
                                               "finishing). Base + wastage = a share of the base and the process wastage"),
+    (MONTH_SETTING, MONTH_TODAY, "Today's standard = every costing on today's rate card. By month = a purchase is costed on the "
+                                 "rate card (Standard and its mill's card) in force at the end of its month"),
 ]
+_month_rates = None         # rules/rate_month.swap, put in by use_month_rates: the rates of a costing's month, By month
+
+
+def use_month_rates(fn):
+    global _month_rates
+    _month_rates = fn
 CLASS_ITEM = "Overhead, margin, weaving wastage"       # Class_Defaults' figures as a costing names them (GP, 15 Dec 2026)
 # the rate master table each rate of a costing comes from (rates_used 'table'), by its item
 ITEM_TABLE = {"Reed space": "Reed_Width", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
@@ -1332,7 +1342,10 @@ def resolve(sel, masters, on=None, dated=None):
 
 def cost(sel, masters, on=None, dated=None):
     """One fabric costed. on: a date, to cost the yarn on the dated rates of its month (see resolve); the result then
-    says in 'rates_of' which month's rates it used, yarn by yarn. Without on, today's rates, exactly as before."""
+    says in 'rates_of' which month's rates it used, yarn by yarn. Without on, today's rates, exactly as before. With on and
+    "Rates for older costings" By month, the rate card of on's month too (rules/rate_month.py), said in the Remarks."""
+    if on is not None and _month_rates is not None:
+        masters = _month_rates(masters, on)
     inp, used = resolve(sel, masters, on=on, dated=dated)
     rates_of = inp.pop("rates_of", None)
     fibres = inp.pop("fibres", None)
@@ -1341,6 +1354,8 @@ def cost(sel, masters, on=None, dated=None):
     res = engine.compute(inp)
     # Remarks (GP, 15 Dec 2026): what the costing assumed, each with the pop-up that changes it ({text, situation, link})
     res["remarks"] = remarks
+    if getattr(masters, "rate_month", None):
+        remarks.append({"text": masters.rate_month, "situation": None, "link": None})
     res["costed_on_weight"] = bool(inp.get("costed_on_weight"))
     if fibres is not None:      # a blend: its fibres, each on a confirmed rate or not (blends.fibres_summary)
         res["fibres"] = dict(fibres, summary=blends.fibres_summary(fibres))

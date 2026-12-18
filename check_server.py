@@ -143,6 +143,8 @@ CHECK_TAGS = {
     # GP, 17 Dec 2026, stage 3 (checks/market_today_checks.py): the Dashboard's figures, the bell's strip and the 7 AM message
     # from one function; Cotton > Bring in prices' sites (CAI's sheet read, a person's first OK)
     "market_today": ["BE-Rates", "DB-Rates", "BE-Notifications", "BE-Access"],
+    # GP, 18 Dec 2026 (checks/rate_month_checks.py): rate card by month, the switch Rates for older costings
+    "rate_month": ["BE-Engine", "BE-Rates", "DB-Rates"],
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     # parts H and I (checks/per_person_checks.py, 12 Dec 2026): Right cost per person, Bulk upload adding only complete lines
@@ -279,7 +281,7 @@ def _lap(label, since):
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
 # cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
-RATES_PUT_BACK = ("costsheets", "yarnsheets")
+RATES_PUT_BACK = ("costsheets", "yarnsheets", "rate_month")
 
 
 def _guard_rates(c, check):
@@ -1184,6 +1186,9 @@ def main():
         if TAGS.unit("fx_daily"):   # GP, 17 Dec 2026: USD and EUR fetched every working day (a fake web: no network)
             __import__("checks.fx_daily_checks").fx_daily_checks.run(c, check, server)
             lap = _lap("fx_daily_checks", lap)
+        if TAGS.unit("rate_month"):     # GP, 18 Dec 2026: rate card by month (made-up rates, dated by hand, put back)
+            __import__("checks.rate_month_checks").rate_month_checks.run(c, check, server)
+            lap = _lap("rate_month_checks", lap)
         if TAGS.unit("market_today"):   # GP, 17 Dec 2026, stage 3: one set of market figures; cotton sites (a fake web: no network)
             __import__("checks.market_today_checks").market_today_checks.run(c, check, server)
             lap = _lap("market_today_checks", lap)

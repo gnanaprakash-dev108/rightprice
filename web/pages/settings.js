@@ -14,7 +14,8 @@
     trust_gap_purchases: "... with fewer than", above_min_pct: "Priced well above its Fab group", above_min_rs: "... and at least", outlier_far: "A price paid looks implausible" };
   // the app's own switches in Settings: not settings of the costing (an admin finds them under Details, as before)
   const SWITCHES = ["Blend yarn placeholders added", "Fibre yarn placeholders added"];
-  const CHOICES = { "Weft method": ["Corrected", "Old"], "Order size slabs with rate card quantity": ["Replaced", "Added"], "Overhead on": ["Base", "Base + wastage"] };
+  const CHOICES = { "Weft method": ["Corrected", "Old"], "Order size slabs with rate card quantity": ["Replaced", "Added"], "Overhead on": ["Base", "Base + wastage"],
+    "Rates for older costings": ["Today's standard", "By month"] };          // GP, 18 Dec 2026: rate card by month (rules/rate_month.py)
   // dropped (GP, 16 Dec 2026, "Drop the setting, keep today"): a Settings table that still holds them keeps the rows, not shown, never read
   const RETIRED = ["PPI is", "Finishing shrinkage"];
   // Content groups' headings, short on the sheet (the rate master keeps its own)
