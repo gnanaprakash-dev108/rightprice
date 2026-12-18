@@ -55,6 +55,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 ## To-do, ranked (GP sets the order; Claude updates it at the end of every job)
 
+- 18 Dec 2026: Rate card by month: Calculation settings' "Rates for older costings" (Today's standard, the default / By month); GP switches it on later (rules/rate_month.py).
 - 18 Dec 2026: Messages (@, line messages, Excel paste, Apply to Yarn prices), the bell's Today · Messages · Settings and the 1:31 PM push: PR 135 (see HANDOVER).
 
 **Done 17-18 Dec 2026, "Market prices like a trading app" (GP's go; plan doc https://claude.ai/artifact/UHVtvbpFE5JPUTDDo57iCF):**

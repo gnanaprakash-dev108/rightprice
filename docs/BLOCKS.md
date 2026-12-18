@@ -1232,7 +1232,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, millcards, yarnlist, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, rate_month, millcards, yarnlist, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -1264,6 +1264,7 @@ drafts, the bulk costing template.
 - `rules/yarn_sheets.py` (stage 4, GP 17 Dec 2026, M1-M6: Yarn prices' In-house mill sheets (a sheet per mill beside Standard, never read by a costing; create, save, upload, Our mills' prices copied in at creation), the change % vs last month and 12 months of every sheet (Standard's through `rules/yarn_prices.py`), From the web (kept price sites' readings matched by Yarn or a Similar name) and Suggestions with Keep into a mill's sheet)
 - `rules/yarn_sheet_routes.py` (stage 4: the mill sheets', From the web's, Suggestions' and Bring in prices > Web sites' addresses, a part's Router, each with its permission)
 - `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
+- `rules/rate_month.py` (GP, 18 Dec 2026: rate card by month; Rates for older costings, By month: a costing on a date reads the rate card tables and mill card in force at the end of its month, said in its Remarks; masters.cost's hook)
 - `rules/mill_cards.py` (IA v3 part F: a rate card per mill, the one rule every costing follows for the rates of a mill: its card's figures over Standard rates, else Standard; its versions, going back, removing; Mill cost sheets' drafts onto a card)
 - `rules/mill_card_routes.py` (IA v3 part F: the mill cards' addresses and Standard's default freight, a part's Router, each with its permission; Dec 11 part D: a mill's sheet's one Save, the freight batch)
 
@@ -1275,7 +1276,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, rate_month, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1805,7 +1806,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, fx_daily, market_today, rate_month, millcards, sheets, yarnlist, yarnsheets, delete_forever, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -2048,6 +2049,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
 - `checks/pool_checks.py` (check_server.py's parts "layer" and "access": the pages' pool of database connections, a connection killed while idle, the brain's watch on its own connection; the people's look-up kept 30 s, 10 Dec 2026)
 - `checks/fx_daily_checks.py` (check_server.py's part "fx_daily": USD and EUR fetched every working day on a fake web, the switches, the 7 AM "Market today", 17 Dec 2026)
+- `checks/rate_month_checks.py` (check_server.py's part "rate_month": Today's standard vs By month, the month's card, the oldest kept, a what-if left alone; made-up rates dated by hand; 18 Dec 2026)
 - `checks/market_today_checks.py` (check_server.py's part "market_today": the Dashboard's prices and changes, the 7 AM message from the same figures, CAI's sheet read on a fake web, the sites' switches, the timer and a person's OK; 17 Dec 2026)
 - `checks/yarn_sheets_checks.py` (check_server.py's part "yarnsheets": Yarn prices' mill sheets, From the web via a Similar name, Suggestions' Keep into a mill's sheet, the web sites' switch and added address, the readings waiting, the weekly claim; no network; stage 4, 17 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)

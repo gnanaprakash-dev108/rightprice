@@ -284,6 +284,10 @@ GP asked for this: say it at once, kindly and in one line, when:
 - **Refining phase:** no method versions and no before/after files. A recalculated figure simply updates everywhere;
   a download gives the latest. GP will build a download centre later.
 
+- **Rate card by month (GP, 18 Dec 2026):** Calculation settings' "Rates for older costings": Today's standard (default) or
+  By month, GP switches it once everything settles. By month, a purchase is costed on the rate card (Standard and its mill's
+  card) in force at the end of its month, the oldest kept before the first; its Remarks say "Rate card of <month>". Lines with
+  no date, New cost and what-ifs stay on today's. Yarn prices and exchange rates already go by month.
 - **Own figures and the refresh button (GP, 17 Dec 2026):** a Right cost line added one at a time whose inputs differ from its
   purchase order shows the cost of its own inputs (like a line saved again in New cost); uploaded sheets keep the purchase's
   costing. Figures recalculate by themselves after a rate, a mill's card or a line's mill changes; a refresh button by

@@ -22,6 +22,13 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 18 Dec 2026: rate card by month
+- Calculation settings' "Rates for older costings": Today's standard (default, as before) or By month. By month, a costing on a
+  date (a purchase line, a purchase-order page's month) reads Standard's rate card tables of the last rate version saved before
+  that month ended (India time) and each mill card's version then; before the oldest kept, the oldest; Remarks "Rate card of
+  Nov 2026". New cost, what-ifs, drafts and undated costings stay on today's. rules/rate_month.py; check part rate_month.
+- While off it makes no database call; the brain reads the switch once a run. Deleting an old rate version re-reads the months.
+
 ## 18 Dec 2026: Android / iPhone app look
 
 GP's Android "Right cost tab off centre" was a Viewer's account (no Rates): fixed: the phone bar shows a tab the role may not open greyed out (GP), Right cost always the centre. Also the installed iPhone app
