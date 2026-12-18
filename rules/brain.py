@@ -37,7 +37,7 @@ import data_purchases as dp
 import masters
 import store
 from foundation import clock
-from rules import common, mills
+from rules import common, mills, rate_month  # rate_month: the rate card of a costing's month, By month (GP, 18 Dec 2026)
 
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
 DEBOUNCE = 5.0          # seconds of quiet after a change before a run starts
@@ -408,6 +408,10 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
     rated = {}
     have_cards, mill_memo = mill_cards.cards(), {}          # read once for the run (none: every code on Standard, as before)
 
+    def _by_month(month, ck):       # rate card by month (GP, 18 Dec 2026): the month's versions a costing reads, when switched on
+        fp = rate_month.fingerprint(month, ck)
+        return [] if fp is None else [fp]
+
     def card_rates(ck):             # (the rates a card's costings use, their fingerprint): Standard's for None (IA v3 F5)
         if ck not in rated:
             mm = mill_cards.masters_for_key(ck, m)
@@ -433,13 +437,13 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
             basis = None
         elif len({g[2] for g in groups}) <= 1:      # every mill on one card (Standard for all, without a card): as before
             ck = groups[0][2] if groups else None
-            basis = _sha([on, month, card_rates(ck)[1], dfp.get(month)])
+            basis = _sha([on, month, card_rates(ck)[1], dfp.get(month)] + _by_month(month, ck))
             if basis not in have:
                 todo[basis] = (on, month, ck)
             if ck is not None:
                 card = {"key": ck, "label": mill_cards.label_of(ck)}
         else:       # mills on different cards: each mill's costing, the row's own mill first (its card is the brief's)
-            parts = [(ck, met, _sha([on, month, card_rates(ck)[1], dfp.get(month)]), mill_name(name)) for _, met, ck, name in groups]
+            parts = [(ck, met, _sha([on, month, card_rates(ck)[1], dfp.get(month)] + _by_month(month, ck)), mill_name(name)) for _, met, ck, name in groups]
             basis = _sha(["by mill", [(b, round(met, 4), name) for _, met, b, name in parts]])
             if basis not in have:
                 combos[basis] = (on, month, parts)

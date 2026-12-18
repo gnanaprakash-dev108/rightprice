@@ -194,6 +194,7 @@ def apply(m, figures, key=None, label=None):
     row is gone is left out (the row follows Standard: it is not there)."""
     out = CardMasters(m)
     out.card_key, out.card_label = key, label or STANDARD
+    out.base = m            # the rates it was read over (rules/rate_month.py: today's, or a month's By month)
     for sheet, rows in (figures or {}).items():
         if sheet not in m or sheet not in KEYS or not rows:
             continue
