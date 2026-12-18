@@ -85,12 +85,12 @@ each block's Check tags line.
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
   [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
-  [FE-Notifications](#fe-notifications), [FE-Connect-Allow](#fe-connect-allow), [FE-BulkUpload](#fe-bulkupload), [FE-Uploads](#fe-uploads)
+  [FE-Notifications](#fe-notifications), [FE-Messages](#fe-messages), [FE-Connect-Allow](#fe-connect-allow), [FE-BulkUpload](#fe-bulkupload), [FE-Uploads](#fe-uploads)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
   [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect),
-  [BE-Notifications](#be-notifications), [BE-Uploads](#be-uploads)
+  [BE-Notifications](#be-notifications), [BE-Uploads](#be-uploads), [BE-Messages](#be-messages)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
   [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform),
   [DB-Connect](#db-connect), [DB-Notifications](#db-notifications), [DB-Uploads](#db-uploads)
@@ -144,7 +144,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, messages, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -175,7 +175,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, messages, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -274,11 +274,11 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases-PricePopup (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
+**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases-PricePopup (the price popup), FE-Messages (the Item tab's "Messages on this line" card, `RP_MESSAGES.lineBox`, 18 Dec 2026), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, check_inputs, share, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b, check-inputs, share
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, check_inputs, share, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b, check-inputs, share, messages
 
 ### FE-CreateCost
 
@@ -1086,6 +1086,34 @@ Not a page: no address; `window.RP_NOTIFY = {open(anchor)}`, which the shell cal
 
 **Check tags:** check_browser: notify
 
+### FE-Messages
+
+**Purpose:** person-to-person messages (GP's plan of 18 Dec 2026). Not a page: no address; `window.RP_MESSAGES =
+{mountInbox(el), compose(opts), lineBox(el, lineKey), unread()}`. The inbox list (avatar, name, "to you" / "to everyone" /
+"on <code>", time, unread dot, @Name marked, a table's first 4 rows then "+ N more rows", Apply to Yarn prices with "N found
+· M new" for Admin, Reply, Open line, Admin's Delete forever behind ⋮, "More"); New message (To chips and the people picker,
+Everyone only when the server offers it, Ctrl+V of Excel cells as a table (at most 200 rows kept, over 15 columns refused, a
+picture ignored), a phone's Paste table, N of 2,000 letters, Send); the fabric page's "Messages on this line" card (its @
+list greys out who cannot see the line); the Apply to Yarn prices pop-up (a phone's bottom sheet): tick rows, pick the
+month, Pick a yarn / Add as new, Save N prices. The bell's wiring (where the inbox shows) is FE-Notifications', later.
+
+**Files:**
+- `web/pages/messages.js`
+- `web/pages/messages.css`
+
+**Requests:** calls `GET /api/messages`, `GET /api/messages/line/{line_key}`, `GET /api/messages/people`,
+`POST /api/messages`, `POST /api/messages/read`, `DELETE /api/messages/{id}`, `GET /api/messages/{id}/yarn`,
+`POST /api/messages/{id}/yarn`, `GET /api/yarn-prices` (the yarns for Pick a yarn).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (`phone`, `bottomSheet`, `shutSheet`, `menu`, `toast`), BE-Messages.
+
+**Checks:** check_browser messages ("Messages (desktop|phone):", `checks/messages_browser.py`: the real
+server, made-up people of each role), blocks (the label).
+
+**Check tags:** check_browser: messages
+
 ### FE-Connect-Allow
 
 **Purpose:** the "Allow Claude?" page Claude's sign-in opens (`/oauth/authorize`, behind the site's Microsoft sign-in, outside
@@ -1248,7 +1276,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:", "Yarn prices by month:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, assistant, layer; check_browser: 2-prices, p2, rates, millcards
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, fx_daily, market_today, millcards, sheets, yarnlist, yarnsheets, messages, assistant, layer; check_browser: 2-prices, p2, rates, millcards
 
 ### BE-RightCost
 
@@ -1646,6 +1674,37 @@ search, sort and paging), DB-Uploads, DB-Store.
 
 **Check tags:** check_server: uploads, per_person, yarnlist, assistant; check_browser: uploads
 
+### BE-Messages
+
+**Purpose:** messages between the people on Users and roles (GP, 18 Dec 2026): to people named, to everyone (an Admin's
+alone), or on a Right cost line (only people who can already see the line may be named; the line's messages are read by
+everyone who sees it); words up to 2,000 letters and one table up to 200 rows x 15 columns; read marks and the unread count;
+replies; a Web Push to each recipient's devices (rules/notify.py's devices and sending, never its 7 AM claims); a table of
+yarn prices applied to Yarn prices by an Admin, through the Yarn prices page's own rule (`yarn_prices.save_rows`, the
+upload's), in one save; an Admin's Delete forever. The rules are M1-M10 in `rules/messages.py`.
+
+**Files:**
+- `db/220_messages.sql` (message, message_to, message_applied)
+- `data_messages.py` (their SQL)
+- `rules/messages.py` (the rules: who may send and see, the limits, a line's people, the push, yarn tables, Apply, delete)
+- `rules/messages_routes.py` (the addresses, put on the app with one line in `server.py`; NOT_MIRRORED entries, one line in `mcp_server.py`)
+
+**Requests:** serves `GET /api/messages`, `GET /api/messages/line/{line_key}`, `GET /api/messages/people`,
+`POST /api/messages`, `POST /api/messages/read` (anyone let in: each person's own), `DELETE /api/messages/{message_id}`
+(do:delete_forever), `GET /api/messages/{message_id}/yarn`, `POST /api/messages/{message_id}/yarn` (do:edit_rates).
+
+**Tables:** its own (message, message_to, message_applied); through Apply, DB-Rates' (a rate version, the month's dated yarn rates, the change
+record); through the push, DB-Notifications' notify_device (a device a push service no longer knows is removed).
+
+**Depends on:** BE-Access (who is asking, `person_by_email`), BE-RightCost (`rightcost.costs`, `_viewer`, `Viewer.sees_line`:
+who sees a line; `people_names`), BE-Rates (`yarn_prices.save_rows`, `read_name`, `masters.find_yarn`), BE-Notifications
+(`notify.server_key`, `notify._send`), DB-Users, DB-Store.
+
+**Checks:** check_server messages part (`checks/messages_checks.py`, "Messages:"); check_browser messages (the screens on this
+server, `checks/messages_browser.py`).
+
+**Check tags:** check_server: messages; check_browser: messages
+
 ---
 
 ## Database
@@ -1996,12 +2055,14 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
+- `checks/messages_browser.py` (check_browser.py's section "messages": the Messages screens on the real server, made-up people of each role)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)
 - `checks/same_line_checks.py` (check_server.py's part "same_line", 16 Dec 2026: a Right cost line saved again from New cost is that same line, on its own choices, its Log naming each choice changed)
 - `checks/check_inputs_checks.py` (check_server.py's part "check_inputs", 16 Dec 2026: Check the inputs of a Right cost line: the marks, Save, Close with a reason, who may)
 - `checks/share_checks.py` (check_server.py's part "share", 17 Dec 2026: Admin shares Right cost lines to look at: who sees them, every change refused, unshare, Delete forever, who may share)
+- `checks/messages_checks.py` (check_server.py's part "messages", 18 Dec 2026: messages between people: inbox, privacy, Everyone, limits, read, reply, a line's @ list, the push, a yarn table's preview and Apply, Delete forever)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
@@ -2132,6 +2193,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | (panel) | Right cost's quick view | FE-Fabric-Page |
 | (panel) | Right cost's Filters drawer | FE-RightCost-List |
 | (panel) | the Notifications sheet (the bell) | FE-Notifications |
+| (panel) | Messages: the inbox, New message, Apply to Yarn prices | FE-Messages |
 | (menu) | the side panel, its menus, the account menu | FE-Shell |
 
 Not pages, so no label: FE-Kit (what every page shares) and the shared parts of an area, FE-RightCost-Shared,
@@ -2171,6 +2233,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/190_line_understood.sql` | upload_log_line.understood (DB-Uploads) |
 | `db/200_line_share.sql` | line_share (DB-Calculator) |
+| `db/220_messages.sql` | message, message_to, message_applied (BE-Messages) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `db/180_line_owner.sql` | calc_row.owner_email, quote_history.owner_email (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |

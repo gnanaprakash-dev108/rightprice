@@ -14,7 +14,7 @@ import sys
 import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared pieces and tables
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADMIN, VIEWER = "gp@example.com", "vera.viewer@example.com"
+ADMIN, VIEWER, BUYER = "gp@example.com", "vera.viewer@example.com", "nt.amy@example.com"
 IPHONE_SAFARI = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 "
                  "Mobile/15E148 Safari/604.1")
 
@@ -95,12 +95,16 @@ def run(data, check, cb):
             app.api("/api/users/add", {"email": VIEWER, "role": "Viewer", "name": "Vera Viewer"}, who=ADMIN)
         except Exception:  # noqa: BLE001 - already added by an earlier run on this data
             pass
+        try:
+            app.api("/api/users/add", {"email": BUYER, "role": "Buyer", "name": "Amy Buyer"}, who=ADMIN)
+        except Exception:  # noqa: BLE001 - already added by an earlier run on this data
+            pass
         app.api("/api/users/permissions", {"changes": [{"role": "Viewer", "permission": "page:prices", "allowed": False}]}, who=ADMIN)
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
 
-            def person(who, size, theme="light", ua=None, push=True):
-                kw = {"viewport": size, "device_scale_factor": 1, "extra_http_headers": {"X-MS-CLIENT-PRINCIPAL-NAME": who}}
+            def person(who, size, theme="light", ua=None, push=True, scale=1, asked=None):
+                kw = {"viewport": size, "device_scale_factor": scale, "extra_http_headers": {"X-MS-CLIENT-PRINCIPAL-NAME": who}}
                 if ua:
                     kw.update(user_agent=ua, is_mobile=True, has_touch=True)
                 ctx = browser.new_context(**kw)
@@ -110,20 +114,27 @@ def run(data, check, cb):
                 pg.errors = []
                 pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
                 pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+                if asked is not None:           # the page's own requests from its start (the bell's tab: one each)
+                    pg.on("request", lambda r: asked.append(r.url.split("/api/", 1)[1].split("?")[0]) if "/api/" in r.url else None)
                 pg.set_default_timeout(30000)
                 pg.goto(app.base + "/#dashboard")
                 pg.wait_for_function("() => typeof RPA !== 'undefined' && RPA.me && window.RP_NOTIFY")
                 pg.wait_for_timeout(300)
                 return pg
 
-            def open_sheet(pg, on_phone):
+            def open_sheet(pg, on_phone, tab="settings"):
+                """The bell's sheet, on its tab (GP, 18 Dec 2026): Today (Market today, Market changes), Messages or Settings (the 7 AM message)."""
                 if on_phone:
                     pg.click("#avatar")
                     pg.click("#flyout [data-foot='notifications']")
                 else:
                     pg.hover(".rail")
                     pg.click(".rail .item[data-id='notifications']")
-                pg.wait_for_selector(".nt-sheet .nt-sec h3")
+                pg.wait_for_selector(".nt-sheet .nt-tab")
+                if tab:
+                    pg.click(f".nt-sheet .nt-tab[data-tab='{tab}']")
+                if tab in ("today", "settings"):
+                    pg.wait_for_selector(".nt-sheet .nt-pane:not([hidden]) .nt-sec h3")
                 pg.wait_for_function("() => !document.querySelector('.nt-sheet').textContent.includes('Loading…')")
 
             def shot(pg, name):
@@ -132,9 +143,13 @@ def run(data, check, cb):
                     pg.screenshot(path=os.path.join(shots, name + ".png"))
 
             # ---- GP on a computer: open, Turn on, picks, Send a test, Turn off
+            bell_tabs(app, person, open_sheet, check, DESK, PHONE)
             pg = person(ADMIN, DESK)
-            open_sheet(pg, False)
+            open_sheet(pg, False, "today")
             txt = pg.inner_text(".nt-sheet")
+            pg.click(".nt-sheet .nt-tab[data-tab='settings']")
+            pg.wait_for_selector(".nt-sheet .nt-pset .nt-sec h3")
+            txt += pg.inner_text(".nt-sheet")
             dot = pg.evaluate("() => document.documentElement.classList.contains('rp-market-new')")
             check("Notifications: the bell at the side panel's foot opens the sheet, Yarn prices at 7 AM with Turn on, the message and which yarns; "
                   "Market changes under Market today (GP, 18 Dec 2026), the bell's dot gone once the sheet is open",
@@ -158,7 +173,7 @@ def run(data, check, cb):
                 sp.wait_for_function("() => document.documentElement.classList.contains('rp-market-new')")
                 if shots and not on_phone:
                     sp.screenshot(path=os.path.join(shots, "market-changes-bell-dot.png"), clip={"x": 0, "y": 600, "width": 300, "height": 300})
-                open_sheet(sp, on_phone)
+                open_sheet(sp, on_phone, "today")
                 sp.wait_for_selector(".nt-sheet .nt-crow")
                 rows = sp.locator(".nt-sheet .nt-crow").count()
                 after = sp.evaluate("() => [document.documentElement.classList.contains('rp-market-new'), localStorage.getItem('rp.marketChangesSeen')]")
@@ -262,6 +277,105 @@ def run(data, check, cb):
         except Exception:  # noqa: BLE001 - reported by the checks above
             pass
         app.stop()
+
+
+# the bell's count of unread messages, as the side panel draws it (the CSS variable FE-Notifications sets from FE-Messages' count)
+BADGE = """() => { const b = document.querySelector(".rail .item[data-id='notifications'] .ico"); return b ? getComputedStyle(b, '::after').content : null; }"""
+UNREAD = "() => (document.querySelector('.nt-sheet .nt-tab[data-tab=\"messages\"]') || {}).textContent"
+
+
+def _read_all(app, who):
+    """Every message to this person marked read (a clean start for the default-tab check)."""
+    ids = [m["id"] for m in app.api("/api/messages?box=inbox&limit=100", who=who).get("messages", []) if not m.get("read")]
+    if ids:
+        app.api("/api/messages/read", {"ids": ids}, who=who)
+
+
+def bell_tabs(app, person, open_sheet, check, DESK, PHONE):
+    """GP, 18 Dec 2026: the bell's sheet has a head with New message and the tabs Today · Messages (· N new) · Settings; it opens on
+    Messages when there are unread messages, else Today; the bell carries the unread count; the page's start asks the count and
+    the Market changes once each; a push's /#messages opens the bell on Messages. Pictures (both sizes, 2x) when RIGHTPRICE_SHOTS is set."""
+    shots = os.environ.get("RIGHTPRICE_SHOTS")
+    shots = os.path.join(shots, "bell") if shots else None
+    if shots:
+        os.makedirs(shots, exist_ok=True)
+    _read_all(app, ADMIN)
+    asked = []
+    pg = person(ADMIN, DESK, asked=asked)
+    pg.wait_for_timeout(2500)
+    start = {k: asked.count(k) for k in ("messages", "market/changes")}
+    open_sheet(pg, False, None)
+    tabs = pg.evaluate("() => [...document.querySelectorAll('.nt-sheet .nt-tab')].map(t => [t.dataset.tab, t.getAttribute('aria-selected')])")
+    head = pg.inner_text(".nt-sheet .nt-head")
+    check("Notifications (bell tabs): the page's start asks the unread count and the Market changes once each; the sheet's head has "
+          "New message and the tabs Today · Messages · Settings, open on Today with no unread message",
+          start == {"messages": 1, "market/changes": 1} and [t[0] for t in tabs] == ["today", "messages", "settings"] and tabs[0][1] == "true"
+          and "New message" in head and pg.locator(".nt-sheet .nt-ptoday .nt-sec").count() >= 1 and not pg.errors, f"{start} {tabs} {head!r} {pg.errors[:3]}")
+    pg.click(".nt-sheet .nt-newmsg")
+    pg.wait_for_selector(".msg-compose .msg-toin")
+    check("Notifications (bell tabs): New message opens FE-Messages' New message, the sheet kept under it",
+          pg.locator(".nt-sheet").count() == 1 and not pg.errors, f"{pg.errors[:3]}")
+    pg.context.close()
+    # two messages to GP from a Buyer (made up): the bell's count, and the sheet opens on Messages · 2 new
+    rows = [["Yarn", "Rs/kg"], ["Cotton 40S", "348"], ["Cotton 30S", "306"], ["Cotton 60S", "442"], ["PC 65/35 30S", "214"], ["Linen 40 Lea", "1180"]]
+    app.api("/api/messages", {"to": [ADMIN], "text": "New yarn prices from the spinner for December, please update.", "table": rows}, who=BUYER)
+    app.api("/api/messages", {"to": [ADMIN], "text": "Mill visit on Friday: send me any fabric you want me to ask about."}, who=BUYER)
+    for on_phone, size in ((False, DESK), (True, PHONE)):
+        where = "phone" if on_phone else "desktop"
+        if on_phone:
+            app.api("/api/messages", {"to": [ADMIN], "text": "Two more to read on the phone."}, who=BUYER)
+            app.api("/api/messages", {"to": [ADMIN], "text": "And one about the weft."}, who=BUYER)
+        if shots and not on_phone:
+            size = {"width": 1366, "height": 800}          # GP's pictures: a 1366 x 800 screen
+        pg = person(ADMIN, size, scale=2 if shots else 1)
+        pg.wait_for_function("() => document.documentElement.classList.contains('rp-msg-new')")
+        badge = None if on_phone else pg.evaluate(BADGE)
+        if shots:
+            pg.route("**/api/market/changes", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(SHOT_CHANGES)))
+        open_sheet(pg, on_phone, None)
+        pg.wait_for_selector(".nt-sheet .nt-pmsgs .msg-item")
+        if not on_phone:
+            pg.mouse.move(size["width"] - 5, 5)          # off the side panel: it folds
+        first = pg.evaluate("() => document.querySelector('.nt-sheet .nt-tab.on').dataset.tab")
+        label = pg.evaluate(UNREAD)
+        if shots:
+            pg.wait_for_timeout(700)
+            pg.screenshot(path=os.path.join(shots, f"{where}-messages.png"))
+        pg.wait_for_function("() => !document.documentElement.classList.contains('rp-msg-new')")
+        wide = pg.evaluate("() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('.nt-sheet *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.msg-tbox')).length]")
+        check(f"Notifications (bell tabs, {where}): with 2 unread messages the bell shows 2, the sheet opens on Messages · 2 new with the inbox; "
+              "once shown the count goes; nothing past the screen's edge",
+              (on_phone or badge == '"2"') and first == "messages" and "2 new" in (label or "") and wide == [0, 0] and not pg.errors,
+              f"{badge} {first} {label!r} {wide} {pg.errors[:3]}")
+        if shots:
+            for tab in ("today", "settings"):
+                pg.click(f".nt-sheet .nt-tab[data-tab='{tab}']")
+                pg.wait_for_selector(".nt-sheet .nt-pane:not([hidden]) .nt-sec h3")
+                pg.wait_for_function("() => !document.querySelector('.nt-sheet').textContent.includes('Loading…')")
+                pg.wait_for_timeout(400)
+                pg.screenshot(path=os.path.join(shots, f"{where}-{tab}.png"))
+            pg.click(".nt-sheet .nt-newmsg")
+            pg.wait_for_selector(".msg-compose .msg-toin")
+            pg.wait_for_timeout(700)
+            pg.screenshot(path=os.path.join(shots, f"{where}-new-message.png"))
+        pg.context.close()
+    # a push tapped later: /#messages opens the bell on Messages, the address left on the page
+    app.api("/api/messages", {"to": [ADMIN], "text": "A push to tap."}, who=BUYER)
+    pg = person(ADMIN, DESK)
+    pg.evaluate("() => { location.hash = '#messages'; }")
+    pg.wait_for_selector(".nt-sheet .nt-pmsgs .msg-item")
+    on = pg.evaluate("() => [document.querySelector('.nt-sheet .nt-tab.on').dataset.tab, location.hash]")
+    check("Notifications (bell tabs): a push's /#messages opens the bell on Messages; the page's address stays",
+          on == ["messages", "#dashboard"] and not pg.errors, f"{on} {pg.errors[:3]}")
+    pg.context.close()
+
+
+# Market changes for the pictures (made up)
+SHOT_CHANGES = {"newest": "2026-12-18", "sig": "made-up-shot", "changes": [
+    {"id": "fx:USD:2026-12-18", "kind": "fx", "name": "USD", "unit": "Rs", "date": "2026-12-18", "old": 90.35, "new": 90.46, "change": 0.11, "pct": 0.12},
+    {"id": "fx:EUR:2026-12-18", "kind": "fx", "name": "EUR", "unit": "Rs", "date": "2026-12-18", "old": 106.05, "new": 105.97, "change": -0.08, "pct": -0.08},
+    {"id": "yarn:Cotton 40S:2026-12-01", "kind": "yarn", "name": "Cotton 40S", "unit": "Rs/kg", "date": "2026-12-01", "old": 340, "new": 348, "change": 8, "pct": 2.4},
+    {"id": "yarn:Cotton 30S:2026-12-01", "kind": "yarn", "name": "Cotton 30S", "unit": "Rs/kg", "date": "2026-12-01", "old": 302, "new": 306, "change": 4, "pct": 1.3}]}
 
 
 if __name__ == "__main__":

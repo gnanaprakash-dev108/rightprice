@@ -2005,6 +2005,7 @@ import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_v
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: uploads_log, upload_batch
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.check_inputs")  # noqa: E402,E702  Check the inputs: no tool (NOT_MIRRORED: a click on the page)
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.line_share")  # noqa: E402,E702  Share lines: no tool (NOT_MIRRORED: a click on the list)
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.messages_routes")  # noqa: E402,E702  BE-Messages: no tool (NOT_MIRRORED: a person's own messages)
 
 
 if __name__ == "__main__":

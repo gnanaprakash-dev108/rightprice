@@ -540,6 +540,7 @@ import foundation.parts; foundation.parts.include(app, "rules.delete_forever")  
 import foundation.parts; foundation.parts.include(app, "rules.yarn_sheet_routes")  # noqa: E402,E702  stage 4 (GP, 17 Dec 2026): yarn mill sheets, From the web, Suggestions, Web sites
 import foundation.parts; foundation.parts.include(app, "rules.check_inputs")  # noqa: E402,E702  Check the inputs of a Right cost line (GP, 16 Dec 2026, Stage 2)
 import foundation.parts; foundation.parts.include(app, "rules.line_share")  # noqa: E402,E702  Admin shares Right cost lines to look at (GP, 17 Dec 2026)
+import foundation.parts; foundation.parts.include(app, "rules.messages_routes")  # noqa: E402,E702  BE-Messages: messages between people (GP, 18 Dec 2026)
 
 
 @app.exception_handler(store.StoreUnavailable)

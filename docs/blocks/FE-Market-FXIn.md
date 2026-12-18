@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The 1:31 PM rate and big yarn moves (18 Dec 2026, branch rate-push; GP's plan "Messages, @mentions and the 1:31 PM rate", sections 1 and 2b; not merged)
+
+`web/pages/fx-in.js`: the third switch, "1:31 PM notification: USD and EUR", under the 7 AM one on "Fetch every day"; the ⓘ says "from 1:30 PM". Checked: check_browser market (not run by the builder).
+
 ## Exchange rates fetched every working day (17 Dec 2026, branch fx17; GP's "Market prices like a trading app", stage 2, approved A-E; not merged)
 
 Picture 3: card "Fetch every day" (the two switches, Source, Fetch time, Last fetch; Fetch now and Upload a file; the page stays an Admin's, page:prices and do:edit_rates) beside "Last 7 fetches" (Date, USD, EUR, Status). Upload a file opens the earlier two forms (Enter a rate, Bring in a table of rates), kept for old months. One column on a phone. Checked: check_browser market (fx_pages: an Admin on a desktop and a phone), section 3 and the look review D1 (the forms opened first).

@@ -21,6 +21,8 @@ purge are, since then anyone could). How: one click deletes, no word to type, an
   rate_version   an old version of the rate master: Go back can no longer return to it. Never the version in use.
   yarn_sheet     a mill's yarn sheet (Yarn prices > In-house), with every month's prices of it. Never Standard (the month's dated
                  yarn rates, not a sheet).
+  message        a message between people (GP, 18 Dec 2026; rules/messages.py), with its deliveries. A reply to it keeps its
+                 words. A line's messages go with the line; the deliveries to a person go with the person (what they sent stays).
   yarn_site      a web address a person added (Bring in prices > Web sites, "web:N"), with its readings waiting for an OK (none
                  today: no reader is built for an added address). Never a reader built into the code ("src:...").
 
@@ -34,7 +36,7 @@ from rules import access, common
 router = Router("DEL")
 PERMISSION = "do:delete_forever"
 ROLES_OFF = "Turn on user roles to delete anything forever: until then anyone could. Nothing was deleted."
-KINDS = ("line", "mill_card", "upload", "step", "purchase_file", "person", "rate_version", "yarn_sheet", "yarn_site")
+KINDS = ("line", "mill_card", "upload", "step", "purchase_file", "person", "rate_version", "yarn_sheet", "yarn_site", "message")
 MOST = 1000                         # ids in one request (a Right cost selection); more is refused, nothing deleted
 BUSY = ("queued", "working")
 
@@ -60,7 +62,7 @@ def _ids(payload, kind):
         if any(str(x).strip().lower().startswith("src:") for x in ids):
             raise common.Refused(400, "A reader built into RightPrice is never deleted: switch it off. Nothing was deleted.")
         ids = [str(x).strip().lower().removeprefix("web:") for x in ids]
-    if kind in ("upload", "purchase_file", "rate_version", "yarn_sheet", "yarn_site"):
+    if kind in ("upload", "purchase_file", "rate_version", "yarn_sheet", "yarn_site", "message"):
         try:
             out = [int(str(x).strip().upper().removeprefix("U-")) for x in ids]
         except (TypeError, ValueError):
@@ -102,6 +104,9 @@ def _lines(ids):
     from rules import line_share
     with st.tx(write="users") as c:         # whoever it was shared with to look at (GP, 17 Dec 2026)
         line_share.drop_lines(c, found)
+    from rules import messages
+    with st.tx(write="messages") as c:      # its messages (GP, 18 Dec 2026)
+        messages.drop_lines(c, found)
     return len(found), f"{_n(len(found), 'Right cost line', 'Right cost lines')} deleted forever."
 
 
@@ -192,6 +197,8 @@ def _people(emails):
             notify.remove_person(c, email)                                 # their devices' 7 AM yarn prices
         from rules import line_share
         line_share.drop_people(c, sorted(found))                           # the lines shared with them to look at (GP, 17 Dec 2026)
+        from rules import messages
+        messages.drop_people(c, sorted(found))                             # the messages delivered to them (GP, 18 Dec 2026)
         c.run(f"DELETE FROM app_user WHERE email IN {store._in(len(found))}", sorted(found))
     setting = access.admins_setting()
     still = sorted(e for e in found if setting and e in setting[0])
@@ -259,8 +266,17 @@ def _yarn_sites(ids):
     return len(got), f"{who} deleted forever from the yarn web sites."
 
 
+def _messages(ids):
+    from rules import messages
+    n = messages.delete_ids(ids)
+    if not n:
+        raise common.Refused(404, "Those messages are no longer there. Nothing was deleted.")
+    return n, f"{_n(n, 'message', 'messages')} deleted forever."
+
+
 DO = {"line": _lines, "mill_card": _mill_cards, "upload": _uploads, "step": _steps, "purchase_file": _purchase_files,
-      "person": _people, "rate_version": _rate_versions, "yarn_sheet": _yarn_sheets, "yarn_site": _yarn_sites}
+      "person": _people, "rate_version": _rate_versions, "yarn_sheet": _yarn_sheets, "yarn_site": _yarn_sites,
+      "message": _messages}
 
 
 def delete(payload, who=""):
