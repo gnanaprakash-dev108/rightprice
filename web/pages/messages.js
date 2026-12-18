@@ -421,7 +421,7 @@
     if (L.hidden) { fill(L.el); L.el.hidden = true; return; }
     L.el.hidden = false;
     if (!L.card) {
-      L.box = h("input", { type: "text", class: "msg-linein", maxlength: String(MAX_WORDS), placeholder: "Write a message; @ names a person", "aria-label": "Message on this line", autocomplete: "off" });
+      L.box = h("input", { type: "text", class: "msg-linein", maxlength: String(MAX_WORDS), placeholder: isPhone() ? "Message · @ a name" : "Write a message; @ names a person", "aria-label": "Message on this line", autocomplete: "off" });
       L.box.value = L.draft || "";
       L.err = h("p", { class: "msg-line msg-bad", role: "alert", hidden: true });
       L.send = h("button", { type: "button", class: "btn fill msg-send", onclick: () => lineSend(L) }, "Send");
