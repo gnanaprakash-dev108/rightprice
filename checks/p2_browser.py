@@ -242,6 +242,9 @@ def run(data, check, cb):
             if shots_:
                 os.makedirs(os.path.join(shots_, "rate-month"), exist_ok=True)
                 page.locator(".pg .rs-table[data-sheet='Settings']").scroll_into_view_if_needed()
+                page.mouse.move(1300, 880)          # no ⓘ open over the sheet
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
                 page.screenshot(path=os.path.join(shots_, "rate-month", "calculation-settings-desktop.png"))
             page.context.close()
 
