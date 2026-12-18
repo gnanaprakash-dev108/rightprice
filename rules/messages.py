@@ -2,14 +2,15 @@
 plan of 18 Dec 2026). The screens are FE-Messages (web/pages/messages.js) and the fabric page's "Messages on this line" box.
 
 Who and what:
-- M1. Anyone let in may send; recipients are people on Users and roles only, switched on. "Everyone" (every such person) is an
+- M1. Anyone let in may send; recipients are people on Users and roles only, switched on (the admins the
+  app setting names among them). "Everyone" (every such person) is an
   Admin's alone. With user roles off RightPrice does not know who is who: nothing is sent and the lists are empty.
 - M2. A general message is seen by its sender and the people it names (everyone: all of them, as they were when it was sent).
 - M3. A message on a Right cost line: the sender must see the line, and each person named must see it already (its owner, an
   Admin, a role with "See everyone's Right cost", or someone it is shared with: rules/rightcost.py Viewer, the same rule Right
   cost uses, with the Right cost page ticked); a name who cannot is refused. Messages on a line are read by everyone who can
   see the line (GET /api/messages/line/...) and land in each named person's inbox. An @ never gives sight of a line.
-- M4. Limits: words at most 2,000 letters; one table, at most 200 rows (the heading row counted) x 15 columns, each cell at
+- M4. Limits: words at most 2,000 letters; one table, its heading row and at most 200 rows under it, x 15 columns, each cell at
   most 200 letters. Over a limit is refused (400) in plain words; nothing is kept.
 - M5. Read: opening the list marks the shown ones read (POST read); the unread count is the person's deliveries not read.
 - M6. A reply keeps the message it answers (reply_to) and its line. With nobody named it goes to the original's sender and the
@@ -18,7 +19,7 @@ Who and what:
   Delete forever of a line takes its messages; of a person, their deliveries (what they sent stays, as their lines do).
 - M8. Push: each recipient's devices that turned notifications on (rules/notify.py's devices and its sending, never its 7 AM
   claims) get a Web Push: title the sender's name (+ " on <line code>"), body the words cut to 180 letters (+ " · Table: N
-  rows"), never the table. In the background; a failure never stops the message (the error log keeps it).
+  rows", N the rows under the heading), never the table. In the background; a failure never stops the message (the error log keeps it).
 - M9. A table "has yarn prices" when one heading reads like a yarn (Yarn, Quality, Item, Count) and another like a price (Rs/kg,
   Price, Rate, Rs). Each row's yarn is found by Yarn or a Similar name (masters.find_yarn, the app's one lookup).
 - M10. Apply to Yarn prices (an Admin's alone, every rate edit is, GP 17 Dec 2026): never by itself. The preview shows each row,
@@ -77,7 +78,15 @@ def _me(headers, need=True):
 def _people():
     """{e-mail: person} of the people on Users and roles who are switched on."""
     import data_users
-    return {p["email"]: p for p in store.get()._read(data_users.people) if p.get("active")}
+    rows = store.get()._read(data_users.people)
+    out = {p["email"]: p for p in rows if p.get("active")}
+    # the admins named by the app setting are Admins on Users and roles too (its "From the setting" list), even when not added
+    # to the list as well: a Buyer's yarn table must be able to reach them. One switched off on the list stays off.
+    listed = {p["email"] for p in rows}
+    for email in (access.admins_setting() or ([], []))[0]:
+        if email not in listed:
+            out[email] = {"email": email, "name": "", "role": access.ADMIN, "active": True}
+    return out
 
 
 def _names():
@@ -154,8 +163,9 @@ def _table_in(t):
     rows = [r for r in t if any(str(x if x is not None else "").strip() for x in r)]
     if not rows:
         return None
-    if len(rows) > MAX_ROWS:
-        raise common.Refused(400, f"A table holds at most {MAX_ROWS} rows; this one has {len(rows):,}. Use Upload for more. Nothing was sent.")
+    if len(rows) - 1 > MAX_ROWS:            # rows[0] is the heading row: up to MAX_ROWS data rows under it
+        raise common.Refused(400, f"A table holds at most {MAX_ROWS} rows under its heading; this one has {len(rows) - 1:,}. Use Upload for more. "
+                                  "Nothing was sent.")
     cols = max(len(r) for r in rows)
     if cols > MAX_COLS:
         raise common.Refused(400, f"A table holds at most {MAX_COLS} columns; this one has {cols}. Nothing was sent.")
@@ -409,7 +419,7 @@ def send(headers, body):
         to_rows = dm.to_of(c, [mid])[mid]
     sender = names.get(me.email) or me.email
     title = sender + (f" on {line['code']}" if line and line["code"] else "")
-    push(rec, title, push_body(text, len(table[0]) if table else 0), (f"/#item/{line['key']}" if line else URL), mid)
+    push(rec, title, push_body(text, len(table[0]) - 1 if table else 0), (f"/#item/{line['key']}" if line else URL), mid)
     return _view(m, to_rows, me, names, {line["id"]: line} if line else {})
 
 

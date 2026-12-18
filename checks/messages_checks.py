@@ -2,7 +2,7 @@
 line and a made-up table only. Called by check_server.py's part "messages" with one line.
 
 Checked: send and each person's inbox (unread first); a third person sees nothing; Everyone is an Admin's alone; the limits
-(2,001 letters, 201 rows, 16 columns, a 201-letter cell, nobody named, a person not on Users and roles); read marks and the
+(2,001 letters, a heading and 201 rows, 16 columns, a 201-letter cell, nobody named, a person not on Users and roles); read marks and the
 unread count; a reply goes back to the sender; a line's @ list offers only who sees the line and the server refuses the rest;
 Web Push to the recipient's device with the words cut and "Table: N rows", never the table (a fake push service); a yarn table's
 preview by name, by Similar name and not found; Apply writes one rate version noted "From <sender>'s message", Admin's alone;
@@ -79,8 +79,8 @@ def _run(c, check, k):  # noqa: C901
           and m1.get("id") in ids(AMY, "sent") and m1.get("id") not in ids(AMY), str(bb)[:300])
     pushed = fake.to(ep)
     got = json.loads(webpush.decrypt(pushed[-1][2], ua, auth)) if pushed else {}
-    check(f"{k} Ben's device got one Web Push: title Amy's name, the words cut to 180 letters, then \" · Table: 3 rows\", never the table",
-          len(pushed) == 1 and got.get("title") == "Amy Buyer" and got.get("body", "").endswith("… · Table: 3 rows")
+    check(f"{k} Ben's device got one Web Push: title Amy's name, the words cut to 180 letters, then \" · Table: 2 rows\" (the rows under the heading), never the table",
+          len(pushed) == 1 and got.get("title") == "Amy Buyer" and got.get("body", "").endswith("… · Table: 2 rows")
           and len(got["body"].split(" · Table")[0]) <= messages_cut() and "MU A" not in got["body"] and got.get("kind") == "message",
           str(got)[:300])
     third = [ids(VIC), c.post("/api/messages", json={"reply_to": m1.get("id"), "text": "me too"}, headers=h(VIC)).status_code,
@@ -101,16 +101,16 @@ def _run(c, check, k):  # noqa: C901
           pe["everyone"] is False and pa["everyone"] is True and {p["email"] for p in pe["people"]} >= {ADM, BEN, VIC}
           and AMY not in {p["email"] for p in pe["people"]} and all(p["can_see"] for p in pe["people"]), str(pe)[:300])
     lim = {"2,001 letters": send(AMY, to=[BEN], text="x" * 2001),
-           "201 rows": send(AMY, to=[BEN], text="t", table=[["a", "b"]] * 201),
+           "a heading and 201 rows": send(AMY, to=[BEN], text="t", table=[["a", "b"]] * 202),
            "16 columns": send(AMY, to=[BEN], text="t", table=[[str(i) for i in range(16)]]),
            "a 201-letter cell": send(AMY, to=[BEN], text="t", table=[["y" * 201]]),
            "nothing written": send(AMY, to=[BEN], text="   "),
            "nobody named": send(AMY, text="hello"),
            "someone not on Users and roles": send(AMY, to=["nobody@example.com"], text="hello")}
-    ok_max = send(AMY, to=[BEN], text="x" * 2000, table=[[str(i) for i in range(15)]] * 200)
-    check(f"{k} limits refused (400, plain words in \"error\"): " + ", ".join(lim) + "; 2,000 letters and 200 rows x 15 columns are taken",
+    ok_max = send(AMY, to=[BEN], text="x" * 2000, table=[[str(i) for i in range(15)]] * 201)
+    check(f"{k} limits refused (400, plain words in \"error\"): " + ", ".join(lim) + "; 2,000 letters and a heading with 200 rows under it x 15 columns are taken",
           all(x.status_code == 400 and x.json().get("error") for x in lim.values()) and ok_max.status_code == 200
-          and ok_max.json()["table"]["total_rows"] == 200 and "Use Upload" in lim["201 rows"].json()["error"],
+          and ok_max.json()["table"]["total_rows"] == 201 and "Use Upload" in lim["a heading and 201 rows"].json()["error"],
           str({n: x.status_code for n, x in lim.items()}) + ok_max.text[:100])
 
     # ---------------------------------------------------------------- read, reply
