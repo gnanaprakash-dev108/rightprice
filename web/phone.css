@@ -229,13 +229,13 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .item.active::before { content: ""; position: absolute; top: 0; bottom: auto; left: 16%; right: 16%; width: auto; height: 3px; border-radius: 0 0 3px 3px; background: var(--rail-active); }
   .rail .item .badge, body.rail-open .rail .item .badge { top: 3px; left: auto; right: calc(50% - 26px); }
   /* the bar's order (GP, 9 Dec 2026): Home · Prices · Right cost · Rates · Purchases. Right cost stays in the centre, raised
-     in an aqua circle, also when a role does not see Rates (Q21): Rates stays, greyed out (GP, 18 Dec 2026). */
+     in an aqua circle, also when a role does not see Rates (Q21): a tab the role may not open stays, greyed out (GP, 18 Dec 2026: any tab, whatever the permissions). */
   .rail .item[data-id="home"] { order: 1; }
   .rail .item[data-id="market"] { order: 2; }
   .rail .item[data-id="costs"] { order: 3; }
   .rail .item[data-id="rates"] { order: 4; }
   .rail .item[data-id="purchases"] { order: 5; }
-  .rail .item[data-id="rates"][hidden], .rail .item[data-id="market"][hidden], .rail .item[data-id="purchases"][hidden] { display: flex !important; opacity: .38; pointer-events: none; }          /* shown greyed out, not tappable (GP, 18 Dec 2026: an empty place looked bare); !important: the shared [hidden] rule (rightcost.css) is !important too */
+  .rail .grp.menus .item[hidden] { display: flex !important; opacity: .38; pointer-events: none; }          /* shown greyed out, not tappable (GP, 18 Dec 2026: an empty place looked bare); !important: the shared [hidden] rule (rightcost.css) is !important too */
   .rail .item[data-id="costs"] { gap: 0; }
   .rail .item[data-id="costs"] .ico { width: 44px; height: 44px; border-radius: 50%; background: var(--rail-active); color: var(--rail-active-ink);
     border: 3px solid var(--rail); box-shadow: 0 2px 8px rgba(15, 23, 42, .25); }          /* 44 px, its top 8 px over the bar's */

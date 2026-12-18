@@ -64,7 +64,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   shadow, opens after a short pause on hover; the page starts at 72 px. Phone bar: room for the iPhone's home bar, a
   smaller raised centre button, toasts and floating buttons above the bar.
   **(GP, 18 Dec 2026):** a tab a role may not open stays in the phone bar greyed out (not tappable), never an empty place, so
-  the bar always has five tabs and Right cost sits in the centre.
+  the bar always has five tabs and Right cost sits in the centre. This holds for any tab and any permission change; on a
+  computer's side panel such a tab is not shown at all.
 - **Look v2 (GP, 10 Dec 2026, after the cold UI/UX review):** one type scale on every page (title 24/600, section
   16-18/600, body 14 px, 15 on a phone, labels 12/500 in sentence case, key figure 28/600; no 800 weight, nothing under
   12 px); one page frame (breadcrumb, title with ⓘ, one tab row, toolbar, table, one left edge, no card inside a card);

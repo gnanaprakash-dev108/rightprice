@@ -4925,6 +4925,13 @@ def main():
                 check("Roles: a Viewer's phone bar shows Rates greyed out, Right cost in the centre (GP, 18 Dec 2026)",
                       vbar["hidden"] and vbar["kept"] and vbar["off"] < 1.5, str(vbar))
                 vctx.close()
+                vctx = browser.new_context(viewport=DESK, extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": "v@example.com"})
+                vpage = vctx.new_page()
+                vpage.goto(f"{app.base}/?at={time.time()}#dashboard")
+                vpage.wait_for_function("() => { const r = document.querySelector('.rail .item[data-id=rates]'); return !!r && r.hidden; }", timeout=60000)
+                vdesk = vpage.evaluate("() => getComputedStyle(document.querySelector('.rail .item[data-id=rates]')).display")
+                check("Roles: on a computer a Viewer's side panel does not show Rates at all (GP, 18 Dec 2026)", vdesk == "none", vdesk)
+                vctx.close()
 
                 def offered(who):
                     """What a person sees offered on each page that has something to change."""
