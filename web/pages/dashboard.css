@@ -32,3 +32,10 @@
    at their words, two lines at most, so each column is as wide as its figures (CLAUDE.md Tables, 12 Dec 2026) */
 .pg table.cmp thead th, .pg .db-p5 thead th { white-space: normal; min-width: 9ch; vertical-align: bottom; }
 .pg table.cmp thead th:first-child { min-width: 0; }
+
+/* a phone (GP, 18 Dec 2026): If yarn prices move's Price change keeps the slider, its number and % on one line */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .pg .whatif-controls .slider-row { flex-wrap: nowrap; gap: 6px; }
+  .pg .whatif-controls .slider-row input[type=range] { flex: 1 1 0; min-width: 0; }
+  .pg .whatif-controls .slider-row input[type=number] { width: 52px; flex: none; padding: 0 6px; }
+}

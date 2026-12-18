@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Phone bar for every role, the page below the status bar (18 Dec 2026, branch claude/project-thread-8h80mm; GP's OK of 18 Dec 2026; not merged)
+
+A Viewer (no Rates and settings) saw 4 tabs on a phone, Right cost off centre: the bar's "keep the empty place" rule lost to the
+shared `[hidden] { display: none !important }`; it is `!important` now and the tab shows greyed out, not tappable (GP: an empty place looked bare) (`web/phone.css`). An app added to the home screen draws
+under the status bar (iPhone, `viewport-fit=cover`): the page starts at the safe area's foot, a strip of the page colour covers
+the status bar while scrolling, and Right cost's toolbar and list header stick below it. Desktop unchanged (pixel-equal).
+Checked: check_browser section 3 (a Viewer's phone bar: Rates greyed out, Right cost centred).
+
 ## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
 
 - Market prices' sections share one tab row (Dashboard · Yarn prices · Cotton prices · Exchange rates); a section's own tabs show as chips under it. The phone's Prices opens the Dashboard straight away (no sheet); the side panel's Market prices menu lists Dashboard first.

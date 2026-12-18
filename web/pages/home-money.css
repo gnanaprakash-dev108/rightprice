@@ -81,7 +81,9 @@
   .pg .hm-trow .hm-note { max-width: none; white-space: normal; }
 }
 @media (max-width: 699.98px) {
-  .pg .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pg .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 0; }          /* the tiles close under Money at stake (GP, 18 Dec 2026) */
+  .pg .hm > .card-head { margin-bottom: 4px; }
+  .main .pgbox > .pg:has(> .hm:first-child) { padding-top: 0; }          /* Money at stake straight under Home's title */
   .pg .hm-tile { padding: 10px; }
   .pg .hm-tbox > .pginfo { top: -4px; right: 0; }
   .pg .hm-label { padding-right: 22px; }
