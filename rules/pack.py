@@ -2,6 +2,7 @@
 import json
 from rules import common, fabric_list, mill_cards, mills
 import mill_sheet
+import masters
 
 
 def _volume_question(r, m):
@@ -10,7 +11,7 @@ def _volume_question(r, m):
     if not qty or qty < 2000 or not r["from_mill"] or (mill_sheet._num(mill.get("Discoun>2000 mts")) or 0) > 0:
         return None
     counts = m["Yarn_Rates"].set_index("Yarn key")["Count"].astype(str).str.strip().str.lower()
-    if all(counts.get(str(inp.get(f"{s} yarn") or "").strip()) == "40s" for s in ("Warp", "Weft")):
+    if all(masters.is_40s(counts.get(str(inp.get(f"{s} yarn") or "").strip())) for s in ("Warp", "Weft")):
         return None             # the card: no volume discount on 40s quality
     band = next((name for lo, hi, name in mill_sheet.QUANTITY_BANDS if lo <= qty < hi), None)
     qt = m["Quantity_Terms"].set_index("Quantity band")

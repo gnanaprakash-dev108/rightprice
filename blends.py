@@ -241,9 +241,10 @@ def cotton_ref(m, ne):
     yr = m["Yarn_Rates"]
     import masters
     # a cotton yarn with no price yet (D14) is never a reference
-    rows = masters._once((yr,), "cotton singles", None, lambda: yr[(yr["Blend"].astype(str) == "Cotton")
-                                                                   & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")
-                                                                   & yr.apply(masters.priced, axis=1).astype(bool)].to_dict("records"))      # nor a Rs 1 placeholder (R3)
+    # a singles count as the one count reader reads it ('40S' and '40C' alike, masters.count_of; 18 Dec 2026)
+    rows = masters._once((yr,), "cotton singles", None, lambda: [r for r in yr.to_dict("records")
+                                                                 if masters.priced(r)                # nor a Rs 1 placeholder (R3)
+                                                                 and (masters.cotton_count(r) or ("",))[0] == "single"])
     if not rows:
         raise ValueError("The yarn master has no cotton singles yarn to price a blend against")
     best = min(rows, key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
