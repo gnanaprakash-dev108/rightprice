@@ -10,6 +10,8 @@ always agree.
 - Cotton: each variety of the rate master's Cotton_Prices (Shankar-6 first), its change against its previous reading.
 - Exchange rates: the daily FBIL rates (rules/fx_daily.py, ECB's backup where FBIL's is missing), their change against the
   working day before (1D); a currency with no daily rate carries its latest month's rate (rules/fx.py), with no change.
+- Market changes (GP, 18 Dec 2026): the bell's list of every change of these same series in the last month (changes()):
+  each new USD/EUR daily rate, each kept cotton reading and each yarn month price that differs from the one before it.
 - The strip ("Market today"): USD, EUR, Shankar-6 and one yarn, the person's first yarn picked for the 7 AM message, else
   the first yarn with a price.
 
@@ -207,6 +209,36 @@ def dashboard(email=None, view=None, spark=40):
     out["groups"] = groups
     out["mills"] = mill_prices()
     return out
+
+
+CHANGE_DAYS = 31        # Market changes: the last month's
+CHANGE_MAX = 100
+
+
+def changes(today=None, days=CHANGE_DAYS):
+    """Market changes (GP, 18 Dec 2026): {changes: [{id, kind, name, unit, date, old, new, change, pct}] newest first, newest}.
+    Every consecutive pair of a series' points whose value differs, the newer point inside the window: a daily rate or a
+    cotton reading within `days` days, a yarn month price of this month or the month before. A month-rate currency (no
+    daily rate) is left out, as the Dashboard shows it no change; a Rs 1 placeholder is never a point (yarns())."""
+    today = today or clock.today_india()
+    since = (today - dt.timedelta(days=days)).isoformat()
+    first = today.replace(day=1)
+    since_month = (first - dt.timedelta(days=1)).replace(day=1).isoformat()
+    series = yarns() + cottons() + [i for i in currencies() if i.get("daily")]
+    out = []
+    for i in series:
+        start = since_month if i["kind"] == "yarn" else since
+        pts = i["points"]
+        for (d0, v0), (d1, v1) in zip(pts, pts[1:]):
+            if d1 < start or d1 > today.isoformat() or v0 is None or v1 is None or abs(v1 - v0) < 1e-9:
+                continue
+            change = round(v1 - v0, 4)
+            out.append({"id": f"{i['id']}:{d1}", "kind": i["kind"], "name": i["name"], "unit": i["unit"], "date": d1,
+                        "old": v0, "new": v1, "change": change, "pct": round(change / v0 * 100, 2) if v0 else None})
+    order = {"fx": 0, "cotton": 1, "yarn": 2}
+    out.sort(key=lambda c: (c["date"], -order[c["kind"]]), reverse=True)
+    out = out[:CHANGE_MAX]
+    return {"changes": out, "newest": out[0]["date"] if out else None}
 
 
 def figures(today=None):

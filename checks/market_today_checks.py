@@ -90,7 +90,7 @@ def _run(c, check, k):  # noqa: C901
     import data_dated
     import price_import
     import store
-    from rules import common, cotton_sites, fx, market, notify, yarn_prices
+    from rules import access, common, cotton_sites, fx, market, notify, yarn_prices
     st = store.get()
     for email, name, role in ((ADM, "Mkt Admin", "Admin"), (VIEW, "Mkt Viewer", "Viewer")):
         c.post("/api/users/add", json={"email": email, "name": name, "role": role}, headers=h(GP))
@@ -143,6 +143,32 @@ def _run(c, check, k):  # noqa: C901
               refused == 403 and access_ok() and list(cot_v.get("groups") or {}) == ["cotton"] and cot_v["groups"]["cotton"] == g["cotton"]
               and all("changed_by" not in x for x in sites_v["sites"]) and all("changed_by_name" in x for x in sites_a["sites"]),
               str((refused, list(cot_v.get("groups") or {}))))
+        # Market changes in the bell (GP, 18 Dec 2026): the same series; one message a changed point, none for an unchanged
+        # one, a Rs 1 placeholder (never a point) or a month-rate currency; the route for whoever opens Market prices
+        ch = c.get("/api/market/changes", headers=h(VIEW))
+        ch_refused = c.get("/api/market/changes", headers=h(STRANGER)).status_code
+        live_ids = {x["id"] for x in (ch.json().get("changes") or [])} if ch.status_code == 200 else set()
+        saved = market.yarns, market.cottons, market.currencies
+        try:
+            it = market._item
+            market.yarns = lambda: [it("yarn", "Mkt Y", "Mkt Y", "Rs/kg", [["2026-10-01", 300.0], ["2026-11-01", 310.0], ["2026-12-01", 310.0]], monthly=True),
+                                    it("yarn", "Mkt Old", "Mkt Old", "Rs/kg", [["2026-08-01", 200.0], ["2026-09-01", 220.0]], monthly=True)]
+            market.cottons = lambda: [it("cotton", "Shankar-6", "Shankar-6", "Rs/candy", [["2026-12-01", 55000.0], ["2026-12-10", 55500.0], ["2026-12-12", 55500.0]])]
+            market.currencies = lambda: [it("fx", "USD", "USD", "Rs", [["2026-12-15", 91.94], ["2026-12-16", 92.10]], daily=True),
+                                         dict(it("fx", "AED", "AED", "Rs", [["2026-11-01", 24.0], ["2026-12-01", 25.0]], monthly=True), daily=False)]
+            got = market.changes(today=dt.date(2026, 12, 17))["changes"]
+        finally:
+            market.yarns, market.cottons, market.currencies = saved
+        cby = {x["id"]: x for x in got}
+        check(f"{k} Market changes (the bell): one message a changed point, newest first (USD 16 Dec 91.94 → 92.10, Shankar-6 10 Dec "
+              "55,000 → 55,500, a yarn's November 300 → 310); none for an unchanged point, a month older than last month or a month-rate "
+              "currency; GET /api/market/changes for whoever opens Market prices, 403 for a stranger",
+              [x["id"] for x in got] == ["fx:USD:2026-12-16", "cotton:Shankar-6:2026-12-10", "yarn:Mkt Y:2026-11-01"]
+              and cby["fx:USD:2026-12-16"]["old"] == 91.94 and cby["fx:USD:2026-12-16"]["new"] == 92.10 and cby["fx:USD:2026-12-16"]["pct"] == round(0.16 / 91.94 * 100, 2)
+              and cby["yarn:Mkt Y:2026-11-01"]["pct"] == round(10 / 300 * 100, 2) and cby["cotton:Shankar-6:2026-12-10"]["unit"] == "Rs/candy"
+              and ch.status_code == 200 and ch_refused == 403 and all(not i.startswith("yarn:Mkt Rs1") for i in live_ids)
+              and access.ROUTES.get("GET /api/market/changes") == "page:prices",
+              str(([x["id"] for x in got], ch.status_code, ch_refused)))
         orig_yarns = market.yarns
         try:
             market.yarns = lambda: orig_yarns() + [dict(market._item("yarn", "Mkt Rs1 yarn", "Mkt Rs1 yarn", "Rs/kg", [[this + "-01", 1.0]], monthly=True,

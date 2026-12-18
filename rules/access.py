@@ -301,6 +301,7 @@ ROUTES = {
     "POST /api/fx-daily/settings": "do:edit_rates",      # the two switches (an admin's alone, as every rate edit)
     "POST /api/fx-daily/fetch": "do:edit_rates",         # Fetch now
     "GET /api/market": "page:prices",                    # GP, 17 Dec 2026 (stage 3): Market prices > Dashboard, the bell's Market today
+    "GET /api/market/changes": "page:prices",            # GP, 18 Dec 2026: the bell's Market changes
     "GET /api/cotton-sites": "page:prices",              # Cotton > Bring in prices: the sites read every day
     "POST /api/cotton-sites/switch": "do:edit_rates",    # a site's on/off (an admin's alone, as every rate edit)
     "POST /api/cotton-sites/read": "do:edit_rates",      # Read now
@@ -385,6 +386,7 @@ PAGE_USES = {
                     "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
                     "GET /api/fx-daily",                                            # the daily FBIL rates (GP, 17 Dec 2026)
                     "GET /api/market", "GET /api/cotton-sites",                     # the Dashboard, Cotton's sites (stage 3)
+                    "GET /api/market/changes",                                      # the bell's Market changes (GP, 18 Dec 2026)
                     "GET /api/blend-yarns"],      # Blend yarns (3 Dec 2026): the fibre factors, under ⋮ on Yarn prices
     # IA v3 part E7: Rates and settings (web/pages/ratecard.js, freight.js, settings.js and rates-shared.js)
     "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",
