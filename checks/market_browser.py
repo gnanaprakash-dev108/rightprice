@@ -150,6 +150,14 @@ def _dashboard(browser, app, check, cb):
           "with a chart, and a row picked changes the price shown",
           tiles == d["today"] and tiles[:3] == ["fx:USD", "fx:EUR", "cotton:Shankar-6"] and len(tiles) == 4 and rows == yarns and other and picked != first and canvas >= 1
           and tabs[:1] == ["Dashboard"] and not page.errors, f"{tiles} {d['today']} {rows[:4]} {first!r}->{picked!r} canvas {canvas} tabs {tabs} {page.errors[:3]}")
+    shots = os.environ.get("RIGHTPRICE_SHOTS")
+    shots = os.path.join(shots, "market") if shots else None
+    if shots:           # pictures: the Dashboard with the crosshair over its chart (uPlot, GP 18 Dec 2026), Cotton prices, a phone's view
+        os.makedirs(shots, exist_ok=True)
+        box = page.locator(".pg .mk-chart canvas").first.bounding_box()
+        page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(shots, "dashboard-desktop.png"))
     odd = page.evaluate(SPARK_VS_PILL, ".pg .mk-tile, .pg .mk-row")
     open_at(page, app, "cotton")
     page.wait_for_selector(".pg .cot-row")
@@ -157,6 +165,9 @@ def _dashboard(browser, app, check, cb):
     page.wait_for_function("() => !!document.querySelector('.pg .cot-main canvas') || !!document.querySelector('.pg .cot-main .empty')")
     cot = {"rows": page.locator(".pg .cot-row").count(), "canvas": page.locator(".pg .cot-main canvas").count(),
            "big": page.inner_text(".pg .cot-big") if page.locator(".pg .cot-big").count() else ""}
+    if shots:
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(shots, "cotton-desktop.png"))
     check("Cotton prices (GP 17 Dec 2026): the picked cotton's price and chart beside the list of cottons",
           cot["rows"] == len(d["groups"]["cotton"]) >= 1 and cot["canvas"] >= 1 and re.search(r"\d", cot["big"]) and not page.errors, f"{cot} {page.errors[:3]}")
     page.context.close()
@@ -170,6 +181,9 @@ def _dashboard(browser, app, check, cb):
     page.click(".pg .mk-pitem >> nth=0")
     page.wait_for_function("() => !!document.querySelector('.pg .mk-pdetail .mk-chart canvas')")
     ph = {"items": items, "hash": page.evaluate("location.hash"), "name": page.inner_text(".pg .mk-pdetail .mk-dname")}
+    if shots:
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(shots, "dashboard-phone.png"))
     check("Market prices on a phone (GP 17 Dec 2026): a list of prices; a row opens its own view with the price's chart",
           items == len(yarns) and ph["hash"] == "#market/" + urllib.parse.quote(yarns[0], safe="") and ph["name"] == d["groups"]["yarn"][0]["name"] and not page.errors,
           f"{ph} {page.errors[:3]}")

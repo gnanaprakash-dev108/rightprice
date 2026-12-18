@@ -69,7 +69,7 @@
   addEventListener("hashchange", () => setTimeout(sweep, 0));
 
   function priceChart(box, opts = {}) {
-    let points = (opts.points || []).slice(), range = opts.range || "1Y", chart = null, gone = false, info = about([], range), col = "", ro = null;
+    let points = (opts.points || []).slice(), range = opts.range || "1Y", chart = null, gone = false, info = about([], range), col = "", ro = null, xr = [0, 1];
     const digits = opts.digits === undefined ? 2 : opts.digits;
     const area = h("div", { class: "rp-pchart", role: "img", "aria-label": opts.label || "Price over time" });
     const btns = h("div", { class: "rp-ranges", role: "group", "aria-label": "Range" }, (opts.ranges || Object.keys(RANGES)).map(r =>
@@ -97,13 +97,15 @@
       const sz = size();
       chart = new U({
         ...sz, legend: { show: false }, padding: [8, 4, 0, 4],
-        scales: { x: { time: false } },
+        // a lone point sits in the middle of a month; the scale hugs the line (not from 0), as a trading chart does
+        scales: { x: { time: false, auto: false, range: () => xr },
+          y: { range: (u, lo, hi) => { if (lo === null || hi === null) return [0, 1]; const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1; return [lo - pad, hi + pad]; } } },
         cursor: { y: false, points: { size: 8, fill: () => col }, drag: { x: false, y: false, setScale: false } },
         axes: [
           { stroke: css("--rp-text2"), font: font(), grid: { show: false }, ticks: { show: false }, size: 28,
             values: (u, splits) => { const span = (u.scales.x.max || 0) - (u.scales.x.min || 0); return splits.map(s => dateWords(s, span)); } },
           { side: 1, stroke: css("--rp-text2"), font: font(), grid: { stroke: css("--rp-line"), width: 1 }, ticks: { show: false },
-            size: (u, values) => 16 + Math.max(40, ...(values || []).map(v => String(v).length * 7.5)), values: (u, splits) => splits.map(v => num(v, digits)) },
+            size: (u, values) => 16 + Math.max(40, ...(values || []).map(v => String(v).length * 7.5)), values: (u, splits) => splits.map(v => (info.last !== null && Math.abs(u.valToPos(v, "y") - u.valToPos(info.last, "y")) < 14 ? "" : num(v, digits))) },     // none under the last price's tag
         ],
         series: [{}, { stroke: () => col, width: 2, fill: () => col + "26", spanGaps: false, points: { show: false } }],
         hooks: {
@@ -122,8 +124,9 @@
       btns.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.range === range)));
       if (opts.onRange) opts.onRange(info);
       if (!window.uPlot || gone) return;
-      const data = columns(pts);
-      if (!chart) build(window.uPlot, data); else chart.setData(data);
+      const data = columns(pts), xs = data[0];
+      xr = !xs.length ? [0, 1] : xs.length === 1 ? [xs[0] - 15 * 86400, xs[0] + 15 * 86400] : [xs[0], xs[xs.length - 1]];
+      if (!chart) build(window.uPlot, data); else { chart.setData(data); chart.setScale("x", { min: xr[0], max: xr[1] }); }
     }
     function setRange(r) { range = r; paint(); }
     paint();            // the figures before the line comes
