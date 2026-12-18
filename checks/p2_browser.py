@@ -5,6 +5,7 @@ the allowance hints, on a computer and an iPhone 13. An app of its own with user
 setup loaded and two made-up quotes added here. `cb` is check_browser itself (its App, the desktop size, the start-up script,
 the console messages ignored), so this file needs nothing else from it."""
 import json
+import os
 import re
 import time
 import urllib.parse
@@ -228,6 +229,20 @@ def run(data, check, cb):
                   "settings (GP, 16 Dec 2026: dropped): neither in the sheet nor in its ⓘ",
                   (lambda t: "Overhead on" in t and "PPI is" not in t and "Greige" not in t and "shrinkage" not in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .rs-cardhead .hints"))
                   and "PPI is" not in general_ and "Finishing shrinkage" not in general_ and not page.errors, page.errors[:3])
+            # rate card by month (GP, 18 Dec 2026): the switch Rates for older costings, a drop-down of its two choices at Today's standard
+            month_row = page.evaluate("""() => { const t = document.querySelector(".pg .rs-table[data-sheet='Settings']");
+              const tr = [...t.querySelectorAll('tr')].find(r => r.textContent.includes('Rates for older costings'));
+              const sel = tr && tr.querySelector('select');
+              return tr ? { value: sel ? sel.value : tr.textContent, options: sel ? [...sel.options].map(o => o.textContent.trim()) : [] } : null; }""")
+            check("P2 Calculation settings: Rates for older costings (GP, 18 Dec 2026, rate card by month) on the sheet at Today's standard, "
+                  "a drop-down of Today's standard and By month",
+                  bool(month_row) and "Today's standard" in str(month_row["value"]) and {"Today's standard", "By month"} <= set(month_row["options"]),
+                  str(month_row))
+            shots_ = os.environ.get("RIGHTPRICE_SHOTS")
+            if shots_:
+                os.makedirs(os.path.join(shots_, "rate-month"), exist_ok=True)
+                page.locator(".pg .rs-table[data-sheet='Settings']").scroll_into_view_if_needed()
+                page.screenshot(path=os.path.join(shots_, "rate-month", "calculation-settings-desktop.png"))
             page.context.close()
 
             # ------------------------------------------------------------ an iPhone 13
