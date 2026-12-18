@@ -85,7 +85,7 @@ each block's Check tags line.
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
   [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
-  [FE-Notifications](#fe-notifications), [FE-Connect-Allow](#fe-connect-allow), [FE-BulkUpload](#fe-bulkupload), [FE-Uploads](#fe-uploads)
+  [FE-Notifications](#fe-notifications), [FE-Messages](#fe-messages), [FE-Connect-Allow](#fe-connect-allow), [FE-BulkUpload](#fe-bulkupload), [FE-Uploads](#fe-uploads)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
@@ -144,7 +144,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, messages, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -175,7 +175,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, ordergroups, localtable, fabgroups, connector, check-inputs, share, g-rc, notify, messages, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -274,11 +274,11 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases-PricePopup (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
+**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases-PricePopup (the price popup), FE-Messages (the Item tab's "Messages on this line" card, `RP_MESSAGES.lineBox`, 18 Dec 2026), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, check_inputs, share, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b, check-inputs, share
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, per_person, same_line, check_inputs, share, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b, check-inputs, share, messages
 
 ### FE-CreateCost
 
@@ -1085,6 +1085,34 @@ Not a page: no address; `window.RP_NOTIFY = {open(anchor)}`, which the shell cal
 **Checks:** check_browser notify ("Notifications:"), blocks (the label).
 
 **Check tags:** check_browser: notify
+
+### FE-Messages
+
+**Purpose:** person-to-person messages (GP's plan of 18 Dec 2026). Not a page: no address; `window.RP_MESSAGES =
+{mountInbox(el), compose(opts), lineBox(el, lineKey), unread()}`. The inbox list (avatar, name, "to you" / "to everyone" /
+"on <code>", time, unread dot, @Name marked, a table's first 4 rows then "+ N more rows", Apply to Yarn prices with "N found
+· M new" for Admin, Reply, Open line, Admin's Delete forever behind ⋮, "More"); New message (To chips and the people picker,
+Everyone only when the server offers it, Ctrl+V of Excel cells as a table (at most 200 rows kept, over 15 columns refused, a
+picture ignored), a phone's Paste table, N of 2,000 letters, Send); the fabric page's "Messages on this line" card (its @
+list greys out who cannot see the line); the Apply to Yarn prices pop-up (a phone's bottom sheet): tick rows, pick the
+month, Pick a yarn / Add as new, Save N prices. The bell's wiring (where the inbox shows) is FE-Notifications', later.
+
+**Files:**
+- `web/pages/messages.js`
+- `web/pages/messages.css`
+
+**Requests:** calls `GET /api/messages`, `GET /api/messages/line/{line_key}`, `GET /api/messages/people`,
+`POST /api/messages`, `POST /api/messages/read`, `DELETE /api/messages/{id}`, `GET /api/messages/{id}/yarn`,
+`POST /api/messages/{id}/yarn`, `GET /api/yarn-prices` (the yarns for Pick a yarn).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (`phone`, `bottomSheet`, `shutSheet`, `menu`, `toast`), BE-Messages.
+
+**Checks:** check_browser messages ("Messages (desktop|phone):", `checks/messages_browser.py`: the server faked in the
+browser), blocks (the label).
+
+**Check tags:** check_browser: messages
 
 ### FE-Connect-Allow
 
@@ -2024,6 +2052,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
+- `checks/messages_browser.py` (check_browser.py's section "messages": the Messages screens, the messages' server faked in the browser)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)
@@ -2161,6 +2190,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | (panel) | Right cost's quick view | FE-Fabric-Page |
 | (panel) | Right cost's Filters drawer | FE-RightCost-List |
 | (panel) | the Notifications sheet (the bell) | FE-Notifications |
+| (panel) | Messages: the inbox, New message, Apply to Yarn prices | FE-Messages |
 | (menu) | the side panel, its menus, the account menu | FE-Shell |
 
 Not pages, so no label: FE-Kit (what every page shares) and the shared parts of an area, FE-RightCost-Shared,
