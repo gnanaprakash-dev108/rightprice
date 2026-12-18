@@ -2494,6 +2494,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "fabgroups": 37,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
+            "messages": 40,         # GP, 18 Dec 2026: person-to-person messages, the server faked in the browser (checks/messages_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "check-inputs": 40,     # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line (checks/check_inputs_browser.py)
@@ -2503,7 +2504,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("check-inputs", "share", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
+DEALT_LAST = ("check-inputs", "share", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "messages", "uploads", "market", "speed")
 # A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
 # the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
 WITH = {"2-supplier": "2-calc"}
@@ -2529,7 +2530,7 @@ WITH = {"2-supplier": "2-calc"}
 # about 302 | 320 | 290 | 300 | 205 | 170 s expected (SECTIONS has the seconds).
 # A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
-SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own app
+SHARDS = (("3", "fabgroups", "messages"),          # fabgroups (part F3-C) and messages (18 Dec 2026) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market", "check-inputs"),          # market (IA v3 part D) and check-inputs (16 Dec 2026) start their own apps
@@ -2624,6 +2625,8 @@ CHECK_TAGS = {
     "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
+    # person-to-person messages (GP, 18 Dec 2026): the inbox, New message, Apply to Yarn prices, the fabric page's card
+    "messages": ["FE-Shell", "FE-Kit", "FE-Messages", "FE-Fabric-Page"],
     # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
     "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "FE-RightCost-List", "BE-Uploads"],          # dec11 H11-H13: Right cost per person too
     # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
@@ -2658,6 +2661,7 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
 import connector_browser  # noqa: E402     Claude's own sign-in: "Allow Claude?" and Claude connections
 import notify_browser  # noqa: E402     the Notifications sheet (IA v3 part I)
+import messages_browser  # noqa: E402     person-to-person messages (GP, 18 Dec 2026)
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
@@ -5211,6 +5215,12 @@ def main():
                 app.stop()          # an app of its own, with users and roles on and a fake push service
                 app = None
             notify_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- messages: person-to-person messages (checks/messages_browser.py)
+        if run_section("messages"):
+            if app:
+                app.stop()          # an app of its own, the messages' server faked in the browser
+                app = None
+            messages_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- uploads: IA v3 part H, Bulk upload and the Uploads page (checks/all_uploads_browser.py)
         if run_section("uploads"):
             if app:

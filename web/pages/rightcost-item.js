@@ -138,6 +138,13 @@ function shareLine(r) {
   const got = SHARES[k];
   return got && got.length ? h("div", { class: "fp-share" }, h("span", { class: "fp-share-with" }, "Shared with: " + got.map(x => x.name || x.email).join(", "))) : null;
 }
+/* Messages on this line (GP, 18 Dec 2026; FE-Messages draws the card, web/pages/messages.js): a Right cost line's Item tab
+   holds its messages beside the inputs on a computer, below them on a phone (rightcost-item.css .fp-itemcols). Only a
+   line of the fabric list; nothing else on the page changes. */
+function fpWithMessages(r, form) {
+  if (!window.RP_MESSAGES || r.source !== "Fabric list" || !r.id) return form;
+  return h("div", { class: "fp-itemcols" }, form, RP_MESSAGES.lineBox(h("div", { class: "fp-msgs" }), keyOf(r)));
+}
 function renderDetail(main) {
   const r = rowByKey(state.detail.key);
   if (!r && state.detail.key.startsWith("Purchase orders|") && state.poRows[state.detail.key] !== false) { loadRow(state.detail.key); return fill(main, RP.kit.skeleton("page")); }
@@ -166,7 +173,7 @@ function renderDetail(main) {
     const checking = r.source === "Fabric list" && r.id && state.checkOpen === k;          // Check the inputs (GP, 16 Dec 2026)
     const checkBtn = r.source === "Fabric list" && r.id && !r.shared_by && !checking ? fpButton("Check the inputs", () => openCheck(r), { cls: "chk-open" }) : null;
     content = [checking ? checkPanel(r) : null, tabActs = h("div", { class: "d-acts" }, checkBtn, d.editing ? [fpButton("Save", async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } }, { primary: true }), fpButton("Discard", () => { d.editing = false; render(); })] : lineCan(r, "do:record_steps") ? fpButton("Edit status and remarks", () => { d.editing = true; render(); }) : null),
-      h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
+      fpWithMessages(r, h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v)))))),
       h("p", { class: "d-note" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (lineCan(r, "do:record_steps") ? "" : r.shared_by ? " Shared with you to look at: only its owner or an Admin changes them." : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
