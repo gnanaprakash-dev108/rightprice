@@ -166,6 +166,8 @@ CHECK_TAGS = {
     "check_inputs": ["BE-RightCost", "FE-Fabric-Page", "FE-RightCost-List"],
     # GP, 17 Dec 2026 (checks/share_checks.py): Admin shares chosen Right cost lines with people, to look at only
     "share": ["BE-RightCost", "BE-Access", "BE-NegoDesk", "DB-Calculator", "FE-RightCost-List", "FE-Fabric-Page"],
+    # GP, 18 Dec 2026 (checks/messages_checks.py): messages between people, a line's @ list, push, Apply to Yarn prices
+    "messages": ["BE-Messages", "BE-Rates"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -279,7 +281,7 @@ def _lap(label, since):
 # purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
 # cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
 # cost sheet's Overhead 7% for a weave group's row, applied by "costsheets", read two parts later as Rs 178.74.)
-RATES_PUT_BACK = ("costsheets", "yarnsheets")
+RATES_PUT_BACK = ("costsheets", "yarnsheets", "messages")
 
 
 def _guard_rates(c, check):
@@ -1224,6 +1226,9 @@ def main():
         if TAGS.unit("share"):              # GP, 17 Dec 2026: Admin shares Right cost lines to look at (checks/share_checks.py)
             __import__("checks.share_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("share_checks", lap)
+        if TAGS.unit("messages"):           # GP, 18 Dec 2026: messages between people (checks/messages_checks.py)
+            __import__("checks.messages_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("messages_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4682,7 +4687,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", "POST /api/delete-forever", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F; Delete forever, 16 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", "POST /api/delete-forever", "DELETE /api/messages/{message_id}", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F; Delete forever, 16 Dec, and of a message, 18 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad

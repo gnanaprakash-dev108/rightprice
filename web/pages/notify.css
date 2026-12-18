@@ -1,11 +1,31 @@
 /* Notifications (FE-Notifications, IA v3 part I): the sheet the bell opens. A computer: a card beside the folded side panel,
    level with its foot. A phone: the shared bottom sheet (.bsheet, web/phone.css) with this body. FE-Kit's colours only. */
-.nt-pop { position: fixed; bottom: 10px; left: 72px; z-index: 32; width: min(380px, calc(100vw - 80px)); max-height: calc(100vh - 20px); overflow: auto;
-  background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 14px; padding: 14px 16px 16px;
+.nt-pop { position: fixed; bottom: 10px; left: 72px; z-index: 32; width: min(440px, calc(100vw - 80px)); max-height: calc(100vh - 20px); overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 14px; padding: 0;
   box-shadow: 0 12px 36px color-mix(in srgb, var(--rp-ink) 18%, transparent); font-family: var(--rp-font); animation: nt-pop .14s ease-out; }
 @keyframes nt-pop { from { transform: translateX(-6px); opacity: 0; } }
-.nt-pop .nt-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; }
-.nt-pop .nt-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--rp-text); }
+.nt-pop .nt-head { display: flex; align-items: center; gap: 8px; padding: 12px 10px 4px 16px; flex: none; }
+.nt-pop .nt-head h2 { margin: 0 auto 0 0; font-size: 16px; font-weight: 700; color: var(--rp-text); }
+.nt-pop > .nt-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.nt-pop .nt-ptoday, .nt-pop .nt-pset { padding: 12px 16px 16px; }
+
+/* the head's one button and the tab row: Today · Messages (· N new) · Settings (GP, 18 Dec 2026) */
+.nt-newmsg.btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--rp-primary); color: var(--rp-on-primary); border: 0; flex: none; }
+.nt-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--rp-line); flex: none; overflow-x: auto; scrollbar-width: none; }
+.nt-tabs::-webkit-scrollbar { display: none; }
+.nt-tab { flex: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--rp-text2); background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; padding: 8px 8px; cursor: pointer; white-space: nowrap; }
+.nt-tab:first-child { padding-left: 0; }
+.nt-tab:hover { color: var(--rp-text); }
+.nt-tab.on { color: var(--rp-link); border-bottom-color: var(--rp-aqua); font-weight: 600; }
+.nt-tab:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: -2px; }
+.nt-pane[hidden] { display: none; }
+/* the bell's count of unread messages: over the Market changes dot (web/pages/messages.js sends the count) */
+.rp-msg-new .rail .item[data-id="notifications"] .ico, .rp-msg-new [data-foot="notifications"] .lico { position: relative; }
+.rp-msg-new .rail .item[data-id="notifications"] .ico::after, .rp-msg-new [data-foot="notifications"] .lico::after { content: var(--rp-msg-unread); position: absolute;
+  top: -7px; right: -9px; min-width: 16px; height: 16px; width: auto; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--rp-aqua);
+  color: var(--rp-on-aqua); font: 600 12px/16px var(--rp-font); text-align: center; }
 .nt-x { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--rp-text2); cursor: pointer; }
 .nt-x:hover { background: var(--rp-hover); color: var(--rp-text); }
 
@@ -71,7 +91,12 @@
 /* an iPhone in a Safari tab: the Add to Home Screen steps */
 .nt-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
 
-/* a phone: the shared sheet's body; rows big enough for a finger */
+/* a phone: the shared sheet's body; rows big enough for a finger; the tabs under the head, the inbox edge to edge */
+.bsheet.nt-sheet .nt-tabs { padding: 0 18px; }
+.bsheet.nt-sheet .nt-tab { min-height: 44px; font-size: 15px; }
+.bsheet.nt-sheet .nt-newmsg.btn { height: 36px; min-height: 36px; padding: 0 14px; font-size: 14px; }
+.bsheet.nt-sheet .nt-ptoday, .bsheet.nt-sheet .nt-pset { padding-top: 10px; }
+.bsheet.nt-sheet .nt-pmsgs { margin: 0 -16px -14px; }
 .bsheet.nt-sheet .nt-body { font-size: 14px; }
 .bsheet.nt-sheet .nt-acts .btn { min-height: 44px; flex: 1; }
 .bsheet.nt-sheet .nt-pick { min-height: 44px; }

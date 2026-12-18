@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The 1:31 PM rate and big yarn moves (18 Dec 2026, branch rate-push; GP's plan "Messages, @mentions and the 1:31 PM rate", sections 1 and 2b; not merged)
+
+- `rules/fx_daily.py`: the afternoon's fetch starts at 1:30 PM (was 1:45) and tries every 5 minutes until 3 PM, then every 30 minutes until 6 PM, until today's FBIL rate is in (`pm_slot`); FBIL publishes at about 1:00 PM (docstrings fixed). A third switch, "1:31 PM notification: USD and EUR" (`fx_notify`, on, an Admin's).
+- `rules/yarn_prices.py`: a Save, an upload or a message's Apply (`_commit(push=True)`; not Migrate, the first fill or a costing's yarn) into the month in use (R2) that moves a yarn 3% or more against its price in use before the save pushes "Yarn prices changed" once, in the background after the commit (`_push`, rules/notify.yarn_moved); a failure never blocks the save. Rs 1 on either side is never a move.
+
+Checked: ruff; check_server parts fx_daily, notifications, market_today (BE-Notifications) and yarnlist, yarnsheets, messages (BE-Messages, FE-Market-Yarn); blocks_check.
+
 ## Market prices like a trading app, stage 3 (17 Dec 2026, branch dash17; GP's request of 17 Dec 2026; not merged)
 
 - `rules/market.py`: one list of yarn (the month's Standard price vs last month), cotton (vs the previous reading) and exchange-rate (FBIL daily vs the previous working day) prices with history, for GET /api/market.

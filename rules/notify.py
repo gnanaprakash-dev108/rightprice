@@ -581,36 +581,190 @@ def run(t=None):
             res = _send(d, {"kind": "yarn", "title": msg["title"], "body": msg["body"], "url": YARN_URL, "tag": f"yarn-{day}"}, ttl, priv)
         except Exception as e:          # never sent: the claim is freed for the next run
             res = webpush.Outcome(kind="before", status=None, error=type(e).__name__)
-        status, refused = res.get("status"), None
         with st.tx(write=dn.KIND) as c:
-            if res["kind"] == "answer" and 200 <= status < 300:
-                dn.settle_claim(c, name, "sent", status)
-                dn.sent_ok(c, d["id"], now())
+            sent, refused = _settle(c, name, d, res, out, "the 7 AM yarn prices", "sent again today")
+            if sent:
                 dn.keep_morning(c, email, day, msg["figures"], msg["title"], msg["body"], now())
-                out["sent"] += 1
-            elif res["kind"] == "before" or status == 429 or (status and status >= 500):
-                dn.free_claim(c, name)
-                out["freed"] += 1
-            elif res["kind"] == "after":
-                dn.settle_claim(c, name, "unknown", None, res.get("error", ""))
-                out["kept"] += 1
-            elif res["kind"] == "local":
-                dn.settle_claim(c, name, "refused", None, f"could not be made: {res.get('error', '')}")
-                out["refused"] += 1
-                refused = (f"The 7 AM yarn prices could not be made on the server for a device ({res.get('error', '')}); it is not "
-                           "sent again today.")
-            elif status in (404, 410):
-                dn.settle_claim(c, name, "refused", status, "device gone")
-                dn.remove_device(c, d["id"])
-                out["removed"] += 1
-            else:
-                dn.settle_claim(c, name, "refused", status, (res.get("text") or "")[:200])
-                out["refused"] += 1
-                refused = (f"The push service ({_host(d['endpoint'])}) refused the 7 AM yarn prices for a device ({status}); it is not "
-                           "sent again today.")
         if refused:             # any other refusal: kept (not sent again today), and in the error log once
-            errors.note(source="yarn alert", status=status, path="", who=email, message=refused)
+            errors.note(source="yarn alert", status=res.get("status"), path="", who=email, message=refused)
     return out
+
+
+def _settle(c, name, d, res, out, what, again):
+    """The push service's answer to one claimed message, the one rule for every message (the 7 AM, the 1:31 PM, big yarn
+    moves), in c: (sent, refused). Sent: the claim settled. 429, 5xx or nothing sent: the claim freed for the next run. No
+    answer after sending: kept (never two). 404 or 410: the device removed. Any other refusal, or a message the server could
+    not make: kept, and `refused` gives the error log's words (the caller notes them once, after c commits). what: the message
+    in those words; again: "sent again today" or the like."""
+    status = res.get("status")
+    if res["kind"] == "answer" and 200 <= status < 300:
+        dn.settle_claim(c, name, "sent", status)
+        dn.sent_ok(c, d["id"], now())
+        out["sent"] += 1
+        return True, None
+    if res["kind"] == "before" or status == 429 or (status and status >= 500):
+        dn.free_claim(c, name)
+        out["freed"] += 1
+    elif res["kind"] == "after":
+        dn.settle_claim(c, name, "unknown", None, res.get("error", ""))
+        out["kept"] += 1
+    elif res["kind"] == "local":
+        dn.settle_claim(c, name, "refused", None, f"could not be made: {res.get('error', '')}")
+        out["refused"] += 1
+        return False, f"{what[0].upper()}{what[1:]} could not be made on the server for a device ({res.get('error', '')}); it is not {again}."
+    elif status in (404, 410):
+        dn.settle_claim(c, name, "refused", status, "device gone")
+        dn.remove_device(c, d["id"])
+        out["removed"] += 1
+    else:
+        dn.settle_claim(c, name, "refused", status, (res.get("text") or "")[:200])
+        out["refused"] += 1
+        return False, f"The push service ({_host(d['endpoint'])}) refused {what} for a device ({status}); it is not {again}."
+    return False, None
+
+
+# ------------------------------------------------------------------ the same message to every device (the 1:31 PM, big yarn moves)
+def _broadcast(prefix, day, msg, ttl, what, again, source):
+    """One message ({kind, title, body, url, tag}) to every device turned on (the 7 AM's list, page:prices), each claimed
+    "<prefix>-<device id>" for `day` (the 7 AM's claims: two copies of the app never send it twice; the same handling of
+    404/410/429/5xx, _settle). What it did: {sent, freed, kept, removed, refused, skipped}."""
+    from foundation import errors
+    out = {"sent": 0, "freed": 0, "kept": 0, "removed": 0, "refused": 0, "skipped": 0}
+    st = _st()
+    with st.tx(write=dn.KIND) as c:
+        out["freed"] += dn.free_stale(c, day, now() - STALE)
+    with st.tx() as c:
+        devs = dn.devices(c)
+        taken = dn.claims(c, day)
+    todo = [d for d in devs if f"{prefix}-{d['id']}" not in taken]
+    if not todo:
+        return out
+    priv, pub = server_key()
+    may = {}
+    for d in todo:
+        email = d["email"]
+        if d["vapid_key"] != pub:
+            out["skipped"] += 1
+            continue
+        if email not in may:
+            may[email] = _may(email)
+        if may[email] == "gone":
+            with st.tx(write=dn.KIND) as c:
+                out["removed"] += remove_person(c, email)
+            may[email] = "removed"
+        if may[email] != "yes":
+            out["skipped"] += 1
+            continue
+        name = f"{prefix}-{d['id']}"
+        at_claim = now()
+        with st.tx(write=dn.KIND) as c:
+            if not dn.claim(c, name, d["id"], day, at_claim):
+                continue
+        with st.tx(write=dn.KIND) as c:     # committed before the request: a stop from here on never sends it twice
+            mine = dn.sending(c, name, at_claim)
+        if not mine:
+            continue
+        try:
+            res = _send(d, msg, ttl, priv)
+        except Exception as e:
+            res = webpush.Outcome(kind="before", status=None, error=type(e).__name__)
+        with st.tx(write=dn.KIND) as c:
+            _, refused = _settle(c, name, d, res, out, what, again)
+        if refused:
+            errors.note(source=source, status=res.get("status"), path="", who=email, message=refused)
+    return out
+
+
+# ------------------------------------------------------------------ the 1:31 PM "Exchange rate today" (GP, 18 Dec 2026)
+FX_TITLE = "Exchange rate today"
+FX_URL = "/#fx"                 # Market prices > Exchange rates
+
+
+def fx_message(day):
+    """{title, body} of "Exchange rate today" for `day` (a date): "USD Rs 90.46 (+0.11) · EUR Rs 105.97 (−0.08) · FBIL 18 Dec",
+    each change against the FBIL rate of the working day before; None unless FBIL's own rate of that day is in for USD and EUR
+    (ECB's backup never; a holiday or a weekend has none)."""
+    from rules import fx_daily
+    iso = day.isoformat()
+    last = fx_daily.latest([r for r in fx_daily.daily() if r["day"] <= iso])
+    if any(c not in last or last[c]["day"] != iso or last[c]["source"] != fx_daily.FBIL for c in FX_FIRST):
+        return None
+    parts = []
+    for cur in FX_FIRST:
+        v = last[cur]
+        text = f"{cur} Rs {_money(v['rate'], 'fx')}"
+        if v["prev"] is not None:
+            text += f" ({_change(v['rate'], v['prev'], 'fx') or '0.00'})"
+        parts.append(text)
+    return {"title": FX_TITLE, "body": " · ".join(parts + [f"FBIL {day.day} {day:%b}"])}
+
+
+def fx_run(t=None):
+    """One wake of the timer: once today's FBIL rate is in (normally at 1:31 PM), "Exchange rate today" to every device turned
+    on, each once ("fx-alert-<date>-<device>"); until 6 PM (fx_daily.PM_END), then that day's is dropped. Its switch: "1:31 PM
+    notification" (fx_daily, an Admin's). What it did: {day, window, sent, ...}, or with "skipped" when off or not in yet."""
+    from rules import fx_daily
+    t = now() if t is None else t
+    at = india(t)
+    day = at.date()
+    end = at.replace(hour=fx_daily.PM_END[0], minute=fx_daily.PM_END[1], second=0, microsecond=0)
+    out = {"day": day.isoformat(), "window": at < end}
+    if not out["window"]:
+        return out
+    if day.weekday() >= 5:                     # FBIL publishes Monday to Friday: a Saturday's Fetch now never pushes
+        return dict(out, skipped="weekend")
+    if not fx_daily.settings()["fx_notify"]:
+        return dict(out, skipped="switched off")
+    msg = fx_message(day)
+    if msg is None:
+        return dict(out, skipped="no FBIL rate of today")
+    return dict(out, **_broadcast(f"fx-alert-{day.isoformat()}", day.isoformat(),
+                                  {"kind": "fx", "title": msg["title"], "body": msg["body"], "url": FX_URL, "tag": f"fx-{day.isoformat()}"},
+                                  int((end - at).total_seconds()), "the 1:31 PM exchange rate", "sent again today", "exchange rate alert"))
+
+
+# ------------------------------------------------------------------ big yarn moves (GP, 18 Dec 2026, plan Q4)
+MOVE_TITLE = "Yarn prices changed"
+MOVE_PCT = 3.0                  # a move of 3% or more against the price before the save
+MOVE_SHOWN = 3                  # at most 3 yarns in the message (the biggest moves first)
+MOVE_TTL = 12 * 3600
+
+
+def yarn_moves(before, after):
+    """The big moves of one save: [(yarn, new price, % change)] for each yarn whose price moved by MOVE_PCT or more against its
+    price before the save (before, after: {yarn: Rs/kg}); a Rs 1 placeholder on either side is never a move. Biggest first."""
+    import masters
+    out = []
+    for key, new in after.items():
+        old = before.get(key)
+        try:
+            old, new = float(old), float(new)
+        except (TypeError, ValueError):
+            continue
+        if not (old > 0 and new > 0) or old != old or masters.is_rs1(old) or masters.is_rs1(new):
+            continue
+        pct = (new - old) / old * 100
+        if round(abs(pct), 6) >= MOVE_PCT:
+            out.append((key, new, pct))
+    return sorted(out, key=lambda x: -abs(x[2]))
+
+
+def moves_message(moves):
+    """"Cotton 40S Rs 348 (+3.2%) · ...": up to MOVE_SHOWN yarns."""
+    def one(key, new, pct):
+        return f"{key} Rs {_money(new, 'yarn')} ({'+' if pct > 0 else '−'}{abs(pct):.1f}%)"
+    return {"title": MOVE_TITLE, "body": " · ".join(one(*m) for m in moves[:MOVE_SHOWN])}
+
+
+def yarn_moved(moves, version):
+    """One push "Yarn prices changed" for one save (claimed "yarn-move-<rate version>-<device>": at most once a save, each device
+    once) to every device turned on. Called after the save commits, in the background (rules/yarn_prices.py)."""
+    if not moves:
+        return None
+    msg = moves_message(moves)
+    day = india(now()).date().isoformat()
+    return _broadcast(f"yarn-move-{version}", day, {"kind": "yarn-move", "title": msg["title"], "body": msg["body"], "url": YARN_URL,
+                                                    "tag": f"yarn-move-{version}"}, MOVE_TTL, "a big yarn move", "sent again", "yarn move alert")
 
 
 def tidy(t=None):
@@ -629,7 +783,7 @@ def wake(n, notify_on=True, fx_on=True):
     try:
         with store.own_connection("notify"):
             if fx_on:
-                try:            # GP, 17 Dec 2026: USD and EUR fetched every working day (1:45 PM, 6:30 AM), before the 7 AM run
+                try:            # GP, 17 Dec 2026: USD and EUR fetched every working day (1:30 PM, 6:30 AM), before the 7 AM run
                     from rules import fx_daily
                     fx_daily.tick()
                 except Exception as e:
@@ -643,6 +797,11 @@ def wake(n, notify_on=True, fx_on=True):
                     errors.note(e, source="cotton site read")
             if notify_on:
                 run()
+                try:            # GP, 18 Dec 2026: "Exchange rate today" once today's FBIL rate is in (after the fetch above)
+                    fx_run()
+                except Exception as e:
+                    from foundation import errors
+                    errors.note(e, source="exchange rate alert")
                 if n % 288 == 0:            # once a day
                     tidy()
     except Exception as e:

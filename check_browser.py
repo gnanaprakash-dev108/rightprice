@@ -635,6 +635,9 @@ def smoke(browser, p, app, rich, check):
             page.errors = []
             page.on("console", lambda m, pg_=page: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
             page.on("pageerror", lambda e, pg_=page: pg_.errors.append(str(e)))
+            # a request that never finished is named in the detail, so a script cut off on GitHub says which one and why
+            page.failed = []
+            page.on("requestfailed", lambda r, pg_=page: pg_.failed.append(f"{urllib.parse.urlsplit(r.url).path} {r.failure}"))
             # dec11 check 12: no request to any other site (the libraries and their icons are the app's own files)
             page.away = set()
             page.on("request", lambda r, pg_=page: pg_.away.add(urllib.parse.urlsplit(r.url).netloc) if r.url.startswith("http") and not r.url.startswith(app.base) else None)
@@ -648,7 +651,7 @@ def smoke(browser, p, app, rich, check):
             good = not page.errors and wide <= 1 and "could not be loaded" not in txt and bool(txt.strip()) and not page.away and not blank
             check(f"Smoke: {addr.split('|')[0] if addr.startswith('item/') else addr} opens on {label} ({block}): drawn, no error, nothing sideways, "
                   "no request to another site, every icon drawn", good,
-                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, other sites {sorted(page.away)}, blank icons {blank[:5]}, text {txt[:120]!r}")
+                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, other sites {sorted(page.away)}, blank icons {blank[:5]}, failed requests {page.failed[:5]}, text {txt[:120]!r}")
             page.close()
         ctx.close()
     look_c12(browser, app, check)
@@ -801,7 +804,7 @@ def phones_and_offline(browser, p, app, rich, check):
     for device in ("iPhone SE", "iPhone 13 landscape"):
         page = phone(device)
         vw, vh = page.viewport_size["width"], page.viewport_size["height"]
-        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
         is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")          # never, since package E: the bar does not open
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
         acct = "#avatar"            # the account: the avatar at the top right on a phone (the cold review of 2 Dec 2026)
@@ -852,7 +855,7 @@ def phones_and_offline(browser, p, app, rich, check):
         # the third cold review (9c19945), on package E's bar: a sheet is a step in the history, so Back closes it and stays on
         # the page; a page picked from the sheet takes its step (Back returns to the page before, no dead step)
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)"); page.wait_for_timeout(400)
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
         page.tap('.rail .item[data-id="rates"]'); page.wait_for_timeout(400)
         opened_b = sheet_open()
         page.go_back(); page.wait_for_timeout(600)
@@ -864,13 +867,13 @@ def phones_and_offline(browser, p, app, rich, check):
         back_page = [sheet_open(), page.url.split("#")[1]]
         page.go_back(); page.wait_for_timeout(800)
         back_before = page.url.split("#")[1]
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)"); page.wait_for_timeout(400)
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
         check(f"Phones: Back with a sheet open closes it and stays on the page; a page picked from the sheet takes its step, so Back returns to the page before it, and once more to the one before that ({device})",
               opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "freight"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
               f"open {opened_b} back {back_sheet} picked {picked_b} back {back_page} then {back_before} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         counts = page.evaluate("""() => { const out = []; for (const s of document.querySelectorAll('.pdialog .pchart svg')) { const sb = s.getBoundingClientRect(), ml = [...s.querySelectorAll('.mlabel')].map(e => e.getBoundingClientRect());
             for (const e of s.querySelectorAll('.pcount')) { const q = e.getBoundingClientRect(); out.push(q.left >= sb.left - .5 && q.right <= sb.right + .5 && !ml.some(m => q.left < m.right && q.right > m.left && q.top < m.bottom && q.bottom > m.top)); } } return out; }""")
@@ -916,7 +919,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate("location.hash = '#groups'"); ready(page)
         groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active') && [...document.querySelectorAll('.rail .item.active')].filter(e => e.offsetParent).length === 1")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         title = page.evaluate(HIT, ".main.listpage .title")
         page.tap('.rail .item[data-id="home"]'); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(800)
         rtips = page.evaluate("[...document.querySelectorAll('.rail .rtip')].filter(t => getComputedStyle(t).display !== 'none').length")
@@ -1008,12 +1011,12 @@ def phones_and_offline(browser, p, app, rich, check):
     page = phone("iPhone 13")
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
     page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000); page.wait_for_timeout(2500)
-    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)"); page.wait_for_timeout(1500)
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(1500)
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(1000)
     page.context.set_offline(True)
     page.reload(); until(page, OFF_BAR, "You're offline"); until(page, DRAWN, ".pgbox > .pg")
     dash = page.inner_text(".main")
-    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
     page.locator(".crows .crow .ck").first.tap(); page.wait_for_timeout(500)
     sel = page.evaluate("(() => { const s = document.querySelector('#selbar').getBoundingClientRect(), o = document.querySelector('#offline').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); return [s.bottom, o.top, o.bottom, r.top]; })()")
     page.evaluate("location.hash = '#users'"); until(page, "() => /^You're offline/.test(document.querySelector('#offline').innerText) && !/showing data/.test(document.querySelector('#offline').innerText)")
@@ -1728,7 +1731,7 @@ def package_e(browser, p, app, check):
     # 1. the bottom bar on four phones; the page's end clear of it
     for dev in ("iPhone SE", "iPhone 13", "Pixel 7", "iPhone 13 landscape"):
         page = ctx_page(dev)
-        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
         page.wait_for_timeout(500)
         page.wait_for_function("() => document.fonts.check('600 12px Poppins')", timeout=15000)
         b = page.evaluate(BAR)
@@ -1741,7 +1744,7 @@ def package_e(browser, p, app, check):
         page.evaluate("location.hash = '#purchase-files'"); ready(page)
         purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
         av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         # a toast sits 16 px or more above the bar (GP, 10 Dec 2026)
         page.evaluate("RP.shell.toast('Saved')"); page.wait_for_timeout(300)
         lifted = page.evaluate("(t => t ? Math.round(document.querySelector('#rail').getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null)(document.querySelector('#toast:not([hidden]), .toast'))")
@@ -1784,7 +1787,7 @@ def package_e(browser, p, app, check):
     code = page.inner_text(".crows .crow .ccode >> nth=1")
     page.locator(".crows .crow .c2").nth(1).tap(); page.wait_for_selector(".dhead h1")
     opened = page.url
-    page.go_back(); page.wait_for_selector(".crows .crow:not(.skrow2)")
+    page.go_back(); page.wait_for_selector(".crows .crow")
     page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
     menu_rows = page.evaluate("[...document.querySelectorAll('.bsheet .menu :is(button, wa-dropdown-item)')].map(b => [b.textContent.replace('✓', '').trim(), Math.round(b.getBoundingClientRect().height)])")
     page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Detailed')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
@@ -1792,7 +1795,7 @@ def package_e(browser, p, app, check):
     page.reload(); page.wait_for_selector(".cards .card, .crows .crow"); page.wait_for_timeout(500)
     after_reload = page.locator(".cards .card").count() > 0
     page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu :is(button, wa-dropdown-item)")
-    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Compact')"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+    page.tap(".bsheet .menu :is(button, wa-dropdown-item):has-text('Compact')"); page.wait_for_selector(".crows .crow")
     back = page.evaluate("localStorage.getItem('rc-density')")
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(300)
     sf_view = page.locator(".bsheet .seg button:has-text('Cards'), .bsheet .seg button:has-text('Compact')").count()          # one control, in ⋮
@@ -1836,7 +1839,7 @@ def package_e(browser, p, app, check):
     # at its top; the current tab says so; a sheet takes the focus and keeps it; no tooltip after a tap; the Account sheet's
     # title and "Colours"; New cost's popup leaves the bar in view with its tab marked
     page = ctx_page("iPhone 13")
-    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
     opened_filters = lambda: (page.tap(".rctool .sfbtn"), page.wait_for_selector(".bsheet"), page.wait_for_timeout(400),
                               page.tap(".bsheet button:has-text('Filter the rows'), .bsheet button:has-text('Change the filters')"), page.wait_for_selector("#drawer:not([hidden]) .attr"), page.wait_for_timeout(400))
     opened_filters()
@@ -1913,7 +1916,7 @@ def package_e(browser, p, app, check):
     # 3c. the follow-up to the final review of 4abcd6c: the Filters sheet's controls and the list's chips 44 px; unapplied picks
     # counted in Sort and filter; the table's codes whole and its sort marks 12 px; a fabric's tabs say which is selected
     page = ctx_page("iPhone 13")
-    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")          # the rows, not the grey ones while loading
     page.evaluate("state.filters = { route: [String(val(state.rows[0], 'route') ?? '')] }; state.search.active = { text: state.rows[0].code, mode: 'like' }; render();"); page.wait_for_timeout(500)
     chips = page.evaluate("""() => [...document.querySelectorAll('.chips .chip > button, .chips .chiplink')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]; })""")
     page.evaluate("state.filters = {}; state.search.active = null; state.search.text = ''; render();"); page.wait_for_timeout(400)
@@ -2006,7 +2009,7 @@ def package_e(browser, p, app, check):
     # the Account sheet on a phone on its side reaches everything up and down, each heading with its links
     for dev in ("iPhone SE", "iPhone 13"):
         page = ctx_page(dev)
-        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow:not(.skrow2)")
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
         page.evaluate("state.filters = { trust: ['Tool unsure'] }; render();"); page.wait_for_timeout(500)          # the filter's value (the server's word)
         # Stage 4 (GP, 16 Dec 2026): the card says the server's reason with "Not sure" for "Tool unsure"
         why = page.evaluate("""() => { const want = {}; for (const r of state.rows) want[r.code] = r.trust ? r.trust.label.replace(/^Tool unsure/, 'Not sure') : '';
@@ -2494,6 +2497,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "fabgroups": 37,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
+            "messages": 40,         # GP, 18 Dec 2026: person-to-person messages, on the real server (checks/messages_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "check-inputs": 40,     # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line (checks/check_inputs_browser.py)
@@ -2503,7 +2507,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("check-inputs", "share", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
+DEALT_LAST = ("check-inputs", "share", "home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "ordergroups", "localtable", "fabgroups", "connector", "notify", "messages", "uploads", "market", "speed")
 # A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
 # the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
 WITH = {"2-supplier": "2-calc"}
@@ -2529,7 +2533,7 @@ WITH = {"2-supplier": "2-calc"}
 # about 302 | 320 | 290 | 300 | 205 | 170 s expected (SECTIONS has the seconds).
 # A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
-SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own app
+SHARDS = (("3", "fabgroups", "messages"),          # fabgroups (part F3-C) and messages (18 Dec 2026) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market", "check-inputs"),          # market (IA v3 part D) and check-inputs (16 Dec 2026) start their own apps
@@ -2624,6 +2628,8 @@ CHECK_TAGS = {
     "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
+    # person-to-person messages (GP, 18 Dec 2026): the inbox, New message, Apply to Yarn prices, the fabric page's card
+    "messages": ["FE-Shell", "FE-Kit", "FE-Messages", "FE-Fabric-Page", "BE-Messages"],
     # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
     "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "FE-RightCost-List", "BE-Uploads"],          # dec11 H11-H13: Right cost per person too
     # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
@@ -2658,6 +2664,7 @@ import rp_ui  # noqa: E402     dec11 C17: the checks' readers of the shared piec
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
 import connector_browser  # noqa: E402     Claude's own sign-in: "Allow Claude?" and Claude connections
 import notify_browser  # noqa: E402     the Notifications sheet (IA v3 part I)
+import messages_browser  # noqa: E402     person-to-person messages (GP, 18 Dec 2026)
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
@@ -2726,7 +2733,7 @@ def shard_sections(spec=None):
 
 # Isolation (10 Dec 2026): sections that change the made-up rates on purpose (2-prices edits a rate table, applies a cost-sheet
 # draft and adds a yarn); when one ends, the rates it found are written back as a new version (put_rates_back).
-RATES_PUT_BACK = ("2-prices",)
+RATES_PUT_BACK = ("2-prices", "messages")          # messages (18 Dec 2026): Apply to Yarn prices saves yarn prices
 
 
 def rates_in_use():
@@ -5211,6 +5218,12 @@ def main():
                 app.stop()          # an app of its own, with users and roles on and a fake push service
                 app = None
             notify_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- messages: person-to-person messages (checks/messages_browser.py)
+        if run_section("messages"):
+            if app:
+                app.stop()          # an app of its own, with users and roles on and made-up people
+                app = None
+            messages_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- uploads: IA v3 part H, Bulk upload and the Uploads page (checks/all_uploads_browser.py)
         if run_section("uploads"):
             if app:

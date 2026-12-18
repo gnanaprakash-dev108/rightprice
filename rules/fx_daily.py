@@ -3,9 +3,9 @@
 - What: FBIL's reference rate (the RBI reference rate) for USD and EUR, read from FBIL's own site (its page's JSON:
   /wasdm/refrates/fetchfiltered). When FBIL cannot be read, ECB's rate (api.frankfurter.dev) is kept instead, marked
   "ECB (backup)"; FBIL's rate of the same day later takes its place, a backup never takes FBIL's.
-- When: on the notifications' timer (rules/notify.py, every 5 minutes): from 1:45 PM India time on a working day (Monday to
-  Friday) until today's FBIL rate is in (at most every 30 minutes, until 6 PM; FBIL publishes at about 1:30 PM), and once
-  from 6:30 AM (a catch-up of anything missed). Each try is claimed by its slot (one row, fx_fetch.slot): two copies of
+- When: on the notifications' timer (rules/notify.py, every 5 minutes): from 1:30 PM India time on a working day (Monday to
+  Friday) until today's FBIL rate is in (every 5 minutes until 3 PM, then every 30 minutes until 6 PM; FBIL publishes at about
+  1:00 PM; GP, 18 Dec 2026), and once from 6:30 AM (a catch-up of anything missed). Each try is claimed by its slot (one row, fx_fetch.slot): two copies of
   the app never fetch the same slot twice. "Fetch now" (Admin) fetches at once.
 - Each fetch reads from the first day of last month to today, so the two months' averages are whole; a fetch that brings
   nothing new writes nothing but its line in the log.
@@ -15,8 +15,9 @@
   a rate paid holds over the RBI rate). ECB's backup rates are not averaged; ECB is asked only for a currency FBIL lacks.
 - Writes: the daily rates, the log and the switches under their own kind (OWN: no version moves); "fx" only when a month's
   rate changes. A fetch that fails after its slot is claimed says "Failed: <why>" and frees the slot for a later wake.
-- Switches (Admin, do:edit_rates): "Fetch USD and EUR every working day" (on) and "7 AM notification" (on: USD and EUR in
-  the 7 AM message, rules/notify.py).
+- Switches (Admin, do:edit_rates): "Fetch USD and EUR every working day" (on), "7 AM notification" (on: USD and EUR in
+  the 7 AM message, rules/notify.py) and "1:31 PM notification" (on: "Exchange rate today" pushed once today's FBIL rate is
+  in, rules/notify.fx_run; GP, 18 Dec 2026).
 - Network: only through price_import._get (public addresses only, checked); the checks replace it (use()) and never
   reach the network."""
 import datetime as dt
@@ -39,12 +40,14 @@ FBIL, ECB = "FBIL", "ECB (backup)"
 AUTO_WHO = "FBIL daily fetch"
 FBIL_URL = "https://www.fbil.org.in/wasdm/refrates/fetchfiltered?fromDate={start}&toDate={end}&authenticated=false"
 ECB_URL = "https://api.frankfurter.dev/v1/latest?base={cur}&symbols=INR"
-PM, PM_END, PM_EVERY = (13, 45), (18, 0), 30     # from 1:45 PM, every 30 minutes until today's rate is in, until 6 PM
+# from 1:30 PM until today's rate is in: every 5 minutes until 3 PM, then every 30 minutes until 6 PM (GP, 18 Dec 2026)
+PM, PM_FAST_END, PM_FAST_EVERY, PM_END, PM_EVERY = (13, 30), (15, 0), 5, (18, 0), 30
 AM, AM_END = (6, 30), (9, 0)                      # the catch-up: once from 6:30 AM (until 9 AM)
 SETTINGS = {"fetch": ("Fetch USD and EUR every working day", True),
-            "notify": ("7 AM notification: USD and EUR", True)}
+            "notify": ("7 AM notification: USD and EUR", True),
+            "fx_notify": ("1:31 PM notification: USD and EUR", True)}
 SOURCE_WORDS = "FBIL reference rate (RBI) · backup: ECB"
-TIME_WORDS = "1:45 PM, again 6:30 AM (working days)"
+TIME_WORDS = "1:30 PM, again 6:30 AM (working days)"
 
 
 def _real_get(url):
@@ -77,11 +80,11 @@ def settings(c=None):
 
 
 def set_settings(payload, who=""):
-    """{fetch?: bool, notify?: bool}: an Admin's (do:edit_rates, ROUTES)."""
+    """{fetch?: bool, notify?: bool, fx_notify?: bool}: an Admin's (do:edit_rates, ROUTES)."""
     p = payload if isinstance(payload, dict) else {}
     todo = {k: p[k] for k in SETTINGS if k in p}
     if not todo:
-        raise common.Refused(400, "Say which switch: fetch or notify, on (true) or off (false).")
+        raise common.Refused(400, "Say which switch: fetch, notify or fx_notify, on (true) or off (false).")
     if not all(isinstance(v, bool) for v in todo.values()):
         raise common.Refused(400, "A switch is on (true) or off (false).")
     now = store._now()
@@ -304,8 +307,16 @@ def tick(t=None):
         done = c.one("SELECT count(*) FROM fx_fetch WHERE slot LIKE %s AND status = 'OK'", (f"{today.isoformat()} pm%",))[0]
     if done:
         return None
-    n = ((at.hour * 60 + at.minute) - (PM[0] * 60 + PM[1])) // PM_EVERY
-    return fetch("Every day, 1:45 PM", slot=f"{today.isoformat()} pm {n}", want_day=today, today=today)
+    return fetch("Every day, 1:30 PM", slot=f"{today.isoformat()} pm {pm_slot(hm)}", want_day=today, today=today)
+
+
+def pm_slot(hm):
+    """The afternoon's try that a time (hour, minute) falls in: 0, 1, ... every 5 minutes from 1:30 PM to 3 PM, then one each
+    30 minutes until 6 PM; two wakes in the same try share its slot (fetched once)."""
+    mins, start, fast_end = hm[0] * 60 + hm[1], PM[0] * 60 + PM[1], PM_FAST_END[0] * 60 + PM_FAST_END[1]
+    if mins < fast_end:
+        return (mins - start) // PM_FAST_EVERY
+    return (fast_end - start) // PM_FAST_EVERY + (mins - fast_end) // PM_EVERY
 
 
 # ------------------------------------------------------------------ reading back

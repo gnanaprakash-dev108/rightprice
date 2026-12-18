@@ -1,0 +1,181 @@
+/* Messages (FE-Messages, 18 Dec 2026; web/pages/messages.js): the inbox list, New message, the people picker, a pasted
+   table, the Apply to Yarn prices pop-up and the fabric page's "Messages on this line" card. FE-Kit's colours only. */
+
+/* ------------------------------------------------------------------ the inbox list */
+.msg-list { font-family: var(--rp-font); color: var(--rp-text); font-size: var(--rp-fs-body); }
+.msg-item { display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rp-line); }
+.msg-item.unread { background: var(--rp-aqua-band); }
+.msg-main { flex: 1; min-width: 0; }
+.msg-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.msg-who { font-weight: 600; white-space: nowrap; }
+.msg-to { color: var(--rp-text2); font-size: var(--rp-fs-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.msg-code { color: var(--rp-link); font-weight: 500; text-decoration: none; }
+.msg-code:hover { text-decoration: underline; }
+.msg-when { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--rp-text2); font-size: var(--rp-fs-label); white-space: nowrap; }
+.msg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rp-aqua); display: inline-block; }
+.msg-dots { flex: none; align-self: center; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--rp-text2); cursor: pointer; margin-right: -6px; }
+.msg-dots:hover { background: var(--rp-hover); color: var(--rp-text); }
+.msg-words { margin-top: 2px; line-height: var(--rp-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-at { color: var(--rp-link); font-weight: 500; background: var(--rp-aqua-soft); border-radius: 4px; padding: 0 3px; }
+.msg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.msg-b { height: 30px; padding: 0 12px; font-size: var(--rp-fs-label); font-weight: 500; }
+.msg-b2 { height: 36px; padding: 0 16px; font-weight: 500; }
+.msg-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--rp-aqua-soft); color: var(--rp-link);
+  font-size: var(--rp-fs-label); font-weight: 500; white-space: nowrap; }
+.msg-applied { margin-top: 6px; color: var(--rp-green); font-size: var(--rp-fs-label); font-weight: 500; }
+.msg-line { margin: 8px 16px; color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-bad { color: var(--rp-red); }
+.msg-morebar { padding: 10px 16px; display: flex; justify-content: center; }
+
+/* avatars: initials on FE-Kit's soft colours */
+.msg-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.msg-av-s { width: 24px; height: 24px; font-size: 12px; letter-spacing: -.02em; }
+.msg-av0 { background: var(--rp-aqua-soft); color: var(--rp-link); }
+.msg-av1 { background: var(--rp-amber-soft); color: var(--rp-amber); }
+.msg-av2 { background: var(--rp-green-soft); color: var(--rp-green); }
+.msg-av3 { background: var(--rp-ink); color: var(--rp-aqua); }
+.msg-av-all { background: var(--rp-card2); color: var(--rp-text2); }
+
+/* a table in a message: the first 4 rows, then "+ N more rows" */
+.msg-tbox { display: inline-block; max-width: 100%; overflow-x: auto; margin-top: 6px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); background: var(--rp-card); vertical-align: top; }
+.msg-t { border-collapse: collapse; font-size: var(--rp-fs-label); }
+.msg-t th { font-weight: 500; color: var(--rp-label); text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--rp-line); background: var(--rp-card2); white-space: nowrap; }
+.msg-t td { padding: 4px 10px; border-bottom: 1px solid var(--rp-line); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.msg-t tr:last-child td { border-bottom: 0; }
+.msg-t .n { text-align: right; font-variant-numeric: tabular-nums; }
+.msg-more-rows { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--rp-line); background: none; padding: 4px 10px; color: var(--rp-text2);
+  font: inherit; font-size: var(--rp-fs-label); cursor: pointer; }
+.msg-more-rows:hover { color: var(--rp-link); background: var(--rp-hover); }
+.msg-whole { max-height: 70vh; overflow: auto; }
+.msg-whole .msg-t td { max-width: none; }
+
+/* ------------------------------------------------------------------ this block's pop-ups (the whole table, Apply) */
+.msg-scrim { position: fixed; inset: 0; z-index: 40; background: var(--rp-scrim); display: grid; place-items: start center; padding: 8vh 16px 16px; overflow: auto; }
+.msg-dlg { background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: var(--rp-radius-card); box-shadow: var(--rp-shadow-pop);
+  font-family: var(--rp-font); font-size: var(--rp-fs-body); padding: 14px 18px 16px; max-width: min(1000px, 100%); min-width: 320px; }
+.msg-dhead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.msg-dhead h2 { margin: 0; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); white-space: nowrap; }
+.msg-x { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--rp-text2); cursor: pointer; }
+.msg-x:hover { background: var(--rp-hover); color: var(--rp-text); }
+.msg-dhead > .msg-x:last-child { margin-left: auto; }
+.msg-asp + .msg-mlbl ~ .msg-x { margin-left: 0; }
+.msg-dfoot { margin-top: 12px; }
+
+/* ------------------------------------------------------------------ New message */
+.msg-side-scrim { display: block; padding: 0; left: 48px; }
+.msg-panel { position: fixed; top: 0; bottom: 0; left: 48px; z-index: 1; width: min(460px, calc(100vw - 48px)); overflow: auto; background: var(--rp-card); border-right: 1px solid var(--rp-line);
+  font-family: var(--rp-font); color: var(--rp-text); font-size: var(--rp-fs-body); }
+.msg-chead { display: flex; align-items: center; gap: 6px; padding: 12px 12px 0 16px; }
+.msg-chead h2 { margin: 0; flex: 1; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); }
+.msg-chead .msg-x:first-child { margin-left: -8px; }
+.msg-compose { padding: 8px 16px 16px; display: flex; flex-direction: column; }
+.msg-lbl { font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-label); margin: 8px 0 4px; }
+.msg-pickhost { position: relative; }
+.msg-tofield { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 38px; padding: 4px 8px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); background: var(--rp-card); cursor: text; }
+.msg-tofield:focus-within { border-color: var(--rp-aqua); }
+.msg-chips { display: contents; }
+.msg-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 13px; background: var(--rp-aqua-soft); color: var(--rp-link); font-size: var(--rp-fs-label); font-weight: 500; white-space: nowrap; }
+.msg-chip button { border: 0; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; padding: 0; }
+.msg-chip button:hover { background: var(--rp-hover); }
+.msg-toin { flex: 1; min-width: 120px; height: 28px; border: 0; outline: 0; background: none; color: var(--rp-text); font: inherit; font-size: var(--rp-fs-body); }
+.msg-box { border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); background: var(--rp-card); padding: 8px 10px; cursor: text; }
+.msg-box:focus-within { border-color: var(--rp-aqua); box-shadow: 0 0 0 1px var(--rp-aqua); }
+.msg-text { display: block; width: 100%; box-sizing: border-box; min-height: 48px; border: 0; outline: 0; resize: none; background: none; color: var(--rp-text); padding: 0;
+  font: inherit; font-size: var(--rp-fs-body); line-height: var(--rp-lh-body); field-sizing: content; max-height: 220px; }
+.msg-tslot:empty { display: none; }
+.msg-tslot .msg-line { margin: 6px 0 0; }
+.msg-tbox-c { display: block; max-height: 260px; overflow: auto; }
+.msg-tbox-c .msg-t { width: 100%; }
+.msg-tbox-c .msg-t th { position: sticky; top: 0; }
+.msg-tfoot { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 6px; color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-link { border: 0; background: none; padding: 0; color: var(--rp-link); font: inherit; font-size: var(--rp-fs-label); font-weight: 500; cursor: pointer; white-space: nowrap; }
+.msg-link:hover { text-decoration: underline; }
+.msg-under { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-compose > .msg-line { margin: 8px 0 0; }
+.msg-tools { display: flex; gap: 8px; margin-top: 10px; }
+.msg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.msg-send { height: 36px; padding: 0 16px; }
+
+/* the people picker */
+.msg-pick { position: absolute; z-index: 5; top: calc(100% + 2px); left: 0; width: min(340px, 100%); max-height: 260px; overflow: auto; padding: 4px 0;
+  background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); box-shadow: var(--rp-shadow-pop); }
+.msg-pick-h { padding: 4px 10px 2px; color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-pick-r { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; }
+.msg-pick-r.on { background: var(--rp-aqua-soft); }
+.msg-pick-r.off { cursor: default; color: var(--rp-muted); }
+.msg-pick-r.off .msg-av { opacity: .5; }
+.msg-pick-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-pick-role { color: var(--rp-text2); font-size: var(--rp-fs-label); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ Messages on this line (the fabric page) */
+.msg-lslot[hidden] { display: none; }
+.msg-lcard { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: var(--rp-radius-card); font-size: var(--rp-fs-body); }
+.msg-lhead { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--rp-line); }
+.msg-lhead h3 { margin: 0; flex: 1; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); }
+.msg-lcount { color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-thread { max-height: 360px; overflow: auto; }
+.msg-thread .msg-item { padding: 10px 14px; }
+.msg-thread .msg-line { margin: 10px 14px; }
+.msg-lform { padding: 10px 14px; border-top: 1px solid var(--rp-line); }
+.msg-lform[hidden] { display: none; }
+.msg-lrow { display: flex; gap: 8px; }
+.msg-linein { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: var(--rp-fs-body); }
+.msg-linein:focus { outline: 0; border-color: var(--rp-aqua); box-shadow: 0 0 0 1px var(--rp-aqua); }
+.msg-lform .msg-pick { top: auto; bottom: calc(100% - 8px); left: 14px; width: min(340px, calc(100% - 28px)); }
+.msg-lform .msg-line { margin: 6px 0 0; }
+
+/* ------------------------------------------------------------------ Apply to Yarn prices */
+.msg-apply-dlg { width: min(860px, 100%); }
+.msg-apply-dlg .msg-dhead { flex-wrap: wrap; }
+.msg-afrom { color: var(--rp-text2); font-size: var(--rp-fs-label); white-space: nowrap; }
+.msg-asp { flex: 1; }
+.msg-mlbl { color: var(--rp-label); font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); }
+.msg-month { height: 34px; padding: 0 8px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius-ctl); background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: var(--rp-fs-body); }
+.msg-apply { overflow-x: auto; }
+.msg-ytab { width: 100%; border-collapse: collapse; }
+.msg-ytab th { font-size: var(--rp-fs-label); font-weight: 500; color: var(--rp-label); text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rp-line); background: var(--rp-card2); white-space: nowrap; }
+.msg-ytab td { padding: 6px 10px; border-bottom: 1px solid var(--rp-line); white-space: nowrap; vertical-align: middle; }
+.msg-ytab .n { text-align: right; font-variant-numeric: tabular-nums; }
+.msg-ytab .msg-acb { width: 1%; padding-right: 2px; }
+.msg-cb { width: 16px; height: 16px; margin: 0; accent-color: var(--rp-aqua); vertical-align: middle; }
+.msg-new { font-weight: 600; }
+.msg-sim, .msg-given, .msg-dash, .msg-same { color: var(--rp-text2); }
+.msg-given { font-size: var(--rp-fs-label); }
+.msg-grey { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--rp-card2); color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-sep { color: var(--rp-text2); }
+.msg-up { color: var(--rp-red); }
+.msg-down { color: var(--rp-green); }
+.msg-big { font-weight: 600; }
+.msg-bigtag { margin-left: 6px; padding: 0 6px; border-radius: 9px; background: var(--rp-red-soft); color: var(--rp-red); font-size: 12px; font-weight: 500; }
+.msg-down .msg-bigtag { background: var(--rp-green-soft); color: var(--rp-green); }
+.msg-ypick { height: 30px; width: 200px; padding: 0 8px; border: 1px solid var(--rp-aqua); border-radius: var(--rp-radius-ctl); background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: var(--rp-fs-label); }
+.msg-afoot { display: flex; align-items: center; gap: 8px; }
+.msg-anote { color: var(--rp-text2); font-size: var(--rp-fs-label); }
+.msg-dfoot .msg-line, .bsfoot .msg-line { margin: 6px 0 0; }
+
+/* ------------------------------------------------------------------ a phone: the shell's bottom sheet holds each */
+.bsheet.msg-sheet .bsbody { font-size: var(--rp-fs-body); }
+.bsheet.msg-csheet .bshead .msg-send { margin-left: auto; height: 36px; }
+.bsheet.msg-csheet .msg-compose { padding: 0 0 12px; }
+.bsheet.msg-csheet .msg-toin { font-size: 16px; }
+.bsheet.msg-csheet .msg-text { font-size: 16px; min-height: 64px; }
+.bsheet.msg-csheet .msg-tools .btn { min-height: 44px; }
+.bsheet.msg-sheet .msg-pick { width: 100%; }
+.bsheet.msg-sheet .msg-pick-r { min-height: 44px; }
+.msg-atop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.bsheet.msg-asheet .msg-month { height: 40px; }
+.msg-ytab-p td { white-space: normal; padding: 8px 6px; }
+.msg-ytab-p td.n { white-space: nowrap; }
+.msg-ytab-p .msg-cb { width: 20px; height: 20px; }
+.bsheet.msg-asheet .msg-afoot .btn { min-height: 44px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .msg-item { padding: 11px 14px; }
+  .msg-b { height: 36px; font-size: var(--rp-fs-body); }
+  .msg-linein { height: 44px; font-size: 16px; }
+  .msg-lrow .msg-send { height: 44px; }
+  .msg-thread { max-height: none; }
+}
+.msg-dlg:focus { outline: 0; }
+.msg-afoot .btn { white-space: nowrap; flex: none; }
+.bsheet.msg-asheet .bsfoot { display: block; }
+.bsheet.msg-asheet .msg-afoot { width: 100%; }
