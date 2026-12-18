@@ -37,7 +37,12 @@ def _view(page, name):
     page.evaluate("n => applySaved(CONFIG.modules.costs.savedSearches.find(x => x.name === n))", name)
 
 
+_CB = None          # check_browser (its LOG_ROW), set by run()
+
+
 def run(data, check, cb):
+    global _CB
+    _CB = cb
     import masters
     from playwright.sync_api import sync_playwright
     app = cb.App(data, {"RIGHTPRICE_ADMINS": GP})
@@ -133,7 +138,7 @@ def buyer(page, app, check, ids, key):
     page.wait_for_function("f => [...document.querySelectorAll('.form2 .f')].some(e => /Should-cost Rs\\/m/.test(e.textContent) && e.textContent.includes(f))", arg=fig)
     same = [r for r in app.costs(who=BUYER) if r["source"] == "Fabric list"]
     page.click(".main .tabs .tab:has-text('Log')")
-    page.wait_for_function(cb.LOG_ROW, arg=["PPI", f"{ppi:g}", f"{ppi - 4:g}"])          # GP, 18 Dec 2026: the WFX-style Log table
+    page.wait_for_function(_CB.LOG_ROW, arg=["PPI", f"{ppi:g}", f"{ppi - 4:g}"])          # GP, 18 Dec 2026: the WFX-style Log table
     rows = page.evaluate("() => [...document.querySelectorAll('.main table.lg tbody tr')].map(t => [...t.cells].map(c => c.textContent))")
     log = " | ".join(" · ".join(x) for x in rows)
     ppi_row = next((x for x in rows if x[3] == "PPI"), [])
