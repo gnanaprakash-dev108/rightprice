@@ -283,8 +283,11 @@
   function seenNow(sig) { try { if (sig) localStorage.setItem(SEEN, sig); } catch (e) { /* private mode */ } bellDot(false); }
   // on the page's root, so a bell drawn later (the phone's account sheet) shows it too
   function bellDot(on) { document.documentElement.classList.toggle("rp-market-new", !!on); }
-  async function dotCheck(tries) {
-    if (typeof RPA === "undefined" || !RPA.me) { if (tries < 20) setTimeout(() => dotCheck(tries + 1), 1000); return; }
+  // asked once, as soon as the person is known (with the page's own first requests, never later in the middle of its work)
+  let dotAsked = false;
+  async function dotCheck() {
+    if (dotAsked || typeof RPA === "undefined" || !RPA.me) return;
+    dotAsked = true;
     if (typeof can === "function" && !can("page:prices")) return;
     try {
       const r = await fetch("/api/market/changes", { cache: "no-store" }); if (!r.ok) return;
@@ -292,7 +295,7 @@
       if (c.sig && c.sig !== seen && !(S.el && S.el.isConnected)) bellDot(true);
     } catch (e) { /* offline: no dot */ }
   }
-  if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => dotCheck(0)); else setTimeout(() => dotCheck(0), 0);
+  addEventListener("rp-me", dotCheck);
 
   function draw() {
     if (!S.body || !S.body.isConnected) return;
