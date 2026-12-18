@@ -192,7 +192,9 @@ def walk(browser, cb, p, app, check, key, where, dev, n):  # noqa: C901 - one pa
           + ": its @ list greys out the Buyer and the Viewer who cannot see the line and offers the Admin and the Rates editor who sees "
           "everyone's; @Rita Rates goes on the line; the server refuses naming Ben (400, plain words) and does not show him the line (403)",
           lb["head"] == "Messages on this line" and (lb["below"] if phone else lb["beside"])
-          and sorted(lb["rows"]) == [["Ben Buyer", True], ["Rita Rates", False], ["Vic Viewer", True], ["gp@example.com", False]]
+          and sorted(r for r in lb["rows"] if r[0] in ("Ben Buyer", "Rita Rates", "Vic Viewer", "gp@example.com"))   # earlier sections add people of their own
+          == [["Ben Buyer", True], ["Rita Rates", False], ["Vic Viewer", True], ["gp@example.com", False]]
+          and [r[1] for r in lb["rows"]] == sorted(r[1] for r in lb["rows"])        # who can see the line first, the greyed after
           and ben[0] == 400 and "Ben Buyer cannot see this line" in (ben[1] or {}).get("error", "") and ben_line[0] == 403 and not amy.errors,
           f"{lb} {ben} {ben_line} {amy.errors[:3]}")
 
