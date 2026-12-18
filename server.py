@@ -1261,6 +1261,12 @@ def market_page(view: str = "", request: Request = None):
     return market_rules.dashboard(_who(request), view=view or None)
 
 
+@app.get("/api/market/changes")
+def market_changes():
+    """The bell's Market changes (GP, 18 Dec 2026): every change of the Dashboard's series in the last month."""
+    return market_rules.changes()
+
+
 def _may_edit_rates(request):
     if request is None:
         return False

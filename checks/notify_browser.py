@@ -135,9 +135,38 @@ def run(data, check, cb):
             pg = person(ADMIN, DESK)
             open_sheet(pg, False)
             txt = pg.inner_text(".nt-sheet")
-            check("Notifications: the bell at the side panel's foot opens the sheet, Yarn prices at 7 AM with Turn on, the message and which yarns",
+            dot = pg.evaluate("() => document.documentElement.classList.contains('rp-market-new')")
+            check("Notifications: the bell at the side panel's foot opens the sheet, Yarn prices at 7 AM with Turn on, the message and which yarns; "
+                  "Market changes under Market today (GP, 18 Dec 2026), the bell's dot gone once the sheet is open",
                   "Yarn prices at 7 AM" in txt and pg.locator(".nt-sheet [data-nt='on']").count() == 1 and "Market today" in txt
-                  and "Which yarns" in txt and not pg.errors, f"{txt[:200]!r} {pg.errors[:3]}")
+                  and "Market changes" in txt and not dot
+                  and "Which yarns" in txt and not pg.errors, f"{txt[:200]!r} dot={dot} {pg.errors[:3]}")
+            # Market changes with made-up changes (the made-up data has none in the last month): the bell's dot shows for a list not
+            # seen yet and goes once the sheet is open; pictures when RIGHTPRICE_SHOTS is set
+            made_up = {"newest": "2026-12-18", "sig": "made-up-1", "changes": [
+                {"id": "fx:USD:2026-12-18", "kind": "fx", "name": "USD", "unit": "Rs", "date": "2026-12-18", "old": 91.94, "new": 92.10, "change": 0.16, "pct": 0.17},
+                {"id": "fx:EUR:2026-12-18", "kind": "fx", "name": "EUR", "unit": "Rs", "date": "2026-12-18", "old": 107.66, "new": 107.42, "change": -0.24, "pct": -0.22},
+                {"id": "cotton:Shankar-6:2026-12-17", "kind": "cotton", "name": "Shankar-6", "unit": "Rs/candy", "date": "2026-12-17", "old": 55000, "new": 55500, "change": 500, "pct": 0.91},
+                {"id": "fx:USD:2026-12-17", "kind": "fx", "name": "USD", "unit": "Rs", "date": "2026-12-17", "old": 92.05, "new": 91.94, "change": -0.11, "pct": -0.12},
+                {"id": "yarn:Cotton 40S:2026-12-01", "kind": "yarn", "name": "Cotton 40S", "unit": "Rs/kg", "date": "2026-12-01", "old": 334, "new": 340, "change": 6, "pct": 1.8},
+                {"id": "yarn:Cotton 30S:2026-12-01", "kind": "yarn", "name": "Cotton 30S", "unit": "Rs/kg", "date": "2026-12-01", "old": 308, "new": 302, "change": -6, "pct": -1.95}]}
+            for on_phone, size in ((False, DESK), (True, PHONE)):
+                sp = person(ADMIN, size, ua=IPHONE_SAFARI if on_phone else None) if on_phone else person(ADMIN, size)
+                sp.route("**/api/market/changes", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(made_up)))
+                sp.evaluate("() => localStorage.removeItem('rp.marketChangesSeen')")
+                sp.reload(); sp.wait_for_function("() => typeof RPA !== 'undefined' && RPA.me && window.RP_NOTIFY")
+                sp.wait_for_function("() => document.documentElement.classList.contains('rp-market-new')")
+                if shots and not on_phone:
+                    sp.screenshot(path=os.path.join(shots, "market-changes-bell-dot.png"), clip={"x": 0, "y": 600, "width": 300, "height": 300})
+                open_sheet(sp, on_phone)
+                sp.wait_for_selector(".nt-sheet .nt-crow")
+                rows = sp.locator(".nt-sheet .nt-crow").count()
+                after = sp.evaluate("() => [document.documentElement.classList.contains('rp-market-new'), localStorage.getItem('rp.marketChangesSeen')]")
+                check(f"Notifications ({'phone' if on_phone else 'desktop'}): the bell's dot shows for Market changes not seen yet; the sheet lists them "
+                      "(one row a change) and the dot goes once it is open",
+                      rows == len(made_up["changes"]) and after == [False, "made-up-1"] and not sp.errors, f"{rows} {after} {sp.errors[:3]}")
+                shot(sp, "market-changes-" + ("phone" if on_phone else "desktop"))
+                sp.context.close()
             picked = pg.evaluate("() => [...document.querySelectorAll('.nt-sheet input[data-pick]:checked')].map(i => i.dataset.pick)")
             want = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Shankar-6", "fx:USD"]
             have = {c["pick"] for c in app.api("/api/notifications/yarn", who=ADMIN)["choices"]}

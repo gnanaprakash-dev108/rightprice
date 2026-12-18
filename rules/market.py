@@ -10,6 +10,8 @@ always agree.
 - Cotton: each variety of the rate master's Cotton_Prices (Shankar-6 first), its change against its previous reading.
 - Exchange rates: the daily FBIL rates (rules/fx_daily.py, ECB's backup where FBIL's is missing), their change against the
   working day before (1D); a currency with no daily rate carries its latest month's rate (rules/fx.py), with no change.
+- Market changes (GP, 18 Dec 2026): the bell's list of every change of these same series in the last month (changes()):
+  each new USD/EUR daily rate, each kept cotton reading and each yarn month price that differs from the one before it.
 - The strip ("Market today"): USD, EUR, Shankar-6 and one yarn, the person's first yarn picked for the 7 AM message, else
   the first yarn with a price.
 
@@ -207,6 +209,40 @@ def dashboard(email=None, view=None, spark=40):
     out["groups"] = groups
     out["mills"] = mill_prices()
     return out
+
+
+CHANGE_DAYS = 31        # Market changes: the last month's
+CHANGE_MAX = 400        # every yarn of the master can change on the 1st: the cap only guards the sheet's length
+
+
+def changes(today=None, days=CHANGE_DAYS):
+    """Market changes (GP, 18 Dec 2026): {changes: [{id, kind, name, unit, date, old, new, change, pct}] newest first, newest,
+    sig (a fingerprint of every change: the bell's dot shows when it differs from the one last seen, so an older-dated change
+    or a price corrected in place lights it too)}.
+    Every consecutive pair of a series' points whose value differs, the newer point inside the window: a daily rate or a
+    cotton reading within `days` days, a yarn month price of this month or the month before. A month-rate currency (no
+    daily rate) is left out, as the Dashboard shows it no change; a Rs 1 placeholder is never a point (yarns())."""
+    import masters
+    today = today or clock.today_india()
+    since = (today - dt.timedelta(days=days)).isoformat()
+    first = today.replace(day=1)
+    since_month = (first - dt.timedelta(days=1)).replace(day=1).isoformat()
+    series = yarns() + cottons() + [i for i in currencies() if i.get("daily")]
+    out = []
+    for i in series:
+        start = since_month if i["kind"] == "yarn" else since
+        pts = i["points"]
+        for (d0, v0), (d1, v1) in zip(pts, pts[1:]):
+            if d1 < start or d1 > today.isoformat() or v0 is None or v1 is None or abs(v1 - v0) < 1e-9 or (i["kind"] == "yarn" and (masters.is_rs1(v0) or masters.is_rs1(v1))):
+                continue
+            change = round(v1 - v0, 4)
+            out.append({"id": f"{i['id']}:{d1}", "kind": i["kind"], "name": i["name"], "unit": i["unit"], "date": d1,
+                        "old": v0, "new": v1, "change": change, "pct": round(change / v0 * 100, 2) if v0 else None})
+    order = {"fx": 0, "cotton": 1, "yarn": 2}
+    out.sort(key=lambda c: (c["date"], -order[c["kind"]]), reverse=True)
+    import hashlib
+    sig = hashlib.sha1("|".join(f"{c['id']}={c['new']}" for c in out).encode()).hexdigest()[:16] if out else None
+    return {"changes": out[:CHANGE_MAX], "newest": out[0]["date"] if out else None, "sig": sig}
 
 
 def figures(today=None):

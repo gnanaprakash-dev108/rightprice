@@ -164,8 +164,8 @@ requests to the server, the font.
 - `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
 - `web/pages/wa-kit.js` (dec11 C4: loads Web Awesome with import(), registers its icon libraries against web/icons/wa/, then the components the app uses; hands the service worker the /vendor/ and /icons/ files a load used)
 - `web/icons/wa/` (dec11 C5: the app's own icons as SVG files for Web Awesome's "default" library, and the Font Awesome Free system icons the components use, each with its licence comment)
-- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it; since 17 Dec 2026 TradingView Lightweight Charts 5.4.0, Apache 2.0, with its LICENSE and NOTICE, the TradingView logo on)
-- `web/pages/price-chart.js` (GP 17 Dec 2026, stage 3: RP.priceChart, the trading-app price chart on Lightweight Charts, loaded when first drawn: ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, resize; RP.kit.sparkline, changePill, upDown)
+- `web/vendor/` (dec11 C1-C3: Web Awesome 3.15.0 and AG Grid Community 36.3.0, both MIT, exactly as released, each in a folder named with its version, its licence beside it; since 18 Dec 2026 uPlot 1.6.32, MIT, with its LICENSE, no mark on the chart; it replaced TradingView Lightweight Charts)
+- `web/pages/price-chart.js` (GP 17 Dec 2026, stage 3: RP.priceChart, the trading-app price chart on uPlot (18 Dec 2026), loaded when first drawn: ranges 1W 1M 3M 6M 1Y 5Y All, crosshair, resize; RP.kit.sparkline, changePill, upDown)
 
 **Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 
