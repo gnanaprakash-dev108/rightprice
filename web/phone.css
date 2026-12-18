@@ -235,7 +235,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .item[data-id="costs"] { order: 3; }
   .rail .item[data-id="rates"] { order: 4; }
   .rail .item[data-id="purchases"] { order: 5; }
-  .rail .item[data-id="rates"][hidden], .rail .item[data-id="market"][hidden], .rail .item[data-id="purchases"][hidden] { display: flex; visibility: hidden; }
+  .rail .item[data-id="rates"][hidden], .rail .item[data-id="market"][hidden], .rail .item[data-id="purchases"][hidden] { display: flex !important; visibility: hidden; }          /* !important: the shared [hidden] rule (rightcost.css) is !important too, and took the place away (a Viewer's bar, GP 18 Dec 2026) */
   .rail .item[data-id="costs"] { gap: 0; }
   .rail .item[data-id="costs"] .ico { width: 44px; height: 44px; border-radius: 50%; background: var(--rail-active); color: var(--rail-active-ink);
     border: 3px solid var(--rail); box-shadow: 0 2px 8px rgba(15, 23, 42, .25); }          /* 44 px, its top 8 px over the bar's */
@@ -248,6 +248,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   /* the page: the whole width, and room under it for the bar (whatever else it leaves room for) */
   .main, body.rail-open .main { margin-left: 0; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
   .main::after { content: ""; display: block; height: var(--tabbar); }
+  /* an app on the home screen draws under the status bar (iPhone): the page starts below it, level with the avatar (GP, 18 Dec 2026) */
+  .main { padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
+  .main.listpage { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+  body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); z-index: 45; background: var(--bg); pointer-events: none; }          /* what scrolls passes under a strip of the page's colour, never under the clock */
+  .toolbar.rctool { top: env(safe-area-inset-top, 0px); }          /* Right cost's toolbar sticks below the status bar */
   .selbar, body.rail-open .selbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); }
   body.is-offline .selbar { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px) !important; }
   .toast:not(:defined), body.rail-open .toast:not(:defined) { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
@@ -371,3 +376,5 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 @media (max-width: 340px) {
   .rail .item .lbl, body.rail-open .rail .item .lbl { max-width: none; overflow: visible; text-overflow: clip; }
 }
+/* Right cost's list header row under its toolbar, below the status bar (GP, 18 Dec 2026); a landscape phone keeps it at the top (rightcost.css) */
+@media (max-width: 699.98px) and (min-height: 500px) { .gridhead { top: calc(58px + env(safe-area-inset-top, 0px)); } }

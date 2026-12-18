@@ -4914,6 +4914,18 @@ def main():
                     || (sel === '.pgbox > .pg' ? (r => !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 && !r.querySelector('.skelpage'))(document.querySelector(sel)) : !!document.querySelector(sel))"""
                 popup_drawn = """() => document.querySelector('.popup .ptab.on') && (r => !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0)(document.querySelector('.popup .pgbox > .pg'))"""
 
+                # a Viewer's phone bar (GP, 18 Dec 2026): Rates is not theirs, its place stays empty and Right cost stays the centre tab
+                vctx = browser.new_context(**p.devices["Galaxy S24"], extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": "v@example.com"})
+                vpage = vctx.new_page()
+                vpage.goto(f"{app.base}/?at={time.time()}#dashboard")
+                vpage.wait_for_selector('.rail .item[data-id="costs"]', state="visible", timeout=60000)
+                vpage.wait_for_function("() => { const r = document.querySelector('.rail .item[data-id=\\"rates\\"]'); return !!r && r.hidden; }", timeout=60000)          # the menus follow the role once /me is in
+                vbar = vpage.evaluate("""() => { const r = s => document.querySelector(`.rail .item[data-id="${s}"]`), rates = r('rates'), c = r('costs').getBoundingClientRect();
+                    return { hidden: rates.hidden, kept: getComputedStyle(rates).display !== 'none' && getComputedStyle(rates).visibility === 'hidden', off: Math.abs(c.left + c.width / 2 - innerWidth / 2) }; }""")
+                check("Roles: a Viewer's phone bar keeps Rates' place empty, Right cost in the centre (GP, 18 Dec 2026)",
+                      vbar["hidden"] and vbar["kept"] and vbar["off"] < 1.5, str(vbar))
+                vctx.close()
+
                 def offered(who):
                     """What a person sees offered on each page that has something to change."""
                     page = person(who)
