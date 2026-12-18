@@ -88,3 +88,15 @@
 .nt-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .nt-mval { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 699.98px) { .nt-mrow { min-height: 44px; } }
+/* Market changes (GP, 18 Dec 2026): a row a change, newest first; the bell's dot marks ones not seen yet */
+.nt-clist { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.nt-crow { display: grid; grid-template-columns: minmax(56px, 1fr) auto auto auto; align-items: center; gap: 8px; min-height: 34px;
+  border-bottom: 1px solid var(--rp-line); }
+.nt-clist li:last-child { border-bottom: 0; }
+.nt-cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.nt-cval { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--rp-muted); }
+.nt-cday { white-space: nowrap; text-align: right; font-size: 12px; color: var(--rp-muted); }
+.rp-market-new .rail .item[data-id="notifications"] .ico, .rp-market-new [data-foot="notifications"] .lico { position: relative; }
+.rp-market-new .rail .item[data-id="notifications"] .ico::after, .rp-market-new [data-foot="notifications"] .lico::after { content: ""; position: absolute;
+  top: -2px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--rp-aqua); }
+@media (max-width: 699.98px) { .nt-crow { min-height: 40px; gap: 6px; } }

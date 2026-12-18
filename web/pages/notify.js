@@ -52,9 +52,10 @@
     const market = fetch("/api/market?view=today", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     try { d = await call("/yarn" + (sub ? "?endpoint=" + encodeURIComponent(sub.endpoint) : "")); }
     catch (e) { err = e.message; }
-    const m = await market;
+    const ch = fetch("/api/market/changes", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const m = await market, c = await ch;
     if (mine !== loads) return;
-    S.market = m;
+    S.market = m; S.changes = c; if (c) seenNow(c.sig);
     S.sub = sub; S.err = err;
     if (d) { S.d = d; if (S.pending) S.d.picks = S.pending; }
     draw();
@@ -261,13 +262,48 @@
       h("ul", { class: "nt-mlist" }, m.items.map(it => h("li", {}, h("a", { class: "nt-mrow", href: "#market/" + encodeURIComponent(it.id), "data-id": it.id, onclick: () => close() },
         h("span", { class: "nt-mname" }, it.name), sparkline(it.points, { w: 64, h: 22 }), h("span", { class: "nt-mval" }, "Rs " + money(it)), changePill(it.pct))))));
   }
+  // Market changes (GP, 18 Dec 2026): each new USD/EUR rate and each kept yarn or cotton price change, newest first (GET /api/market/changes)
+  const dayWords = (iso, kind) => { const d = new Date(iso + "T00:00:00Z"), thisYear = d.getUTCFullYear() === new Date().getFullYear();
+    return d.toLocaleDateString("en-IN", kind === "yarn" ? { month: "short", year: thisYear ? undefined : "2-digit", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }); };
+  const figure = (v, kind) => kind === "fx" ? fmt(v, 2) : fmt(v, Math.abs(v - Math.round(v)) > 0.004 ? 2 : 0);
+  function marketChanges() {
+    const c = S.changes;
+    if (!c) return null;
+    const list = c.changes || [];
+    return h("div", { class: "nt-sec nt-changes" }, h("h3", {}, "Market changes"),
+      !list.length ? h("p", { class: "nt-line" }, "No changes in the last month")
+        : h("ul", { class: "nt-clist" }, list.map(x => h("li", { class: "nt-crow", "data-id": x.id },
+          h("span", { class: "nt-cname" }, x.name),
+          h("span", { class: "nt-cval", title: x.unit }, `Rs ${figure(x.old, x.kind)} → ${figure(x.new, x.kind)}`),
+          changePill(x.pct), h("span", { class: "nt-cday" }, dayWords(x.date, x.kind))))));
+  }
+  // the bell's dot: the list of changes differs from the one this browser's sheet last showed (its fingerprint, sig); with no
+  // storage (a private window) the dot shows on each load until the sheet is opened
+  const SEEN = "rp.marketChangesSeen";
+  function seenNow(sig) { try { if (sig) localStorage.setItem(SEEN, sig); } catch (e) { /* private mode */ } bellDot(false); }
+  // on the page's root, so a bell drawn later (the phone's account sheet) shows it too
+  function bellDot(on) { document.documentElement.classList.toggle("rp-market-new", !!on); }
+  // asked once, as soon as the person is known (with the page's own first requests, never later in the middle of its work)
+  let dotAsked = false;
+  async function dotCheck() {
+    if (dotAsked || typeof RPA === "undefined" || !RPA.me) return;
+    dotAsked = true;
+    if (typeof can === "function" && !can("page:prices")) return;
+    try {
+      const r = await fetch("/api/market/changes", { cache: "no-store" }); if (!r.ok) return;
+      const c = await r.json(); let seen = ""; try { seen = localStorage.getItem(SEEN) || ""; } catch (e) { /* none */ }
+      if (c.sig && c.sig !== seen && !(S.el && S.el.isConnected)) bellDot(true);
+    } catch (e) { /* offline: no dot */ }
+  }
+  addEventListener("rp-me", dotCheck);
+
   function draw() {
     if (!S.body || !S.body.isConnected) return;
     const d = S.d;
     // drawn again in place: the list's scroll, the sheet's scroll and the box or tick box in use are kept
     const was = S.body.querySelector(".nt-list"), listTop = was ? was.scrollTop : 0, scroller = S.el && (S.el.querySelector(".bsbody") || S.el), top = scroller ? scroller.scrollTop : 0;
     const act = document.activeElement, focusSel = act && S.body.contains(act) ? (act.dataset.pick ? `[data-pick="${CSS.escape(act.dataset.pick)}"]` : act.dataset.nt ? `[data-nt="${act.dataset.nt}"]` : act.classList.contains("nt-find") ? ".nt-find" : null) : null;
-    fill(S.body, marketToday(),
+    fill(S.body, marketToday(), marketChanges(),
       h("div", { class: "nt-sec" + (S.market && S.market.items && S.market.items.length ? "" : " nt-first") },
         // GP, 17 Dec 2026 (no explanation text): when it comes behind the ⓘ beside the heading
         h("div", { class: "nt-shead" }, h("h3", {}, "Yarn prices at 7 AM"), RP.kit.infoBtn([`${(d && d.window) || "Every day at 7:00 India time"}, on each device you turn it on.`], "About the 7 AM message")),

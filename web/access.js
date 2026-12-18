@@ -51,6 +51,7 @@ async function loadMe() {
   }
   RPA.retrying = false; RPA.signedOut = false; RPA.me = me;
   applyMenus(); render(); meKnown();
+  dispatchEvent(new CustomEvent("rp-me", { detail: me }));          // the person is known: the bell's dot asks once (FE-Notifications)
 }
 function applyMenus() {
   // the menus offer only what this person may use (IA v3 part B9): the menus' links, a section's tabs (drawn through
