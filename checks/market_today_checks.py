@@ -102,6 +102,8 @@ def _run(c, check, k):  # noqa: C901
     price_import._get = no_network
     web = FakeWeb()
     cotton_sites.use(get=web.get)
+    auto_sites = cotton_sites.AUTO_SITES
+    cotton_sites.AUTO_SITES = ()            # the OK path first (CCI's and Cotlook's way); CAI's own way checked at the end
     this = yarn_prices.this_month()
     y, m = int(this[:4]), int(this[5:7])
     last = f"{y - (m == 1)}-{(m - 2) % 12 + 1:02d}"
@@ -297,13 +299,17 @@ def _run(c, check, k):  # noqa: C901
         clink = cotton_sites.cci_link('<a href="https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_1_FLOOR_PRICE__11.03.2019_2018-19.pdf">'
                                       '<a href="/storage/AnnouncementDocument/Announcement_2_FLOOR_PRICE__12.03.2019_2018-19.pdf">'
                                       '<a href="https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_3_Notice.pdf">')
+        # 18 Dec 2026: the export sheet (CFR, US cents a pound) listed first, neither dated in its name: the e-auction one is read
+        xlink = cotton_sites.cci_link('<a href="/storage/AnnouncementDocument/Announcement_9_Floor_Price_for_Export_2018-19.pdf">'
+                                      '<a href="/storage/AnnouncementDocument/Announcement_8_FLOOR_PRICE_2018-19.pdf">')
         lday, lval = cotton_sites.parse_cotlook(cotlook_page("11th Mar, 2019", "71.25"))
         check(f"{k} CCI's floor price sheet reads a row per branch and variety (staple, micronaire, Rs per candy), its newest sheet found by "
               "the date in its file name; Cotlook's home page gives the A Index (US cents a pound) and its date",
               cday == "2019-03-12" and [(r["branch"], r["variety"], r["staple"], r["price"]) for r in crows]
               == [("Alphapur", "S6 SUP", "28", 61400.0), ("Betapur", "MECH MOD", "29.5+", 60800.0)]
               and clink == "https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_2_FLOOR_PRICE__12.03.2019_2018-19.pdf"
-              and (lday, lval) == ("2019-03-11", 71.25), str((cday, crows, clink, lday, lval)))
+              and xlink == "https://cotcorp.org.in/storage/AnnouncementDocument/Announcement_8_FLOOR_PRICE_2018-19.pdf"
+              and (lday, lval) == ("2019-03-11", 71.25), str((cday, crows, clink, xlink, lday, lval)))
         s6_before = next((i["points"] for i in market.cottons() if i["id"] == "cotton:Shankar-6"), None)
         web.cci_home = f'<a href="{clink}">'
         web.cci_pdf = sheet_pdf(cci_lines("12.03.2019", 61400, 60800))
@@ -338,7 +344,40 @@ def _run(c, check, k):  # noqa: C901
         _other_varieties_apart(c, check, k)
         check(f"{k} no check reached the network (CAI, CCI and Cotlook read only through the fake)", not reached and cai_calls == 12
               and len(web.calls) - cai_calls == 5, str((reached, web.calls)))
+
+        # ---------------------------------------------------------------- GP, 18 Dec 2026: CAI goes in by itself; the gap filled
+        cotton_sites.AUTO_SITES = auto_sites
+        cotton_sites._asked_empty.clear()
+        asked = []
+
+        def cai_day(url, form):
+            asked.append(form["date"])
+            d = dt.datetime.strptime(form["date"], "%d-%m-%Y").date()
+            if d.isoformat() == "2019-03-20":        # a holiday: no Shankar-6 that day
+                return b'{"list": []}'
+            return ('{"list": [{"grade_standard": "ICS-105", "growth": "GUJ", "staple": "29 mm", "per_candy": "%d"}]}' % (60000 + d.day)).encode()
+        cotton_sites.use(get=web.get, post=cai_day)
+        today = dt.date(2019, 3, 30)
+        due = [x.isoformat() for x in cotton_sites.gap_days(today)]
+        vers = lambda: st._read(lambda cc: cc.one("SELECT count(*) FROM rate_version")[0])     # noqa: E731
+        v0 = vers()
+        f1 = cotton_sites.fill(today, limit=len(due))
+        held = dict(cot())
+        f2 = cotton_sites.fill(today)
+        web.home = '<a href="https://caionline.in/uploads/cards/doc/30th_March_2019_CAI_Upcountry_Spot_Rates.pdf">'
+        web.pdf = sheet_pdf(sheet_lines("30th March 2019", 62300))
+        t30 = cotton_sites.tick(_ist(2019, 3, 30, 16, 5))
+        want = [x for x in due if x != "2019-03-20"]
+        check(f"{k} CAI goes in by itself (GP, 18 Dec 2026): the gap in Shankar-6 is filled from CAI's rates by date, every working "
+              "day with no price, as one rate version (a holiday with none left out, not asked again); the day's sheet read at 4 PM is "
+              "kept with no OK",
+              bool(due) and "2019-03-20" in due and all(x.weekday() != 6 for x in map(dt.date.fromisoformat, due))
+              and f1 == {"asked": len(due), "found": len(want), "kept": True} and vers() - v0 >= 1
+              and all(held.get(x) == 60000 + int(x[8:]) for x in want) and f2 is None
+              and t30 and t30[0]["status"] == "Kept" and ("2019-03-30", 62300.0) in cot(),
+              str((due, f1, f2, t30, [(x, held.get(x)) for x in want[:5]])))
     finally:
+        cotton_sites.AUTO_SITES = auto_sites
         price_import._get = real_get
         cotton_sites.use()
         with st.tx(write="dated") as cc:

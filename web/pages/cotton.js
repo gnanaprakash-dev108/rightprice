@@ -14,7 +14,7 @@
     let d, sites = null;
     try { [d, sites] = await Promise.all([getJSON("/api/market?view=cotton"), getJSON("/api/cotton-sites").catch(() => null)]); }
     catch (e) { return [h("div", { class: "notice" }, e.message)]; }
-    ctx.info("Raw cotton, rupees per candy (355.6 kg of lint) unless the series says otherwise. Today % is against each series' previous reading. Prices come from the sites read every day (Cotton › Bring in prices, each reading waiting for a person's OK) and from prices added there by hand.");
+    ctx.info("Raw cotton, rupees per candy (355.6 kg of lint) unless the series says otherwise. Today % is against each series' previous reading. Prices come from the sites read every day (Cotton › Bring in prices: CAI's Shankar-6 goes in by itself, the other sites' readings wait for a person's OK) and from prices added there by hand.");
     const list = (d.groups.cotton || []).filter(it => it.value !== null);
     if (!list.length) return [h("div", { class: "card" }, h("p", { class: "empty" }, "No cotton price yet.", can("do:edit_rates") ? [" ", h("a", { href: "#cotton-in" }, "Bring in prices")] : null))];
     let picked = list.find(it => it.id === decodeURIComponent(arg || "")) || list[0], chart = null;
