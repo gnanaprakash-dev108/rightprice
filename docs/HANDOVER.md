@@ -22,6 +22,14 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 18 Dec 2026: yarn counts '40C' matched nothing
+- The yarn list of 14 Dec (Book1.xlsx) writes cotton counts '40C', '12c', '2/60C'; four places matched the Count text against
+  '40s' / '2/60': pilot.yarn_lookup (a purchase line's yarn: only Cotton 24S was found, so most plain cotton was Not costed),
+  blends.cotton_ref (every blend's cotton reference fell on 24S), mill_sheet._yarn (a mill sheet's 100% cotton count) and the
+  '40s quality' volume-discount check (masters, rules/pack.py). Now one reader: masters.count_of / cotton_count / is_40s, on
+  counts.read_yarn. Words beside the count other than C/Co/Cotton (KD, CMPT, Mel, MC, Grindle) keep a yarn apart; Siro apart.
+  Check: count_reader_checks.c_counts (a 'C' master maps, prices and costs as an 'S' one).
+
 ## 18 Dec 2026: rate card by month
 - Calculation settings' "Rates for older costings": Today's standard (default, as before) or By month. By month, a costing on a
   date (a purchase line, a purchase-order page's month) reads Standard's rate card tables of the last rate version saved before

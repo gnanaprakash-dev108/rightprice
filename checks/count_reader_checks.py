@@ -249,9 +249,65 @@ def run(m):
         ("Warp yarn mix reads with the fabric's content: '60 L' on linen is lea",
          round(cost_table.read_warp_mix("60 L 50% + 40 Lea 50%", lin)[0]["single"], 2) == 21.43),
     ]
+    checks += c_counts(m)
     ok = True
     for name_, good in checks:
         ok &= bool(good)
         print(f"  {name_}: {'OK' if good else 'MISMATCH'}")
     print("Count reader", "OK" if ok else "MISMATCH")
     return ok
+
+
+def c_style(m):
+    """The made-up master with its cotton counts written as GP's yarn list of 14 Dec 2026 writes them: '40C', '12c', '2/60C',
+    '2/82C Siro' (the seed wrote '40S', '2/60', '82/2 Siro')."""
+    import re
+    y = m["Yarn_Rates"].copy()
+
+    def c(row):
+        t = str(row["Count"])
+        if not str(row["Blend"]).startswith("Cotton"):
+            return t
+        t = re.sub(r"^(\d+)S$", lambda g: g.group(1) + ("c" if g.group(1) == "12" else "C"), t)
+        t = re.sub(r"^(\d+)/2$", r"2/\1C", t)
+        t = re.sub(r"^2/(\d+)$", r"2/\1C", t)
+        return re.sub(r"^(\d+)/2 Siro$", r"2/\1C Siro", t)
+    y["Count"] = y.apply(c, axis=1)
+    return dict(m, Yarn_Rates=y)
+
+
+def c_counts(m):
+    """18 Dec 2026: the yarn list of 14 Dec writes cotton counts '40C', '2/60C'; every 'C' count stopped matching a purchase line's
+    count ("Yarn count missing from the rate list" on plain cotton). Each count is read by the one count reader now
+    (masters.count_of), so a 'C' master maps, prices and costs exactly as an 'S' one."""
+    import blends
+    import masters
+    import mill_sheet
+    import pilot
+    mc = c_style(m)
+    counts_c = dict(zip(mc["Yarn_Rates"]["Yarn key"], mc["Yarn_Rates"]["Count"]))
+    ctx, ctx_c = pilot.inputs_context(m), pilot.inputs_context(mc)
+    spec = _spec("40", "2/80", "100% Cotton")
+    sel, why = pilot.fabric_inputs("MUC40", spec, ctx, 1500)
+    sel_c, why_c = pilot.fabric_inputs("MUC40", spec, ctx_c, 1500)
+    return [
+        ("A 'C' yarn list ('40C', '12c', '2/60C', '2/82C Siro') is the made-up one rewritten",
+         counts_c["Cotton 40S"] == "40C" and counts_c["Cotton 12S"] == "12c" and counts_c["Cotton 60/2"] == "2/60C"
+         and counts_c["Cotton 82/2 Siro"] == "2/82C Siro" and counts_c["Cotton Melange Ecru 40S"] == "40C"),
+        ("Counts read alike: '40S' '40s' '40C' '40' are singles 40; '2/60' '60/2' '2/60C' ply 60; '82/2 Siro' '2/82C Siro' a Siro 82; "
+         "'30 KD CMPT', '40C Mel', '20c MC', '2/40 Grindle', '60C+30DSpx' are yarns of their own (no plain count)",
+         all(masters.count_of(t) == ("single", 40) for t in ("40S", "40s", "40C", "40"))
+         and all(masters.count_of(t) == ("ply", 60) for t in ("2/60", "60/2", "2/60C"))
+         and all(masters.count_of(t) == ("siro", 82) for t in ("82/2 Siro", "2/82C Siro"))
+         and all(masters.count_of(t) is None for t in ("30 KD CMPT", "40C Mel", "20c MC", "2/40 Grindle", "60C+30DSpx", "", None))),
+        ("A purchase line's count finds the same yarn on a 'C' list as on an 'S' list (every count, plies and Siro too)",
+         pilot.yarn_lookup(mc) == pilot.yarn_lookup(m) and len(pilot.yarn_lookup(m)) >= 15),
+        ("A plain cotton 40 x 2/80 purchase is costed on a 'C' list (was 'Yarn count missing from the rate list')",
+         why is None and why_c is None and sel_c["Warp yarn"] == sel["Warp yarn"] == "Cotton 40S"
+         and sel_c["Weft yarn"] == sel["Weft yarn"] == "Cotton 2/80"),
+        ("A blend's cotton reference, a mill sheet's count and the '40s quality' check read a 'C' list alike",
+         blends.cotton_ref(mc, 40)["key"] == blends.cotton_ref(m, 40)["key"] == "Cotton 40S"
+         and mill_sheet._yarn("40", mc["Yarn_Rates"])[0] == mill_sheet._yarn("40", m["Yarn_Rates"])[0] == "Cotton 40S"
+         and mill_sheet._yarn("2/60", mc["Yarn_Rates"])[0] == "Cotton 60/2"
+         and masters.is_40s("40C") and masters.is_40s("40s") and not masters.is_40s("2/40C") and not masters.is_40s("40C Mel")),
+    ]

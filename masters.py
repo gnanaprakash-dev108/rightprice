@@ -209,6 +209,60 @@ def priced(row):
     return has_price(row.get("Rate Rs/kg")) and not is_rs1(row.get("Rate Rs/kg"), row.get("Basis"))
 
 
+# The words a plain cotton yarn's Count may carry beside the number: '40S', '40C', '12c', '2/60C', '2/80', '40 Cotton'. Any other
+# word (KD, CMPT, Mel, Ultima, Grindle, MC ...) is a yarn of its own, never a plain count's yarn; 'Siro' is kept apart (count_of).
+PLAIN_COTTON_WORDS = {"c", "co", "cot", "ctn", "cotton"}
+
+
+def count_of(text):
+    """A yarn master row's Count read by the one count reader (counts.py, D-8), as a key a count is matched on:
+    ('single', 40) for '40S', '40s', '40C', '40'; ('ply', 60) for '2/60', '2/60C', '60/2'; ('siro', 82) for '82/2 Siro',
+    '2/82C Siro'; ('ams', 24) / ('slub', 20) for '24S' / '20S' (the family is its Blend, see cotton_count). None for a count
+    that is not a whole Ne count of one or two plies with only cotton words beside it. The yarn list of 14 Dec 2026 writes
+    cotton counts as '40C' and '2/60C', the seed wrote '40S' and '2/60': both read the same here (found 18 Dec 2026, when
+    every 'C' count stopped matching a purchase line's count)."""
+    import counts
+    text = str(text or "")
+    siro = re.search(r"(?<![a-z])siro(?![a-z])", text, re.I)
+    if siro:                    # the word read apart: the reader takes '82/2 Siro' as '82/2s' + 'iro'
+        text = (text[:siro.start()] + " " + text[siro.end():]).strip()
+    try:
+        line = counts.read_yarn(text)
+    except Exception:           # Held, NotRead, or anything a stray cell raises: not a count a purchase line maps to
+        return None
+    if (line["system"] != "Ne" or line.get("core_denier") or line["ply"] not in (1, 2)
+            or float(line["count"]) != int(line["count"])):
+        return None
+    n, words = int(line["count"]), [str(w).lower() for w in line.get("types") or []]
+    rest = [w for w in words if w not in PLAIN_COTTON_WORDS]
+    if rest:
+        return None
+    if siro:
+        return ("siro", n) if line["ply"] == 2 else None
+    return ("single" if line["ply"] == 1 else "ply", n)
+
+
+def cotton_count(row):
+    """count_of for a yarn master row (Blend, Count), by family: ('single'|'ply'|'siro', n) for Blend Cotton, ('ams'|'slub', n)
+    for a singles count of Cotton Amsler / Cotton Slub; None for every other row."""
+    blend = str(row.get("Blend") or "")
+    got = count_of(row.get("Count"))
+    if got is None:
+        return None
+    if blend == "Cotton":
+        return got
+    special = {"Cotton Amsler": "ams", "Cotton Slub": "slub"}.get(blend)
+    if special and got[0] == "single":
+        return (special, got[1])
+    return None
+
+
+def is_40s(text):
+    """A Count that is the rate card's '40s quality' (no volume discount): a singles Ne 40 with only cotton words beside it,
+    '40s' as the seed wrote it or '40C' as the yarn list of 14 Dec 2026 does."""
+    return count_of(text) == ("single", 40)
+
+
 def name_key(v):
     """A yarn name as names are matched (R5): case and spaces ignored."""
     return re.sub(r"\s+", "", str(v or "")).lower()
@@ -1310,7 +1364,7 @@ def resolve(sel, masters, on=None, dated=None):
             raise ValueError(f"'Rate card quantity' {qband}: the rate card has small-lot terms for yarn dyed "
                              "fabrics only. Leave it blank and use 'Order size'")
         counts = _once((ytab,), "counts", None, lambda: ytab.set_index("Yarn key")["Count"].astype(str).str.strip().str.lower())
-        if disc and all(str(sel.get(f"{s} yarn") or "").strip() in counts.index and counts[str(sel[f"{s} yarn"]).strip()] == "40s"
+        if disc and all(str(sel.get(f"{s} yarn") or "").strip() in counts.index and is_40s(counts[str(sel[f"{s} yarn"]).strip()])
                         for s in ("Warp", "Weft")):
             disc = 0.0      # the card: volume discount is not applicable for 40s quality
             labels["volume_discount_per_m"] = f"{qband}: no discount for 40s quality"

@@ -69,27 +69,21 @@ def yarn_lookup(m):
     a yarn list brought in adds them at the end, e.g. "Cotton 60/2 Siro") is never the one a count maps to: the priced
     yarns choose exactly as before. A plain two-ply row ("Cotton 60/2") is chosen over a Siro row of the same count ("Cotton
     60/2 Siro", priced or not); a Siro row only where the count has no plain priced row (today's Cotton 82/2 Siro)."""
-    from masters import priced
-    out, plain = {}, set()
+    from masters import priced, cotton_count
+    out, siro = {}, {}
     for _, y in m["Yarn_Rates"].iterrows():
         if not priced(y):           # nor a Rs 1 placeholder (R3, 14 Dec 2026): picked by its name only
             continue
-        blend, c = str(y["Blend"]), str(y["Count"]).lower()
-        special = {"Cotton Amsler": "ams", "Cotton Slub": "slub"}.get(blend)
-        if special and re.fullmatch(r"\d+s", c):
-            out[(special, int(c[:-1]))] = y["Yarn key"]
-        if blend != "Cotton":
+        # the Count as the one count reader reads it (masters.count_of): '40S' and '40C', '2/60' and '2/60C' alike (18 Dec 2026)
+        got = cotton_count(y)
+        if got is None:
             continue
-        if re.fullmatch(r"\d+s", c):
-            out[("single", int(c[:-1]))] = y["Yarn key"]
-        mm = re.fullmatch(r"2/(\d+)", c) or re.fullmatch(r"(\d+)/2", c)
-        if mm:          # a plain two-ply row: the count's yarn, ahead of any Siro row of the same count
-            out[("ply", int(mm.group(1)))] = y["Yarn key"]
-            plain.add(int(mm.group(1)))
-            continue
-        mm = re.fullmatch(r"(\d+)/2 siro", c)
-        if mm and int(mm.group(1)) not in plain:        # a Siro row only where no plain priced row of that count is (GP's rule, 12 Dec 2026)
-            out[("ply", int(mm.group(1)))] = y["Yarn key"]
+        if got[0] == "siro":        # a Siro row only where no plain priced row of that count is (GP's rule, 12 Dec 2026)
+            siro.setdefault(got[1], y["Yarn key"])
+        else:
+            out[got] = y["Yarn key"]
+    for n, key in siro.items():
+        out.setdefault(("ply", n), key)
     return out
 
 

@@ -163,11 +163,12 @@ def _yarn(text, yarns, content="100% cotton", line=None):
         blends = yarn_seed.CONTENTS.get(content, ("Cotton",))
         # the priced yarns first: a yarn with no price yet (D14, GP 12 Dec 2026) is matched only when no priced one is
         from masters import priced as _priced          # nor a Rs 1 placeholder (R3, 14 Dec 2026)
+        import masters as _masters
         priced = yarns.apply(_priced, axis=1).astype(bool) if "Rate Rs/kg" in yarns.columns else pd.Series(True, index=yarns.index)
         for _, y in pd.concat([yarns[priced], yarns[~priced]]).iterrows():
             count = str(y["Count"]).strip().lower()
-            if content == "100% cotton":
-                hit = str(y["Blend"]) == "Cotton" and count in (want, want.replace("2/", "") + "/2")
+            if content == "100% cotton":        # the Count as the one count reader reads it: '40s' and '40C' alike (18 Dec 2026)
+                hit = str(y["Blend"]) == "Cotton" and _masters.count_of(count) == _masters.count_of(want) is not None
             else:
                 hit = str(y["Blend"]) in blends and count == want
             if hit:

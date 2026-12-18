@@ -55,6 +55,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 ## To-do, ranked (GP sets the order; Claude updates it at the end of every job)
 
+- 18 Dec 2026: Yarn counts written '40C' / '2/60C' (the 14 Dec yarn list) matched no purchase line's count: plain cotton showed "Yarn count missing from the rate list". Fixed: every Count is read by the one count reader (masters.count_of); PR waits for GP's go.
 - 18 Dec 2026: Rate card by month: Calculation settings' "Rates for older costings" (Today's standard, the default / By month); GP switches it on later (rules/rate_month.py).
 - 18 Dec 2026: Messages (@, line messages, Excel paste, Apply to Yarn prices), the bell's Today · Messages · Settings and the 1:31 PM push: PR 135 (see HANDOVER).
 
