@@ -22,6 +22,13 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 18 Dec 2026: Android / iPhone app look
+
+GP's Android "Right cost tab off centre" was a Viewer's account (no Rates): fixed: the phone bar shows a tab the role may not open greyed out (GP), Right cost always the centre. Also the installed iPhone app
+drew under the clock, and Home's Price change wrapped on narrow phones. Android itself showed no difference of its own; dark mode
+follows the phone on both. Sticky table headings inside pages (New cost's pane heads, `.pg th`) still stick at the very top in
+the installed app, under the status-bar strip: not changed, tell GP if it shows.
+
 ## 18 Dec 2026: messages between people, the bell's tabs, the 1:31 PM push (PR 135)
 
 - Plan GP approved: https://claude.ai/artifact/2fnm5dgC4JUwY6Hqz7evc5 (pictures /mnt/project-files/dec18/notifications/).

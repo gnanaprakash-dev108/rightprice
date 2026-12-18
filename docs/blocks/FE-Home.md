@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Phone: tighter head, Price change on one line (18 Dec 2026, branch claude/project-thread-8h80mm; GP's OK of 18 Dec 2026; not merged)
+
+On a phone Money at stake starts straight under the title and its tiles close under its heading (`home-money.css`); If yarn prices
+move keeps −20% · slider · +20% · number · % on one line (`dashboard.css`), at 360 px too.
+
 ## No explanation text (17 Dec 2026, branch claude/project-thread-a0atyo; GP's 17 Dec 2026 plan "Market prices like a trading app", stage 1; not merged)
 
 Each card's line under its heading (Mills against their own band, If yarn prices move, the quote alerts, panels 1-5, Won in negotiation, Ask before you negotiate, and Home money's lists) is behind an ⓘ beside its heading (RP.kit.cardHead); the freight basis, when set, is in the page's ⓘ (a warning when not set); Ask before you negotiate opens with every answer folded. The page's one line stays.
