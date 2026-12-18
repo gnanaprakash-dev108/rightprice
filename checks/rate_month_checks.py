@@ -62,8 +62,19 @@ def run(c, check, server):
               "month is there only By month",
               abs(back["total_per_m"] - new["total_per_m"]) < 1e-9 and not said(back) and fp_on is not None and rate_month.fingerprint(DAY_OLD[:7]) is None,
               str((back["total_per_m"], said(back), fp_on)))
+        # a mill's card by month: none before its first version, the version saved in the month after it, none once removed
+        import data_mill_cards as dmc
+        mk = "rate-month-check-mill"
+        with st.tx(write="rates") as cc:
+            v1 = dmc.add(cc, mk, "Made-up Mill RM", {}, False, "add", "", "check", None, "rate.month@example.com", "2026-10-05T00:00:00")
+            v2 = dmc.add(cc, mk, "Made-up Mill RM", {}, False, "save", "", "check", None, "rate.month@example.com", "2026-11-03T00:00:00")
+            dmc.add(cc, mk, "Made-up Mill RM", {}, True, "remove", "", "check", None, "rate.month@example.com", "2026-12-02T00:00:00")
+        got = [(rate_month.card_version(mk, mo) or {}).get("id") for mo in ("2026-09", "2026-10", "2026-11", "2026-12")]
+        check(f"{k} a mill's card of a month is its last version saved before the month ended: none before the first, none once removed",
+              got == [None, v1, v2, None], str((got, v1, v2)))
     finally:
         with st.tx(write="rates") as cc:
+            cc.run("DELETE FROM mill_card_version WHERE mill_key = %s", ("rate-month-check-mill",))
             for vid, when in dates:
                 cc.run("UPDATE rate_version SET created_at = %s WHERE id = %s", (when, vid))
-        rate_month._made.clear()
+        rate_month.forget()

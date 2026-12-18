@@ -408,8 +408,10 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
     rated = {}
     have_cards, mill_memo = mill_cards.cards(), {}          # read once for the run (none: every code on Standard, as before)
 
-    def _by_month(month, ck):       # rate card by month (GP, 18 Dec 2026): the month's versions a costing reads, when switched on
-        fp = rate_month.fingerprint(month, ck)
+    by_month = rate_month.on(m)     # rate card by month (GP, 18 Dec 2026): read once for the run
+
+    def _by_month(month, ck):       # the month's versions a costing reads, when switched on (nothing when off)
+        fp = rate_month.fingerprint(month, ck, m) if by_month else None
         return [] if fp is None else [fp]
 
     def card_rates(ck):             # (the rates a card's costings use, their fingerprint): Standard's for None (IA v3 F5)

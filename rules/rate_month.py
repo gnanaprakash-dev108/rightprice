@@ -26,8 +26,9 @@ from rules import common
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 _lock = threading.Lock()
 _tables = {}            # rate version id -> {table: DataFrame} (the rate card tables of that version, read once)
-_made = {}              # (rates key, month, card key) -> the masters a costing of that month and card reads
-MAX = 64
+_made = {}              # (month, card key) -> the masters a costing of that month and card reads, over _made_on's master
+_made_on = [None]       # the rate master object _made was built over: a new one (a save, a card, a delete) empties _made
+MAX = 4096              # months x mill cards a purchase history reaches; each holds only shared tables
 
 
 def card_tables():
@@ -99,7 +100,7 @@ def _version_tables(vid):
         book = pd.read_excel(io.BytesIO(bytes(wb[0])), sheet_name=None)
         got = {t: book[t] for t in want if t in book}
     with _lock:
-        if len(_tables) > MAX:
+        if len(_tables) > 256:
             _tables.clear()
         _tables[vid] = got
     return got
@@ -109,8 +110,11 @@ def masters_for(month, key, today=None):
     """The rates a costing of `month` for the mill with card `key` (None: Standard) reads, By month."""
     from rules import mill_cards
     today = today if today is not None else common.get_masters()
-    k = (common.rates_key(), id(today), month, key)
+    k = (month, key)
     with _lock:
+        if _made_on[0] is not today:
+            _made.clear()
+            _made_on[0] = today
         hit = _made.get(k)
     if hit is not None:
         return hit
@@ -126,37 +130,51 @@ def masters_for(month, key, today=None):
                       + (f": {who}" if card else ""))
     out.rate_month_fp = (vid, card["id"] if card else None)
     with _lock:
-        if len(_made) > MAX:
-            _made.clear()
-        _made[k] = out
+        if _made_on[0] is today:
+            if len(_made) >= MAX:
+                _made.pop(next(iter(_made)))        # the oldest made
+            _made[k] = out
     return out
+
+
+def held():
+    """Today's rate master as last read (no database round trip): a costing's rates are today's only if they are this one."""
+    hit = common._cache.get("#rates")
+    return hit[1] if hit else None
+
+
+def forget():
+    """Read the months again (an old rate version deleted forever: a month may now fall to another one)."""
+    with _lock:
+        _made.clear()
+        _made_on[0] = None
+        _tables.clear()
 
 
 def swap(m, on_date):
     """masters.cost's hook: the rates of `on_date`'s month for a costing on today's rate master (Standard, or a mill's card
     read over it) when the switch says By month; any other rates (a what-if, a draft) as given."""
     from rules import mill_cards
-    if not on_date:
-        return m
-    try:
-        today = common.get_masters()
-    except store.StoreUnavailable:
+    if not on_date or getattr(m, "rate_month", None):
         return m
     base = getattr(m, "base", m) if isinstance(m, mill_cards.CardMasters) else m
-    if base is not today or getattr(m, "rate_month", None) or not on(today):
+    # the switch first, on the rates given (no database round trip while it says Today's standard, the default)
+    if base is None or not on(base) or base is not held():
         return m
     month = str(on_date)[:7]
     if len(month) != 7 or month[4] != "-":
         return m
-    return masters_for(month, getattr(m, "card_key", None), today)
+    return masters_for(month, getattr(m, "card_key", None), base)
 
 
-def fingerprint(month, key=None):
+def fingerprint(month, key=None, today=None):
     """What a costing of the month rests on, By month (the versions read), or None when the switch is off: the brain puts it
-    in a costing's basis, so turning the switch, or saving a card, costs the purchases again."""
-    if not month or not on():
+    in a costing's basis, so turning the switch, or saving a card, costs the purchases again. `today`: the rate master the
+    caller already holds."""
+    today = today if today is not None else common.get_masters()
+    if not month or not on(today):
         return None
-    return masters_for(month, key).rate_month_fp
+    return masters_for(month, key, today).rate_month_fp
 
 
 masters.use_month_rates(swap)

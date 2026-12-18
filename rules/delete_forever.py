@@ -216,6 +216,11 @@ def _rate_versions(ids):
         inn = store._in(len(have))
         c.run(f"UPDATE quote SET rate_version_id = NULL WHERE rate_version_id IN {inn}", have)
         n = c.run(f"DELETE FROM rate_version WHERE id IN {inn} AND id < (SELECT max(id) FROM rate_version)", have).rowcount
+    from rules import rate_month
+    rate_month.forget()
+    if n and rate_month.on():       # By month (GP, 18 Dec 2026): a month that read a deleted version now reads another one,
+        with st.tx(write="rates"):  # so the rates' version moves and the purchases are costed again
+            pass
     return n, f"{_n(n, 'old version', 'old versions')} of the rates deleted forever: Go back can no longer return to {'it' if n == 1 else 'them'}."
 
 
