@@ -1109,8 +1109,8 @@ month, Pick a yarn / Add as new, Save N prices. The bell's wiring (where the inb
 
 **Depends on:** FE-Kit, FE-Shell (`phone`, `bottomSheet`, `shutSheet`, `menu`, `toast`), BE-Messages.
 
-**Checks:** check_browser messages ("Messages (desktop|phone):", `checks/messages_browser.py`: the server faked in the
-browser), blocks (the label).
+**Checks:** check_browser messages ("Messages (desktop|phone):", `checks/messages_browser.py`: the real
+server, made-up people of each role), blocks (the label).
 
 **Check tags:** check_browser: messages
 
@@ -1699,9 +1699,10 @@ record); through the push, DB-Notifications' notify_device (a device a push serv
 who sees a line; `people_names`), BE-Rates (`yarn_prices.save_rows`, `read_name`, `masters.find_yarn`), BE-Notifications
 (`notify.server_key`, `notify._send`), DB-Users, DB-Store.
 
-**Checks:** check_server messages part (`checks/messages_checks.py`, "Messages:").
+**Checks:** check_server messages part (`checks/messages_checks.py`, "Messages:"); check_browser messages (the screens on this
+server, `checks/messages_browser.py`).
 
-**Check tags:** check_server: messages
+**Check tags:** check_server: messages; check_browser: messages
 
 ---
 
@@ -2052,7 +2053,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
-- `checks/messages_browser.py` (check_browser.py's section "messages": the Messages screens, the messages' server faked in the browser)
+- `checks/messages_browser.py` (check_browser.py's section "messages": the Messages screens on the real server, made-up people of each role)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/per_person_checks.py` (check_server.py's part "per_person", 12 Dec 2026: Right cost per person and Bulk upload adding only complete lines, parts H and I, on made-up people and files)
 - `checks/delete_forever_checks.py` (check_server.py's part "delete_forever", 16 Dec 2026: Admin may delete anything forever, each kind, who may not, the rates in use and the last admin kept)

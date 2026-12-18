@@ -1,74 +1,58 @@
-"""Messages (FE-Messages, GP's plan of 18 Dec 2026; web/pages/messages.js), called from check_browser.py's section "messages"
-with one line. An app of its own on made-up data, one made-up Right cost line. The messages' server (BE-Messages) is stood in
-for by a fake in the browser (Playwright's routes on /api/messages...), holding a few made-up messages and people, so these
-checks read the screens alone: the inbox list (unread dot, @Name marked, a table's first 4 rows and "+ N more rows", Apply to
-Yarn prices only where it may), New message (Excel cells pasted as a table, over 15 columns refused, over 200 rows cut, the @
-picker, a refusal said in one line), the fabric page's "Messages on this line" card (who cannot see the line greyed) and the
-Apply to Yarn prices pop-up (found rows ticked, the rest not; Save N prices sends the ticked rows). On a computer and an
-iPhone 13. With RIGHTPRICE_CHECK_SHOTS set to a folder, the pictures for GP are taken there."""
+"""Messages (FE-Messages and BE-Messages together, GP's plan of 18 Dec 2026), called from check_browser.py's section "messages"
+with one line. An app of its own with users and roles on, the real messages server (no stand-in), made-up people of each kind
+(an Admin, two Buyers, a Rates editor given "See everyone's Right cost", a Viewer) and one made-up Right cost line, a Buyer's.
+
+On a computer and an iPhone 13, a Buyer writes to the Admin: the Admin picked in To, Excel cells pasted as a table (a heading
+and 7 rows: "7 rows × 3 columns"; 16 columns refused; a heading and 229 rows cut to 200 with "Use Upload for more"; plain words
+left alone), @ picks a person; the server keeps it. The Admin's inbox shows it unread with the table's first 4 rows, "+ 3 more
+rows", "6 found · 1 new" and Apply to Yarn prices; Apply ticks every row found and not the one missing, and Save writes the six
+prices to Yarn prices in one rate version noted "From <sender>'s message", then the message says "Applied by". On the fabric
+page the line's card lists who can see the line and greys out who cannot; a message with @ goes on the line, the server refuses
+naming a person who cannot see it, and the person named replies. Only the Admin has Delete forever (⋮) and Apply; Delete forever
+takes the message away. The rates are put back after (check_browser's RATES_PUT_BACK). With RIGHTPRICE_CHECK_SHOTS set to a
+folder, the pictures for GP are taken there."""
 import json
 import time
+import urllib.error
 import urllib.parse
 
 import rp_ui  # noqa: E402
 from check_inputs_browser import _person, _shot
 
-GP = "gp@example.com"
-PEOPLE = [{"email": GP, "name": "GP", "role": "Admin", "initials": "GP", "can_see": True},
-          {"email": "mu.meena@example.com", "name": "Meena V", "role": "Buyer", "initials": "MV", "can_see": True},
-          {"email": "mu.priya@example.com", "name": "Priya R", "role": "Buyer", "initials": "PR", "can_see": False}]
-TABLE = [["Yarn", "Count", "Rs/kg"], ["Cotton 40S combed", "40s", "348"], ["30s cotton", "30s", "306"], ["Cotton 60S", "60s", "442"],
-         ["PC 65/35 30S", "30s", "214"], ["Viscose 30S", "30s", "232"], ["Linen 40 Lea", "40 Lea", "1,185"], ["Bamboo 40S", "40s", "298"]]
-YARN = {"month": "2026-12", "months": ["2026-12", "2026-11"], "rows": [
-    {"given": "Cotton 40S combed", "price": 348, "yarn": "Cotton 40S", "via": "similar", "now": 340, "change": 8, "pct": 2.4, "big": False},
-    {"given": "Linen 40 Lea", "price": 1185, "yarn": "Linen 40 Lea", "via": "name", "now": 1050, "change": 135, "pct": 12.9, "big": True},
-    {"given": "Bamboo 40S", "price": 298, "yarn": None, "via": None, "now": None, "change": None, "pct": None, "big": False}]}
+GP, AMY, BEN, RITA, VIC = ("gp@example.com", "mu.amy@example.com", "mu.ben@example.com", "mu.rita@example.com", "mu.vic@example.com")
+PEOPLE = ((AMY, "Buyer", "Amy Buyer"), (BEN, "Buyer", "Ben Buyer"), (RITA, "Rates editor", "Rita Rates"), (VIC, "Viewer", "Vic Viewer"))
+MILL = "MU Message Mill"            # made up
+# a heading and 7 rows of made-up prices: six yarns of the made-up list (none the example fabric uses) and one not in it
+YARNS = ("Cotton 12S", "Cotton 16S", "Cotton 24S", "Cotton 30/2", "Cotton 50S", "Cotton 60/2")
 
 
-def _messages(line_key):
-    who = {k: {"email": p["email"], "name": p["name"], "initials": p["initials"]} for k, p in zip(("gp", "mv", "pr"), PEOPLE)}
-    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 600))
-    base = {"to": [who["gp"]], "everyone": False, "line": None, "table": None, "read": False, "reply_to": None, "yarn": None, "applied": None,
-            "can_apply": False, "can_delete": True, "at": at}
-    return [dict(base, id="m3", **{"from": who["pr"]}, text="New yarn prices for December.", table={"rows": TABLE, "cols": 3, "total_rows": 8},
-                 yarn={"found": 2, "new": 1}, can_apply=True),
-            dict(base, id="m2", **{"from": who["mv"]}, text="@GP please check the weft.", line={"key": line_key, "code": "MU-MSG-1", "title": "Made-up poplin"}),
-            dict(base, id="m1", **{"from": who["mv"]}, to=[], everyone=True, text="Mill visit on Friday.", read=True)]
-
-
-def _fake(page, line_key, sent):
-    msgs = _messages(line_key)
-
-    def route(r):
-        u = urllib.parse.urlparse(r.request.url)
-        path, method = u.path, r.request.method
-        q = urllib.parse.parse_qs(u.query)
-
-        def j(body, status=200):
-            r.fulfill(status=status, content_type="application/json", body=json.dumps(body))
-        if path == "/api/messages" and method == "GET":
-            return j({"messages": msgs, "unread": 2, "more": False})
-        if path == "/api/messages/people":
-            return j({"people": PEOPLE, "everyone": not q.get("line")})
-        if path == "/api/messages/read":
-            return j({"unread": 0})
-        if path.startswith("/api/messages/line/"):
-            return j({"messages": [msgs[1]], "can_post": True})
-        if path.endswith("/yarn") and method == "GET":
-            return j(YARN)
-        if path.endswith("/yarn"):
-            sent.append(json.loads(r.request.post_data))
-            return j({"saved": 1, "added": 0, "version": 2})
-        if path == "/api/messages" and method == "POST":
-            sent.append(json.loads(r.request.post_data))
-            return j({"error": "Meena V cannot see this line."}, 400)
-        return j({"ok": True})
-    page.route("**/api/messages**", route)
+def table(bump):
+    return [["Yarn", "Count", "Rs/kg"]] + [[y, y.split(" ", 1)[1].lower(), str(300 + 11 * i + bump)] for i, y in enumerate(YARNS)] + [["MU Bamboo 40S", "40s", "298"]]
 
 
 PASTE = """([text, html]) => { const box = document.querySelector('.msg-text'); const dt = new DataTransfer(); dt.setData('text/plain', text);
   if (html) dt.setData('text/html', html); const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
   box.dispatchEvent(ev); return ev.defaultPrevented }"""
+MOUNT = """phone => { document.getElementById('mu-inbox')?.remove(); const el = document.createElement('div'); el.id = 'mu-inbox';
+  el.style.cssText = phone ? 'position:fixed;inset:0;z-index:30;overflow:auto;background:var(--rp-card)'
+    : 'position:fixed;top:0;bottom:0;left:48px;width:460px;z-index:30;overflow:auto;background:var(--rp-card);border-right:1px solid var(--rp-line)';
+  document.body.append(el); RP_MESSAGES.mountInbox(el); }"""
+ITEMS = """() => [...document.querySelectorAll('#mu-inbox .msg-item')].map(x => ({ id: x.dataset.id, who: x.querySelector('.msg-who').textContent,
+  to: (x.querySelector('.msg-to') || {}).textContent, words: (x.querySelector('.msg-words') || {}).textContent, at: [...x.querySelectorAll('.msg-at')].map(a => a.textContent),
+  rows: x.querySelectorAll('.msg-t tbody tr').length, more: (x.querySelector('.msg-more-rows') || {}).textContent, pill: (x.querySelector('.msg-pill') || {}).textContent,
+  acts: [...x.querySelectorAll('.msg-acts button')].map(b => b.textContent), dots: !!x.querySelector('.msg-dots'),
+  applied: (x.querySelector('.msg-applied') || {}).textContent, unread: x.classList.contains('unread') }))"""
+
+
+def _api(app, path, who, body=None, method=None):
+    """(status, answer) of a request as this person, a refusal included."""
+    try:
+        return 200, app.api(path, body, who=who, method=method)
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"null")
+        except ValueError:
+            return e.code, None
 
 
 def run(data, check, cb):
@@ -77,97 +61,172 @@ def run(data, check, cb):
     app = cb.App(data, {"RIGHTPRICE_ADMINS": GP})
     ids = []
     try:
-        ids = [app.api("/api/list/add", dict(masters.EXAMPLE_ROW, Supplier="MU Message Mill", **{"Fabric code": "MU-MSG-1", "Description": "Made-up poplin"}), who=GP)["id"]]
+        for email, role, name in PEOPLE:
+            _api(app, "/api/users/add", GP, {"email": email, "role": role, "name": name})        # already there from an earlier run: refused, kept
+        app.api("/api/users/permissions", {"changes": [{"role": "Rates editor", "permission": "do:see_everyone", "allowed": True}]}, who=GP)
+        ids = [app.api("/api/list/add", dict(masters.EXAMPLE_ROW, Supplier=MILL, **{"Fabric code": "MU-MSG-1", "Description": "Made-up poplin"}), who=AMY)["id"]]
         key = f"Fabric list|{ids[0]}"
         with sync_playwright() as p:
             browser = rp_ui.launch(p)
-            for where, dev in (("desktop", None), ("phone", "iPhone 13")):
-                page = _person(browser, cb, GP, dev, p)
-                sent = []
-                _fake(page, key, sent)
-                walk(page, app, check, key, where, sent)
-                page.context.close()
+            for n, (where, dev) in enumerate((("desktop", None), ("phone", "iPhone 13"))):
+                walk(browser, cb, p, app, check, key, where, dev, n)
             browser.close()
     finally:
         try:
             app.api("/api/delete-forever", {"kind": "line", "ids": ids}, who=GP)
         except Exception:  # noqa: BLE001 - never added (the setup failed earlier)
             pass
+        try:
+            app.api("/api/users/permissions", {"changes": [{"role": "Rates editor", "permission": "do:see_everyone", "allowed": False}]}, who=GP)
+        except Exception:  # noqa: BLE001 - the app is gone: nothing to put back
+            pass
         app.stop()
 
 
-def walk(page, app, check, key, where, sent):
+def _open(browser, cb, p, app, who, dev):
+    page = _person(browser, cb, who, dev, p)
     page.goto(f"{app.base}/?at={time.time()}#dashboard")
-    page.wait_for_function("() => window.RP_MESSAGES && RP.kit")
-    # the inbox, in a box of the check's own (the bell's wiring is FE-Notifications', later)
-    page.evaluate("() => { const el = document.createElement('div'); el.id = 'mu-inbox'; el.style.cssText = 'position:fixed;inset:0;z-index:30;overflow:auto;background:var(--rp-card)';"
-                  " document.body.append(el); RP_MESSAGES.mountInbox(el); }")
-    page.wait_for_selector("#mu-inbox .msg-item")
-    got = page.evaluate("""() => { const it = [...document.querySelectorAll('#mu-inbox .msg-item')];
-      return { n: it.length, unread: it.filter(x => x.classList.contains('unread')).length, rows: it[0].querySelectorAll('.msg-t tbody tr').length,
-        more: (it[0].querySelector('.msg-more-rows') || {}).textContent, apply: it.map(x => !!x.querySelector('.btn.fill')),
-        pill: (it[0].querySelector('.msg-pill') || {}).textContent, at: (it[1].querySelector('.msg-at') || {}).textContent,
-        on: (it[1].querySelector('.msg-code') || {}).textContent, everyone: (it[2].querySelector('.msg-to') || {}).textContent } }""")
-    _shot(page, f"messages-inbox-{where}.png")
-    check(f"Messages ({where}): the inbox lists each message, the unread ones marked, a table's first 4 rows then '+ 3 more rows', "
-          "Apply to Yarn prices with '2 found · 1 new' on the one that may, @GP marked, 'on <code>' and 'to everyone'",
-          got["n"] == 3 and got["unread"] == 2 and got["rows"] == 4 and got["more"] == "+ 3 more rows" and got["apply"] == [True, False, False]
-          and got["pill"] == "2 found · 1 new" and got["at"] == "@GP" and got["on"] == "MU-MSG-1" and got["everyone"] == "to everyone" and not page.errors,
-          f"{got} {page.errors[:3]}")
-    # Apply to Yarn prices: found rows ticked, the one not found not; Save sends the ticked rows
-    page.locator("#mu-inbox .msg-item").first.locator(".btn.fill").click()
-    page.wait_for_selector(".msg-ytab tbody tr")
-    ap = page.evaluate("""() => ({ ticks: [...document.querySelectorAll('.msg-ytab tbody .msg-cb')].map(c => c.checked),
-      save: [...document.querySelectorAll('button')].map(b => b.textContent).find(t => /^Save \\d/.test(t)), big: document.querySelectorAll('.msg-bigtag').length })""")
-    _shot(page, f"messages-apply-{where}.png")
-    page.get_by_role("button", name=ap["save"] or "Save").click()
-    page.wait_for_function("() => !document.querySelector('.msg-ytab')")
-    check(f"Messages ({where}): Apply to Yarn prices ticks the yarns found and not the one missing, marks the change over 10%, and Save 2 prices "
-          "sends the two ticked rows for December 2026",
-          ap["ticks"] == [True, True, False] and ap["save"] == "Save 2 prices" and ap["big"] == 1
-          and sent and sent[-1].get("month") == "2026-12" and [r["given"] for r in sent[-1]["rows"]] == ["Cotton 40S combed", "Linen 40 Lea"] and not page.errors,
-          f"{ap} {sent[-1:]} {page.errors[:3]}")
-    page.evaluate("() => { document.getElementById('mu-inbox').remove(); if (typeof shutSheet === 'function') shutSheet(false); }")
-    # New message: Excel cells pasted as a table; too wide refused; too long cut; the @ picker; a refusal in one line
-    page.evaluate("() => RP_MESSAGES.compose({ to: [{ email: 'gp@example.com', name: 'GP', role: 'Admin' }] })")
-    page.wait_for_selector(".msg-text")
-    taken = page.evaluate(PASTE, ["\n".join("\t".join(r) for r in TABLE), ""])
-    foot = page.text_content(".msg-tfoot")
-    wide = page.evaluate(PASTE, ["\n".join("\t".join(f"c{i}" for i in range(16)) for _ in range(3)), ""]) and page.text_content(".msg-tslot")
-    long = page.evaluate(PASTE, ["\n".join("\t".join(("a", "1")) for _ in range(230)), ""]) and page.text_content(".msg-tfoot")
-    words = page.evaluate(PASTE, ["just words", ""])
-    page.focus(".msg-text")
-    page.keyboard.type("Hello @Mee")
-    page.wait_for_selector(".msg-pick:not([hidden]) .msg-pick-r")
-    _shot(page, f"messages-compose-{where}.png")
-    page.keyboard.press("Enter")
-    chips = page.evaluate("() => [...document.querySelectorAll('.msg-chip')].map(c => c.firstChild.textContent)")
-    page.click(".msg-send")
-    page.wait_for_selector(".msg-compose .msg-bad:not([hidden])")
-    err = page.text_content(".msg-compose .msg-bad:not([hidden])")
-    page.errors[:] = [e for e in page.errors if "status of 400" not in e]          # the fake server's refusal, asked for above
-    phone_btns = page.evaluate("() => [...document.querySelectorAll('.msg-tools button')].map(b => b.textContent)")
-    check(f"Messages ({where}): New message takes pasted Excel cells as a table ('7 rows × 3 columns'), refuses 16 columns in one line, keeps 200 "
-          "of 230 rows with 'Use Upload for more', leaves plain words alone, @Mee picks Meena V into To, and the server's refusal shows in one line"
-          + (", with Paste table and @ Mention on a phone" if where == "phone" else ""),
-          taken and "7 rows × 3 columns" in foot and wide and "16 columns" in wide and long and "199 of 229 rows × 2 columns. Use Upload for more" in long and "Use Upload for more" in long
-          and words is False and chips == ["GP · Admin", "Meena V · Buyer"] and err == "Meena V cannot see this line."
-          and (where != "phone" or phone_btns == ["Paste table", "@ Mention"]) and not page.errors,
-          f"{taken} {foot!r} {wide!r} {long!r} {words} {chips} {err!r} {phone_btns} {page.errors[:3]}")
-    page.keyboard.press("Escape")
-    page.evaluate("() => { document.querySelectorAll('.msg-scrim').forEach(e => e.remove()); if (typeof shutSheet === 'function') shutSheet(false); }")
-    # the fabric page: Messages on this line, beside the inputs (computer) or below them (phone); who cannot see it greyed
-    page.goto(f"{app.base}/?at={time.time()}#item/" + urllib.parse.quote(key, safe=""))
-    page.wait_for_selector(".fp-itemcols .msg-lcard .msg-item")
-    page.click(".msg-linein")
-    page.keyboard.type("@")
-    page.wait_for_selector(".msg-lform .msg-pick:not([hidden]) .msg-pick-r")
-    lb = page.evaluate("""() => { const f = document.querySelector('.fp-itemcols > .form2').getBoundingClientRect(), c = document.querySelector('.msg-lcard').getBoundingClientRect();
-      return { beside: c.left >= f.right - 1 && c.top < f.bottom, below: c.top >= f.bottom - 1,
-        off: [...document.querySelectorAll('.msg-lform .msg-pick-r.off')].map(r => r.textContent), head: (document.querySelector('.msg-lhead h3') || {}).textContent } }""")
-    _shot(page, f"messages-line-{where}.png")
-    check(f"Messages ({where}): a Right cost line's Item tab has 'Messages on this line' "
-          + ("beside the inputs" if where == "desktop" else "below the inputs") + ", its @ list greys out who cannot see the line",
-          lb["head"] == "Messages on this line" and (lb["beside"] if where == "desktop" else lb["below"])
-          and len(lb["off"]) == 1 and "Priya R" in lb["off"][0] and "Can't see this line" in lb["off"][0] and not page.errors,
-          f"{lb} {page.errors[:3]}")
+    page.wait_for_function("() => window.RP_MESSAGES && RP.kit && typeof RPA !== 'undefined' && RPA.me")
+    return page
+
+
+def _inbox(page, phone):
+    page.evaluate(MOUNT, phone)
+    page.wait_for_selector("#mu-inbox .msg-item, #mu-inbox .msg-empty")
+    return page.evaluate(ITEMS)
+
+
+def walk(browser, cb, p, app, check, key, where, dev, n):  # noqa: C901 - one path through the screens, step by step
+    phone = dev is not None
+    rows = table(n)
+    words = f"Yarn prices from the mill ({where}). "
+    # ---------------------------------------------------------------- a Buyer's New message: To, a pasted table, @
+    amy = _open(browser, cb, p, app, AMY, dev)
+    amy.evaluate("() => RP_MESSAGES.compose()")
+    amy.wait_for_selector(".msg-toin")
+    amy.focus(".msg-toin")
+    amy.keyboard.type("gp")
+    amy.wait_for_selector(".msg-pick:not([hidden]) .msg-pick-r")
+    amy.keyboard.press("Enter")
+    wide = amy.evaluate(PASTE, ["\n".join("\t".join(f"c{i}" for i in range(16)) for _ in range(3)), ""]) and amy.text_content(".msg-tslot")
+    long = amy.evaluate(PASTE, ["\n".join("\t".join(("a", "1")) for _ in range(230)), ""]) and amy.text_content(".msg-tfoot")
+    taken = amy.evaluate(PASTE, ["\n".join("\t".join(r) for r in rows), ""])
+    foot = amy.text_content(".msg-tfoot")
+    plain = amy.evaluate(PASTE, ["just words", ""])
+    amy.focus(".msg-text")
+    amy.keyboard.type(words + "@Ri")
+    amy.wait_for_selector(".msg-box .msg-pick:not([hidden]) .msg-pick-r")
+    under = amy.evaluate("""() => { const t = document.querySelector('.msg-text').getBoundingClientRect(), k = document.querySelector('.msg-box .msg-pick:not([hidden])').getBoundingClientRect();
+      return k.top >= t.bottom - 1 && k.top - t.bottom < 12 }""")
+    _shot(amy, f"messages-compose-{where}.png")
+    amy.keyboard.press("Enter")
+    amy.keyboard.type("please look too.")
+    chips = amy.evaluate("() => [...document.querySelectorAll('.msg-chip')].map(c => c.firstChild.textContent)")
+    tools = amy.evaluate("() => [...document.querySelectorAll('.msg-tools button')].map(b => b.textContent)")
+    amy.click(".msg-send")
+    amy.wait_for_function("() => !document.querySelector('.msg-text')")
+    _, sent = _api(app, "/api/messages?box=sent", AMY)
+    m = (sent or {}).get("messages", [{}])[0]
+    check(f"Messages ({where}): a Buyer's New message: the Admin picked in To, pasted Excel cells taken as a table ('7 rows × 3 columns'), "
+          "16 columns refused in one line, a heading and 229 rows cut to 200 with 'Use Upload for more', plain words left alone, the @ list "
+          "right under the words, @Ri picks Rita Rates into To; the server keeps the words, the table (a heading and 7 rows) and both people"
+          + (", with Paste table and @ Mention on a phone" if phone else ""),
+          wide and "16 columns" in wide and long and "200 of 229 rows × 2 columns. Use Upload for more" in long and taken and "7 rows × 3 columns" in foot
+          and plain is False and under and chips == ["gp@example.com · Admin", "Rita Rates · Rates editor"]
+          and m.get("text", "").startswith(words + "@Rita Rates please look too.") and (m.get("table") or {}).get("rows") == rows
+          and sorted(x["email"] for x in m.get("to", [])) == sorted([GP, RITA]) and (not phone or tools == ["Paste table", "@ Mention"]) and not amy.errors,
+          f"{wide!r} {long!r} {taken} {foot!r} {plain} {under} {chips} {tools} {str(m)[:300]} {amy.errors[:3]}")
+    mid = str(m.get("id"))
+
+    # ---------------------------------------------------------------- the Admin's inbox and Apply to Yarn prices
+    gp = _open(browser, cb, p, app, GP, dev)
+    got = next((x for x in _inbox(gp, phone) if x["id"] == mid), {})
+    _shot(gp, f"messages-inbox-{where}.png")
+    check(f"Messages ({where}): the Admin's inbox has it, unread, 'to you', @Rita Rates marked, the table's first 4 rows then '+ 3 more rows', "
+          "'6 found · 1 new' and Apply to Yarn prices, and the ⋮ for Delete forever",
+          got.get("who") == "Amy Buyer" and got.get("unread") and got.get("to") == "to you and 1 more" and got.get("at") == ["@Rita Rates"]
+          and got.get("rows") == 4 and got.get("more") == "+ 3 more rows" and got.get("pill") == "6 found · 1 new"
+          and got.get("acts", [None])[0] == "Apply to Yarn prices" and got.get("dots") and not gp.errors, f"{got} {gp.errors[:3]}")
+    _, before = _api(app, "/api/yarn-prices", GP)
+    gp.locator(f"#mu-inbox .msg-item[data-id='{mid}']").get_by_role("button", name="Apply to Yarn prices").click()
+    gp.wait_for_selector(".msg-ytab tbody tr")
+    ap = gp.evaluate("""() => ({ ticks: [...document.querySelectorAll('.msg-ytab tbody .msg-cb')].map(c => c.checked),
+      save: [...document.querySelectorAll('button')].map(b => b.textContent).find(t => /^Save \\d/.test(t)) })""")
+    _shot(gp, f"messages-apply-{where}.png")
+    gp.get_by_role("button", name=ap["save"] or "Save").click()
+    gp.wait_for_function("() => !document.querySelector('.msg-ytab')", timeout=60000)
+    _, after = _api(app, "/api/yarn-prices", GP)
+    _, vers = _api(app, "/api/rates/versions", GP)
+    was = {r["key"]: r["rate"] for r in (before or {}).get("rows", [])}
+    now = {r["key"]: r["rate"] for r in (after or {}).get("rows", [])}
+    want = {r[0]: float(r[2]) for r in rows[1:7]}
+    moved = {k: v for k, v in now.items() if v != was.get(k)}
+    reason = ((vers or {}).get("in_use") or {}).get("reason", "")
+    gp.wait_for_function(f"() => !!document.querySelector(\"#mu-inbox .msg-item[data-id='{mid}'] .msg-applied\")")
+    applied = gp.text_content(f"#mu-inbox .msg-item[data-id='{mid}'] .msg-applied")
+    check(f"Messages ({where}): Apply to Yarn prices ticks the six yarns found and not the one missing; Save 6 prices writes exactly those "
+          "six prices to Yarn prices in one rate version noted \"From Amy Buyer's message\", and the message says 'Applied by'",
+          ap["ticks"] == [True] * 6 + [False] and ap["save"] == "Save 6 prices" and moved == want
+          and reason.startswith("From Amy Buyer's message") and "Applied by" in applied and not gp.errors,
+          f"{ap} {moved} {reason!r} {applied!r} {gp.errors[:3]}")
+
+    # ---------------------------------------------------------------- a line's card on the fabric page
+    amy.goto(f"{app.base}/?at={time.time()}#item/" + urllib.parse.quote(key, safe=""))
+    amy.wait_for_selector(".fp-itemcols .msg-lcard")
+    amy.locator(".msg-linein").scroll_into_view_if_needed()
+    amy.click(".msg-linein")
+    amy.keyboard.type("@")
+    amy.wait_for_selector(".msg-lform .msg-pick:not([hidden]) .msg-pick-r")
+    lb = amy.evaluate("""() => { const f = document.querySelector('.fp-itemcols > .form2').getBoundingClientRect(), c = document.querySelector('.msg-lcard').getBoundingClientRect();
+      return { beside: c.left >= f.right - 1 && c.top < f.bottom, below: c.top >= f.bottom - 1, head: (document.querySelector('.msg-lhead h3') || {}).textContent,
+        rows: [...document.querySelectorAll('.msg-lform .msg-pick-r')].map(r => [r.querySelector('.msg-pick-n').textContent, r.classList.contains('off')]) } }""")
+    amy.keyboard.type("Rit")
+    amy.keyboard.press("Enter")
+    amy.keyboard.type(f"check the weft ({where}).")
+    _shot(amy, f"messages-line-{where}.png")
+    amy.click(".msg-lform .msg-send")
+    amy.wait_for_function("w => [...document.querySelectorAll('.msg-lcard .msg-item')].some(x => x.textContent.includes(w))", arg=f"check the weft ({where}).")
+    ben = _api(app, "/api/messages", AMY, {"to": [BEN], "everyone": False, "line": key, "text": "@Ben Buyer look", "table": None, "reply_to": None})
+    ben_line = _api(app, "/api/messages/line/" + urllib.parse.quote(key, safe=""), BEN)
+    check(f"Messages ({where}): the line's card 'Messages on this line' " + ("below the inputs" if phone else "beside the inputs")
+          + ": its @ list greys out the Buyer and the Viewer who cannot see the line and offers the Admin and the Rates editor who sees "
+          "everyone's; @Rita Rates goes on the line; the server refuses naming Ben (400, plain words) and does not show him the line (403)",
+          lb["head"] == "Messages on this line" and (lb["below"] if phone else lb["beside"])
+          and sorted(lb["rows"]) == [["Ben Buyer", True], ["Rita Rates", False], ["Vic Viewer", True], ["gp@example.com", False]]
+          and ben[0] == 400 and "Ben Buyer cannot see this line" in (ben[1] or {}).get("error", "") and ben_line[0] == 403 and not amy.errors,
+          f"{lb} {ben} {ben_line} {amy.errors[:3]}")
+
+    # ---------------------------------------------------------------- the person named replies; no Apply, no delete for them
+    rita = _open(browser, cb, p, app, RITA, dev)
+    items = _inbox(rita, phone)
+    on_line = next((x for x in items if f"({where})" in (x["words"] or "") and x["to"] == "on MU-MSG-1"), {})
+    table_msg = next((x for x in items if x["id"] == mid), {})
+    rita.locator("#mu-inbox .msg-item", has_text=f"check the weft ({where}).").get_by_role("button", name="Reply").click()
+    rita.wait_for_selector(".msg-text")
+    rita.focus(".msg-text")
+    rita.keyboard.type(f"Checked ({where}).")
+    rita.click(".msg-send")
+    rita.wait_for_function("() => !document.querySelector('.msg-text')")
+    _, ab = _api(app, "/api/messages", AMY)
+    reply = next((x for x in (ab or {}).get("messages", []) if x["text"] == f"Checked ({where})."), {})
+    check(f"Messages ({where}): the Rates editor named on the line sees it with Reply and Open line, and the table without Apply; no ⋮ (Delete "
+          "forever is an Admin's); the reply lands in the Buyer's inbox, on the line",
+          on_line.get("acts") == ["Reply", "Open line"] and not on_line.get("dots") and table_msg and "Apply to Yarn prices" not in table_msg["acts"]
+          and not table_msg["dots"] and reply.get("line", {}).get("key") == key and reply.get("reply_to") and not rita.errors,
+          f"{on_line} {table_msg} {str(reply)[:200]} {rita.errors[:3]}")
+    rita.context.close()
+
+    # ---------------------------------------------------------------- the Admin's Delete forever
+    gp.goto(f"{app.base}/?at={time.time()}#dashboard")
+    gp.wait_for_function("() => window.RP_MESSAGES && typeof RPA !== 'undefined' && RPA.me")
+    _inbox(gp, phone)
+    gp.locator(f"#mu-inbox .msg-item[data-id='{mid}'] .msg-dots").click()
+    gp.get_by_text("Delete forever").click()
+    gp.wait_for_function(f"() => !document.querySelector(\"#mu-inbox .msg-item[data-id='{mid}']\")")
+    _, sent2 = _api(app, "/api/messages?box=sent", AMY)
+    gone = all(str(x["id"]) != mid for x in (sent2 or {}).get("messages", []))
+    nodel = _api(app, f"/api/messages/{reply.get('id')}", AMY, method="DELETE")[0]
+    check(f"Messages ({where}): the Admin's ⋮ › Delete forever takes the message away at one click (gone from the sender's box too); a Buyer's "
+          "delete is refused (403)", gone and nodel == 403 and not gp.errors, f"{gone} {nodel} {gp.errors[:3]}")
+    gp.context.close()
+    amy.context.close()

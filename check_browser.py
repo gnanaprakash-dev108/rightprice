@@ -2494,7 +2494,7 @@ SECTIONS = {"smoke": 150, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 
             "fabgroups": 37,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
             "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
             "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
-            "messages": 40,         # GP, 18 Dec 2026: person-to-person messages, the server faked in the browser (checks/messages_browser.py)
+            "messages": 40,         # GP, 18 Dec 2026: person-to-person messages, on the real server (checks/messages_browser.py)
             "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 45,           # IA v3 part D: Market prices (checks/market_browser.py)
             "check-inputs": 40,     # GP, 16 Dec 2026 (Stage 2): Check the inputs of a Right cost line (checks/check_inputs_browser.py)
@@ -2626,7 +2626,7 @@ CHECK_TAGS = {
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
     # person-to-person messages (GP, 18 Dec 2026): the inbox, New message, Apply to Yarn prices, the fabric page's card
-    "messages": ["FE-Shell", "FE-Kit", "FE-Messages", "FE-Fabric-Page"],
+    "messages": ["FE-Shell", "FE-Kit", "FE-Messages", "FE-Fabric-Page", "BE-Messages"],
     # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
     "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "FE-RightCost-List", "BE-Uploads"],          # dec11 H11-H13: Right cost per person too
     # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
@@ -2730,7 +2730,7 @@ def shard_sections(spec=None):
 
 # Isolation (10 Dec 2026): sections that change the made-up rates on purpose (2-prices edits a rate table, applies a cost-sheet
 # draft and adds a yarn); when one ends, the rates it found are written back as a new version (put_rates_back).
-RATES_PUT_BACK = ("2-prices",)
+RATES_PUT_BACK = ("2-prices", "messages")          # messages (18 Dec 2026): Apply to Yarn prices saves yarn prices
 
 
 def rates_in_use():
@@ -5218,7 +5218,7 @@ def main():
         # ---------------------------------------------------------------- messages: person-to-person messages (checks/messages_browser.py)
         if run_section("messages"):
             if app:
-                app.stop()          # an app of its own, the messages' server faked in the browser
+                app.stop()          # an app of its own, with users and roles on and made-up people
                 app = None
             messages_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- uploads: IA v3 part H, Bulk upload and the Uploads page (checks/all_uploads_browser.py)
