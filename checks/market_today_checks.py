@@ -152,7 +152,8 @@ def _run(c, check, k):  # noqa: C901
         try:
             it = market._item
             market.yarns = lambda: [it("yarn", "Mkt Y", "Mkt Y", "Rs/kg", [["2026-10-01", 300.0], ["2026-11-01", 310.0], ["2026-12-01", 310.0]], monthly=True),
-                                    it("yarn", "Mkt Old", "Mkt Old", "Rs/kg", [["2026-08-01", 200.0], ["2026-09-01", 220.0]], monthly=True)]
+                                    it("yarn", "Mkt Old", "Mkt Old", "Rs/kg", [["2026-08-01", 200.0], ["2026-09-01", 220.0]], monthly=True),
+                                    it("yarn", "Mkt Rs1", "Mkt Rs1", "Rs/kg", [["2026-11-01", 1.0], ["2026-12-01", 250.0]], monthly=True)]
             market.cottons = lambda: [it("cotton", "Shankar-6", "Shankar-6", "Rs/candy", [["2026-12-01", 55000.0], ["2026-12-10", 55500.0], ["2026-12-12", 55500.0]])]
             market.currencies = lambda: [it("fx", "USD", "USD", "Rs", [["2026-12-15", 91.94], ["2026-12-16", 92.10]], daily=True),
                                          dict(it("fx", "AED", "AED", "Rs", [["2026-11-01", 24.0], ["2026-12-01", 25.0]], monthly=True), daily=False)]
@@ -162,11 +163,11 @@ def _run(c, check, k):  # noqa: C901
         cby = {x["id"]: x for x in got}
         check(f"{k} Market changes (the bell): one message a changed point, newest first (USD 16 Dec 91.94 → 92.10, Shankar-6 10 Dec "
               "55,000 → 55,500, a yarn's November 300 → 310); none for an unchanged point, a month older than last month or a month-rate "
-              "currency; GET /api/market/changes for whoever opens Market prices, 403 for a stranger",
+              "currency, nor from a Rs 1 placeholder; GET /api/market/changes for whoever opens Market prices, 403 for a stranger",
               [x["id"] for x in got] == ["fx:USD:2026-12-16", "cotton:Shankar-6:2026-12-10", "yarn:Mkt Y:2026-11-01"]
               and cby["fx:USD:2026-12-16"]["old"] == 91.94 and cby["fx:USD:2026-12-16"]["new"] == 92.10 and cby["fx:USD:2026-12-16"]["pct"] == round(0.16 / 91.94 * 100, 2)
               and cby["yarn:Mkt Y:2026-11-01"]["pct"] == round(10 / 300 * 100, 2) and cby["cotton:Shankar-6:2026-12-10"]["unit"] == "Rs/candy"
-              and ch.status_code == 200 and ch_refused == 403 and all(not i.startswith("yarn:Mkt Rs1") for i in live_ids)
+              and ch.status_code == 200 and ch_refused == 403 and bool(ch.json().get("sig") or not live_ids)
               and access.ROUTES.get("GET /api/market/changes") == "page:prices",
               str(([x["id"] for x in got], ch.status_code, ch_refused)))
         orig_yarns = market.yarns

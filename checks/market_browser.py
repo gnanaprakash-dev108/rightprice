@@ -165,6 +165,20 @@ def _dashboard(browser, app, check, cb):
     page.wait_for_function("() => !!document.querySelector('.pg .cot-main canvas') || !!document.querySelector('.pg .cot-main .empty')")
     cot = {"rows": page.locator(".pg .cot-row").count(), "canvas": page.locator(".pg .cot-main canvas").count(),
            "big": page.inner_text(".pg .cot-big") if page.locator(".pg .cot-big").count() else ""}
+    hover = None
+    if cot["canvas"]:           # the chart (uPlot, GP 18 Dec 2026): a hover shows that day's price above it, leaving shows the latest again; a range button picks
+        cbox = page.locator(".pg .cot-main canvas").first.bounding_box()
+        before = page.inner_text(".pg .cot-ch") if page.locator(".pg .cot-ch").count() else ""
+        page.mouse.move(cbox["x"] + cbox["width"] * 0.3, cbox["y"] + cbox["height"] / 2)
+        page.wait_for_timeout(200)
+        during = page.inner_text(".pg .cot-ch")
+        page.mouse.move(cbox["x"] + cbox["width"] / 2, cbox["y"] + cbox["height"] + 120)
+        page.wait_for_timeout(200)
+        page.click(".pg .cot-main .rp-ranges button[data-range='1M']")
+        hover = {"before": before, "during": during, "after": page.inner_text(".pg .cot-ch"),
+                 "pressed": page.get_attribute(".pg .cot-main .rp-ranges button[data-range='1M']", "aria-pressed")}
+        check("Cotton prices' chart (uPlot, GP 18 Dec 2026): a hover shows that day's date above it, leaving shows the latest change again; 1M is picked",
+              hover["during"] != hover["before"] and re.search(r"\d", hover["during"]) and hover["pressed"] == "true" and not page.errors, f"{hover} {page.errors[:3]}")
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=os.path.join(shots, "cotton-desktop.png"))

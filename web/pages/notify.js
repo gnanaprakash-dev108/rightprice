@@ -55,7 +55,7 @@
     const ch = fetch("/api/market/changes", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     const m = await market, c = await ch;
     if (mine !== loads) return;
-    S.market = m; S.changes = c; if (c) seenNow(c.newest);
+    S.market = m; S.changes = c; if (c) seenNow(c.sig);
     S.sub = sub; S.err = err;
     if (d) { S.d = d; if (S.pending) S.d.picks = S.pending; }
     draw();
@@ -277,9 +277,10 @@
           h("span", { class: "nt-cval", title: x.unit }, `Rs ${figure(x.old, x.kind)} → ${figure(x.new, x.kind)}`),
           changePill(x.pct), h("span", { class: "nt-cday" }, dayWords(x.date, x.kind))))));
   }
-  // the bell's dot: a change newer than the last one this browser's sheet showed
+  // the bell's dot: the list of changes differs from the one this browser's sheet last showed (its fingerprint, sig); with no
+  // storage (a private window) the dot shows on each load until the sheet is opened
   const SEEN = "rp.marketChangesSeen";
-  function seenNow(newest) { try { if (newest) localStorage.setItem(SEEN, newest); } catch (e) { /* private mode */ } bellDot(false); }
+  function seenNow(sig) { try { if (sig) localStorage.setItem(SEEN, sig); } catch (e) { /* private mode */ } bellDot(false); }
   // on the page's root, so a bell drawn later (the phone's account sheet) shows it too
   function bellDot(on) { document.documentElement.classList.toggle("rp-market-new", !!on); }
   async function dotCheck(tries) {
@@ -288,7 +289,7 @@
     try {
       const r = await fetch("/api/market/changes", { cache: "no-store" }); if (!r.ok) return;
       const c = await r.json(); let seen = ""; try { seen = localStorage.getItem(SEEN) || ""; } catch (e) { /* none */ }
-      if (c.newest && c.newest > seen && !(S.el && S.el.isConnected)) bellDot(true);
+      if (c.sig && c.sig !== seen && !(S.el && S.el.isConnected)) bellDot(true);
     } catch (e) { /* offline: no dot */ }
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => dotCheck(0)); else setTimeout(() => dotCheck(0), 0);

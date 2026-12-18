@@ -61,6 +61,21 @@
   }
   // the date words under the line: a day ("18 Dec") over a short span, a month ("Dec 26") over a long one
   const dateWords = (sec, span) => { const d = new Date(sec * 1000); return span > 200 * 86400 ? `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}` : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+  // the dates under the line: whole days (UTC midnights) a few days apart, or the first of the month a few months apart, about
+  // one every 90 px
+  function dateSplits(u, axis, lo, hi) {
+    const want = Math.max(2, Math.floor(u.bbox.width / (devicePixelRatio || 1) / 90)), days = (hi - lo) / 86400, out = [];
+    if (days / want <= 20) {
+      const step = [1, 2, 3, 7, 14].find(k => days / k <= want) || 14, start = Math.ceil(lo / 86400) * 86400;
+      for (let x = start; x <= hi; x += step * 86400) out.push(x);
+      return out;
+    }
+    const months = days / 30.44, step = [1, 2, 3, 6, 12, 24, 60].find(k => months / k <= want) || 120, d = new Date(lo * 1000);
+    let y = d.getUTCFullYear(), m = d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0);
+    m = Math.ceil(m / step) * step;
+    for (;;) { const x = Date.UTC(y + Math.floor(m / 12), m % 12, 1) / 1000; if (x > hi) break; if (x >= lo) out.push(x); m += step; }
+    return out;
+  }
   const num = (v, digits) => v === null || v === undefined ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   // every chart drawn: one whose box has left the page (another page drawn in its place) is destroyed at the next change
   // of page, so a page's teardown never leaves a chart behind
@@ -102,7 +117,7 @@
           y: { range: (u, lo, hi) => { if (lo === null || hi === null) return [0, 1]; const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1; return [lo - pad, hi + pad]; } } },
         cursor: { y: false, points: { size: 8, fill: () => col }, drag: { x: false, y: false, setScale: false } },
         axes: [
-          { stroke: css("--rp-text2"), font: font(), grid: { show: false }, ticks: { show: false }, size: 28,
+          { stroke: css("--rp-text2"), font: font(), grid: { show: false }, ticks: { show: false }, size: 28, splits: dateSplits,
             values: (u, splits) => { const span = (u.scales.x.max || 0) - (u.scales.x.min || 0); return splits.map(s => dateWords(s, span)); } },
           { side: 1, stroke: css("--rp-text2"), font: font(), grid: { stroke: css("--rp-line"), width: 1 }, ticks: { show: false },
             size: (u, values) => 16 + Math.max(40, ...(values || []).map(v => String(v).length * 7.5)), values: (u, splits) => splits.map(v => (info.last !== null && Math.abs(u.valToPos(v, "y") - u.valToPos(info.last, "y")) < 14 ? "" : num(v, digits))) },     // none under the last price's tag
