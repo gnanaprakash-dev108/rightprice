@@ -157,7 +157,7 @@ def _run(c, check, k):  # noqa: C901
             market.cottons = lambda: [it("cotton", "Shankar-6", "Shankar-6", "Rs/candy", [["2026-12-01", 55000.0], ["2026-12-10", 55500.0], ["2026-12-12", 55500.0]])]
             market.currencies = lambda: [it("fx", "USD", "USD", "Rs", [["2026-12-15", 91.94], ["2026-12-16", 92.10]], daily=True),
                                          dict(it("fx", "AED", "AED", "Rs", [["2026-11-01", 24.0], ["2026-12-01", 25.0]], monthly=True), daily=False)]
-            got = market.changes(today=dt.date(2026, 12, 17))["changes"]
+            got = market.changes_now(today=dt.date(2026, 12, 17))["changes"]
         finally:
             market.yarns, market.cottons, market.currencies = saved
         cby = {x["id"]: x for x in got}
