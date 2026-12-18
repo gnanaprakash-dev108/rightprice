@@ -190,7 +190,8 @@ window.RPOffline = (function () {
       // the app opened: a push subscription made with a server key that has since changed is made again (web/sw.js "push-check", I7)
       navigator.serviceWorker.ready.then(reg => { if (reg.active) reg.active.postMessage({ type: "push-check" }); }).catch(() => null);
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        for (const href of seenBefore) plain(href, { credentials: "same-origin" }).catch(() => null);          // through the worker now: kept
+        // through the worker now: kept; the answer read to its end, so one it never keeps (no-store, e.g. the unread messages) ends too
+        for (const href of seenBefore) plain(href, { credentials: "same-origin" }).then(r => r.arrayBuffer()).catch(() => null);
         seenBefore.clear();
       });
     });

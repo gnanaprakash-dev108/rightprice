@@ -12,7 +12,8 @@
   "use strict";
   const { h, fill, fmt, changePill, sparkline } = RP.kit;
   const API = "/api/notifications";
-  const S = { d: null, sub: null, err: "", msg: "", msgBad: false, test: null, testBusy: false, until: 0, busy: false, filter: "", saved: "", pending: null, el: null, body: null, anchor: null };
+  const S = { d: null, sub: null, err: "", msg: "", msgBad: false, test: null, testBusy: false, until: 0, busy: false, filter: "", saved: "", pending: null, el: null, body: null, anchor: null,
+    tab: "today", tabs: null, panes: null, inbox: false, unread: null };
 
   // ------------------------------------------------------------------ this device
   const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -55,7 +56,8 @@
     const ch = fetch("/api/market/changes", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     const m = await market, c = await ch;
     if (mine !== loads) return;
-    S.market = m; S.changes = c; if (c) seenNow(c.sig);
+    S.loaded = true;
+    S.market = m; S.changes = c; if (c && S.tab === "today") seenNow(c.sig);
     S.sub = sub; S.err = err;
     if (d) { S.d = d; if (S.pending) S.d.picks = S.pending; }
     draw();
@@ -284,11 +286,14 @@
   // on the page's root, so a bell drawn later (the phone's account sheet) shows it too
   function bellDot(on) { document.documentElement.classList.toggle("rp-market-new", !!on); }
   // asked once, as soon as the person is known (with the page's own first requests, never later in the middle of its work)
-  let dotAsked = false;
+  let dotAsked = false, bellOk = false;
   async function dotCheck() {
     if (dotAsked || typeof RPA === "undefined" || !RPA.me) return;
     dotAsked = true;
     if (typeof can === "function" && !can("page:prices")) return;
+    bellOk = true;
+    // the unread messages' count, in the same moment (one request; FE-Messages' unread() sends it out as "rp:messages-unread")
+    if (pushWant) { pushWant = false; openMessages(); } else askUnread();
     try {
       const r = await fetch("/api/market/changes", { cache: "no-store" }); if (!r.ok) return;
       const c = await r.json(); let seen = ""; try { seen = localStorage.getItem(SEEN) || ""; } catch (e) { /* none */ }
@@ -297,19 +302,87 @@
   }
   addEventListener("rp-me", dotCheck);
 
+  // ------------------------------------------------------------------ the unread messages' count on the bell
+  // asked when the person is known, when the sheet opens, after a message is sent from it, and on the window's focus at most
+  // once a minute; kept from FE-Messages' "rp:messages-unread" (the inbox marks what it shows read)
+  let askedAt = 0;
+  function askUnread() {
+    if (!window.RP_MESSAGES || typeof RP_MESSAGES.unread !== "function") return;
+    askedAt = Date.now();
+    RP_MESSAGES.unread();
+  }
+  addEventListener("focus", () => { if (bellOk && Date.now() - askedAt >= 60000) askUnread(); });
+  function setUnread(n) {
+    S.unread = n;
+    const root = document.documentElement;
+    root.classList.toggle("rp-msg-new", n > 0);
+    root.style.setProperty("--rp-msg-unread", n > 0 ? JSON.stringify(n > 99 ? "99+" : String(n)) : '""');
+    const say = n > 0 ? `Notifications, ${n} new message${n === 1 ? "" : "s"}` : "Notifications";
+    document.querySelectorAll('.rail .item[data-id="notifications"], [data-foot="notifications"]').forEach(b => b.setAttribute("aria-label", say));
+    drawTabs();
+  }
+  document.addEventListener("rp:messages-unread", e => { const n = e.detail && e.detail.unread; if (typeof n === "number") setUnread(n); });
+  // the side panel's bell (a computer); on a phone the sheet needs none
+  const bellAnchor = () => { const b = document.querySelector('.rail .item[data-id="notifications"]'); return b && b.offsetParent ? b : null; };
+
+  // a tap on a message's push opens /#messages (rules/messages.py URL): no page of that name; the bell opens on Messages and
+  // the address stays the page's own. At the start: once the person is known; later: in place of the address change.
+  let pushWant = false;
+  if (location.hash === "#messages") { pushWant = true; history.replaceState(history.state, "", location.pathname + location.search); }
+  addEventListener("hashchange", e => {
+    if (location.hash !== "#messages") return;
+    e.stopImmediatePropagation();          // the shell's router never sees it (web/rightcost.js, registered after this file)
+    let back = ""; try { back = new URL(e.oldURL).hash; } catch (err) { /* none */ }
+    history.replaceState(history.state, "", back || location.pathname + location.search);
+    if (bellOk) openMessages(); else pushWant = true;
+  });
+  function openMessages() { if (S.el && S.el.isConnected) pickTab("messages"); else open(bellAnchor(), "messages"); }
+
+  // ------------------------------------------------------------------ the tab row: Today · Messages (· N new) · Settings
+  const TABS = [["today", "Today"], ["messages", "Messages"], ["settings", "Settings"]];
+  function drawTabs() {
+    if (!S.tabs || !S.tabs.isConnected) return;
+    fill(S.tabs, TABS.map(([id, label]) => h("button", { type: "button", role: "tab", class: "nt-tab" + (S.tab === id ? " on" : ""), "data-tab": id,
+      "aria-selected": S.tab === id ? "true" : "false", onclick: () => pickTab(id) },
+      label, id === "messages" && newCount() > 0 ? h("span", { class: "nt-new" }, ` · ${fmt(newCount(), 0)} new`) : null)));
+  }
+  // on Messages the label keeps the count it opened with (the inbox marks what it shows read at once)
+  const newCount = () => S.tab === "messages" ? Math.max(S.openedNew || 0, S.unread || 0) : S.unread;
+  function pickTab(id) {
+    if (!S.panes) return;
+    S.openedNew = id === "messages" ? (S.tab === "messages" ? newCount() : S.unread) : 0;
+    S.tab = id;
+    if (id === "messages" && !S.inbox && window.RP_MESSAGES) { S.inbox = true; RP_MESSAGES.mountInbox(S.panes.messages); }
+    if (id === "today" && S.changes) seenNow(S.changes.sig);
+    const sc = S.el && (S.el.querySelector(".bsbody") || S.body); if (sc) sc.scrollTop = 0;
+    draw();
+  }
+  // New message: FE-Messages' own pop-up over the sheet (a phone: its own sheet in place of this one)
+  function newMessage() {
+    if (!window.RP_MESSAGES) return;
+    RP_MESSAGES.compose({ onSent: () => askUnread() });
+  }
+
   function draw() {
     if (!S.body || !S.body.isConnected) return;
     const d = S.d;
+    drawTabs();
     // drawn again in place: the list's scroll, the sheet's scroll and the box or tick box in use are kept
-    const was = S.body.querySelector(".nt-list"), listTop = was ? was.scrollTop : 0, scroller = S.el && (S.el.querySelector(".bsbody") || S.el), top = scroller ? scroller.scrollTop : 0;
+    const was = S.body.querySelector(".nt-list"), listTop = was ? was.scrollTop : 0, scroller = S.el && (S.el.querySelector(".bsbody") || S.body), top = scroller ? scroller.scrollTop : 0;
     const act = document.activeElement, focusSel = act && S.body.contains(act) ? (act.dataset.pick ? `[data-pick="${CSS.escape(act.dataset.pick)}"]` : act.dataset.nt ? `[data-nt="${act.dataset.nt}"]` : act.classList.contains("nt-find") ? ".nt-find" : null) : null;
-    fill(S.body, marketToday(), marketChanges(),
-      h("div", { class: "nt-sec" + (S.market && S.market.items && S.market.items.length ? "" : " nt-first") },
+    // Today: Market today and Market changes, as they were (GP, 18 Dec 2026: the bell's tabs)
+    const today = [marketToday(), marketChanges()];
+    if (!today[0] && today[1]) today[1].classList.add("nt-first");
+    fill(S.panes.today, today.some(Boolean) ? today : h("p", { class: "nt-line" }, S.loaded ? "Nothing yet today." : "Loading…"));
+    // Settings: the 7 AM message, which yarns and this person's devices
+    fill(S.panes.settings,
+      h("div", { class: "nt-sec nt-first" },
         // GP, 17 Dec 2026 (no explanation text): when it comes behind the ⓘ beside the heading
         h("div", { class: "nt-shead" }, h("h3", {}, "Yarn prices at 7 AM"), RP.kit.infoBtn([`${(d && d.window) || "Every day at 7:00 India time"}, on each device you turn it on.`], "About the 7 AM message")),
         S.err ? h("p", { class: "nt-line nt-warn", role: "alert" }, S.err) : !d ? h("p", { class: "nt-line" }, "Loading…") : deviceBlock(),
         S.msg ? h("p", { class: "nt-msg" + (S.msgBad ? " nt-warn" : ""), role: "status" }, S.msg) : null),
       d ? [preview(), picker(), devices()] : null);
+    for (const k of Object.keys(S.panes)) S.panes[k].hidden = k !== S.tab;
     const now = S.body.querySelector(".nt-list"); if (now) now.scrollTop = listTop;
     if (scroller) scroller.scrollTop = top;
     if (S.refocus && !S.busy && !S.testBusy) {
@@ -328,32 +401,43 @@
     if (el.classList.contains("bsheet")) { if (typeof shutSheet === "function" && el.isConnected) shutSheet(); else el.remove(); }
     else { el.remove(); if (S.anchor && S.anchor.isConnected) try { S.anchor.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
   }
-  function outside(e) { if (S.el && !S.el.classList.contains("bsheet") && !S.el.contains(e.target) && !(S.anchor && S.anchor.contains(e.target))) close(); }
-  function esc(e) { if (e.key === "Escape" && S.el && !S.el.classList.contains("bsheet")) { e.stopPropagation(); close(); } }
+  // a pop-up opened from the sheet (New message, Reply, a whole table, Apply, the ⋮ menu) is not "beside" it
+  const fromSheet = t => !!(t && t.closest && t.closest(".msg-scrim, .menu, .bsheet"));
+  function outside(e) { if (S.el && !S.el.classList.contains("bsheet") && !S.el.contains(e.target) && !(S.anchor && S.anchor.contains(e.target)) && !fromSheet(e.target)) close(); }
+  function esc(e) { if (e.key === "Escape" && S.el && !S.el.classList.contains("bsheet") && !document.querySelector(".msg-scrim")) { e.stopPropagation(); close(); } }
 
-  function open(anchor) {
+  function open(anchor, tab) {
     const phoneNow = typeof phone === "function" && phone();
     if (S.el && S.el.isConnected && !phoneNow) { close(); return null; }          // the bell again: closed
     // one sheet at a time: an open one closed the shell's way; a phone's keeps its history step, which the new sheet takes
     // (shutSheet(false): no Back that could land after the new sheet opens and close it)
     document.querySelectorAll(".nt-sheet").forEach(e => { if (e.classList.contains("bsheet") && typeof shutSheet === "function") shutSheet(false); else e.remove(); });
     removeEventListener("pointerdown", outside, true); removeEventListener("keydown", esc, true);
-    S.anchor = anchor || null; S.msg = ""; S.test = null; S.saved = ""; S.filter = "";
-    S.body = h("div", { class: "nt-body" });
+    S.anchor = anchor || null; S.msg = ""; S.test = null; S.saved = ""; S.filter = ""; S.loaded = false; S.inbox = false;
+    // it opens on Messages when there are unread messages, else on Today; the tab picked last time is not kept
+    S.openedNew = 0; S.tab = tab || (S.unread > 0 ? "messages" : "today");
+    S.panes = { today: h("div", { class: "nt-pane nt-ptoday", role: "tabpanel" }), messages: h("div", { class: "nt-pane nt-pmsgs", role: "tabpanel" }),
+      settings: h("div", { class: "nt-pane nt-pset", role: "tabpanel" }) };
+    S.body = h("div", { class: "nt-body" }, S.panes.today, S.panes.messages, S.panes.settings);
+    S.tabs = h("div", { class: "nt-tabs", role: "tablist", "aria-label": "Notifications" });
+    const newBtn = h("button", { type: "button", class: "btn fill nt-newmsg", "aria-label": "New message", onclick: newMessage }, phoneNow ? "✎ New" : "✎ New message");
     if (phoneNow && typeof bottomSheet === "function") {
       S.el = bottomSheet("Notifications", S.body, null, "nt-sheet");
+      const head = S.el.querySelector(".bshead"), x = head && head.querySelector(".bsx");
+      if (head) { head.insertBefore(newBtn, x); head.after(S.tabs); }
     } else {
       S.el = h("div", { class: "nt-sheet nt-pop", role: "dialog", "aria-label": "Notifications" },
-        h("div", { class: "nt-head" }, h("h2", {}, "Notifications"),
+        h("div", { class: "nt-head" }, h("h2", {}, "Notifications"), newBtn,
           h("button", { type: "button", class: "nt-x", "aria-label": "Close", onclick: close, html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>' })),
-        S.body);
+        S.tabs, S.body);
       document.body.append(S.el);
       const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
       S.el.style.left = (r ? Math.max(8, Math.min(r.right + 12, innerWidth - S.el.offsetWidth - 8)) : 72) + "px";
       setTimeout(() => { addEventListener("pointerdown", outside, true); addEventListener("keydown", esc, true); }, 0);
       const x = S.el.querySelector(".nt-x"); if (x) x.focus({ preventScroll: true });
     }
-    draw(); load();
+    pickTab(S.tab); load();
+    if (S.tab !== "messages") askUnread();          // the count fresh (the inbox asks it itself)
     return S.el;
   }
 
