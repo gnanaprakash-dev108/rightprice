@@ -15,7 +15,6 @@ always agree.
 
 Reads prices only: nothing here writes, changes a rate or a verdict."""
 import datetime as dt
-import re
 
 import pandas as pd
 
@@ -25,10 +24,6 @@ from rules import common
 OLD_DAYS = 7            # a cotton or currency figure older than this shows its date (the 7 AM message's rule)
 STRIP_FX = ("USD", "EUR")
 SHANKAR = "cotton:Shankar-6"
-
-
-def _norm(text):
-    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
 
 
 def _iso(v):
@@ -116,8 +111,7 @@ def cottons():
     cot = cot.dropna(subset=["Date", "Price"]).sort_values("Date", kind="stable")
     groups = {}
     for _, r in cot.iterrows():
-        v = str(r.get("Variety") or "Shankar-6").strip()
-        g = groups.setdefault("Shankar-6" if _norm(v) == "shankar6" else v, {"pts": {}, "unit": "", "source": ""})
+        g = groups.setdefault(common.cotton_variety(r.get("Variety")), {"pts": {}, "unit": "", "source": ""})
         g["pts"][r["Date"].date().isoformat()] = float(r["Price"])        # a day read twice: the later row
         g["unit"], g["source"] = str(r.get("Unit") or ""), str(r.get("Source") or "")
     order = sorted(groups, key=lambda k: (k != "Shankar-6", k.lower()))

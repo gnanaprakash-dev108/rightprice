@@ -99,7 +99,7 @@
           mills && mills.length ? key("Cheapest mill", `${mills[0].mill} Rs ${price(it, mills[0].rate)}`) : null);
       }
       let last = null;
-      chart = keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
+      chart = keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: dg, label: `${it.name} over time`,
         onRange: info => { keep.set("range", info.range); last = info; showChange(info); },
         onHover: p => { if (p) { big.textContent = cur(it) + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = cur(it) + fmt(it.value, dg); if (last) showChange(last); } } }));
     }
@@ -148,7 +148,7 @@
         h("div", { class: "mk-bigrow" }, big, h("span", { class: "mk-unit" }, "/" + unitShort(it))), ch, box,
         mills && mills.length ? h("div", { class: "card mk-mills" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Mill"), h("th", { scope: "col", class: "n" }, "Rs/kg"), h("th", { scope: "col", class: "n" }, "1M"))),
           h("tbody", {}, mills.map(m => h("tr", {}, h("td", {}, m.mill), h("td", { class: "n num" }, price(it, m.rate)), h("td", { class: "n rp-" + upDown(Math.round((m.pct || 0) * 100)) + "-t" }, m.pct === null ? "—" : pctSigned(m.pct, 1))))))) : null);
-      keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: it.kind === "fx" ? 2 : 0, label: `${it.name} over time`,
+      keepChart(RP.priceChart(box, { points: it.points, range: keep.get("range", it.kind === "yarn" ? "1Y" : "1M"), digits: dg, label: `${it.name} over time`,
         onRange: info => { keep.set("range", info.range); show(info); },
         onHover: p => { if (p) { big.textContent = cur(it) + fmt(p.value, dg); ch.className = "mk-ch rp-flat-t"; ch.textContent = it.kind === "yarn" ? monthWords(p.day) : day(p.day); } else { big.textContent = cur(it) + fmt(it.value, dg); if (last) show(last); } } }));
       return [node];

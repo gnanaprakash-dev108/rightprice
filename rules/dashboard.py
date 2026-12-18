@@ -17,9 +17,7 @@ def dashboard(viewer=None):
         own = rightcost.line_owners()
         log = log[log["Id"].map(lambda i: viewer.sees(own.get(str(i).split(".")[0], ""))).astype(bool)]     # own lines alone: a shared one in no figure (Viewer.own)
     gaps = pd.to_numeric(log["Gap %"], errors="coerce").dropna()
-    cot = m["Cotton_Prices"].copy()
-    cot["Date"] = pd.to_datetime(cot["Date"], errors="coerce")
-    cot = cot.dropna(subset=["Date"]).sort_values("Date")
+    cot = common.shankar6_prices(m["Cotton_Prices"])
     cotton = None
     if len(cot):
         last = cot.iloc[-1]
@@ -146,9 +144,7 @@ def insights():
     rupee goes by route, the cotton price by year, and how far a yarn price move carries into a fabric."""
     m = common.get_masters()
     p = _same_mill_figures(fit())
-    cot = m["Cotton_Prices"].copy()
-    cot["Date"] = pd.to_datetime(cot["Date"], errors="coerce")
-    cot = cot.dropna(subset=["Date"]).sort_values("Date")
+    cot = common.shankar6_prices(m["Cotton_Prices"])
     years = [{"year": int(y), "average": float(d["Price"].mean()), "low": float(d["Price"].min()), "high": float(d["Price"].max()),
               "to": common.clean(d["Date"].max())} for y, d in cot.groupby(cot["Date"].dt.year)]
     ref = masters.cost(masters.EXAMPLE_ROW, m)
@@ -229,9 +225,26 @@ def table(sheet: str):
     return {"label": rates.TABLES[sheet], **common.records(m[sheet]), "rate_version": at}
 
 
+def _unit_source(df):
+    last = df.iloc[-1] if len(df) else {}
+    word = lambda c: "" if c not in last or pd.isna(last[c]) else str(last[c])  # noqa: E731
+    return word("Unit"), word("Source")
+
+
 def cotton():
-    cot = common.get_masters()["Cotton_Prices"].copy()
-    cot["Date"] = pd.to_datetime(cot["Date"], errors="coerce")
-    cot = cot.dropna(subset=["Date"]).sort_values("Date")
+    """Shankar-6's prices (points, unit, source), and every other variety kept (a CCI floor price, Cotlook's A Index) apart
+    under others, each with its own unit: never mixed into Shankar-6's points."""
+    allc = common.get_masters()["Cotton_Prices"]
+    cot = common.shankar6_prices(allc)
+    unit, source = _unit_source(cot)
+    others = []
+    if "Variety" in allc.columns:
+        rest = allc.assign(Date=pd.to_datetime(allc["Date"], errors="coerce"), Price=pd.to_numeric(allc["Price"], errors="coerce"),
+                           V=allc["Variety"].map(common.cotton_variety))
+        rest = rest[rest["V"] != common.SHANKAR6].dropna(subset=["Date", "Price"]).sort_values("Date", kind="stable")
+        for v, g in rest.groupby("V", sort=True):
+            u, src = _unit_source(g)
+            others.append({"variety": v, "unit": u, "source": src,
+                           "points": [[common.clean(d), common.clean(p)] for d, p in zip(g["Date"], g["Price"])]})
     return {"points": [[common.clean(d), common.clean(p)] for d, p in zip(cot["Date"], cot["Price"])],
-            "unit": str(cot["Unit"].iloc[-1]) if len(cot) else "", "source": str(cot["Source"].iloc[-1]) if len(cot) else ""}
+            "unit": unit, "source": source, "variety": common.SHANKAR6, "others": others}

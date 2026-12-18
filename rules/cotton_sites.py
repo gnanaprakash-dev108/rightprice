@@ -185,10 +185,13 @@ def dotted_day(text):
     return None
 
 
-def cci_link(html):
-    """The newest floor price PDF CCI's home page links to (by the date in its file name), or None."""
+def cci_link(html, today=None):
+    """The newest floor price PDF CCI's home page links to (by the date in its file name), or None. With today, a sheet
+    dated still to come (CCI posts some ahead of their auction) is passed over for the newest one up to today."""
     links = list(dict.fromkeys(CCI_HOME + m.group(1) for m in CCI_PDF.finditer(html or "")))
     dated = [(dotted_day(x), -i, x) for i, x in enumerate(links) if dotted_day(x)]
+    if today is not None:
+        dated = [d for d in dated if d[0] <= today.isoformat()]
     return max(dated)[2] if dated else (links[0] if links else None)
 
 
@@ -226,7 +229,8 @@ def parse_cotlook(html):
     soup = BeautifulSoup(html or "", "lxml")
     when = soup.find(id="indexDate")
     row = soup.find(id="aIndex")
-    text = " ".join((when.get_text(" ") if when else "", row.get_text(" ") if row else "")) or soup.get_text(" ")
+    parts = [x.get_text(" ").strip() for x in (when, row) if x]
+    text = " ".join(parts) if any(parts) else soup.get_text(" ")       # the whole page only when neither part is there
     day = None
     m = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})", text)
     if m:
@@ -257,7 +261,7 @@ def _read_cai(today):
 
 
 def _read_cci(today):
-    link = cci_link(_text(CCI_HOME))
+    link = cci_link(_text(CCI_HOME), today)
     if not link:
         raise ValueError("CCI's home page links no floor price sheet")
     sheet_day, rows = read_cci_pdf(_hooks["get"](link))
@@ -356,9 +360,11 @@ def read(site="cai", who="", today=None, stamp=None):
         got = READERS[site](today)
         if not got:
             raise ValueError("nothing to read")
+        ahead = [r for r in got if r["day"] > today.isoformat()]
+        got = [r for r in got if r["day"] <= today.isoformat()]      # a row dated still to come is left out, the rest kept
+        if not got:
+            raise ValueError(f"the sheet's date {max(r['day'] for r in ahead)} is still to come")
         day = max(r["day"] for r in got)
-        if day > today.isoformat():
-            raise ValueError(f"the sheet's date {day} is still to come")
     except Exception as e:
         status = f"Failed: {str(e)[:160] or type(e).__name__}"
         with _st().tx(write=KIND) as c:

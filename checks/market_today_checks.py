@@ -308,6 +308,7 @@ def _run(c, check, k):  # noqa: C901
               and [p for p in s6.get("points", []) if p[0] != "2019-03-13"] == s6_before and ["2019-03-13", 61900.0] in s6.get("points", [])
               and "Cotlook A Index 71.25 US cents/lb" in msg2["body"] and "Rs" not in msg2["body"].split("Cotlook A Index")[1][:20],
               str((cl.get("unit"), cl.get("value"), cc1.get("unit"), msg2["body"][:200])))
+        _other_varieties_apart(c, check, k)
         check(f"{k} no check reached the network (CAI, CCI and Cotlook read only through the fake)", not reached and cai_calls == 12
               and len(web.calls) - cai_calls == 5, str((reached, web.calls)))
     finally:
@@ -323,6 +324,70 @@ def _run(c, check, k):  # noqa: C901
         _drop_2019_cotton()
 
 
+VARIETY_SRC = "Market check, other variety"        # the rows _other_varieties_apart keeps for a moment (taken away by _drop_2019_cotton)
+
+
+def _other_varieties_apart(c, check, k):
+    """A Cotlook row and a CCI row kept as the newest cotton prices: Home's cotton tile, Insights' cotton by year, /api/cotton,
+    the assistant's cotton_prices and add_cotton_price's check against the newest price all still read Shankar-6 alone."""
+    import json
+    import pandas as pd
+    from foundation import clock
+    from rules import common, rates
+    today = clock.today_india().isoformat()
+
+    def s6_rows():
+        cot = common.get_masters()["Cotton_Prices"]
+        v = cot["Variety"].fillna("").astype(str).str.strip() if "Variety" in cot.columns else cot["Date"].map(lambda _: "")
+        mine = cot[v.str.lower().str.replace(r"[^a-z0-9]", "", regex=True).isin(["", "nan", "shankar6"])]     # "Shankar 6", "Shankar-6" or blank
+        mine = mine.assign(Date=pd.to_datetime(mine["Date"], errors="coerce"), Price=pd.to_numeric(mine["Price"], errors="coerce"))
+        return mine.dropna(subset=["Date", "Price"]).sort_values("Date", kind="stable")
+    s6 = s6_rows()
+    rates.add_cotton({"date": today, "price": 150000, "variety": "CCI Alphapur S6 SUP 28 mm", "unit": "Rs per candy",
+                      "source": VARIETY_SRC + " (CCI)"}, who=ADM)
+    rates.add_cotton({"date": today, "price": 71.25, "variety": "Cotlook A Index", "unit": "US cents/lb", "source": VARIETY_SRC + " (Cotlook)"}, who=ADM)
+    last = s6.iloc[-1]
+    tile = c.get("/api/dashboard", headers=h(GP)).json().get("cotton") or {}
+    years = {y["year"]: y for y in c.get("/api/insights", headers=h(GP)).json().get("cotton_years", [])}
+    mine_y = s6[s6["Date"].dt.year == last["Date"].year]["Price"]
+    api = c.get("/api/cotton", headers=h(GP)).json()
+    others = {o["variety"]: o for o in api.get("others", [])}
+    tok = "m" * 40
+    keep = os.environ.get("RIGHTPRICE_MCP_TOKEN")
+    os.environ["RIGHTPRICE_MCP_TOKEN"] = tok
+    hd = {"Authorization": "Bearer " + tok, "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+    def call(tool_, **args):
+        r = c.post("/mcp", headers=hd, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool_, "arguments": args}}).json()
+        try:
+            return json.loads(r["result"]["content"][0]["text"])
+        except ValueError:
+            return {"error": r["result"]["content"][0]["text"]}
+    try:
+        tool = call("cotton_prices", last=5000)
+        typed = round(float(last["Price"]) * 1.01)             # near Shankar-6's newest, far from the A Index's 71.25 and CCI's 150,000
+        added = call("add_cotton_price", date=today, price_per_candy=typed, source=VARIETY_SRC + " (typed)")
+    finally:
+        if keep is None:
+            os.environ.pop("RIGHTPRICE_MCP_TOKEN", None)
+        else:
+            os.environ["RIGHTPRICE_MCP_TOKEN"] = keep
+    was = added.get("latest_before") or {}
+    check(f"{k} with a Cotlook row and a CCI row kept as the newest cotton prices, Home's cotton tile, Insights' cotton by year, "
+          "/api/cotton, the assistant's cotton_prices and add_cotton_price's check against the newest price read Shankar-6 alone "
+          "(the others apart under their own variety and unit)",
+          tile.get("price") == float(last["Price"]) and tile.get("date") == last["Date"].date().isoformat()
+          and years.get(last["Date"].year, {}).get("high") == float(mine_y.max()) and years[last["Date"].year]["low"] == float(mine_y.min())
+          and len(api["points"]) == len(s6) and api["points"][-1] == [last["Date"].date().isoformat(), float(last["Price"])]
+          and api.get("unit") and "cents" not in api["unit"]
+          and others.get("Cotlook A Index", {}).get("unit") == "US cents/lb" and others["Cotlook A Index"]["points"][-1] == [today, 71.25]
+          and others.get("CCI Alphapur S6 SUP 28 mm", {}).get("unit") == "Rs per candy"
+          and tool.get("held") == len(s6) and tool.get("unit") == api["unit"]
+          and {o["variety"]: o["unit"] for o in tool.get("other_varieties", [])}.get("Cotlook A Index") == "US cents/lb"
+          and "error" not in added and float(was.get("Price", 0)) == float(last["Price"]) and common.cotton_variety(was.get("Variety")) == "Shankar-6",
+          str((tile, years.get(last["Date"].year), len(api["points"]), len(s6), api.get("unit"), sorted(others), tool.get("held"), added))[:600])
+
+
 def _drop_2019_cotton():
     """The made-up 2019 cotton prices a person's Keep put in the rate master: taken away again (one more rate version)."""
     from rules import common, rates
@@ -330,7 +395,8 @@ def _drop_2019_cotton():
     cot = m["Cotton_Prices"]
     if not len(cot) or "Source" not in cot.columns:
         return
-    mine = cot["Source"].astype(str).str.startswith(("CAI upcountry spot rates, 2019-", "CCI floor price for e-auction, 2019-", "Cotlook A Index, 2019-"))
+    mine = cot["Source"].astype(str).str.startswith(("CAI upcountry spot rates, 2019-", "CCI floor price for e-auction, 2019-", "Cotlook A Index, 2019-",
+                                                     VARIETY_SRC))
     if mine.any():
         m = dict(m)
         m["Cotton_Prices"] = cot[~mine].reset_index(drop=True)

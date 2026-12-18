@@ -493,20 +493,22 @@ def add_cotton(payload: dict, who: str = ""):
     # the variety named (a site's reading, rules/cotton_sites.py, GP 17 Dec 2026), Shankar-6 when none is (the form on Bring in
     # prices): written as its own rows write it, with their unit; a new variety with the unit its reading gives (18 Dec 2026: the
     # CCI floor prices, Rs per candy; Cotlook's A Index, US cents/lb, its own series). Never the last row's variety or unit.
-    variety = str(payload.get("variety") or "").strip() or "Shankar-6"
-    bare = lambda v: re.sub(r"[^a-z0-9]", "", str(v).lower())  # noqa: E731
+    variety = common.cotton_variety(payload.get("variety"))      # blank, or Shankar-6 written any way: Shankar-6
     if len(cot) and "Variety" in cot.columns:
-        mine = cot[cot["Variety"].map(bare) == bare(variety)]
-    elif len(cot) and bare(variety) == "shankar6":
+        mine = cot[cot["Variety"].map(common.cotton_variety) == variety]
+    elif len(cot) and variety == common.SHANKAR6:
         mine = cot                      # an older master with no Variety column: every row is Shankar-6
     else:
         mine = cot.iloc[0:0]
     unit = str(payload.get("unit") or "").strip() or "Rs per candy"
-    last = mine.iloc[-1] if len(mine) else {"Variety": variety, "Unit": unit}
-    row = {"Date": date, "Variety": last.get("Variety", variety), "Price": price, "Unit": last.get("Unit", unit) or unit,
+    last = mine.iloc[-1] if len(mine) else {}
+    held = lambda c, dflt: last[c] if c in last and pd.notna(last[c]) and str(last[c]).strip() else dflt  # noqa: E731
+    row = {"Date": date, "Variety": held("Variety", variety), "Price": price, "Unit": held("Unit", unit),
            "Source": str(payload.get("source") or "").strip() or "Typed in the tool"}
     m["Cotton_Prices"] = pd.concat([cot, pd.DataFrame([row])[cot.columns]], ignore_index=True)
-    new = save_masters(m, reason=f"Cotton price added: {date}, Rs {price:g}", who=who, base=seen if seen is not None else at, seen=seen)
+    from rules import cotton_sites
+    words = cotton_sites.money(price, row["Unit"]) if variety == common.SHANKAR6 else f"{variety} {cotton_sites.money(price, row['Unit'])}"
+    new = save_masters(m, reason=f"Cotton price added: {date}, {words}", who=who, base=seen if seen is not None else at, seen=seen)
     return {"saved": True, "rate_version": new}
 
 
