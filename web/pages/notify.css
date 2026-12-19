@@ -1,6 +1,6 @@
 /* Notifications (FE-Notifications, IA v3 part I): the sheet the bell opens. A computer: a card beside the folded side panel,
-   level with its foot. A phone: the shared bottom sheet (.bsheet, web/phone.css) with this body. FE-Kit's colours only. */
-.nt-pop { position: fixed; bottom: 10px; left: 72px; z-index: 32; width: min(440px, calc(100vw - 80px)); max-height: calc(100vh - 20px); overflow: hidden;
+   at the top of the screen (GP, 19 Dec 2026: "message showing bottom not visible, show on top"). A phone: the shared bottom sheet (.bsheet, web/phone.css) with this body. FE-Kit's colours only. */
+.nt-pop { position: fixed; top: 10px; left: 72px; z-index: 32; width: min(440px, calc(100vw - 80px)); max-height: calc(100vh - 20px); overflow: hidden;
   display: flex; flex-direction: column;
   background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 14px; padding: 0;
   box-shadow: 0 12px 36px color-mix(in srgb, var(--rp-ink) 18%, transparent); font-family: var(--rp-font); animation: nt-pop .14s ease-out; }

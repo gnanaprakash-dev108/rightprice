@@ -63,6 +63,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   **(GP, 10 Dec 2026):** flush to the screen's edge (no floating gap), 48 px folded, 18 px icons, a thin line instead of a
   shadow, opens after a short pause on hover; the page starts at 72 px. Phone bar: room for the iPhone's home bar, a
   smaller raised centre button, toasts and floating buttons above the bar.
+  **(GP, 19 Dec 2026):** pop-up messages (toasts) show at the top of the screen, on a computer and a phone (in place of
+  "toasts above the bar"); the bell's Notifications sheet opens at the top beside the side panel.
   **(GP, 18 Dec 2026):** a tab a role may not open stays in the phone bar greyed out (not tappable), never an empty place, so
   the bar always has five tabs and Right cost sits in the centre. This holds for any tab and any permission change; on a
   computer's side panel such a tab is not shown at all.
