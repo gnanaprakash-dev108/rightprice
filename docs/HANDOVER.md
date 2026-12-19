@@ -71,6 +71,13 @@ cotton site reads run in the notifications wake (RIGHTPRICE_FX_TIMER); weekly ya
 (RIGHTPRICE_YARN_WEB_TIMER). Cotton and yarn web readings always wait for a person's Keep. Only CAI cotton and the built-in
 yarn readers really read; a person-added address is stored as "reader to be built".
 
+**19 Dec 2026, Shankar-6 follows Gujcot (GP, "Ok follow gujcot"):** rules/cotton_sites.py reads Gujcot's spot rate card
+(www.gujcot.com, ?date=YYYY-MM-DD for a past day; a no-market day shows the day before's card, so the card's own date is
+checked). Gujcot's average replaces any other Shankar-6 row of its day (rates.add_cottons replace); CAI goes in only for a
+day with no price. fill() with Gujcot on walks the last 400 days newest first, 30 a wake, and asks Gujcot for every day not
+already Gujcot's. Switched on by db/221_gujcot_on.sql. The day-by-day comparison that led to it:
+/mnt/project-files/dec19/cotton-check/ (project files).
+
 **18 Dec 2026 (GP's two items):** (1) the weekly WPI read failed on live with "certificate verify failed: unable to get local
 issuer certificate": eaindustry.nic.in sends only its own certificate (Let's Encrypt YR1), and YR1's issuer ISRG Root YR is not in
 certifi yet. Fixed with verification on: `certs/letsencrypt_yr1_chain.pem` (YR1 + Root YR cross-signed by ISRG Root X1) added to

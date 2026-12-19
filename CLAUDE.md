@@ -211,6 +211,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **CAI's cotton price goes in by itself (GP, 18 Dec 2026, "why cotton price is not fetching", card "Auto for CAI, fill the gap"):**
   CAI's daily Shankar-6 goes into Cotton prices with no OK; a gap in it is filled from CAI's rates by date; the other cotton
   sites' readings still wait for a person's OK.
+- **Shankar-6 follows Gujcot (GP, 19 Dec 2026, "Ok follow gujcot", after the chart's day-by-day check):** Gujcot Trade
+  Association's daily spot rate (29 mm, ex-gin, the average of its range) is the Shankar-6 price and takes the place of any other
+  that day; CAI is the backup, only for a day Gujcot has none. The last 400 days are refilled from Gujcot the same way.
 - **Market changes in the bell (GP, 18 Dec 2026):** the Notifications sheet lists each new USD/EUR rate and each kept yarn or
   cotton price change (old → new, %), for everyone who may open Market prices, from the Dashboard's figures; a dot on the bell
   marks ones not seen yet.

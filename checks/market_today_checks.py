@@ -50,6 +50,15 @@ def cci_lines(day_dotted, p1, p2):
             "Ap/Alphapur", "S6 SUP", "28", "3.6-4.8", str(p1), "Bt/Betapur", "MECH MOD", "29.5+", "3.5-4.7", str(p2)]
 
 
+def gujcot_page(day, low, high):
+    """A made-up Gujcot spot rate card as its page writes it (dd-mm-yyyy; made-up prices), the average half way."""
+    y, m, d = day.split("-")
+    avg = (low + high) // 2
+    return (f'<div id="spot-rate-card"><span>{d}-{m}-{y}</span><p>Date : <b>{d}-{m}-{y}</b></p><table><tr><th>Variety</th><th>Staple</th>'
+            f'<th>Mic.</th><th>Price Range</th><th>Rs./Candy</th></tr><tr><td>Shankar 6</td><td>29</td><td>3.8</td>'
+            f'<td>{low:,} - {high:,}</td><td><b>{avg:,}</b></td><td>&#9650; 150</td><td>19,136</td></tr></table></div>')
+
+
 def cotlook_page(day_words, value):
     return (f'<p><strong id="indexDate"><span>. Date of index value: </span>14:30 GMT {day_words}</strong></p>'
             f'<table><tr id="aIndex"><th scope="row">A Index</th><td>{value}</td><td>(-0.75)</td></tr></table>')
@@ -59,6 +68,12 @@ class FakeWeb:
     def __init__(self):
         self.home, self.pdf, self.calls = "", b"", []
         self.cci_home, self.cci_pdf, self.cotlook = "", b"", ""
+        self.gujcot = {}            # day -> its card's page; a day with none shows the newest card before it (no market)
+
+    def gujcot_get(self, url):
+        want = url.split("?date=")[1] if "?date=" in url else "9999-12-31"
+        before = [d for d in sorted(self.gujcot) if d <= want]
+        return (self.gujcot[before[-1]] if before else "<html><body>No spot rates</body></html>").encode()
 
     def get(self, url):
         self.calls.append(url)
@@ -68,6 +83,8 @@ class FakeWeb:
             return self.cci_home.encode()
         if url == "https://www.cotlook.com/":
             return self.cotlook.encode()
+        if url.startswith("https://www.gujcot.com/"):
+            return self.gujcot_get(url)
         if "FLOOR_PRICE" in url:
             return self.cci_pdf
         if url.endswith(".pdf"):
@@ -104,6 +121,8 @@ def _run(c, check, k):  # noqa: C901
     cotton_sites.use(get=web.get)
     auto_sites = cotton_sites.AUTO_SITES
     cotton_sites.AUTO_SITES = ()            # the OK path first (CCI's and Cotlook's way); CAI's own way checked at the end
+    with st.tx(write=fx.KIND) as cc:        # Gujcot's switch (on since db/221): off until its own part at the end
+        cc.run("DELETE FROM cotton_site WHERE site = 'gujcot'")
     this = yarn_prices.this_month()
     y, m = int(this[:4]), int(this[5:7])
     last = f"{y - (m == 1)}-{(m - 2) % 12 + 1:02d}"
@@ -207,11 +226,11 @@ def _run(c, check, k):  # noqa: C901
         on = c.post("/api/cotton-sites/switch", json={"site": "cai", "on": True}, headers=h(ADM))
         bad = c.post("/api/cotton-sites/switch", json={"site": "cai", "on": "yes"}, headers=h(ADM)).status_code
         soon = c.post("/api/cotton-sites/read", json={"site": "mcx"}, headers=h(ADM))
-        check(f"{k} the five sites (CAI, CCI, MCX, ICE, Cotlook) are listed, each off at first; a Viewer's switch is refused (403), an "
-              "Admin's is kept; a site with no reader (MCX, ICE) says Coming soon",
-              v == 403 and [s["id"] for s in p0["sites"]] == ["cai", "cci", "mcx", "ice", "cotlook"] and not any(s["on"] for s in p0["sites"])
-              and [s["id"] for s in p0["sites"] if s["reader"]] == ["cai", "cci", "cotlook"]
-              and on.status_code == 200 and on.json()["sites"][0]["on"] is True and bad == 400 and soon.status_code == 400
+        check(f"{k} the six sites (Gujcot, CAI, CCI, MCX, ICE, Cotlook) are listed, Gujcot first, each off here (Gujcot switched off "
+              "for this part); a Viewer's switch is refused (403), an Admin's is kept; a site with no reader (MCX, ICE) says Coming soon",
+              v == 403 and [s["id"] for s in p0["sites"]] == ["gujcot", "cai", "cci", "mcx", "ice", "cotlook"] and not any(s["on"] for s in p0["sites"])
+              and [s["id"] for s in p0["sites"] if s["reader"]] == ["gujcot", "cai", "cci", "cotlook"]
+              and on.status_code == 200 and on.json()["sites"][1]["on"] is True and bad == 400 and soon.status_code == 400
               and "Coming soon" in soon.json().get("detail", ""), str((v, on.status_code, bad, soon.text[:120])))
 
         # ---------------------------------------------------------------- the timer and the first OK
@@ -376,6 +395,61 @@ def _run(c, check, k):  # noqa: C901
               and all(held.get(x) == 60000 + int(x[8:]) for x in want) and f2 is None
               and t30 and t30[0]["status"] == "Kept" and ("2019-03-30", 62300.0) in cot(),
               str((due, f1, f2, t30, [(x, held.get(x)) for x in want[:5]])))
+
+        # ---------------------------------------------------------------- GP, 19 Dec 2026: Shankar-6 follows Gujcot, CAI the backup
+        gday, gval = cotton_sites.parse_gujcot(gujcot_page("2019-03-28", 61900, 62200))
+        check(f"{k} Gujcot's spot rate card reads its date and Shankar 6, 29 mm: the low, the high and the average (the price)",
+              gday == "2019-03-28" and gval == {"low": 61900.0, "high": 62200.0, "price": 62050.0}, str((gday, gval)))
+        for d, lo in (("2019-03-21", 61000), ("2019-03-22", 61100), ("2019-03-25", 61200), ("2019-03-26", 61300), ("2019-03-28", 61400),
+                      ("2019-03-29", 61500), ("2019-03-30", 62400)):
+            web.gujcot[d] = gujcot_page(d, lo, lo + 200)         # none for the 23rd or the 27th (no market): the day before's card shows
+        before = dict(cot())
+        real_back = cotton_sites.FILL_BACK
+        try:
+            cotton_sites.FILL_BACK = 10                          # 20 to 29 March: a few made-up days, never a year
+            off = cotton_sites.fill(dt.date(2019, 3, 30), limit=50)
+            on = c.post("/api/cotton-sites/switch", json={"site": "gujcot", "on": True}, headers=h(ADM)).status_code
+            due = [x.isoformat() for x in cotton_sites.gujcot_due(dt.date(2019, 3, 30))]
+            v0 = vers()
+            g1 = cotton_sites.fill(dt.date(2019, 3, 30), limit=50)
+            v1 = vers()
+            g2 = cotton_sites.fill(dt.date(2019, 3, 30), limit=50)
+        finally:
+            cotton_sites.FILL_BACK = real_back
+        rows = [(str(x[0])[:10], float(x[1]), str(x[2])) for x in common.get_masters()["Cotton_Prices"][["Date", "Price", "Source"]].values.tolist()]
+        day_rows = lambda d: [r for r in rows if r[0] == d]     # noqa: E731
+        check(f"{k} with Gujcot switched on, the days gone by follow Gujcot (GP, 19 Dec 2026): each working day whose Shankar-6 is "
+              "not Gujcot's is asked of it, newest first; its average takes the place of CAI's price (one row a day, its range in the "
+              "source); a day Gujcot has no card for keeps CAI's; one rate version; nothing asked again",
+              off is None and on == 200 and due[:3] == ["2019-03-29", "2019-03-28", "2019-03-27"] and "2019-03-24" not in due
+              and g1 and g1["found"] == 6 and g1["kept"] is True and v1 - v0 == 1 and g2 is None
+              and day_rows("2019-03-28") == [("2019-03-28", 61500.0, "Gujcot spot rate, 2019-03-28 (gujcot.com): average of Rs 61,400 to 61,600")]
+              and [r[1] for r in day_rows("2019-03-21")] == [61100.0] and [r[1] for r in day_rows("2019-03-27")] == [before["2019-03-27"]]
+              and [r[1] for r in day_rows("2019-03-23")] == [before["2019-03-23"]],
+              str((off, on, due, g1, g2, v1 - v0, day_rows("2019-03-28"), day_rows("2019-03-27"))))
+        web.home = '<a href="https://caionline.in/uploads/cards/doc/1st_April_2019_CAI_Upcountry_Spot_Rates.pdf">'
+        web.pdf = sheet_pdf(sheet_lines("1st April 2019", 62600))
+        rg = cotton_sites.read("gujcot", today=dt.date(2019, 3, 30), stamp="2019-03-30T11:00:00")
+        rc1 = cotton_sites.read("cai", today=dt.date(2019, 4, 1), stamp="2019-04-01T10:35:00")
+        web.gujcot["2019-04-01"] = gujcot_page("2019-04-01", 62700, 62900)
+        rg1 = cotton_sites.read("gujcot", today=dt.date(2019, 4, 1), stamp="2019-04-01T11:05:00")
+        web.home = '<a href="https://caionline.in/uploads/cards/doc/2nd_April_2019_CAI_Upcountry_Spot_Rates.pdf">'
+        web.pdf = sheet_pdf(sheet_lines("2nd April 2019", 62650))
+        web.gujcot["2019-04-02"] = gujcot_page("2019-04-02", 62800, 63000)
+        try:
+            cotton_sites.FILL_BACK = 10
+            t2a = cotton_sites.tick(_ist(2019, 4, 2, 16, 5))
+        finally:
+            cotton_sites.FILL_BACK = real_back
+        s6 = dict(cot())
+        rows = [(str(x[0])[:10], float(x[1])) for x in common.get_masters()["Cotton_Prices"][["Date", "Price"]].values.tolist()]
+        check(f"{k} the day's read: Gujcot's price takes the place of CAI's kept earlier that day (30 March, 1 April); CAI read after "
+              "Gujcot's price is in is not needed; the timer reads Gujcot first",
+              rg["ok"] and rg["kept"] and s6.get("2019-03-30") == 62500.0 and ("2019-03-30", 62300.0) not in rows
+              and rc1["ok"] and rc1["kept"] and rg1["ok"] and rg1["kept"] and [r for r in rows if r[0] == "2019-04-01"] == [("2019-04-01", 62800.0)]
+              and t2a and [x["site"] for x in t2a][:2] == ["gujcot", "cai"] and t2a[0]["status"] == "Kept"
+              and t2a[1]["status"] == "Not needed: the day's price is held" and [r for r in rows if r[0] == "2019-04-02"] == [("2019-04-02", 62900.0)],
+              str((rg, rc1, rg1, t2a, [r for r in rows if r[0] in ("2019-03-30", "2019-04-01", "2019-04-02")])))
     finally:
         cotton_sites.AUTO_SITES = auto_sites
         price_import._get = real_get
@@ -461,8 +535,8 @@ def _drop_2019_cotton():
     cot = m["Cotton_Prices"]
     if not len(cot) or "Source" not in cot.columns:
         return
-    mine = cot["Source"].astype(str).str.startswith(("CAI upcountry spot rates, 2019-", "CCI floor price for e-auction, 2019-", "Cotlook A Index, 2019-",
-                                                     VARIETY_SRC))
+    mine = cot["Source"].astype(str).str.startswith(("CAI upcountry spot rates, 2019-", "CAI spot rates, 2019-", "Gujcot spot rate, 2019-",
+                                                     "CCI floor price for e-auction, 2019-", "Cotlook A Index, 2019-", VARIETY_SRC))
     if mine.any():
         m = dict(m)
         m["Cotton_Prices"] = cot[~mine].reset_index(drop=True)

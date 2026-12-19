@@ -16,6 +16,14 @@
     Cotlook's terms allow reasonable automated reading, the content for personal, non-commercial use (as CAI's): off at first.
   - MCX and ICE: no free page a server may read (MCX's site answers 403 to a program, its figures are licensed market data;
     ICE's terms forbid robots and data mining): a switch and a link only, and "Coming soon" when Read now is asked of them.
+- Gujcot first (GP, 19 Dec 2026, "Ok follow gujcot", after the check of the chart against Gujcot day by day): Shankar-6
+  follows Gujcot Trade Association's daily spot rate (https://www.gujcot.com/, its card "Shankar 6, 29 mm": a low, a high and
+  their average, Rs a candy, ex-gin, at 3 PM; ?date=YYYY-MM-DD gives an earlier day's card, and a day with no market shows
+  the day before's, so a card is taken only for the day it is dated). The average is the price; the range goes in its Source.
+  Gujcot's price of a day takes the place of any other Shankar-6 price of that day; CAI's is the backup, put in only for a
+  day that has no price yet (Gujcot's, read later the same day, then takes its place). The fill goes over the last FILL_BACK
+  days, newest first: every working day whose Shankar-6 is not Gujcot's is asked of Gujcot (a day Gujcot has none of keeps
+  what it has; a day with nothing at all is asked of CAI).
 - When: on the notifications' timer (rules/notify.py, every 5 minutes), from 4 PM India time, Monday to Saturday, for a
   site switched on (each try claimed: two copies of the app never read twice). "Read now" (Admin) at once.
 - CAI's Shankar-6 goes in by itself (AUTO_SITES, GP 18 Dec 2026, "why cotton price is not fetching"), and a gap of more than
@@ -45,7 +53,9 @@ RETRY_EVERY = 30               # minutes between those tries
 # kept, its later readings go into the cotton prices by themselves (off until GP says so).
 AUTO_KEEP_AFTER_FIRST = False
 # GP, 18 Dec 2026 ("why cotton price is not fetching"): CAI's Shankar-6 goes into the cotton prices by itself, with no OK
-AUTO_SITES = ("cai",)
+AUTO_SITES = ("gujcot", "cai")
+PRIMARY = "gujcot"              # GP, 19 Dec 2026, "Ok follow gujcot": its Shankar-6 takes the place of any other of the day
+GUJCOT_HOME = "https://www.gujcot.com/"
 FILL_DAYS = 30                  # days asked of CAI per wake while a gap is filled (rules/cotton_sites.fill)
 FILL_BACK = 400                 # never further back than this many days
 GAP = 7                         # days with no Shankar-6 price that make a gap to fill
@@ -58,6 +68,8 @@ CCI_PDF = re.compile(r"""(?:https?://cotcorp\.org\.in/)?/?(storage/[^"'<>\s]*FLO
 COTLOOK_HOME = "https://www.cotlook.com/"
 
 SITES = [
+    {"id": "gujcot", "name": "Gujcot spot rates", "url": "https://www.gujcot.com/desk/spot-rates", "how": "Daily, 3 PM",
+     "what": "Shankar-6 (29 mm), ex-gin, the average of the day's range, Rs per candy", "reader": True},
     {"id": "cai", "name": "CAI upcountry spot rates", "url": "https://caionline.in/details/cai/spot-rates", "how": "Daily, 3 PM",
      "what": "Shankar-6 (GUJ ICS-105, 29 mm), Rs per candy", "reader": True},
     {"id": "cci", "name": "CCI daily sale prices", "url": "https://cotcorp.org.in/", "how": "Daily",
@@ -266,6 +278,39 @@ def parse_cotlook(html):
     return day, (value if value is not None and CENTS[0] <= value <= CENTS[1] else None)
 
 
+# ------------------------------------------------------------------ Gujcot's spot rate card (its home page)
+def parse_gujcot(html):
+    """Gujcot's page -> (day 'YYYY-MM-DD' or None, {low, high, price} of Shankar 6, 29 mm, Rs a candy, or None). The card
+    reads "Date : 18-12-2026" and a row "Shankar 6 | 29 | 3.8 | 67,900 - 68,200 | 68,050 | ..." (variety, staple, mic., the
+    range, the average); the average is the price."""
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", str(html or "")))
+    d = re.search(r"Date\s*:[\s|]*(\d{1,2})-(\d{1,2})-(\d{4})", text)
+    day = None
+    if d:
+        try:
+            day = dt.date(int(d.group(3)), int(d.group(2)), int(d.group(1))).isoformat()
+        except ValueError:
+            day = None
+    row = re.search(r"Shankar[\s-]*6[\s|]+29[\s|]+[\d.]+[\s|]+([\d,]+)\s*-\s*([\d,]+)[\s|]+([\d,]+)", text[d.end():] if d else text, re.I)
+    if not row:
+        return day, None
+    low, high, avg = (_num(x) for x in row.groups())
+    if not all(v and LIMITS[0] <= v <= LIMITS[1] for v in (low, high, avg)) or not low <= avg <= high:
+        return day, None
+    return day, {"low": low, "high": high, "price": avg}
+
+
+def gujcot_source(day, got):
+    return f"Gujcot spot rate, {day} (gujcot.com): average of Rs {common.inr(got['low'], 0)} to {common.inr(got['high'], 0)}"
+
+
+def gujcot_day(d):
+    """Gujcot's Shankar-6 of one day (a date): {low, high, price}, or None when its card for that day is not there (a day
+    with no market shows the day before's card)."""
+    day, got = parse_gujcot(_text(f"{GUJCOT_HOME}?date={d.isoformat()}"))
+    return got if day == d.isoformat() else None
+
+
 # ------------------------------------------------------------------ each site's reader: today -> its readings
 def _text(url):
     return _hooks["get"](url).decode("utf8", "replace")
@@ -280,6 +325,13 @@ def _read_cai(today):
     if not day or not price:
         raise ValueError("the sheet has no Shankar-6 (GUJ ICS-105, 29 mm) rate")
     return [{"day": day, "variety": "Shankar-6", "price": price, "unit": CANDY, "source": f"CAI upcountry spot rates, {day} (caionline.in)"}]
+
+
+def _read_gujcot(today):
+    day, got = parse_gujcot(_text(GUJCOT_HOME))
+    if not day or not got:
+        raise ValueError("Gujcot's page shows no Shankar-6 (29 mm) spot rate with its date")
+    return [{"day": day, "variety": "Shankar-6", "price": got["price"], "unit": CANDY, "source": gujcot_source(day, got)}]
 
 
 def _read_cci(today):
@@ -301,7 +353,7 @@ def _read_cotlook(today):
     return [{"day": day, "variety": "Cotlook A Index", "price": value, "unit": CENTS_LB, "source": f"Cotlook A Index, {day} (cotlook.com)"}]
 
 
-READERS = {"cai": _read_cai, "cci": _read_cci, "cotlook": _read_cotlook}
+READERS = {"gujcot": _read_gujcot, "cai": _read_cai, "cci": _read_cci, "cotlook": _read_cotlook}
 
 
 def money(price, unit):
@@ -363,9 +415,15 @@ def _mark(c, site, status, stamp=None):
           "SET last_read = EXCLUDED.last_read, last_status = EXCLUDED.last_status", (site, stamp or store._now(), status[:300]))
 
 
-def _keep(reading, who):
-    """A reading into the rate master's cotton prices (rules/rates.add_cotton: one rate version)."""
+def _keep(reading, who, site=None):
+    """A reading into the rate master's cotton prices (one rate version). A Shankar-6 reading of a site that goes in by itself
+    (AUTO_SITES): Gujcot's takes the place of the day's other Shankar-6 price, CAI's goes in only for a day with none
+    (rules/rates.add_cottons; None: nothing changed). Any other: rules/rates.add_cotton."""
     from rules import rates
+    if site in AUTO_SITES and common.cotton_variety(reading["variety"]) == common.SHANKAR6:
+        return rates.add_cottons([{"date": reading["day"], "price": reading["price"], "variety": reading["variety"], "unit": reading.get("unit") or CANDY,
+                                   "source": reading["source"], "replace": site == PRIMARY}], who=who or AUTO_WHO,
+                                 reason=f"Cotton price added: {reading['day']}, {money(reading['price'], reading.get('unit') or CANDY)} ({BY_ID[site]['name']})")
     return rates.add_cotton({"date": reading["day"], "price": reading["price"], "variety": reading["variety"],
                              "unit": reading.get("unit") or CANDY, "source": reading["source"]}, who=who or AUTO_WHO)
 
@@ -398,12 +456,11 @@ def read(site="cai", who="", today=None, stamp=None):
             "INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (site, day, variety) DO NOTHING", (site, r["day"], r["variety"], r["price"], r["unit"], r["source"],
                                                           "keeping" if trusted else "waiting", store._now())).rowcount]
-    kept = []
+    kept, passed = [], []
     if new and trusted:
         for r in new:
             try:
-                _keep(r, AUTO_WHO)
-                kept.append(r)
+                (kept if _keep(r, AUTO_WHO, site) is not None or site not in AUTO_SITES else passed).append(r)
             except Exception as e:             # this reading and the rest wait for a person instead; the site says why
                 with _st().tx(write=KIND) as c:
                     c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = %s AND status = 'keeping'", (site,))
@@ -414,11 +471,15 @@ def read(site="cai", who="", today=None, stamp=None):
                     _mark(c, site, status, stamp)
                 return {"site": site, "status": status, "ok": False, "day": r["day"], "price": r["price"], "kept": False, "waiting": True}
     first = got[0]
-    status = ("Kept" if kept else "Waiting for an OK") if new else ("Nothing new" if day < today.isoformat() else "Already read")
+    status = ("Kept" if kept else "Not needed: the day's price is held" if passed else "Waiting for an OK") if new \
+        else ("Nothing new" if day < today.isoformat() else "Already read")
     what = f"{first['variety']} {money(first['price'], first['unit'])}" if len(got) == 1 else f"{len(new) or len(got)} prices"
     with _st().tx(write=KIND) as c:
         for k in kept:
             c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s AND variety = %s",
+                  (store._now(), AUTO_WHO, site, k["day"], k["variety"]))
+        for k in passed:
+            c.run("UPDATE cotton_reading SET status = 'not needed', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s AND variety = %s",
                   (store._now(), AUTO_WHO, site, k["day"], k["variety"]))
         _mark(c, site, f"{status}: {what} ({day})", stamp)
     return {"site": site, "status": status, "ok": True, "day": day, "price": first["price"], "kept": bool(kept),
@@ -484,50 +545,103 @@ def gap_days(today):
     return out
 
 
+def gujcot_due(today):
+    """The working days (Monday to Saturday) of the last FILL_BACK days, newest first, whose Shankar-6 price is not Gujcot's
+    and that were not asked of Gujcot yet (a reading of it held, or no card that day in this run of the app)."""
+    from rules import common as cm
+    cot = cm.shankar6_prices(cm.get_masters()["Cotton_Prices"])
+    src = {}
+    for d, s in zip(cot["Date"], cot["Source"] if "Source" in cot.columns else [""] * len(cot)):
+        src.setdefault(str(d)[:10], []).append(str(s or ""))
+    with _st().tx() as c:
+        asked = {str(r[0])[:10] for r in c.all("SELECT day FROM cotton_reading WHERE site = %s", (PRIMARY,))}
+    out, d = [], today - dt.timedelta(days=1)
+    while d >= today - dt.timedelta(days=FILL_BACK):
+        k = d.isoformat()
+        if d.weekday() != 6 and k not in asked and k not in _asked_gujcot and not (len(src.get(k, [])) == 1 and src[k][0].startswith("Gujcot")):
+            out.append(d)
+        d -= dt.timedelta(days=1)
+    return out
+
+
+_asked_gujcot = set()           # days Gujcot had no card for (no market), in this run of the app: not asked again
+
+
 def fill(today=None, limit=FILL_DAYS):
-    """Fill the gap in Shankar-6 from CAI's rates by date (the oldest days first, `limit` a wake), into the cotton prices as one
-    rate version (AUTO_SITES), else as readings waiting for a person's OK. Only while CAI is switched on. Returns what it did."""
+    """Shankar-6 of the days gone by, `limit` days a wake, as one rate version (AUTO_SITES), else as readings waiting for a
+    person's OK. With Gujcot switched on (GP, 19 Dec 2026): every day gujcot_due finds is asked of Gujcot, newest first, and its
+    price takes the place of the day's other one; a day Gujcot has no card for and that has no price at all is asked of CAI
+    (when CAI is on). With Gujcot off: the gap in Shankar-6 (gap_days) from CAI's rates by date, as before. Returns what it did."""
     import json
     import yarn_sources as ys
     today = today or clock.today_india()
     with _st().tx() as c:
-        if not any(s["id"] == "cai" and s["on"] for s in _sites(c)):
-            return None
+        on = {s["id"] for s in _sites(c) if s["on"]}
         read = {str(r[0])[:10] for r in c.all("SELECT day FROM cotton_reading WHERE site = 'cai' AND status <> 'discarded'")}
-    days = [d for d in gap_days(today) if d.isoformat() not in read or "cai" in AUTO_SITES][:limit]
+    if PRIMARY not in on and "cai" not in on:
+        return None
+    from rules import common as cm
+    held = {str(x)[:10] for x in cm.shankar6_prices(cm.get_masters()["Cotton_Prices"])["Date"]}
+    if PRIMARY in on:
+        days = gujcot_due(today)[:limit]
+    else:
+        days = [d for d in gap_days(today) if d.isoformat() not in read or "cai" in AUTO_SITES][:limit]
     if not days:
         return None
-    got = []
-    for d in days:
+
+    def cai(d):
+        if "cai" not in on:
+            return None
         try:
             v = ys.cai_shankar6(json.loads(_hooks["post"](CAI_DAY, {"date": d.strftime("%d-%m-%Y")}).decode("utf8")))
         except (ValueError, OSError):
             v = None
-        if v and LIMITS[0] <= v <= LIMITS[1]:
-            got.append({"day": d.isoformat(), "variety": "Shankar-6", "price": v, "unit": CANDY, "source": f"CAI spot rates, {d.isoformat()} (caionline.in)"})
-        else:
-            _asked_empty.add(d.isoformat())
+        return v if v and LIMITS[0] <= v <= LIMITS[1] else None
+
+    got = []
+    for d in days:
+        k = d.isoformat()
+        if PRIMARY in on:
+            try:
+                g = gujcot_day(d)
+            except Exception:
+                continue                    # Gujcot did not answer: asked again at a later wake
+            if g:
+                got.append({"site": PRIMARY, "day": k, "variety": "Shankar-6", "price": g["price"], "unit": CANDY, "source": gujcot_source(k, g), "replace": True})
+                continue
+            _asked_gujcot.add(k)
+            if k in held:
+                continue
+        v = cai(d)
+        if v:
+            got.append({"site": "cai", "day": k, "variety": "Shankar-6", "price": v, "unit": CANDY, "source": f"CAI spot rates, {k} (caionline.in)"})
+        elif PRIMARY not in on:
+            _asked_empty.add(k)
     if not got:
         return {"asked": len(days), "found": 0}
-    auto = "cai" in AUTO_SITES
+    sites = {r["site"] for r in got}
+    auto = all(x in AUTO_SITES for x in sites)
     with _st().tx(write=KIND) as c:
         for r in got:
             c.run("INSERT INTO cotton_reading (site, day, variety, price, unit, source, status, read_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-                  "ON CONFLICT (site, day, variety) DO NOTHING", ("cai", r["day"], r["variety"], r["price"], r["unit"], r["source"],
+                  "ON CONFLICT (site, day, variety) DO NOTHING", (r["site"], r["day"], r["variety"], r["price"], r["unit"], r["source"],
                                                                 "keeping" if auto else "waiting", store._now()))
     if auto:
         from rules import rates
+        span = f"{min(r['day'] for r in got)} to {max(r['day'] for r in got)}"
+        names = " and ".join(BY_ID[x]["name"].split()[0] for x in sorted(sites, key=lambda x: x != PRIMARY))
         try:
-            rates.add_cottons([{"date": r["day"], "price": r["price"], "variety": r["variety"], "unit": r["unit"], "source": r["source"]} for r in got],
-                              who=AUTO_WHO, reason=f"Cotton prices filled from CAI: Shankar-6, {got[0]['day']} to {got[-1]['day']}")
+            rates.add_cottons([{"date": r["day"], "price": r["price"], "variety": r["variety"], "unit": r["unit"], "source": r["source"],
+                                "replace": bool(r.get("replace"))} for r in got],
+                              who=AUTO_WHO, reason=f"Cotton prices filled from {names}: Shankar-6, {span}")
         except Exception:           # they wait for a person's OK instead
             with _st().tx(write=KIND) as c:
-                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE site = 'cai' AND status = 'keeping'")
+                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE status = 'keeping'")
             raise
         with _st().tx(write=KIND) as c:
             for r in got:
-                c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = 'cai' AND day = %s "
-                      "AND variety = %s AND status IN ('keeping', 'waiting')", (store._now(), AUTO_WHO, r["day"], r["variety"]))
+                c.run("UPDATE cotton_reading SET status = 'kept', decided_at = %s, decided_by = %s WHERE site = %s AND day = %s "
+                      "AND variety = %s AND status IN ('keeping', 'waiting')", (store._now(), AUTO_WHO, r["site"], r["day"], r["variety"]))
     return {"asked": len(days), "found": len(got), "kept": auto}
 
 
