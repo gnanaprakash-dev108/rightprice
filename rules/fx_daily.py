@@ -176,7 +176,7 @@ def _read(today, fill_to=None):
     try:
         rows = [r + (FBIL,) for r in parse_fbil(_hooks["get"](FBIL_URL.format(start=_first_of_last_month(today).isoformat(), end=today.isoformat())))]
         have = {r[0] for r in rows}
-        if have >= set(CURRENCIES):
+        if have >= set(CURRENCIES) or fill_to is not None:
             return _fill(rows, today, fill_to)
         why = f"FBIL's answer had no {' or '.join(c for c in CURRENCIES if c not in have)} rate"
     except Exception as e:
@@ -192,26 +192,32 @@ def _read(today, fill_to=None):
 
 
 def _fill(rows, today, fill_to):
-    """FBIL's rows (both currencies) and, with fill_to, ECB's rate for each working day after FBIL's newest up to fill_to
-    (never a day FBIL has). Returns (rows, source, words) as _read."""
+    """FBIL's rows and, with fill_to, ECB's rate for each working day after each currency's newest FBIL day (in the answer,
+    else the newest day kept) up to fill_to, never a day FBIL has. Returns (rows, source, words) as _read."""
     if fill_to is None:
         return rows, FBIL, ""
-    newest = max(r[1] for r in rows)
-    start = dt.date.fromisoformat(newest) + dt.timedelta(days=1)
-    end = min(fill_to, today)
-    if start > end or not any((start + dt.timedelta(days=i)).weekday() < 5 for i in range((end - start).days + 1)):
-        return rows, FBIL, ""
-    why = f"FBIL has nothing after {newest}"
-    try:
-        got = []
-        for cur in CURRENCIES:
-            got += [(c, d, r, ECB) for c, d, r in parse_ecb_days(_hooks["get"](ECB_DAYS_URL.format(start=start.isoformat(), end=end.isoformat(), cur=cur)), cur)
+    end, got, why = min(fill_to, today), [], []
+    for cur in CURRENCIES:
+        mine = [r[1] for r in rows if r[0] == cur]
+        if mine:
+            newest = max(mine)
+        else:
+            with _st().tx() as c:
+                newest = c.one("SELECT max(day) FROM fx_daily WHERE currency = %s", (cur,))[0]
+        if not newest:
+            continue
+        start = dt.date.fromisoformat(newest) + dt.timedelta(days=1)
+        if start > end or not any((start + dt.timedelta(days=i)).weekday() < 5 for i in range((end - start).days + 1)):
+            continue
+        why.append(f"FBIL has no {cur} after {newest}")
+        try:
+            got += [(c_, d, r, ECB) for c_, d, r in parse_ecb_days(_hooks["get"](ECB_DAYS_URL.format(start=start.isoformat(), end=end.isoformat(), cur=cur)), cur)
                     if start.isoformat() <= d <= end.isoformat() and dt.date.fromisoformat(d).weekday() < 5]
-    except Exception as e:
-        return rows, FBIL, f"{why}; ECB could not be read either ({str(e)[:120] or type(e).__name__})"
+        except Exception as e:
+            why.append(f"ECB could not be read either ({str(e)[:120] or type(e).__name__})")
     if not got:
-        return rows, FBIL, f"{why}; ECB has none for those days either"
-    return rows + got, f"{FBIL} + {ECB}", why
+        return rows, (FBIL if rows else None), "; ".join(why) or ("" if rows else "FBIL's answer had no USD or EUR rate")
+    return rows + got, (f"{FBIL} + {ECB}" if rows else ECB), "; ".join(why)
 
 
 # ------------------------------------------------------------------ keeping them
@@ -314,9 +320,10 @@ def _fetch(trigger, who, slot, want_day, today, now, fill_to=None):
     day = max((d for d, _ in last.values()), default=None)
     if source is None:
         status, ok = "Failed: " + why, False
-    elif ECB in source and all(c in {r[0] for r in rows if r[3] == FBIL} for c in CURRENCIES):
+    elif ECB in source and fill_to is not None:
         filled = sorted({d for _, d, _, src in rows if src == ECB})
-        status, ok = (f"FBIL has nothing after {_words(max(r[1] for r in rows if r[3] == FBIL))} · ECB used for "
+        fb = [r[1] for r in rows if r[3] == FBIL]
+        status, ok = ((f"FBIL has nothing after {_words(max(fb))}" if fb else "FBIL has nothing") + " · ECB used for "
                       + (_words(filled[0]) if len(filled) == 1 else f"{_words(filled[0])} to {_words(filled[-1])}")), True
     elif ECB in source:
         status, ok = ("FBIL late · ECB used" if source == ECB else

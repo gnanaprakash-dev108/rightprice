@@ -178,7 +178,14 @@ def _gap(c, check, k, web, st, fx_daily, fx, count):
                    ("2019-04-23", "USD", 70.55, "FBIL"), ("2019-04-24", "EUR", 80.3, fx_daily.ECB), ("2019-04-24", "USD", 70.6, fx_daily.ECB)]
           and avg3["rate"] != avg0["rate"] and avg3["source"].endswith(f"(average of {int(avg0['source'].split('of ')[1].split()[0]) + 2} daily FBIL rates)"),
           str((got3, avg0, avg3)))
-    web.ecb_days = {"USD": {}, "EUR": {}}
+    web.fbil_drop = {"USD", "EUR"}                            # FBIL dark for longer than its window: the newest day kept counts
+    web.ecb_days = {"USD": {"2019-04-25": 70.7}, "EUR": {"2019-04-25": 80.4}}
+    dark = fx_daily.fetch("Fetch now", today=dt.date(2019, 4, 26), fill_to=dt.date(2019, 4, 25))
+    got4 = kept("2019-04-25", "2019-04-30")
+    web.fbil_drop, web.ecb_days = set(), {"USD": {}, "EUR": {}}
+    check(f"{k} FBIL's answer with no USD or EUR at all: each currency's newest day kept counts, ECB fills the days after it (25 Apr)",
+          dark["ok"] and dark["status"] == "FBIL has nothing · ECB used for 25 Apr"
+          and got4 == [("2019-04-25", "EUR", 80.4, fx_daily.ECB), ("2019-04-25", "USD", 70.7, fx_daily.ECB)], str((dark, got4)))
 
 
 def _run(c, check, k):  # noqa: C901
