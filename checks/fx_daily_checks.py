@@ -31,6 +31,7 @@ def fbil_rows(days):
 class FakeWeb:
     def __init__(self):
         self.fbil, self.ecb, self.calls, self.fbil_down, self.fbil_drop = {}, {"USD": None, "EUR": None}, [], False, set()
+        self.ecb_days = {"USD": {}, "EUR": {}}          # ECB's rates by day (the gap fill, GP 19 Dec 2026): {cur: {day: rate}}
 
     def get(self, url):
         self.calls.append(url)
@@ -39,6 +40,10 @@ class FakeWeb:
                 raise ValueError("the address answered 503")
             return [r for r in fbil_rows(self.fbil) if r["subProdName"][-3:] not in self.fbil_drop]
         cur = "USD" if "base=USD" in url else "EUR"
+        if ".." in url:                               # ECB over days: /v1/<start>..<end>
+            start, end = url.split("/v1/")[1].split("?")[0].split("..")
+            days = {d: {"INR": r} for d, r in sorted(self.ecb_days[cur].items()) if start <= d <= end}
+            return {"amount": 1.0, "base": cur, "start_date": start, "end_date": end, "rates": days}
         if self.ecb[cur] is None:
             raise ValueError("the address answered 503")
         d, r = self.ecb[cur]
@@ -125,6 +130,62 @@ def _fx_alert(c, check, k, web, st, fx_daily, notify, count):
         c.post("/api/notifications/yarn/off", headers=h(ADM), json={"endpoint": ep})
         with st.tx(write="notify") as cc:
             cc.run("DELETE FROM notify_claim WHERE day LIKE '2019-%%'")
+
+
+def _gap(c, check, k, web, st, fx_daily, fx, count):
+    """FBIL's answer stops at an old day (its site showed nothing after 11 Dec 2026 for a week, GP 19 Dec 2026): the afternoon's
+    tries before the last keep waiting; its last try, the morning's catch-up and Fetch now keep ECB's rate for each working day
+    after FBIL's newest, marked backup, never averaged; FBIL's later rate takes the backup's place. Made-up days 22-26 Apr 2019."""
+    def kept(lo, hi):
+        return [tuple(x) for x in st._read(lambda cc: cc.all("SELECT day, currency, rate, source FROM fx_daily WHERE day >= %s AND day <= %s "
+                                                             "ORDER BY day, currency", (lo, hi)))]
+    web.fbil_down, web.fbil_drop, web.ecb = False, set(), {"USD": None, "EUR": None}
+    newest = max(d for d in web.fbil if d.startswith("2019-04"))               # FBIL's newest made-up day (18 Apr)
+    web.ecb_days = {"USD": {"2019-04-22": 70.40, "2019-04-23": 70.50, "2019-04-24": 70.60, "2019-04-27": 70.9},
+                    "EUR": {"2019-04-22": 80.10, "2019-04-23": 80.20, "2019-04-24": 80.30, "2019-04-27": 80.9}}
+    avg0 = fx.table()[("USD", "2019-04")]
+    web.calls.clear()
+    early = fx_daily.tick(_ist(2019, 4, 23, 17, 0))           # not the last try: still waiting for FBIL, nothing from ECB
+    none_yet = kept("2019-04-19", "2019-04-30")
+    last = fx_daily.tick(_ist(2019, 4, 23, 17, 40))           # the afternoon's last try: FBIL given up on for 22 and 23 Apr
+    got = kept("2019-04-19", "2019-04-30")
+    avg1 = fx.table()[("USD", "2019-04")]
+    check(f"{k} FBIL stuck on an old day: the afternoon's tries before the last wait (FBIL not out yet, nothing from ECB); its last try "
+          "keeps ECB's rate of each working day after FBIL's newest (22 and 23 Apr, marked backup, the weekend skipped), says so, and the "
+          "month's average stays on FBIL's days",
+          early and early["status"].startswith("FBIL not out yet") and not none_yet and not [u for u in web.calls[:1] if ".." in u]
+          and got == [("2019-04-22", "EUR", 80.1, fx_daily.ECB), ("2019-04-22", "USD", 70.4, fx_daily.ECB),
+                      ("2019-04-23", "EUR", 80.2, fx_daily.ECB), ("2019-04-23", "USD", 70.5, fx_daily.ECB)]
+          and last and last["ok"] and last["status"] == f"FBIL has nothing after {int(newest[-2:])} Apr · ECB used for 22 Apr to 23 Apr"
+          and avg1 == avg0, str((early, none_yet, got, last, avg0, avg1)))
+    am = fx_daily.tick(_ist(2019, 4, 25, 6, 35))              # the catch-up: up to the working day before (24 Apr)
+    got2 = kept("2019-04-24", "2019-04-30")
+    p = fx_daily.page()["latest"]["USD"]
+    check(f"{k} the morning's catch-up fills up to the working day before (24 Apr, ECB), never today or a weekend; the tile shows the "
+          "newest day (24 Apr, ECB backup) with its change against the backup's day before",
+          am and am["status"] == "FBIL has nothing after %d Apr · ECB used for 22 Apr to 24 Apr" % int(newest[-2:])
+          and got2 == [("2019-04-24", "EUR", 80.3, fx_daily.ECB), ("2019-04-24", "USD", 70.6, fx_daily.ECB)]
+          and p["day"] == "2019-04-24" and p["source"] == fx_daily.ECB and p["prev_day"] == "2019-04-23" and p["change"] == round(70.6 - 70.5, 4),
+          str((am, got2, p)))
+    web.fbil["2019-04-22"] = (70.45, 80.15)
+    web.fbil["2019-04-23"] = (70.55, 80.25)
+    fx_daily.fetch("Fetch now", today=dt.date(2019, 4, 25), fill_to=dt.date(2019, 4, 24))
+    got3 = kept("2019-04-22", "2019-04-30")
+    avg3 = fx.table()[("USD", "2019-04")]
+    check(f"{k} FBIL's rates of the filled days, once its site has them, take the backups' places and join the month's average; "
+          "the day FBIL still lacks keeps its backup",
+          got3 == [("2019-04-22", "EUR", 80.15, "FBIL"), ("2019-04-22", "USD", 70.45, "FBIL"), ("2019-04-23", "EUR", 80.25, "FBIL"),
+                   ("2019-04-23", "USD", 70.55, "FBIL"), ("2019-04-24", "EUR", 80.3, fx_daily.ECB), ("2019-04-24", "USD", 70.6, fx_daily.ECB)]
+          and avg3["rate"] != avg0["rate"] and avg3["source"].endswith(f"(average of {int(avg0['source'].split('of ')[1].split()[0]) + 2} daily FBIL rates)"),
+          str((got3, avg0, avg3)))
+    web.fbil_drop = {"USD", "EUR"}                            # FBIL dark for longer than its window: the newest day kept counts
+    web.ecb_days = {"USD": {"2019-04-25": 70.7}, "EUR": {"2019-04-25": 80.4}}
+    dark = fx_daily.fetch("Fetch now", today=dt.date(2019, 4, 26), fill_to=dt.date(2019, 4, 25))
+    got4 = kept("2019-04-25", "2019-04-30")
+    web.fbil_drop, web.ecb_days = set(), {"USD": {}, "EUR": {}}
+    check(f"{k} FBIL's answer with no USD or EUR at all: each currency's newest day kept counts, ECB fills the days after it (25 Apr)",
+          dark["ok"] and dark["status"] == "FBIL has nothing · ECB used for 25 Apr"
+          and got4 == [("2019-04-25", "EUR", 80.4, fx_daily.ECB), ("2019-04-25", "USD", 70.7, fx_daily.ECB)], str((dark, got4)))
 
 
 def _run(c, check, k):  # noqa: C901
@@ -368,6 +429,9 @@ def _run(c, check, k):  # noqa: C901
 
         # ---------------------------------------------------------------- the 1:31 PM "Exchange rate today" (GP, 18 Dec 2026)
         _fx_alert(c, check, k, web, st, fx_daily, notify, count)
+
+        # ---------------------------------------------------------------- FBIL stuck on an old day (GP, 19 Dec 2026): ECB fills the gap
+        _gap(c, check, k, web, st, fx_daily, fx, count)
 
         # ---------------------------------------------------------------- the fetch's own timer switch
         calls = {"tick": 0, "run": 0}
