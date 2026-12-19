@@ -437,9 +437,12 @@ def migrate(month, payload, who=""):
             d = got.get(key)
             if d is None:               # no price for it in that month: Rs 1, no price yet (R3)
                 rate, basis, blank = masters.RS1, masters.RS1_BASIS, blank + 1
+            elif d["source"] == WEB_BACKFILL and today:     # a web backfill never becomes today's firm price: Rs 1 (R3)
+                rate, basis, blank = masters.RS1, masters.RS1_BASIS, blank + 1
             else:
                 rate, basis = d["rate"], _copied_basis(src, d["basis"])
-            entries.append(_entry(key, month, rate, basis, "migrated", {"copied_from": src, "no_price_there": d is None}))
+            web = d is not None and d["source"] == WEB_BACKFILL and not today     # a copied backfill stays marked From web
+            entries.append(_entry(key, month, rate, basis, WEB_BACKFILL if web else "migrated", {"copied_from": src, "no_price_there": d is None}))
             if today:
                 _set_today(yr, key, rate, basis)
         notes = [(month, "prices copied", None, {"from": src, "from_label": label(src), "yarns": len(entries), "rs1": blank,

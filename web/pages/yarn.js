@@ -346,11 +346,11 @@
       const months = got.months.filter(m => m.counts.proposed).map(m => m.month);
       go.disabled = true;
       try {
-        const b = await (await postJSON("/api/yarn-backfill", { months })).json();
+        const b = await (await postJSON("/api/yarn-backfill", { months, stamp: got.stamp })).json();
         s.remove();
         toast(`${fmt(b.written, 0)} yarn ${b.written === 1 ? "price" : "prices"} filled from web indices`);
         await refresh();
-      } catch (e) { go.disabled = false; fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
+      } catch (e) { go.disabled = false; fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); if (e.status === 409) show(); }
     } }, "Save");
     const show = async () => {
       fill(msg); fill(body, h("p", { class: "empty" }, "Loading…")); go.disabled = true;

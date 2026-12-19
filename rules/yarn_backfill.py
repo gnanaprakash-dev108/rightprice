@@ -38,7 +38,8 @@ SOURCES = ("wpi", "txc_note")       # B4: the readers whose kept series this rul
 
 # B3: the words of a Composition (or a Yarn name) and the fibre each names
 _WORDS = [
-    ("cotton", ("cotton", "cot", "ctn", "bci", "supima", "giza", "amsler", "slub")),
+    ("cotton", ("cotton", "cot", "ctn", "bci", "supima", "giza")),
+    ("cotton?", ("amsler", "slub")),     # cotton only when no other fibre is named ("Polyester slub" is polyester)
     ("polyester", ("polyester", "poly", "pes", "pet", "pfy", "psf", "dty", "fdy")),
     ("viscose", ("viscose", "rayon", "modal", "vsf")),
     ("wool", ("wool", "woollen", "woolen", "merino", "worsted")),
@@ -113,6 +114,10 @@ def fibres(text):
             if w in names:
                 out.add(fibre)
                 break
+    if "cotton?" in out:            # slub / Amsler: cotton only when no other fibre is named
+        out.discard("cotton?")
+        if not out:
+            out.add("cotton")
     return out
 
 
@@ -199,7 +204,7 @@ def _work(c, months, series):
     top = anchor(c)
     months = _range(months[0], months[-1], top) if months else []
     yr = common.get_masters()["Yarn_Rates"]
-    base = yarn_prices._active(c, top) if top else {}
+    base = {k: v for k, v in (yarn_prices._active(c, top) if top else {}).items() if v["source"] != BACKFILL}   # B1: never a backfill
     out = []
     for m in months:
         cur = yarn_prices._active(c, m)
@@ -232,15 +237,18 @@ def _work(c, months, series):
                     at_m = _at_or_before(vals, top)
                     then, at = float(vals[m]), float(vals[at_m])
                     rate = float(round(a["rate"] * then / at))
-                    if not 0 < rate <= yarn_prices.MAX_RATE:
-                        row["why"] = f"The index gives Rs {rate:g}, outside Rs 1 to Rs {yarn_prices.MAX_RATE:,.0f} a kg"
+                    if not 1 < rate <= yarn_prices.MAX_RATE:          # Rs 1 means no price yet: never proposed
+                        row["why"] = f"The index gives Rs {rate:g}, outside Rs 2 to Rs {yarn_prices.MAX_RATE:,.0f} a kg"
                     else:
                         row.update(rate=rate, series=skey, series_label=slabel, index_then=round(then, 2), index_then_month=m,
                                    index_anchor=round(at, 2), index_anchor_month=at_m, anchor_rate=a["rate"],
                                    basis=_basis(slabel, round(then, 2), m, round(at, 2), at_m, top, a["rate"]))
                         if held is not None:
                             row["replaces"] = held["rate"]
-            if row["rate"] is not None:
+            if row["rate"] is not None and row["replaces"] is not None and abs(row["replaces"] - row["rate"]) < 1e-9:
+                row["unchanged"] = True         # a backfill already holds this figure: Save leaves it, so it is not counted
+                n["kept"] += 1
+            elif row["rate"] is not None:
                 n["proposed"] += 1
                 n["replaces"] += held is not None
             elif "held" in row:
@@ -260,7 +268,15 @@ def preview(first, last=None, can_save=False):
         top = anchor(c)
         months = _range(first, last, top)
         got = _work(c, months, series)
-    return dict(got, earliest=EARLIEST, can_save=bool(can_save), sources_on=_sources_on())
+    return dict(got, earliest=EARLIEST, can_save=bool(can_save), sources_on=_sources_on(), stamp=_stamp_of(got["months"]))
+
+
+def _stamp_of(months):
+    """What a Save writes, as a short fingerprint: a Save sent with the dry run's stamp is refused when it would write other figures."""
+    import hashlib
+    import json
+    todo = [(m["month"], r["key"], r["rate"]) for m in months for r in m["rows"] if r["rate"] is not None and not r.get("unchanged")]
+    return hashlib.sha1(json.dumps(sorted(todo)).encode()).hexdigest()[:16]
 
 
 def _sources_on():
@@ -288,8 +304,11 @@ def save(payload, who=""):
         top = anchor(c)
         months = sorted({_range(str(m), None, top)[0] for m in asked})
         entries, notes = [], []
-        for mo in months:
-            got = _work(c, [mo], series)["months"][0]
+        worked = [_work(c, [mo], series)["months"][0] for mo in months]
+        if p.get("stamp") and p["stamp"] != _stamp_of(worked):
+            raise common.Refused(409, "The web readings changed since the dry run: look at the figures again. Nothing was saved.")
+        for got in worked:
+            mo = got["month"]
             mine = [r for r in got["rows"] if r["rate"] is not None and (r["replaces"] is None or abs(r["replaces"] - r["rate"]) > 1e-9)]
             for r in mine:
                 entries.append({"yarn_key": r["key"], "month": mo, "rate": r["rate"], "basis": r["basis"], "source": BACKFILL,

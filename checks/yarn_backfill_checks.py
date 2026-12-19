@@ -159,6 +159,7 @@ def assistant_calls(call, web, check, tag):
     now = yarn_prices.this_month()
     with st.tx() as cc:
         first_id = cc.one("SELECT COALESCE(max(id), 0) FROM yarn_rate_dated")[0]
+    t0 = store._now()
     real_held = yarn_backfill._held
     yarn_backfill._held = lambda: {"wpi.cotton_yarn": {M2: 100.0, now: 125.0}}
     data_dated.add([{"yarn_key": "Cotton 40S", "month": now, "rate": 340.0, "basis": "Made up for the assistant's check", "source": "yarn prices"}], who="checks")
@@ -175,4 +176,6 @@ def assistant_calls(call, web, check, tag):
         yarn_backfill._held = real_held
         with st.tx(write="dated") as cc:
             cc.run("DELETE FROM yarn_rate_dated WHERE id > %s", (first_id,))
+            cc.run("UPDATE yarn_rate_dated SET removed_at = NULL, removed_by = NULL, removed_why = NULL WHERE removed_why = 'replaced' "
+                   "AND id <= %s AND removed_at >= %s", (first_id, t0))       # the rows the made-up price replaced come back
     return done
