@@ -211,6 +211,16 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **CAI's cotton price goes in by itself (GP, 18 Dec 2026, "why cotton price is not fetching", card "Auto for CAI, fill the gap"):**
   CAI's daily Shankar-6 goes into Cotton prices with no OK; a gap in it is filled from CAI's rates by date; the other cotton
   sites' readings still wait for a person's OK.
+- **Each mill's rate card learned from past buys (GP, 18 Dec 2026):** past bulk buys are costed forward on Standard with
+  yarn fixed at each buy's own month (market price, the same for every mill, no yarn premium per mill); each mill's rupee
+  cells are solved back across all its qualities together until the delta is zero (within Rs 0.50 a metre); wastage,
+  overhead and margin % stay at Standard; a cell with under 5 buys borrows the metre-weighted figure of the mills that
+  learned it (marked Borrowed), else Standard. That card is the mill's base for future costings; afterwards a delta means
+  the team corrects the mill card or asks the mill for a revised quote until it is zero. GP asked for this calibration
+  explicitly; it runs as a dry run, is written only on GP's OK per mill, and only when it costs held-back fabrics better
+  than Standard (GP's "Fix inputs, then re-test", 19 Dec 2026). GP will upload 9 years of purchases once it works.
+- **Past yarn months from the web (GP, 18 Dec 2026):** a past month with no yarn prices is filled, on an Admin's dry run and
+  Save, from the kept web index readings (latest month's price x index then / index now), marked ⚠ From web.
 - **Market changes in the bell (GP, 18 Dec 2026):** the Notifications sheet lists each new USD/EUR rate and each kept yarn or
   cotton price change (old → new, %), for everyone who may open Market prices, from the Dashboard's figures; a dot on the bell
   marks ones not seen yet.
