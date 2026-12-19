@@ -181,7 +181,8 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: var(--rp-f
 .popup .pnote { font-size: var(--rp-fs-caption); color: var(--rail-ink); }
 
 /* ---------- toast, tooltip */
-.toast:not(:defined) { position: fixed; left: 96px; bottom: 22px; background: var(--toast); color: var(--rp-on-ink); padding: 11px 16px; border-radius: 12px; font-size: 13px; z-index: 70; display: flex; gap: 8px; align-items: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); animation: fade .2s ease-out; }
+.toast:not(:defined) { position: fixed; left: 96px; top: 12px;          /* at the top, where it is seen (GP, 19 Dec 2026) */
+  background: var(--toast); color: var(--rp-on-ink); padding: 11px 16px; border-radius: 12px; font-size: 13px; z-index: 70; display: flex; gap: 8px; align-items: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); animation: fade .2s ease-out; }
 .toast:not(:defined) .ok { color: var(--cta); font-weight: 600; }
 .tip { position: fixed; background: var(--toast); color: var(--rp-on-ink); font-size: 12px; border-radius: 8px; padding: 5px 9px; z-index: 80; pointer-events: none; white-space: nowrap; }
 

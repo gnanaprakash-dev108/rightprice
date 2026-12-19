@@ -1745,9 +1745,9 @@ def package_e(browser, p, app, check):
         purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
         av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
-        # a toast sits 16 px or more above the bar (GP, 10 Dec 2026)
+        # a toast sits at the top of the screen (GP, 19 Dec 2026; was above the bar, 10 Dec 2026)
         page.evaluate("RP.shell.toast('Saved')"); page.wait_for_timeout(300)
-        lifted = page.evaluate("(t => t ? Math.round(document.querySelector('#rail').getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null)(document.querySelector('#toast:not([hidden]), .toast'))")
+        lifted = page.evaluate("(t => t ? Math.round(t.getBoundingClientRect().top) : null)(document.querySelector('#toast:not([hidden]) wa-toast-item, #toast:not([hidden]), .toast'))")
         page.tap(".main .fab")          # IA v3 (Q4): New cost stays on Right cost's page on a phone
         page.wait_for_timeout(800)
         popup = page.get_attribute(".scrim[data-popup]", "data-tab") if page.locator(".scrim[data-popup]").count() else None
@@ -1755,13 +1755,13 @@ def package_e(browser, p, app, check):
         gone = page.locator(".scrim[data-popup]").count() == 0
         check(f"IA v3, the bottom bar on {dev}: Home, Prices, Right cost, Rates and Purchases across the foot (GP, 9 Dec 2026), each "
               f"56 px with its 12 px name (16 px line, 500) under its icon, never cut; Right cost raised in a 44 px circle about 8 px over the bar; the bar's "
-              f"padding and height take the iPhone's home bar (safe area); a toast 16 px or more above the bar (GP, 10 Dec 2026); Right cost then Home marked, "
+              f"padding and height take the iPhone's home bar (safe area); a toast at the top of the screen (GP, 19 Dec 2026); Right cost then Home marked, "
               f"a purchase page lighting Purchases; the account is the avatar at the "
               f"top right (44 px); the page takes the whole width and its end stays above the bar; New cost (on Right cost's page) opens the popup and Back closes it",
               b["ids"] == ["home", "market", "costs", "rates", "purchases"] and purch_lit == ["purchases"] and av == [True, True, True] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
               and b["tall"] >= 56 and b["wide"] >= 44 and b["font"] >= 12 and not b["cut"] and b["under"] and b["active"] == ["costs"] and b["line"] == "3px"
               and b["margin"] == 0 and b["sideways"] <= 0 and b["fit"] and end[0] <= end[1] and end2[0] <= end2[1] and home == ["home"] and popup == "cost" and gone
-              and b["circle"][0] == 44 and 6 <= b["circle"][1] <= 10 and b["names"] == ["16px 500"] and b["safe"] == [True, True] and lifted is not None and lifted >= 16
+              and b["circle"][0] == 44 and 6 <= b["circle"][1] <= 10 and b["names"] == ["16px 500"] and b["safe"] == [True, True] and lifted is not None and 0 <= lifted <= 80
               and not page.errors, f"{b} end {end} {end2} home {home} purchases {purch_lit} avatar {av} popup {popup} gone {gone} toast {lifted} {page.errors[:3]}")
         page.context.close()
     # an iPad Mini is not a phone: the side panel as on a computer, nothing sideways
