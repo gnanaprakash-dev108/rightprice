@@ -394,6 +394,8 @@ def main():
     ok &= count_reader_checks.run(m)
     import situations_checks    # GP's path finder (15 Dec 2026): the map of S1 to S64 and which ones a costing follows (checks/situations_checks.py)
     ok &= situations_checks.run(m)
+    import own_figures_checks   # every element's figures for one fabric (GP, 19 Dec 2026; checks/own_figures_checks.py)
+    ok &= own_figures_checks.run(m)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

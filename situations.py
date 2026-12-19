@@ -17,9 +17,11 @@ Each situation:
     popup   'count' (Count breakup) or 'dyed' (Dyed coverage breakup) when a pop-up changes it
     rate    the rate master table its figure comes from (opened read-only from New cost)
     setting a Calculation setting that is the rule for every fabric (Admin may change it there)
-A situation with none of fields, popup, rate or setting cannot be changed yet: New cost says "Coming soon" when it is clicked
-(GP, 16 Dec 2026, Q3: never a badge)."""
+Every element opens its panel in New cost (GP, 19 Dec 2026): its figures for this fabric (own_figures.py) and "Add to this
+fabric", whether or not its situations have fields, a pop-up, a rate or a setting."""
 import re
+
+import own_figures
 
 STAGES = [(1, "Construction"), (2, "Yarns per side"), (3, "Colour"), (4, "Weave"), (5, "Finish"), (6, "Price terms")]
 
@@ -194,7 +196,9 @@ def catalogue():
             "list": [dict(x, can_change=bool(x["fields"] or x["popup"] or x["rate"] or x["setting"]), element=element_of(x["s"]))
                      for x in SITUATIONS],
             "elements": {"stages": [{"n": n, "name": name, "ids": [x["e"] for x in ELEMENTS if x["stage"] == n]} for n, name in STAGES],
-                         "list": [dict(x, can_change=bool(x["fields"] or x["popups"] or x["rates"] or x["settings"])) for x in ELEMENTS]}}
+                         # GP, 19 Dec 2026: every element opens its panel (its figures for this fabric, and Add to this fabric)
+                         "list": [dict(x, can_change=True) for x in ELEMENTS],
+                         "own": own_figures.catalogue()}}
 
 
 # ------------------------------------------------------------------ which situations one costing follows
@@ -359,9 +363,20 @@ def of_costing(sel, res):
     on("8.4", ro.get("text") or "Today's rates")
     if res.get("quote") is not None:
         on("8.5", "The range against should-cost for this fabric type")
+    # a cost added to an element for this fabric (own_figures.py, GP 19 Dec 2026): that element is in this fabric
+    for ln in _lines(res, "Upcharges and quantity terms"):
+        m = re.match(r"E(\d+) [^:]*: (.*)", ln["name"])
+        if m and 1 <= int(m.group(1)) <= 24:
+            s = ELEMENTS[int(m.group(1)) - 1]["situations"][0]
+            if s not in out:
+                out[s] = {"text": f"Added for this fabric: {m.group(2)}", "assumed": False}
     # what the costing assumed: the remark names the situation (masters.resolve's remarks)
     for r in res.get("remarks") or []:
         s = r.get("situation")
+        if s and r.get("link") == "own":         # a figure typed for this fabric (GP, 19 Dec 2026): the person's own, no assumption
+            if s not in out:
+                out[s] = {"text": r.get("text") or "", "assumed": False}
+            continue
         if s:
             if s in out:
                 out[s]["assumed"] = True
@@ -414,6 +429,11 @@ def for_lines(res, applies=None):
         if ids is None:
             ids = next((p for k, p in _LINE_S if base.startswith(k)), [])
         ss = [situation_of(p) for p in ids]
+        added = re.match(r"E(\d+) ", base) if not ids else None
+        if added and 1 <= int(added.group(1)) <= 24:        # a cost added to an element for this fabric (own_figures.py, GP 19 Dec 2026)
+            ss = [ELEMENTS[int(added.group(1)) - 1]["situations"][0]]
+            out[name] = {"s": ss, "rates": []}
+            continue
         side = base.split(" ", 1)[0]
         if base in ("Warp yarn", "Weft yarn"):
             if many.get(side):

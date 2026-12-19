@@ -133,7 +133,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   names the situation it follows (S-number).
 - **Elements E1-E24 (GP, 16 Dec 2026):** a person reads 24 elements, E1 to E24 in New cost's page order (Construction E1-E4,
   Yarns per side E5-E11, Colour E12-E15, Weave E16-E19, Finish E20, Price terms E21-E24), never the 64 S-numbers; the 64
-  stay inside situations.py, each in one element. An element not built says Coming soon only when clicked. The Path map
+  stay inside situations.py, each in one element. **(GP, 19 Dec 2026, "all elements need to be editable at FE-create cost"):** every element opens its panel for this fabric:
+  its figures as boxes, the rate card's filled in, a change for this line only, said in Remarks and the Log; and Add to this
+  fabric (Rs a metre and a note, its own cost line); no element says Coming soon. The Path map
   lists the 24 with "Edit for this fabric" (and Admin's "Use for all fabrics", asked first); ones not in the fabric folded.
 - **New cost in three columns (GP, 16 Dec 2026):** the header and the tabs as they are; below them Elements 25% · Inputs 25%
   · Right price 50%. Phone: Right price, then Inputs, then Elements folded, the Save bar at the bottom.

@@ -93,6 +93,46 @@ def run(c, check, ready_costs):
     check(f"{k} the refresh button answers whether the figures are up to date and moves no figure",
           rc.status_code == 200 and set(rc.json()) == {"ready", "updating"} and after4 == before, f"{rc.status_code} {rc.text[:200]}")
 
+    # GP, 19 Dec 2026 (own_figures.py): a figure typed in an element's panel and a cost added to an element, saved on the line:
+    # kept on reopen, the line's figure is New cost's, the Log names each; out of range refused in words; the rate card unmoved
+    import json
+    import own_figures
+    adds = json.dumps([{"e": "E3", "rs": 2.5, "note": "density stripes"}])
+    typed = dict(new, **{"Own warp crimp (%)": 8, own_figures.ADDED: adds})
+    tr = c.post("/api/cost", json=typed).json()
+    t_fig = round(tr["total_per_m"], 2)
+    t_lines = {ln["name"]: ln for b in tr["buckets"] for ln in b["lines"]}
+    check(f"{k} New cost with a warp crimp typed (8%) and a cost added to E3: the remark, the E3 line and the panel's figures",
+          any(r["text"].startswith("Typed for this fabric: warp crimp 8%") and r.get("element") == "E2" for r in tr["remarks"])
+          and t_lines.get("E3 Unusual density: density stripes", {}).get("e") == ["E3"]
+          and tr["own"]["Own warp crimp (%)"]["typed"] and tr["own"]["Own warp crimp (%)"]["used"] == 8.0
+          and "E3" in tr["elements"], str(tr.get("own", {}).get("Own warp crimp (%)")))
+    bad = c.post("/api/cost", json=dict(new, **{"Own warp crimp (%)": 45}))
+    check(f"{k} a warp crimp of 45% is refused in words", bad.status_code == 400 and "from 0 to 30%" in bad.text, bad.text[:200])
+    by = c.post("/api/cost", json=dict(new, **{"Warp yarn price override": 6000}))
+    ok_y = c.post("/api/cost", json=dict(new, **{"Warp yarn price override": 410}))
+    tag = c.post("/api/cost", json=dict(new, **{own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": "<img src=x onerror=alert(1)>"}])}))
+    many = c.post("/api/cost", json=dict(new, **{own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": f"n{i}"} for i in range(21)])}))
+    check(f"{k} refused in words: a warp yarn price override of Rs 6,000/kg (410 costs), a note with <>, 21 added costs",
+          by.status_code == 400 and "from 1 to 5,000 Rs/kg" in by.text and ok_y.status_code == 200
+          and tag.status_code == 400 and "cannot hold" in tag.text and many.status_code == 400 and "At most 20" in many.text,
+          f"{by.status_code} {by.text[:120]} {ok_y.status_code} {tag.status_code} {tag.text[:120]} {many.status_code} {many.text[:120]}")
+    sv = c.post("/api/list/add", json=dict(typed, _id=line)).json()
+    d5 = ready_costs(c, until=lambda d_: any(r.get("id") == line and (r.get("choices") or {}).get(own_figures.ADDED) for r in d_["rows"]))
+    r5 = next((r for r in d5["rows"] if r.get("id") == line), {})
+    ch5 = r5.get("choices") or {}
+    check(f"{k} saved on the same line: reopened, it keeps the typed figure and the added cost, and shows New cost's figure (Rs {t_fig})",
+          sv.get("id") == line and float(ch5.get("Own warp crimp (%)") or 0) == 8 and json.loads(ch5.get(own_figures.ADDED) or "[]")[0]["note"] == "density stripes"
+          and abs(r5.get("should", 0) - t_fig) < 0.006, str({x: r5.get(x) for x in ("should", "costed_on")}) + str(ch5)[:300])
+    log3 = c.get("/api/item-status/log", params={"key": key}).json()["log"]
+    cr = next((e for e in log3 if e.get("field") == "Own warp crimp (%)"), {})
+    ad = next((e for e in log3 if e.get("field") == own_figures.ADDED), {})
+    check(f"{k} its Log names each: Own warp crimp (%) (blank) → 8, Added costs (blank) → E3 density stripes Rs 2.5/m",
+          cr.get("from") == "(blank)" and cr.get("to") == "8" and ad.get("from") == "(blank)" and ad.get("to") == "E3 density stripes Rs 2.5/m",
+          str([e for e in log3 if e.get("kind") == "inputs"])[:500])
+    check(f"{k} the rate card is not changed: Qlty-1 is still Rs {qlty1}",
+          round(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"], 2) == qlty1)
+
     # Delete forever takes the line with its Log's entries
     delete_forever._lines([line, line2])
     left = audit.rows(limit=10, entity=fabric_list.LOG_ENTITY, entity_id=line)["rows"]

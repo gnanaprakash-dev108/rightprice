@@ -8,6 +8,7 @@ from rules import uploads as upload_log      # IA v3 part H: each file brought i
 import cost_table
 import masters
 import mill_sheet
+import own_figures
 import store
 from foundation import clock
 
@@ -93,10 +94,12 @@ CHANGED = ("Fabric code", "Description", "Supplier", "Quoted Rs/m", "Should-cost
            "Inputs", "Result", "Problems")             # a mill sheet's import Notes stay (cold review)
 
 
-def _shown(v):
-    """A choice as the Log tab writes it: 90 not 90.0, a blank as (blank)."""
+def _shown(v, k=None):
+    """A choice as the Log tab writes it: 90 not 90.0, a blank as (blank); a line's added costs in words (own_figures.py)."""
     if v is None or v == "":
         return "(blank)"
+    if k == own_figures.ADDED:
+        return own_figures.say_added(v)
     if isinstance(v, float) and v.is_integer():
         return f"{v:g}"
     return str(v)
@@ -128,13 +131,13 @@ def _list_update(line_id, old, sel, m, who, via=""):
     fields = {k: row[k] for k in CHANGED}
     if changes:                                     # a save with no change moves no figure (cold review)
         fields[OWN] = "Yes"
-    words = [f"{k} {_shown(a)} → {_shown(b)}" for k, a, b in changes]
+    words = [f"{k} {_shown(a, k)} → {_shown(b, k)}" for k, a, b in changes]
     from rules import calculator
     with store.get().tx(write="list") as c:
         if not store.get().update_list_row(line_id, fields, who=who, c=c):
             raise common.Refused(404, "That line is no longer in Right cost")
         for k, a, b in changes:
-            calculator.record(LOG_ENTITY, line_id, f"{k} {_shown(a)} → {_shown(b)}", before={k: a},
+            calculator.record(LOG_ENTITY, line_id, f"{k} {_shown(a, k)} → {_shown(b, k)}", before={k: a},
                               after=dict({k: b}, **({"via": via} if via else {})), who=who, c=c)
     try:
         from rules import desk          # the desk's row of the line follows its new figure (as add_one does)

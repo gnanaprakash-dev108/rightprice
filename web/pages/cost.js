@@ -6,7 +6,7 @@
    What the other tabs of the popup need from it (the stages, the stance words, opening a fabric) is RP.cost. */
 (function () {
   "use strict";
-  const { $, h, svg, fmt, rs, day, pct, pctSigned, blank, postJSON, download, toast, withTip, dataTable, GROUP_COLOR, can } = RP.kit;
+  const { $, h, svg, fmt, rs, day, pct, pctSigned, blank, postJSON, download, toast, withTip, dataTable, GROUP_COLOR, can, esc } = RP.kit;
   const state = RP.state;
   let costBox = null;                      // the popup's box the page is drawn in: its size is what the window's was in the frame
   const boxWidth = () => costBox && costBox.isConnected ? costBox.clientWidth : innerWidth;
@@ -160,7 +160,7 @@
 
   /* The Elements column (GP, 16 Dec 2026: Elements 25% · Inputs 25% · Right price 50%): E1 to E24 by the six stages, each written
      out; green when it applies to this fabric, amber when on an assumption, grey when not in this fabric. A click goes to its
-     input (or its pop-up, rate or setting; Coming soon when not built) and lights it up in the other columns. */
+     panel for this fabric (GP, 19 Dec 2026: its inputs, its figures and Add to this fabric) and lights it up in the other columns. */
   function elementsList(act) {
     const a = applies();
     return EL().stages.map(st => {
@@ -415,16 +415,108 @@
     const apply = changes => { Object.assign(sel, changes); state.reopened = null; paint(); recalc(); };
     const openCount = () => countBreakup(sel, state.res, apply);
     const openDyed = () => dyedBreakup(sel, state.res, apply);
-    state.ncPop = { count: openCount, dyed: openDyed, ratio: openCount };
+    state.ncPop = { count: openCount, dyed: openDyed, ratio: openCount, own: n => elAction(elOf(n)) };
 
-    /* --- an element clicked (the Path map's "Edit for this fabric", the Elements column): its field in Inputs, else its
-       pop-up, its rate (read-only) or its setting; an element not built yet says Coming soon (GP: never a badge) */
+    /* --- an element clicked (the Path map's "Edit for this fabric", the Elements column, a remark's Change): its panel for this
+       fabric (GP, 19 Dec 2026: every element, never Coming soon): its inputs on the page, its figures as boxes (the rate card's
+       filled in) and Add to this fabric. Before the fabric is costed: its field in Inputs, as before. */
     function elAction(x) {
+      if (state.res) return elementPanel(x);
       if (x.fields.length && goToField(x.fields.find(f => stageOfField(f) && (fieldOn(sel, f) || !ROUTE_ONLY.includes(f))) || x.fields[0])) return;
-      if (x.popups.length && state.res) return (x.popups[0] === "count" ? openCount : openDyed)();
-      if (x.rates.length) return rateCard(x.rates[0], (state.res && state.res.rates_used || []).find(u => x.rates.includes(u.table)));
-      if (x.settings.length) return settingCard(x);
-      toast(`E${x.e} ${x.name}: coming soon`);
+      toast("Cost the fabric first: fill the stages that need a choice", false);
+    }
+    const OWN = () => (SIT().elements && SIT().elements.own) || { figures: [], added: { key: "Added costs", limit: "Added cost (Rs/m)", note_max: 60, max: 20 } };
+    const ownLimit = f => ((state.meta && state.meta.cost_limits) || {})[f.key] || [f.lo, f.hi];
+    const UNIT = { "%": "%", "Rs/kg": "Rs/kg", "Rs/m": "Rs/m", "Rs/pick": "Rs/pick" };
+    const sayFig = (v, u) => v === null || v === undefined || v === "" ? "—" : u === "%" ? `${fmt(v, v % 1 ? 2 : 0)}%` : `Rs ${fmt(v, u === "Rs/pick" ? 3 : v % 1 ? 2 : 0)}`;
+    const addedOf = () => { try { const v = sel[OWN().added.key]; const got = typeof v === "string" ? JSON.parse(v) : v; return Array.isArray(got) ? got : []; } catch (e) { return []; } };
+    // "E3 Unusual density" from "Unusual density: density stripes, empty dents"
+    const shortName = x => `E${x.e} ${x.name.split(":")[0]}`;
+    /* The panel "<E-n> for this fabric": what changes it on the page (fields, pop-ups, the rate read-only, a setting); each figure
+       the element costs with, a box with the figure used (the rate card's, or the one typed), blank or the rate card's figure =
+       the rate card; Add to this fabric: Rs a metre and a note, several, each its own cost line. Apply recosts; Save keeps it on
+       the line, and its Log names each change. The rate card is never changed here. */
+    function elementPanel(x) {
+      const res = state.res, own = res.own || {}, figs = OWN().figures.filter(f => f.e === x.e), ak = OWN().added.key;
+      const got = applies()["E" + x.e];
+      const vals = {}, errs = {};
+      for (const f of figs) vals[f.key] = blank(sel[f.key]) ? ((own[f.key] || {}).used ?? "") : sel[f.key];
+      const mine = addedOf().filter(a => Number(String(a.e).replace(/^E/i, "")) === x.e).map(a => ({ rs: a.rs, note: a.note }));
+      const others = addedOf().filter(a => Number(String(a.e).replace(/^E/i, "")) !== x.e);
+      const body = h("div", { class: "nc-own" });
+      const lim = OWN().added.limit, aLim = ((state.meta && state.meta.cost_limits) || {})[lim] || [-500, 500];
+      const errOf = f => {
+        const v = vals[f.key]; if (v === "" || v === null || v === undefined) return null;
+        const [lo, hi] = ownLimit(f), card = (own[f.key] || {}).card;
+        if (typeof v !== "number" || !isFinite(v)) return "Type a number";
+        // the rate card's own figure, left as it is, is never range-checked (it is not sent: Apply blanks it), e.g. a weaving rate
+        // of Rs 0.01 a pick on the card, below the 0.05 a person may type
+        if (card !== null && card !== undefined && Math.abs(v - card) < 1e-9) return null;
+        const per = f.unit === "%" ? "" : "/" + f.unit.split("/")[1];
+        if (v < lo || v > hi) return `From ${sayFig(lo, f.unit)}${per} to ${sayFig(hi, f.unit)}${per}; blank for the rate card's`;
+        return null;
+      };
+      const links = [];
+      for (const f of x.fields) if (stageOfField(f) && (fieldOn(sel, f) || !ROUTE_ONLY.includes(f))) links.push(h("button", { type: "button", class: "lnk", onclick: () => { s.remove(); goToField(f); requestAnimationFrame(() => lightChip(x.e, true)); } }, f));
+      if (x.popups.includes("count")) links.push(h("button", { type: "button", class: "lnk", onclick: () => { s.remove(); openCount(); } }, "Count breakup"));
+      if (x.popups.includes("dyed") && sel.Route === "Yarn Dyed") links.push(h("button", { type: "button", class: "lnk", onclick: () => { s.remove(); openDyed(); } }, "Dyed coverage breakup"));
+      for (const t of x.rates) links.push(h("button", { type: "button", class: "lnk", onclick: () => rateCard(t, (res.rates_used || []).find(u => u.table === t)) }, `${tableWords(t)} (rate card)`));
+      if (x.settings.length) links.push(h("button", { type: "button", class: "lnk", onclick: () => settingCard(x) }, x.settings.join(", ")));
+      const draw = () => {
+        const rows = figs.map(f => {
+          const o = own[f.key] || {}, typedNow = !blank(sel[f.key]);
+          const box = h("input", { type: "number", step: f.unit === "Rs/pick" ? "0.001" : "any", inputmode: "decimal", value: vals[f.key] ?? "", "aria-label": `${f.label} for this fabric (${f.unit})`,
+            class: typedNow ? "nc-typed" : null, "aria-invalid": errOf(f) ? "true" : "false" });
+          box.addEventListener("input", () => { vals[f.key] = box.value === "" ? (box.validity && box.validity.badInput ? NaN : "") : Number(box.value); const e = errOf(f); box.setAttribute("aria-invalid", e ? "true" : "false"); const el = box.closest("td").querySelector(".ferr"); el.textContent = e || ""; el.hidden = !e; });
+          const e = errOf(f);
+          return h("tr", { "data-own": f.key }, h("td", { "data-l": "Figure", class: "full" }, h("b", {}, f.label), h("small", {}, typedNow ? "Typed for this fabric" : (o.source ? "Rate card: " + o.source.replace(/^(\w+): /, (m_, t) => tableWords(t) + ": ") : "Not in this fabric: 0"))),
+            h("td", { "data-l": "Rate card", class: "n" }, sayFig(o.card, f.unit)),
+            h("td", { "data-l": "For this fabric", class: "n" }, h("span", { class: "nc-ownbox" }, box, h("span", { class: "nc-unit" }, UNIT[f.unit])),
+              h("span", { class: "ferr", role: "alert", hidden: !e || null }, e || "")),
+            h("td", { class: "c" }, h("button", { type: "button", class: "lnk", title: "Use the rate card's figure", onclick: () => { vals[f.key] = o.card ?? ""; draw(); } }, "Rate card")));
+        });
+        const addRows = mine.map((a, k) => {
+          const rsIn = h("input", { type: "number", step: "any", inputmode: "decimal", value: a.rs ?? "", "aria-label": "Rs a metre" });
+          rsIn.addEventListener("input", () => { a.rs = rsIn.value === "" ? "" : Number(rsIn.value); });
+          const noteIn = h("input", { type: "text", maxlength: String(OWN().added.note_max), value: a.note || "", placeholder: "What it is for", "aria-label": "What it is for" });
+          noteIn.addEventListener("input", () => { a.note = noteIn.value; });
+          return h("tr", {}, h("td", { "data-l": "What it is for", class: "full" }, noteIn), h("td", { "data-l": "Rs/m", class: "n" }, h("span", { class: "nc-ownbox" }, rsIn, h("span", { class: "nc-unit" }, "Rs/m"))),
+            h("td", { class: "c" }, h("button", { type: "button", class: "lnk", "aria-label": "Remove this added cost", onclick: () => { mine.splice(k, 1); draw(); } }, "Remove")));
+        });
+        body.replaceChildren(...[
+          links.length ? h("div", { class: "nc-own-links" }, h("span", { class: "lbl" }, "On the page"), links) : null,
+          figs.length ? h("div", { class: "nc-side" }, h("h3", {}, "Figures", h("span", { class: "nc-sp" }, "Blank = the rate card's; for this fabric only")),
+            h("table", { class: "nc-dt nc-own-t" }, h("thead", {}, h("tr", {}, ["Figure", "Rate card", "For this fabric", ""].map((t, i) => h("th", { class: i === 1 || i === 2 ? "n" : null }, t)))), h("tbody", {}, rows))) : null,
+          h("div", { class: "nc-side" }, h("h3", {}, "Add to this fabric", h("span", { class: "nc-sp" }, "Rs a metre, its own cost line, not marked up")),
+            mine.length ? h("table", { class: "nc-dt nc-own-t" }, h("tbody", {}, addRows)) : null,
+            h("button", { type: "button", class: "lnk nc-add", onclick: () => { mine.push({ rs: "", note: "" }); draw(); const ins = body.querySelectorAll(".nc-own-t:last-of-type input[type=text]"); if (ins.length) ins[ins.length - 1].focus(); } }, `+ Add a cost to ${shortName(x)}`))].filter(Boolean));
+      };
+      draw();
+      const s = popup(`${shortName(x)} for this fabric`, [chip(x.e)], got && got.text ? got.text : "Not in this fabric yet", body, () => {
+        const ch = {};
+        for (const f of figs) {
+          const e = errOf(f); if (e) { toast(`${f.label}: ${e}`, false); return false; }
+          const v = vals[f.key], o = own[f.key] || {};
+          // the rate card's figure left as it was (or cleared): blank, so the line keeps following the rate card
+          ch[f.key] = v === "" || v === null || (o.card !== null && o.card !== undefined && Math.abs(v - o.card) < 1e-9) ? "" : v;
+        }
+        const keep = [];
+        for (const a of mine) {
+          const empty = (a.rs === "" || a.rs === null || a.rs === undefined) && !String(a.note || "").trim();
+          if (empty) continue;
+          if (typeof a.rs !== "number" || !isFinite(a.rs) || a.rs === 0 || a.rs < aLim[0] || a.rs > aLim[1]) { toast(`An added cost is from Rs ${fmt(aLim[0], 0)} to Rs ${fmt(aLim[1], 0)} a metre, not zero`, false); return false; }
+          if (!String(a.note || "").trim()) { toast("Say in a few words what each added cost is for", false); return false; }
+          if (/[<>&"]/.test(a.note)) { toast('A note cannot hold < > & or "', false); return false; }
+          keep.push({ e: "E" + x.e, rs: a.rs, note: String(a.note).trim() });
+        }
+        const all = others.concat(keep);
+        const most = OWN().added.max || 20;
+        if (all.length > most) { toast(`At most ${most} costs can be added to one fabric`, false); return false; }
+        ch[ak] = all.length ? JSON.stringify(all) : "";
+        apply(ch);
+      }, "nc-dlg-own");
+      s.querySelector(".dialog").style.setProperty("--width", "min(760px, calc(100vw - 32px))");
+      return s;
     }
     /* --- the Path map tab (GP, 16 Dec 2026): the 24 elements in page order, in plain words, this fabric's reading of each, with
        "Edit for this fabric" and, for Admin where a setting backs it, "Use for all fabrics"; the ones not in this fabric folded */
@@ -624,8 +716,9 @@
   }
 
   // the links a remark offers (GP, 15 Dec 2026): the pop-up that changes what was assumed
-  const LINK_WORDS = { count_breakup: ["Count breakup", "count"], count_ratio: ["count ratio", "ratio"], dyed_breakup: ["Dyed coverage breakup", "dyed"] };
-  const remarkNode = r => h("span", { class: "nc-r as" }, h("span", {}, r.text), LINK_WORDS[r.link] ? h("button", { type: "button", class: "lnk linkish", onclick: () => state.ncPop && state.ncPop[LINK_WORDS[r.link][1]]() }, LINK_WORDS[r.link][0]) : null);
+  // own: a figure typed for this fabric (GP, 19 Dec 2026), changed in its element's panel
+  const LINK_WORDS = { count_breakup: ["Count breakup", "count"], count_ratio: ["count ratio", "ratio"], dyed_breakup: ["Dyed coverage breakup", "dyed"], own: ["Change", "own"] };
+  const remarkNode = r => h("span", { class: "nc-r" + (r.link === "own" ? " own" : " as") }, h("span", {}, r.text), LINK_WORDS[r.link] ? h("button", { type: "button", class: "lnk linkish", onclick: () => state.ncPop && state.ncPop[LINK_WORDS[r.link][1]](eNum(r.element || r.situation)) }, LINK_WORDS[r.link][0]) : null);
   // a step of the yarn's weight (engine.py yarn_steps' labels) in words: which factor it multiplies by
   const stepWord = label => /^x K\b/.test(label) ? "yarn constant" : /crimp/i.test(label) ? "crimp" : /wastage/i.test(label) ? "wastage" : "";
   // a rate inside the Maths column opens that rate, read-only (GP, 16 Dec 2026, Q2 a)
@@ -725,7 +818,8 @@
     const odd = (res.warnings || []).length ? h("div", { class: "notice err", role: "alert" }, h("b", {}, "Check what was typed. "), res.warnings.join(" ")) : null;
     const moved = state.reopened ? movedCard(res, state.reopened) : null;
     const chosen = Object.entries(payload(sel)).filter(([k]) => !["Fabric code", "Description", "Supplier"].includes(k));
-    const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, val]) => [k, String(val)]) }, { label: "Choices behind this cost" }));
+    const sayChoice = (k, val) => k === "Added costs" ? (() => { try { return JSON.parse(val).map(a => `${a.e} ${a.note} Rs ${a.rs}/m`).join("; "); } catch (e) { return String(val); } })() : String(val);
+    const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, val]) => [k, sayChoice(k, val)]) }, { label: "Choices behind this cost" }));
     const fib = res.fibres && res.fibres.summary;     // a blend: which fibres are on confirmed rates (blends.py)
     const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them." + (fib ? ` Fibres: ${fib.text}.` : "")) : fib ? h("div", { class: "notice", role: "status" }, `Fibres: ${fib.text}.`) : null;
     const similar = similarCard(sel, res);
@@ -1208,7 +1302,8 @@
     return items.filter(it => positiveOnly ? it.amount > 0.005 : (state.showZero || Math.abs(it.amount) >= 0.005));
   }
   const bySize = (list, get) => state.bySize ? [...list].sort((p, q) => Math.abs(get(q)) - Math.abs(get(p))) : list;
-  const itemTip = (it, total) => () => (it = Object.assign({}, it, { basis: it.basis && RP.kit.plainBasis(it.basis) }), 0) || `<b>${it.name}</b>${it.group !== it.name ? it.group + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + it.basis : ""}`;
+  // a line's name, group and basis are escaped: a note typed for an added cost is part of its name (GP, 19 Dec 2026)
+  const itemTip = (it, total) => () => (it = Object.assign({}, it, { basis: it.basis && RP.kit.plainBasis(it.basis) }), 0) || `<b>${esc(it.name)}</b>${it.group !== it.name ? esc(it.group) + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + esc(it.basis) : ""}`;
 
   /* Bars: one bar per group from zero, with its name, share and rupees beside it. A group opens
      into its sub-costs on a click; 'All sub-costs' opens every group. */
@@ -1227,7 +1322,7 @@
       const color = GROUP_COLOR[i % 8], open = state.wfMode === "all" || state.wfOpen.has(b.name);
       const btn = h("button", { type: "button", class: "bar-name", "aria-expanded": String(open), onclick: () => { open ? state.wfOpen.delete(b.name) : state.wfOpen.add(b.name); box.replaceWith(barsChart(res)); } }, h("span", { class: "caret", html: svg('<path d="m9 6 6 6-6 6"/>', 10) }), b.name);
       if (!state.showZero && Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005)) return;      // a cost that does not apply (yarn dyeing on a piece-dyed cloth)
-      row(b.name, b.amount, color, "grp", () => `<b>${b.name}</b>${rs(b.amount)} per metre · ${pct(b.pct)} of the price`, btn);
+      row(b.name, b.amount, color, "grp", () => `<b>${esc(b.name)}</b>${rs(b.amount)} per metre · ${pct(b.pct)} of the price`, btn);
       if (open) for (const l of bySize(b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005), l => l.amount))
         row(l.name, l.amount, color, "sub-row", itemTip({ name: l.name, group: b.name, amount: l.amount, basis: l.basis }, total));
     });
@@ -1283,7 +1378,7 @@
       const cell = place(h("div", { class: "tm-group", role: "listitem", tabindex: "0", style: `background-color:var(${g.color});` }), g, W, H);
       const fits = (r, bw, bh) => r.w / bw * (g.w / W) > 0.085 && r.h / bh * (g.h / H) > 0.11;      // room for a label, as a share of the whole chart
       const label = h("div", { class: "tm-label" }, h("b", {}, g.b.name), h("span", { class: "num" }, `${fmt(g.b.amount)} · ${pct(g.b.pct, 0)}`));
-      if (state.wfMode === "groups") { cell.append(label); withTip(cell, () => `<b>${g.b.name}</b>${rs(g.b.amount)} per metre · ${pct(g.b.pct)} of the price`); }
+      if (state.wfMode === "groups") { cell.append(label); withTip(cell, () => `<b>${esc(g.b.name)}</b>${rs(g.b.amount)} per metre · ${pct(g.b.pct)} of the price`); }
       else {
         const inner = h("div", { class: "tm-inner" });
         const kids = g.b.lines.filter(l => l.amount > 0.005).map(l => ({ l, v: l.amount })).sort((p, q) => q.v - p.v);
@@ -1311,7 +1406,7 @@
     const s = el.firstChild, ns = s.namespaceURI;
     pts.forEach((p, i) => {
       const c = document.createElementNS(ns, "circle"); c.setAttribute("cx", X(i)); c.setAttribute("cy", Y(p.y)); c.setAttribute("r", 6); c.setAttribute("class", "pt"); c.style.fill = `var(${p.it.color})`; c.setAttribute("tabindex", "0");
-      withTip(c, () => `<b>${p.it.name}</b>+${fmt(p.it.amount)} → running total ${rs(p.y)}`); s.append(c);
+      withTip(c, () => `<b>${esc(p.it.name)}</b>+${fmt(p.it.amount)} → running total ${rs(p.y)}`); s.append(c);
       const t = document.createElementNS(ns, "text"); t.setAttribute("class", "axis-text"); t.setAttribute("text-anchor", "end"); t.setAttribute("transform", `translate(${X(i) + 4} ${H - m.b + 16}) rotate(-50)`); const cut = narrow ? 15 : 22; t.textContent = p.it.name.length > cut ? p.it.name.slice(0, cut - 1) + "…" : p.it.name; if (!(narrow && n > 12 && i % 2)) s.append(t);
     });
     const end = document.createElementNS(ns, "text"); end.setAttribute("class", "pie-small"); end.setAttribute("x", X(n - 1)); end.setAttribute("y", Y(pts[n - 1].y) - 12); end.setAttribute("text-anchor", "end"); end.textContent = `Rs ${fmt(total)} / m`; s.append(end);
@@ -1343,7 +1438,7 @@
     res.buckets.forEach((b, i) => {
       const color = GROUP_COLOR[i % 8], start = run, open = state.wfMode === "all" || state.wfOpen.has(b.name);
       const lines = b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005);
-      const tipG = () => `<b>${b.name}</b>${rs(b.amount)} per metre · ${pct(b.pct)} of the price<br>Running total ${rs(start + b.amount)}`;
+      const tipG = () => `<b>${esc(b.name)}</b>${rs(b.amount)} per metre · ${pct(b.pct)} of the price<br>Running total ${rs(start + b.amount)}`;
       const toggle = state.wfMode === "groups" ? h("button", { type: "button", "aria-expanded": String(open), onclick: () => { open ? state.wfOpen.delete(b.name) : state.wfOpen.add(b.name); box.replaceWith(waterfall(res)); } },
         h("span", { class: "caret", html: svg('<path d="m9 6 6 6-6 6"/>', 10) }), h("span", { class: "dot", style: `background:var(${color})` }), h("span", { class: "txt" }, b.name)) : null;
       if (!open || (state.wfMode === "all" && !lines.length)) {       // closed, or nothing in it to show
@@ -1356,7 +1451,7 @@
       for (const l of lines) {
         const from = run;
         row({ name: l.name, labelCls: "step", bar: bar(from, l.amount, "", color), value: fmt(l.amount),
-          tip: () => `<b>${l.name}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${RP.kit.plainBasis(l.basis || "")}` });
+          tip: () => `<b>${esc(l.name)}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${esc(RP.kit.plainBasis(l.basis || ""))}` });
         run += l.amount;
       }
       run = start + b.amount;

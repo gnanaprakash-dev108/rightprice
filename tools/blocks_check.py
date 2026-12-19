@@ -232,7 +232,8 @@ SHARED_CHECKS = ("checks/fixtures/",            # the made-up data and certifica
                  "checks/fast_resolve.py",      # run by check_engine.py (track 3), in no part
                  "checks/cost_table_checks.py",     # run by check_engine.py (GP's cost table, 14 Dec 2026), in no part
                  "checks/count_reader_checks.py",   # run by check_engine.py (the one count reader, 15 Dec 2026), in no part
-                 "checks/situations_checks.py")     # run by check_engine.py (GP's path finder, S1 to S64, 16 Dec 2026), in no part
+                 "checks/situations_checks.py",     # run by check_engine.py (GP's path finder, S1 to S64, 16 Dec 2026), in no part
+                 "checks/own_figures_checks.py")    # run by check_engine.py (every element's figures, 19 Dec 2026), in no part
 HARNESS = "(the harness)"           # a check file used outside any part: every check
 TABLES = ("SECTIONS", "CHECK_TAGS", "CHECK_NEEDS", "DEALT_LAST", "SHARDS")
 
