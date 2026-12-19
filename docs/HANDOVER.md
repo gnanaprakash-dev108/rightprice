@@ -52,6 +52,7 @@ the installed app, under the status-bar strip: not changed, tell GP if it shows.
   N rows"), Admin delete forever, Admin's Apply to Yarn prices (review, the message's own prices, one save, once a month).
 - The bell (FE-Notifications): Today (Market today + Market changes) · Messages · Settings; unread count on the bell.
 - fx_daily: fetch from 1:30 PM every 5 min to 3 PM, then 30 min to 6 PM; "Exchange rate today" push once FBIL's rate is in
+- fx_daily (19 Dec 2026): FBIL's site stopped at 11 Dec for a week (NSE still showed FBIL's rates). The afternoon's last try, the 6:30 AM catch-up and Fetch now now keep ECB's rate (by day) for each working day after FBIL's newest, marked backup, never averaged; FBIL's rate replaces it when its site has it. Tiles show the newest day, whatever its source.
   (never ECB, weekends, after 6 PM); "Yarn prices changed" push for a move of 3% or more in the month in use.
 - Open for GP: a role without Market prices has no bell, so cannot read messages (today all default roles but the Viewer
   may have it: check).
