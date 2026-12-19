@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Past yarn months from web indices (19 Dec 2026, branch claude/project-thread-8vm3c5; GP, 18 Dec 2026: "past yarn months come from the web readings, each kept on a person's OK"; not merged)
+
+- `rules/yarn_backfill.py` (B1-B6): for a past month and each yarn with no dated rate in it, the latest month with prices that no
+  backfill made (the anchor) x index(month) / index(anchor), to Rs 1; index(anchor) is the series' latest kept reading at or
+  before the anchor (indices lag). Series: cotton -> the Textile Commissioner's Coimbatore combed count nearest (when on and
+  kept) else WPI cotton yarn; polyester -> WPI synthetic yarn; viscose/modal -> WPI viscose yarn; wool -> WPI woollen yarn;
+  PC/CVC -> WPI polyester cotton blended yarn, PV -> WPI polyester viscose blended yarn (both from April 2023 only); linen,
+  other fibres and blends -> none, with the reason. Rs 1 at the anchor skipped. Months 2017-01 up to the month before the anchor.
+- `GET /api/yarn-backfill?from=&to=` (dry run, writes nothing) and `POST /api/yarn-backfill {months}` (do:edit_rates): one
+  transaction under the dated rates' lock, source "web backfill", Basis "⚠ From web: <series>, index ... x <anchor> price";
+  a price held is never overwritten, a backfill only by a newer one with a changed figure; one change log line per month.
+  Never Yarn_Rates. `yarn_prices.page` gains `web_fill` (an Admin, a month before the anchor) and each row `from_web`.
+- Assistant: `yarn_backfill_preview` (read only) and `yarn_backfill_save` (a rate tool, [RATE RULE]).
+
+Checked: ruff; check_server part yarnbackfill (checks/yarn_backfill_checks.py, made-up prices and readings) with FE-Market-Yarn's parts; blocks_check.
+
 ## The 1:31 PM rate and big yarn moves (18 Dec 2026, branch rate-push; GP's plan "Messages, @mentions and the 1:31 PM rate", sections 1 and 2b; not merged)
 
 - `rules/fx_daily.py`: the afternoon's fetch starts at 1:30 PM (was 1:45) and tries every 5 minutes until 3 PM, then every 30 minutes until 6 PM, until today's FBIL rate is in (`pm_slot`); FBIL publishes at about 1:00 PM (docstrings fixed). A third switch, "1:31 PM notification: USD and EUR" (`fx_notify`, on, an Admin's).

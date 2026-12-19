@@ -4,7 +4,7 @@ permission (read with Prices; changed by an admin or a rates editor). The permis
 sign-in are the app's own. The assistant's tools for them are in mcp_blends.py."""
 import asyncio
 
-from fastapi import Body, File, Form, Request, UploadFile
+from fastapi import Body, File, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from foundation.parts import Router
@@ -98,3 +98,18 @@ async def yarn_prices_upload(month: str, request: Request, file: UploadFile = Fi
     if len(data) > LIMIT:
         return JSONResponse({"detail": "A yarn prices file is a small file: this one is over 5 MB."}, status_code=413)
     return await asyncio.to_thread(yarn_prices.upload, month, file.filename, data, _who(request))
+
+
+# ------------------------------------------------------------------ past months from web indices (GP, 18 Dec 2026; rules/yarn_backfill.py)
+@router.get("/api/yarn-backfill", "do:edit_rates")
+def yarn_backfill_preview(first: str = Query("", alias="from"), to: str = "", request: Request = None):
+    """What "Fill from web indices" would write for a month or a range (from, to: YYYY-MM). Writes nothing."""
+    from rules import yarn_backfill
+    return yarn_backfill.preview(first, to or None, _can_edit(request))
+
+
+@router.post("/api/yarn-backfill", "do:edit_rates")
+def yarn_backfill_save(payload: dict = Body(...), request: Request = None):
+    """The chosen past months' proposals written in one transaction (an Admin's alone)."""
+    from rules import yarn_backfill
+    return yarn_backfill.save(payload, who=_who(request))

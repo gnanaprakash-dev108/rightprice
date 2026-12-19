@@ -57,6 +57,7 @@ COLUMNS = ["Yarn", "Similar names", "Composition", "Count", "Resultant count in 
 REQUIRED = ["Yarn", "Composition", "Count", "Resultant count in Ne", "Dye charge"]      # Y7: all but Similar names and Rs/kg
 # the ways this page writes a dated rate (data_dated source): first_fill runs only while none is held
 SOURCES = ("yarn prices", "migrated", "first fill", "costing")
+WEB_BACKFILL = "web backfill"   # a past month's price from web indices (rules/yarn_backfill.py BACKFILL), its Basis "⚠ From web"
 COSTING = "costing"         # R4: a yarn a costing added at Rs 1; never makes a month one "with prices" (the cold review, 14 Dec 2026)
 PRICED_SOURCES = tuple(x for x in SOURCES if x != COSTING)
 # Typed and uploaded prices are firm (not placeholders) until GP says otherwise (asked 14 Dec 2026): False makes their Basis start
@@ -181,7 +182,7 @@ def _rows(yr, cur):
                     "count": _text(r.get("Count")), "ne": None if pd.isna(ne) else round(float(ne), 2),
                     "rate": None if d is None else d["rate"], "dye": _dye_shown(r.get("Dye charge")),
                     "basis": "" if d is None else d["basis"], "placeholder": bool(d) and (d["basis"].startswith("Placeholder") or masters.is_rs1(d["rate"])),
-                    "dated": d is not None})
+                    "dated": d is not None, "from_web": bool(d) and d["source"] == WEB_BACKFILL})
     return out
 
 
@@ -200,11 +201,14 @@ def page(month=None, can_edit=False):
         months = data_dated.months_with_rates(c, leave_out=(COSTING,))
         from rules import yarn_sheets          # stage 4 (GP, 17 Dec 2026): change % vs last month and 12 months, M4
         history = yarn_sheets.standard_history(c, month)
+        from rules import yarn_backfill        # GP, 18 Dec 2026: a past month may be filled from web indices (an Admin's)
+        top = yarn_backfill.anchor(c)
     rows = yarn_sheets.with_trend(_rows(yr, cur), month, history)
     copied = [v["detail"].get("copied_from") for v in cur.values() if v["source"] == "migrated" and v["detail"].get("copied_from")]
     copied_from = max(set(copied), key=copied.count) if copied else None
     return {"month": month, "label": label(month), "this_month": this_month(), "first_month": FIRST_MONTH,
-            "has_prices": _has_prices(cur), "copied_from": label(copied_from) if copied_from else None, "can_edit": bool(can_edit),
+            "has_prices": _has_prices(cur), "web_fill": bool(can_edit) and top is not None and yarn_backfill.EARLIEST <= month < top,
+            "copied_from": label(copied_from) if copied_from else None, "can_edit": bool(can_edit),
             "stamp": _stamp(yr, cur),
             "nearest": {"earlier": max((x for x in months if x < month), default=None), "later": min((x for x in months if month < x <= this_month()), default=None)},
             "counts": {"yarns": len(rows), "rs1": sum(1 for r in rows if r["rate"] is not None and masters.is_rs1(r["rate"], r["basis"])),

@@ -22,6 +22,9 @@ are the memory. Where an attached old chat disagrees with these files, these fil
    (`RIGHTPRICE_TEST_DATABASE_URL`; checks: `check_engine.py`, `check_server.py`, `check_browser.py`,
    `tools/blocks_check.py`). A new machine needs its own. Never the live database.
 
+## 19 Dec 2026: past yarn months from web indices
+- Yarn prices > a past month > Fill from web indices (Admin): latest month's price x web index then / index at that month, a dry run then one Save, Basis "⚠ From web", never over a price held (rules/yarn_backfill.py; check part yarnbackfill). Blended-yarn WPI starts April 2023, linen has no index.
+
 ## 18 Dec 2026: yarn counts '40C' matched nothing
 - The yarn list of 14 Dec (Book1.xlsx) writes cotton counts '40C', '12c', '2/60C'; four places matched the Count text against
   '40s' / '2/60': pilot.yarn_lookup (a purchase line's yarn: only Cotton 24S was found, so most plain cotton was Not costed),

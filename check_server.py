@@ -159,6 +159,8 @@ CHECK_TAGS = {
     "yarnlist": ["BE-Rates", "DB-Rates", "BE-Engine", "BE-RightCost", "BE-Uploads", "BE-Server", "FE-Market-Yarn"],
     # GP, 17 Dec 2026, stage 4 (checks/yarn_sheets_checks.py): In-house mill sheets, From the web, Suggestions, the yarn web sites
     "yarnsheets": ["BE-Rates", "DB-Rates", "BE-Forecast", "FE-Market-Yarn", "FE-Market-BringIn"],
+    # GP, 18 Dec 2026 (checks/yarn_backfill_checks.py): past months of Yarn prices filled from web indices, an Admin's Save
+    "yarnbackfill": ["BE-Rates", "DB-Rates", "FE-Market-Yarn"],
     "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     # GP, 15-16 Dec 2026 (checks/delete_forever_checks.py): Admin may delete anything forever, every kind, and who may not
     "delete_forever": ["BE-Access", "BE-Server", "DB-Rates"],
@@ -1216,6 +1218,9 @@ def main():
         if TAGS.unit("yarnsheets"):     # GP, 17 Dec 2026, stage 4: yarn mill sheets, From the web, Suggestions, Web sites (no network)
             __import__("checks.yarn_sheets_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("yarn_sheets_checks", lap)
+        if TAGS.unit("yarnbackfill"):   # GP, 18 Dec 2026: past yarn months from web indices (made-up readings, taken away after)
+            __import__("checks.yarn_backfill_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("yarn_backfill_checks", lap)
         if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
             __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
             lap = _lap("speed_checks", lap)
@@ -5153,7 +5158,7 @@ def assistant_checks():
         writes = {n for n in names if not ann[n].get("readOnlyHint")}
         exempt = lambda k: k in ms.NOT_MIRRORED or f"* {k.split(' ', 1)[1]}" in ms.NOT_MIRRORED
         missing = sorted(k for k, need in keys.items() if str(need).startswith("do:") and k not in set(mirrors.values()) and not exempt(k))
-        reads_on_actions = {"intake_map_columns", "create_cost_checks"}         # an action's step (or an admin page's reading) that keeps nothing and reaches nothing outside
+        reads_on_actions = {"intake_map_columns", "create_cost_checks", "yarn_backfill_preview"}         # an action's step (or an admin page's reading) that keeps nothing and reaches nothing outside
         sends_out = {"intake_page", "draft_message_to_mill", "read_yarn_source"}      # the server fetches an address, or figures go to Anthropic
         on_actions = {n for n in names if str(access.ROUTES[mirrors[n]]).startswith("do:")}
         rate_tools = {n for n in writes if access.ROUTES[mirrors[n]] in ("do:edit_rates", "do:apply_drafts") and ann[n].get("destructiveHint")}
@@ -5229,6 +5234,7 @@ def assistant_checks():
                        "club_orders": "GET /api/club"})
         PINNED.update({"fabric_brief_at_price": "GET /api/costs/brief"})           # part P1: a fabric's brief on should-cost + freight
         PINNED.update({"uploads_log": "GET /api/uploads", "upload_batch": "GET /api/uploads/{batch}"})     # IA v3 part H: the Uploads page
+        PINNED.update({"yarn_backfill_preview": "GET /api/yarn-backfill", "yarn_backfill_save": "POST /api/yarn-backfill"})     # GP, 18 Dec 2026: past yarn months from web indices
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -6178,6 +6184,7 @@ def assistant_checks():
               and fs_rec["rows"][0]["entity_id"] == "rate_limits" and sw(fs_back).get("enabled") is True and not sw(fs_back).get("set")
               and same_refusal(fs_bad, fs_bad_w), str([fs_off, fs_rec, fs_back, fs_bad])[:400])
 
+        backfill_done = __import__("checks.yarn_backfill_checks", fromlist=["*"]).assistant_calls(call, web, check, tag)     # GP, 18 Dec 2026
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
         READ = {"list_choices": {}, "cost_fabric": {"choices": dict(masters.EXAMPLE_ROW)}, "find_fabrics": {"search": "AI"}, "fabric_brief": {"key": key3},
@@ -6204,8 +6211,10 @@ def assistant_checks():
         READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
         READ.update({"uploads_log": {}, "upload_batch": {"batch": up_batch}})     # IA v3 part H
         READ.update({"exchange_rates_daily": {}})     # GP, 17 Dec 2026: the daily FBIL rates
+        READ.update({"yarn_backfill_preview": {"from_month": "2018-03"}})     # GP, 18 Dec 2026: past yarn months from web indices
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
+        backfill_done()         # the made-up price and readings yarn_backfill_preview was called on above, taken away
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}
         check(tag + "Watching the store (each kind's change counter) around every call of this run: no tool marked read-only ever wrote, each was "
                     "called for real without error; every tool marked as changing shared data was seen writing; every tool was called",
