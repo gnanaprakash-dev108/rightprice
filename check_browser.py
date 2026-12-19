@@ -1370,7 +1370,7 @@ def package_d(browser, p, app, check):
     check("Package D: Create cost checks (from Calculation settings; Rates and settings lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
-          pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
+          pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits >= 9 and len(rec["limits"]) == len(back["cost_limits"]) and said == ["Ends per inch (EPI) is from 30 to 350"]
           and lit_cc == "rates" and crumb_cc == "› Rates and settings › Calculation settings" and "Create cost checks" not in tabs_cc and on_cc in ("", "Calculation settings")
           and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
@@ -3813,18 +3813,45 @@ def main():
                 cols = page.evaluate("() => ['.pane-els', '.pane-in', '.pane-out'].map(c => document.querySelector('.popup ' + c).getBoundingClientRect()).map(r => [Math.round(r.left), Math.round(r.width)])")
                 opened = page.locator(".popup .step.open").count()
                 page.click(".popup .nc-el[data-e='5']")
+                # GP, 19 Dec 2026: an element opens its panel for this fabric; its inputs on the page are links there
+                page.wait_for_selector(".nc-dlg-own")
+                page.locator(".nc-dlg-own .nc-own-links button:text-is('Warp yarn')").click()
                 page.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-warp-yarn'")
                 try:  # the light comes on in the next frame after the focus (cost.js drawEls: requestAnimationFrame), so wait for it, briefly
                     page.wait_for_function("() => !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')", timeout=3000)
                 except Exception:
                     pass
                 hot = page.evaluate("() => [document.querySelectorAll('.popup .e-chip.hot[data-e=\"5\"]').length, !!document.querySelector('.popup .nc-el.hot[data-e=\"5\"]')]")
+                # E3 (no maths yet): its panel, with Add to this fabric; a cost added is its own line "E3 Unusual density: <note>"
+                before_add = page.evaluate("RP.state.res.total_per_m")
                 page.click(".popup .nc-el[data-e='3']")
-                soon = page.inner_text("#toast")
+                page.wait_for_selector(".nc-dlg-own")
+                soon = page.inner_text(".nc-dlg-own")
+                page.locator(".nc-dlg-own button:has-text('+ Add a cost to E3')").click()
+                page.locator(".nc-dlg-own input[type=text]").last.fill("density stripes")
+                page.locator(".nc-dlg-own input[aria-label='Rs a metre']").last.fill("2.5")
+                page.locator(".nc-dlg-own button:has-text('Apply and recost')").click()
+                page.wait_for_function("() => [...document.querySelectorAll('.popup .nc-ct td.nm')].some(t => t.textContent.includes('E3 Unusual density'))")
+                added_ = round(page.evaluate("RP.state.res.total_per_m") - before_add, 2)
+                # E2: a warp crimp typed for this fabric (8%): the remark says so; then cleared back to the rate card's
+                page.click(".popup .nc-el[data-e='2']")
+                page.wait_for_selector(".nc-dlg-own tr[data-own='Own warp crimp (%)'] input")
+                page.fill(".nc-dlg-own tr[data-own='Own warp crimp (%)'] input", "8")
+                page.locator(".nc-dlg-own button:has-text('Apply and recost')").click()
+                page.wait_for_function("() => document.querySelector('.popup .nc-ct') && document.querySelector('.popup .nc-ct').textContent.includes('Typed for this fabric: warp crimp 8%')")
+                page.evaluate("RP.state.ncPop.own(2)")
+                page.wait_for_selector(".nc-dlg-own tr[data-own='Own warp crimp (%)'] input")
+                page.fill(".nc-dlg-own tr[data-own='Own warp crimp (%)'] input", "")
+                page.locator(".nc-dlg-own button:has-text('Apply and recost')").click()
+                page.wait_for_function("() => !document.querySelector('.popup .nc-ct').textContent.includes('Typed for this fabric')")
+                page.evaluate("RP.state.sel['Added costs'] = ''; RP.state.setChoice('Fabric code', RP.state.sel['Fabric code'])")
+                page.wait_for_function("() => ![...document.querySelectorAll('.popup .nc-ct td.nm')].some(t => t.textContent.includes('E3 Unusual density'))")
                 laid = (cols[0][0] < cols[1][0] < cols[2][0] and abs(cols[0][1] - cols[1][1]) <= 2 and abs(cols[2][1] - 2 * cols[0][1]) <= 40 and opened == 6
-                        and hot[0] >= 1 and hot[1] and "coming soon" in soon)
-                check("New cost: three columns, Elements · Inputs · Right price at 25 / 25 / 50, the six steps open; an element clicked goes to its "
-                      "input and lights it in the other columns; one not built says Coming soon when clicked", laid, f"{cols} open {opened} hot {hot} {soon!r}")
+                        and hot[0] >= 1 and hot[1] and "coming soon" not in soon.lower() and "Add to this fabric" in soon and added_ == 2.5
+                        and abs(page.evaluate("RP.state.res.total_per_m") - before_add) < 1e-6)
+                check("New cost: three columns, Elements · Inputs · Right price at 25 / 25 / 50, the six steps open; an element clicked opens its "
+                      "panel (its input a link there, lit in the other columns); E3 adds a cost as its own line, E2's crimp typed is said in the "
+                      "Remarks and cleared back to the rate card's (GP, 19 Dec 2026)", laid, f"{cols} open {opened} hot {hot} added {added_} {soon[:200]!r}")
                 line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.e-chip')).map(tr => tr.textContent)")
                 # Stage 4: each yarn line's chain (one yarn a side here, before Count breakup makes the warp two)
                 chains = page.evaluate("""() => [...document.querySelectorAll('.popup .nc-ct td.mx details.nc-mxmore')].map(d => [d.open, d.querySelector('summary').textContent, d.querySelector('small').textContent])""")

@@ -52,7 +52,7 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
 takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
 kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
-`checks/golden_costing.py`, `checks/fast_resolve.py`, `checks/cost_table_checks.py`, `checks/count_reader_checks.py`, `checks/situations_checks.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+`checks/golden_costing.py`, `checks/fast_resolve.py`, `checks/cost_table_checks.py`, `checks/count_reader_checks.py`, `checks/situations_checks.py`, `checks/own_figures_checks.py`, a check file used outside any part, a check file whose parts cover more than six blocks
 (the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
 `check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
 changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
@@ -1222,6 +1222,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 - `blends.py` (fibres and blends, 3 Dec 2026: a composition read into a blend, each fibre priced by its yarn family, the fibre factors; called by `masters.resolve`)
 - `counts.py` (the one count reader, GP 15 Dec 2026, D-8: a count as written read into yarn lines per side, with what was assumed and what is held; used by the PLM / purchase-order costing, the Calculator's mill sheets, the yarn list import, the Warp yarn mix and `blends.read_count`; GP's reverse check of fibre weight shares)
 - `situations.py` (GP's path finder, R8, 15-16 Dec 2026: the one map of the 64 costing situations S1 to S64 in six stages, what changes each, which ones a costing follows with its reading, and each cost line's situations and rates; GP's 24 elements E1 to E24 over them, 16 Dec 2026; names only, no figure)
+- `own_figures.py` (every element's figures for one fabric, GP 19 Dec 2026: the one list of figures a person may type for a line (read by `masters.resolve` after the rate lookup, said in the Remarks) and the costs added to an element, each its own line; their ranges on Create cost checks)
 - `rules/costing.py`
 
 **Requests:** serves `GET /api/meta`, `POST /api/cost`, `POST /api/cost-sheet`.
@@ -2011,6 +2012,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/cost_table_checks.py` (GP's cost table, 14 Dec 2026: one check per rule (crimp line, wastage, reed width, weaving, sizing, yarn dyeing with the dyed share, piece dyeing, printing, finishing, corduroy, dobby above 8 shafts) and a mill card's move, on the made-up master; run by check_engine.py)
 - `checks/count_reader_checks.py` (the one count reader, 15 Dec 2026: every golden-set pattern and every hold on made-up look-alikes, GP's answers Q2, Q4, Q5, Q10, Q12, Q14-Q17, and each path on it; run by check_engine.py)
 - `checks/situations_checks.py` (GP's path finder, 16 Dec 2026: the map of S1 to S64 and the 24 elements over them, which a costing follows and each cost line's own, no figure moved; run by check_engine.py)
+- `checks/own_figures_checks.py` (every element's figures for one fabric, 19 Dec 2026: a typed figure moves only its costing and is said in the Remarks, blank is the rate card's, an added cost is its own line, out of range refused; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)

@@ -8,6 +8,7 @@ from rules import common, dashboard, rates
 import cost_table
 import engine
 import masters
+import own_figures
 import rate_card
 import situations
 import yarn_seed
@@ -348,9 +349,19 @@ def result_json(res, quantity=None, notes=(), sel=None, m=None):
 
 def cost_or_400(sel, m, on=None):
     try:
+        _own_in_range(sel)
         return masters.cost({k: v for k, v in sel.items() if v not in ("", None)}, m, on=on)
     except Exception as e:      # a choice not on a list, a missing number: tell the user which
         raise common.Refused(400, str(e))
+
+
+def _own_in_range(sel):
+    """A figure typed for this fabric or an added cost (own_figures.py, GP 19 Dec 2026) inside Create cost checks' range, else
+    refused in words (ValueError, a 400 above)."""
+    if not any(k in sel for k in own_figures.BY_KEY) and own_figures.ADDED not in sel:
+        return
+    from rules import choices
+    own_figures.check({k: v for k, v in sel.items() if v not in ("", None)}, choices.for_meta()["cost_limits"])
 
 
 # ------------------------------------------------------------------ API
@@ -429,6 +440,7 @@ def cost(sel: dict):
             ln.update(by_line.get(ln["name"]) or {"s": [], "rates": []})
             ln["e"] = situations.elements_list(ln["s"])
     out["remarks"] = [dict(r, element=situations.element_of(r.get("situation"))) if isinstance(r, dict) else r for r in out.get("remarks") or []]
+    out["own"] = res.get("own") or {}          # GP, 19 Dec 2026: each element's figures, used and on the rate card (own_figures.py)
     out["warp_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("warp_lines") or []]
     out["weft_lines"] = [{k: common.clean(v) if not isinstance(v, str) else v for k, v in x.items()} for x in res.get("weft_lines") or []]
     return out

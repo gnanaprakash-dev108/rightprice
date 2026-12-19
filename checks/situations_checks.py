@@ -45,10 +45,11 @@ def run(m):
          [x["e"] for x in els["list"]] == list(range(1, 25)) and [i for st in els["stages"] for i in st["ids"]] == list(range(1, 25))
          and sorted(int(s[1:]) for x in els["list"] for s in x["situations"]) == list(range(1, 65))
          and [situations.element_of(s) for s in ("S1", "S23", "S64", "S3")] == ["E1", "E11", "E23", "E24"]),
-        ("An element's status: built when all its situations are handled, not built when none, else partly; an element not "
-         "built cannot be changed (Coming soon when clicked)",
+        ("An element's status: built when all its situations are handled, not built when none, else partly; every element opens "
+         "its panel (GP, 19 Dec 2026: its figures for this fabric and Add to this fabric, never Coming soon)",
          els["list"][4]["status"] == "built" and els["list"][2]["status"] == "not" and els["list"][10]["status"] == "partly"
-         and not els["list"][2]["can_change"] and els["list"][10]["rates"] == ["Yarn_Rates"]),
+         and all(x["can_change"] for x in els["list"]) and els["list"][10]["rates"] == ["Yarn_Rates"]
+         and {f["e"] for f in els["own"]["figures"]} >= {2, 11, 12, 13, 14, 15, 16, 18, 20, 21, 22}),
         ("Qlty-1's elements: one count a side (E5), its yarn price (E11), yarn dyeing (E12) and the overhead (E21); its Warp yarn "
          "line names E11; a remark's S-number reads as its element",
          all(e in q1_el for e in ("E5", "E11", "E12", "E21")) and "E11" in situations.elements_list(q1_lines["Warp yarn"]["s"])

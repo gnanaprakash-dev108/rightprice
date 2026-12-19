@@ -19,6 +19,7 @@ import blends
 import cost_table
 import counts
 import engine
+import own_figures
 import rate_card
 import store
 from situations import situation_of     # GP's path finder, S1 to S64: a remark names the situation it follows
@@ -950,6 +951,7 @@ def resolve(sel, masters, on=None, dated=None):
                                 "placeholder": basis.startswith("Placeholder")})
         return rate, basis
 
+    own_card = {}         # the rate card's figure behind an override column typed (own_figures.apply's remark)
     for side in (("Warp", "Weft") if blend is None else ()):
         key = pick(f"{side} yarn", L["Yarn"])
         row = _loc(ytab, "Yarn key", key)
@@ -957,8 +959,10 @@ def resolve(sel, masters, on=None, dated=None):
         basis = "Typed override"
         if rate is None:
             rate, basis = yarn_rate(key, row, side)
-        elif month is not None:
-            dated_yarns.append({"side": side, "yarn": key, "dated": False, "typed": True, "rate": rate})
+        else:
+            own_card[f"{side.lower()}_rate"] = float(row["Rate Rs/kg"]) if has_price(row["Rate Rs/kg"]) and not is_rs1(float(row["Rate Rs/kg"])) else None
+            if month is not None:
+                dated_yarns.append({"side": side, "yarn": key, "dated": False, "typed": True, "rate": rate})
         count = _num(sel.get(f"{side} count override (Ne)")) or float(row["Count Ne (resultant)"])
         typed = _num(sel.get(f"{side} count"))      # a count typed in the chosen system takes the place of the yarn's own
         label = f"{key} (Ne {count:g})"
@@ -1049,6 +1053,8 @@ def resolve(sel, masters, on=None, dated=None):
     inp["warp_crimp"] = float(crow["Warp crimp"])
     note("Warp crimp", line, inp["warp_crimp"], "share", crow["Basis"])
     sources["warp_crimp"] = f"Warp_Crimp: {line}"
+    # GP, 19 Dec 2026: a warp crimp typed for this fabric (own_figures.py) before the weight is worked out from it
+    own_done = own_figures.apply(sel, inp, used, sources, labels, remark, note, only=("warp_crimp",))
 
     # Yarn and process wastage (T2, M1): by dye type
     dt = cost_table.DYE_TYPES[route]
@@ -1156,6 +1162,8 @@ def resolve(sel, masters, on=None, dated=None):
     basis = "Typed override"
     if rate is None:
         rate, basis = float(hit[0]), hit[1]
+    else:
+        own_card["weaving_rate"] = float(hit[0])
     inp["weaving_rate"] = rate
     lookups["weaving_rate"] = ("Weaving_Types", {"Weave type": line_of}, col)
     extra = f"; {type_words}" if type_words else ""
@@ -1376,6 +1384,13 @@ def resolve(sel, masters, on=None, dated=None):
             note("Small-lot upcharge", qband, pct, "% of conversion (not yarn)", qt["Basis"])
         if disc:
             note("Volume discount", qband, disc, "Rs/m", qt["Basis"])
+    # GP, 19 Dec 2026: every other figure typed for this fabric (own_figures.py) in place of the rate card's, said in the Remarks;
+    # the costs added to it, each its own line on the price (not marked up)
+    own_done.update(own_figures.apply(sel, inp, used, sources, labels, remark, note, card=own_card, skip=tuple(own_done)))
+    adds = own_figures.added(sel)
+    if adds:
+        inp["added_costs"] = [{"name": x["name"], "amount": x["amount"]} for x in adds]
+    inp["own"] = own_figures.report(inp, own_done, sources, used)        # cost() moves it to the result
     inp["labels"] = labels
     inp["sources"] = sources
     inp["remarks"] = remarks          # cost() moves them to the result
@@ -1405,7 +1420,9 @@ def cost(sel, masters, on=None, dated=None):
     fibres = inp.pop("fibres", None)
     inp.pop("lookups", None)
     remarks = inp.pop("remarks", [])
+    own = inp.pop("own", None)
     res = engine.compute(inp)
+    res["own"] = own
     # Remarks (GP, 15 Dec 2026): what the costing assumed, each with the pop-up that changes it ({text, situation, link})
     res["remarks"] = remarks
     if getattr(masters, "rate_month", None):

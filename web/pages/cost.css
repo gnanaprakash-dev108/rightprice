@@ -427,6 +427,19 @@
 .nc-dlg .nc-as { color: var(--amber); }
 .nc-dlg input.nc-as { background: var(--amber-soft); }
 .nc-dlg .nc-ratecard th { width: 30%; }
+/* an element's panel for this fabric (GP, 19 Dec 2026): its figures as boxes, the rate card's beside them, and Add to this fabric */
+.pg .nc-r.own::before { background: var(--accent-fill, #2bb9bd); }
+.nc-dlg .nc-own-links { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 14px; font-size: 13px; }
+.nc-dlg .nc-own-links .lbl { font-size: 12px; font-weight: 500; color: var(--muted); }
+.nc-dlg .nc-own-t td small { display: block; font-size: 12px; color: var(--muted); }
+.nc-dlg .nc-own-t td.c { text-align: right; white-space: nowrap; font-size: 13px; }
+.nc-dlg .nc-ownbox { display: inline-flex; align-items: center; gap: 6px; }
+.nc-dlg .nc-own-t .nc-ownbox input[type=number] { width: 96px; max-width: 96px; text-align: right; }
+.nc-dlg .nc-own-t input[type=text] { max-width: none; }
+.nc-dlg .nc-own-t input.nc-typed { background: var(--rp-aqua-soft, #dff5f5); border-color: var(--accent-fill); }
+.nc-dlg .nc-unit { font-size: 12px; color: var(--muted); min-width: 44px; }
+.nc-dlg .nc-own .ferr { display: block; color: var(--red); font-size: 12px; margin-top: 2px; text-align: left; }
+.nc-dlg .nc-own .ferr[hidden] { display: none; }
 
 /* a narrower popup: the stages above the cost (as before), the Path map in one column */
 @container (max-width: 1000px) {
@@ -477,6 +490,10 @@
   .nc-dlg .nc-dt td.full { grid-column: 1 / -1; }
   .nc-dlg .nc-dt td.n { text-align: left; }
   .nc-dlg .nc-dt input, .nc-dlg .nc-dt select, .nc-dlg .nc-dt input[type=number] { max-width: none; }
+  .nc-dlg .nc-own-t .nc-ownbox input[type=number] { width: 120px; max-width: 120px; }
+  .nc-dlg .nc-own-t td.c { grid-column: 1 / -1; text-align: left; }
+  .nc-dlg .nc-own-t td.c .lnk { display: inline-flex; align-items: center; min-height: 44px; }
+  .nc-dlg .nc-own-t tr { grid-template-columns: 1fr 1.4fr; }
 }
 
 /* on paper: the head, the tabs and the path map stay on the screen */

@@ -141,3 +141,16 @@ overhead points (`small_lot_oh`, set by masters.resolve from Order_Slab) are cha
 subtotal less the yarn lines through shrinkage), on their own line "Order size overhead" in the Overhead group, and marked up
 by the margin; the mill tier's points stay on the whole subtotal. A yarn move therefore moves the price by the same rupees
 whatever the order size. Checked in check_engine.py (the rate card items) and checks/calculator_v2_checks.py.
+
+## Every element editable for one fabric (19 Dec 2026, branch claude/newcost-every-element)
+
+GP: "all elements need to be editable at FE-create cost, if path not mapped, path can be added, if mapped path having error can
+edit value". `own_figures.py` is the one list of figures a person may type for one line (each in its element E1 to E24: warp
+crimp, yarn price, yarn dyeing, weft flat charge, piece dyeing, print, weaving and sizing, top beam and pile cutting, finishing
+and finish upcharge, the wastages, overhead and margin, the order size and quantity terms). `masters.resolve` puts a typed one
+in place of the rate card's after the lookup (the warp crimp before the weight), says it in the Remarks ("Typed for this fabric:
+warp crimp 8% (rate card 5%)", link "own") and in its rates_used entry; blank is the rate card's; the rate card is never
+changed. "Added costs" (JSON, several per element) are each their own line "E3 Unusual density: <note>" in the upcharges
+group, on the price like the Extra charge. Their ranges are Create cost checks' (rules/choices.py LIMITS), refused in words in
+rules/costing.py. /api/cost "own" gives each figure's used and rate card value for New cost's element panels. Qlty-1 unmoved.
+Checked in checks/own_figures_checks.py (check_engine) and checks/same_line_checks.py (save, reopen, Log).

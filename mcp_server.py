@@ -1817,7 +1817,8 @@ def decide_weave_pair(a: str, b: str, decision: str, keep: str = "") -> dict:
 @tool(mirrors="POST /api/cost-checks/limits", writes=True)
 def set_create_cost_limit(field: str, lo: float, hi: float) -> dict:
     """Set the range Create cost accepts for one typed figure (field: "EPI", "PPI", "Finished width (in)", "Reed space (in)",
-    "Yarn count (Ne)", "Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"),
+    "Yarn count (Ne)", "Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)", a figure typed
+    for one fabric in an element's panel such as "Own warp crimp (%)", or "Added cost (Rs/m)"),
     lowest lo and highest hi. It changes no rate and no cost. THIS CHANGES WHAT EVERYONE MAY TYPE IN CREATE COST. RULE: set
     only limits the person has given; the person must confirm first. Recorded as set by "AI assistant". [RATE RULE]"""
     from rules import choices

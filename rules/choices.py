@@ -17,6 +17,7 @@ import re
 
 from rules import common
 import masters
+import own_figures
 import store
 
 # ------------------------------------------------------------------ Create cost's limits
@@ -33,6 +34,14 @@ LIMITS = {
     "Extra charge (Rs/m)": ("Extra charge", "Rs a metre", -500, 500, "a sensible span for woven fabric"),
     "Weaving rate override (Rs/pick)": ("Weaving rate override", "Rs a pick", 0.05, 2, "a sensible span for weaving rates"),
 }
+# GP, 19 Dec 2026: each figure typed for one fabric in an element's panel, and an added cost (own_figures.py, the one list)
+_UNIT_WORDS = {"%": "percent", "Rs/kg": "Rs a kg", "Rs/m": "Rs a metre", "Rs/pick": "Rs a pick"}
+LIMITS.update({f["key"]: (f"{f['label']} for one fabric", _UNIT_WORDS[f["unit"]], f["lo"], f["hi"], "a sensible span for this figure")
+               for f in own_figures.OWN})
+LIMITS[own_figures.ADDED_LIMIT[0]] = ("A cost added to an element for one fabric", "Rs a metre", *own_figures.ADDED_LIMIT[1:],
+                                      "as the extra charge")
+FROM_ZERO = {f["key"] for f in own_figures.OWN}         # their lowest may be 0
+ANY_SIGN = ("Extra charge (Rs/m)", own_figures.ADDED_LIMIT[0])
 
 # ------------------------------------------------------------------ weaves
 NOT_WOVEN = ["Rib Seamless Tubular"]        # a knit (GP, 30 Nov 2026): not offered in Create cost; the rate master keeps it
@@ -202,7 +211,9 @@ def set_limit(payload, who=""):
     lo, hi = _number(payload.get("lo"), label + ", lowest"), _number(payload.get("hi"), label + ", highest")
     if lo >= hi:
         raise common.Refused(400, f"{label}: the lowest must be below the highest")
-    if f != "Extra charge (Rs/m)" and lo <= 0:
+    if f in FROM_ZERO and lo < 0:
+        raise common.Refused(400, f"{label}: the lowest cannot be below zero")
+    if f not in ANY_SIGN and f not in FROM_ZERO and lo <= 0:
         raise common.Refused(400, f"{label}: the lowest must be above zero")
     store.get().change_settings({LIMIT + f: [lo, hi]}, who=who)
     return {"done": "limit", "name": LIMIT + f, "field": f, "lo": lo, "hi": hi}

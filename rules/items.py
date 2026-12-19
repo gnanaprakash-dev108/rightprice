@@ -90,7 +90,7 @@ def _audit_cols(r, share_entity, check_entity):
         (f, b), = after.items()
         from rules import fabric_list
         return {"action": "Changed", "kind": "cost" if f == fabric_list.SHOULD_FIELD else "inputs", "field": f,
-                "from": fabric_list._shown(before.get(f)), "to": fabric_list._shown(b)}
+                "from": fabric_list._shown(before.get(f), f), "to": fabric_list._shown(b, f)}
     return {"action": "Changed", "kind": "inputs", "field": "", "from": "", "to": r["action"]}
 
 

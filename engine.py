@@ -144,6 +144,8 @@ def compute(inp):
     Optional rate card items, all zero unless given: print_per_m, dobby_shaft_per_m,
     top_beam_per_m, weft_dye_per_m, finish_upcharge_per_m (Rs per metre),
     small_lot_pct (share of the conversion price), volume_discount_per_m (Rs per metre).
+    Optional added_costs: [{name, amount}] Rs a metre added for this fabric (GP, 19 Dec 2026), each its own line in the
+    upcharges group, on the price like extra_per_m (not marked up).
     Optional small_lot_oh: the order size slab's overhead points (a share), on the conversion lines only (GP, 3 Dec 2026).
     Optional 'labels': {same keys: text} naming the choice behind each of them.
     Optional 'sources': {input key: text} naming the table and row each constant came from (masters.resolve).
@@ -197,6 +199,9 @@ def compute(inp):
     weaving_rate, sizing_rate = _n(inp, "weaving_rate"), _n(inp, "sizing_rate")
     fin_rate, pd_rate = _n(inp, "finishing_rate"), _n(inp, "piece_dye_rate")
     extra = _n(inp, "extra_per_m")
+    # costs added to this fabric (GP, 19 Dec 2026, own_figures.py): each its own line, on the price like the extra charge
+    added = [{"name": str(x.get("name") or "Added cost"), "amount": _n(x, "amount")} for x in inp.get("added_costs") or []]
+    added_sum = sum(x["amount"] for x in added)
     fp = _n(inp, "final_wastage")
     if not 0 <= fp < 1:
         raise ValueError("The final process wastage must be from 0 to below 100%")
@@ -237,7 +242,7 @@ def compute(inp):
     lot_oh_cost = conv_lines * lot_oh
     margin_on = base + pw_cost + oh_cost + lot_oh_cost
     margin_cost = margin_on * margin
-    marked_up = margin_on + margin_cost + extra
+    marked_up = margin_on + margin_cost + extra + added_sum
 
     before_quantity = marked_up + print_pm + shaft_pm + beam_pm + weft_pm + finish_pm
     # the small-lot upcharge is on conversion only, never on yarn (GP, 3 Dec 2026): the price less the yarn in it
@@ -305,7 +310,9 @@ def compute(inp):
                  small_lot_cost, f"{_pct(small_lot)} x conversion {_rs(conversion_price)} (price {_rs(before_quantity)} "
                                  f"less the yarn in it {_rs(yarn_in_price)})"),
             line("Volume discount", label("volume_discount_per_m", "Not applied") + ", Rs/m off the price",
-                 -discount, f"Rs {_rs(discount)}/m off the price")]},
+                 -discount, f"Rs {_rs(discount)}/m off the price")]
+         + [line(x["name"], f"Rs {_rs(x['amount'])}/m added for this fabric, not marked up", x["amount"],
+                 f"Rs {_rs(x['amount'])}/m added for this fabric, not marked up") for x in added]},
     ]
     for b in buckets:
         b["amount"] = sum(l["amount"] for l in b["lines"])
