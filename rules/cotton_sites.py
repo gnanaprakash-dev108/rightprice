@@ -283,7 +283,7 @@ def parse_gujcot(html):
     """Gujcot's page -> (day 'YYYY-MM-DD' or None, {low, high, price} of Shankar 6, 29 mm, Rs a candy, or None). The card
     reads "Date : 18-12-2026" and a row "Shankar 6 | 29 | 3.8 | 67,900 - 68,200 | 68,050 | ..." (variety, staple, mic., the
     range, the average); the average is the price."""
-    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", str(html or "")))
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", str(html or "")).replace("&nbsp;", " ").replace("&#160;", " "))
     d = re.search(r"Date\s*:[\s|]*(\d{1,2})-(\d{1,2})-(\d{4})", text)
     day = None
     if d:
@@ -308,6 +308,8 @@ def gujcot_day(d):
     """Gujcot's Shankar-6 of one day (a date): {low, high, price}, or None when its card for that day is not there (a day
     with no market shows the day before's card)."""
     day, got = parse_gujcot(_text(f"{GUJCOT_HOME}?date={d.isoformat()}"))
+    if not day:                     # no dated card at all (an error page, a new layout): a failure, asked again later
+        raise ValueError("Gujcot's page shows no dated spot rate card")
     return got if day == d.isoformat() else None
 
 
@@ -598,13 +600,16 @@ def fill(today=None, limit=FILL_DAYS):
             v = None
         return v if v and LIMITS[0] <= v <= LIMITS[1] else None
 
-    got = []
+    got, failed = [], 0
     for d in days:
         k = d.isoformat()
         if PRIMARY in on:
+            if failed >= 2:                 # Gujcot is down or changed: the rest of this wake's days wait for a later wake
+                break
             try:
                 g = gujcot_day(d)
             except Exception:
+                failed += 1
                 continue                    # Gujcot did not answer: asked again at a later wake
             if g:
                 got.append({"site": PRIMARY, "day": k, "variety": "Shankar-6", "price": g["price"], "unit": CANDY, "source": gujcot_source(k, g), "replace": True})
@@ -634,9 +639,10 @@ def fill(today=None, limit=FILL_DAYS):
             rates.add_cottons([{"date": r["day"], "price": r["price"], "variety": r["variety"], "unit": r["unit"], "source": r["source"],
                                 "replace": bool(r.get("replace"))} for r in got],
                               who=AUTO_WHO, reason=f"Cotton prices filled from {names}: Shankar-6, {span}")
-        except Exception:           # they wait for a person's OK instead
+        except Exception:           # the batch's readings taken out again: its days are asked again at a later wake
             with _st().tx(write=KIND) as c:
-                c.run("UPDATE cotton_reading SET status = 'waiting' WHERE status = 'keeping'")
+                for r in got:
+                    c.run("DELETE FROM cotton_reading WHERE site = %s AND day = %s AND variety = %s AND status = 'keeping'", (r["site"], r["day"], r["variety"]))
             raise
         with _st().tx(write=KIND) as c:
             for r in got:

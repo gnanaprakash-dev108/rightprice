@@ -400,7 +400,7 @@ def _run(c, check, k):  # noqa: C901
         gday, gval = cotton_sites.parse_gujcot(gujcot_page("2019-03-28", 61900, 62200))
         check(f"{k} Gujcot's spot rate card reads its date and Shankar 6, 29 mm: the low, the high and the average (the price)",
               gday == "2019-03-28" and gval == {"low": 61900.0, "high": 62200.0, "price": 62050.0}, str((gday, gval)))
-        for d, lo in (("2019-03-21", 61000), ("2019-03-22", 61100), ("2019-03-25", 61200), ("2019-03-26", 61300), ("2019-03-28", 61400),
+        for d, lo in (("2019-03-19", 60900), ("2019-03-21", 61000), ("2019-03-22", 61100), ("2019-03-25", 61200), ("2019-03-26", 61300), ("2019-03-28", 61400),
                       ("2019-03-29", 61500), ("2019-03-30", 62400)):
             web.gujcot[d] = gujcot_page(d, lo, lo + 200)         # none for the 23rd or the 27th (no market): the day before's card shows
         before = dict(cot())
