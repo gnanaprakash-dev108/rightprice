@@ -514,22 +514,37 @@ def add_cotton(payload: dict, who: str = ""):
 
 def add_cottons(rows, who="", reason=""):
     """Many cotton prices as one rate version (Cotton > Bring in prices' gap fill, GP 18 Dec 2026): rows of {date, price,
-    variety, unit, source}; a day the variety already holds is left out. Returns the new version, or None when none was new."""
+    variety, unit, source, replace}; a day the variety already holds is left out, unless the row says replace (Gujcot's
+    Shankar-6, GP 19 Dec 2026, "Ok follow gujcot"): then the day's rows of that variety are taken out and this one put in.
+    Returns the new version, or None when nothing changed."""
     at, m = common.get_masters_at()
     m = dict(m)
     cot = m["Cotton_Prices"]
     var = cot["Variety"].map(common.cotton_variety) if len(cot) and "Variety" in cot.columns else pd.Series([common.SHANKAR6] * len(cot), index=cot.index)
-    have = set(zip(pd.to_datetime(cot["Date"], errors="coerce").dt.date.astype(str), var)) if len(cot) else set()
-    new = []
+    days = pd.to_datetime(cot["Date"], errors="coerce").dt.date.astype(str) if len(cot) else pd.Series([], dtype=str)
+    have = set(zip(days, var)) if len(cot) else set()
+    held, count = {}, {}            # (day, variety) -> (price, source) of the row held and how many: a replace that changes nothing
+    for d, v, p, s in zip(days, var, cot["Price"] if len(cot) else [], cot["Source"] if len(cot) and "Source" in cot.columns else [""] * len(cot)):
+        held[(d, v)], count[(d, v)] = (p, str(s or "")), count.get((d, v), 0) + 1
+    new, out = [], set()
     for r in rows:
         date, variety = pd.Timestamp(r["date"]).date().isoformat(), common.cotton_variety(r.get("variety"))
-        if (date, variety) in have or date > clock.today_iso() or float(r["price"]) <= 0:
+        if date > clock.today_iso() or float(r["price"]) <= 0 or any(x["Date"] == date and x["Variety"] == variety for x in new):
             continue
+        source = str(r.get("source") or "").strip() or "Typed in the tool"
+        if (date, variety) in have:
+            if not r.get("replace"):
+                continue
+            p, s = held.get((date, variety), (None, ""))
+            if pd.notna(p) and float(p) == float(r["price"]) and s == source and count[(date, variety)] == 1:
+                continue            # the same row already
+            out.add((date, variety))
         have.add((date, variety))
-        new.append({"Date": date, "Variety": variety, "Price": float(r["price"]), "Unit": str(r.get("unit") or "Rs per candy"),
-                    "Source": str(r.get("source") or "").strip() or "Typed in the tool"})
+        new.append({"Date": date, "Variety": variety, "Price": float(r["price"]), "Unit": str(r.get("unit") or "Rs per candy"), "Source": source})
     if not new:
         return None
+    if out:
+        cot = cot[[k not in out for k in zip(days, var)]]
     add = pd.DataFrame(new)
     for c in cot.columns:
         if c not in add.columns:

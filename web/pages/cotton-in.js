@@ -10,7 +10,7 @@
   const { $, h, fmt, day, when, getJSON, postJSON, toast, can } = RP.kit;
 
   RP.page("cotton-in", { title: "Bring in prices", section: "Prices", v3: true }, async (arg, ctx) => {
-    ctx.info("Each site switched on is read once a day from 4 PM India time, Monday to Saturday (tried again until 8 PM while nothing new has come). CAI: Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. CCI: its floor price for e-auction, a price per branch and variety, rupees a candy. Cotlook: the A Index, world cotton in US cents a pound (published at 2:30 PM GMT, so the day before's is read), its own series. MCX and ICE have no free page a program may read. Every reading waits for a person's OK (Keep) before it joins the cotton prices. No yarn rate changes with a cotton price.");
+    ctx.info("Each site switched on is read once a day from 4 PM India time, Monday to Saturday (tried again until 8 PM while nothing new has come). Gujcot: Shankar-6, 29 mm, ex-gin, the average of the day's range, rupees a candy; Shankar-6 follows Gujcot, and CAI's price is used only for a day Gujcot has none. CAI: Shankar-6, Gujarat ICS-105, 29 mm, rupees a candy. CCI: its floor price for e-auction, a price per branch and variety, rupees a candy. Cotlook: the A Index, world cotton in US cents a pound (published at 2:30 PM GMT, so the day before's is read), its own series. MCX and ICE have no free page a program may read. Gujcot's and CAI's Shankar-6 go into the cotton prices by themselves; every other reading waits for a person's OK (Keep). No yarn rate changes with a cotton price.");
     let d = null;
     try { d = await getJSON("/api/cotton-sites"); } catch (e) { d = null; }
     const admin = can("do:edit_rates");

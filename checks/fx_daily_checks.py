@@ -142,6 +142,8 @@ def _run(c, check, k):  # noqa: C901
         raise AssertionError("a check reached the network")
     price_import._get = no_network
     fx_daily.use(get=web.get)
+    with st.tx(write=fx.KIND) as cc:        # Gujcot's cotton site (on since db/221) is market_today's part, never read here
+        cc.run("UPDATE cotton_site SET on_off = FALSE WHERE site = 'gujcot'")
     rates_before = st.version("rates")
 
     def count(sql, args=()):

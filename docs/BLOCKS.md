@@ -1254,7 +1254,7 @@ drafts, the bulk costing template.
 - `rules/fx.py`
 - `rules/fx_daily.py` (USD and EUR fetched every working day from FBIL, ECB as a marked backup; the month's average; the two switches; GP 17 Dec 2026)
 - `rules/market.py` (GP 17 Dec 2026, stage 3: one list of yarn, cotton and exchange-rate prices with their history and change, for the Dashboard, the bell's Market today and the 7 AM message)
-- `rules/cotton_sites.py` (GP 17 Dec 2026, stage 3: the cotton sites read every day; CAI's Upcountry Spot Rates sheet read for Shankar-6 after 4 PM, Monday to Saturday; since 18 Dec 2026 also CCI's floor price sheet (a series per branch and variety, Rs per candy) and Cotlook's A Index (US cents/lb, its own series); every reading waits for a person's OK)
+- `rules/cotton_sites.py` (GP 17 Dec 2026, stage 3: the cotton sites read every day; CAI's Upcountry Spot Rates sheet read for Shankar-6 after 4 PM, Monday to Saturday; since 18 Dec 2026 also CCI's floor price sheet (a series per branch and variety, Rs per candy) and Cotlook's A Index (US cents/lb, its own series); every reading waits for a person's OK; since 19 Dec 2026 Gujcot's spot rate card read first: Shankar-6 follows Gujcot, CAI only for a day with none, the last 400 days refilled from Gujcot)
 - `certs/letsencrypt_yr1_chain.pem` (18 Dec 2026: the public issuing certificates price_import.EXTRA_CA adds to the trusted roots for eaindustry.nic.in only, the WPI's site, which sends its certificate without them; each named with its fingerprint and dates)
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
@@ -1798,6 +1798,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `data_mill_cards.py` (IA v3 part F: the mill card versions' reads and writes)
 - `db/210_fx_daily.sql` (fx_daily, fx_fetch, fx_daily_setting: the daily FBIL rates, the fetch log, the two switches; GP 17 Dec 2026)
 - `db/211_cotton_sites.sql` (cotton_site, cotton_reading: the cotton sites' switches and last read, the readings waiting for a person's OK; GP 17 Dec 2026)
+- `db/221_gujcot_on.sql` (Gujcot's cotton site switched on: Shankar-6 follows Gujcot, GP 19 Dec 2026)
 - `db/212_yarn_sheets.sql` (yarn_mill_sheet, yarn_mill_price, yarn_web_site, yarn_web_run: Yarn prices' mill sheets, the web addresses added, the weekly reading's claim; stage 4, GP 17 Dec 2026)
 
 **Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, fx_daily, fx_fetch, fx_daily_setting, cotton_site, cotton_reading, yarn_mill_sheet, yarn_mill_price, yarn_web_site, yarn_web_run, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
