@@ -3833,6 +3833,23 @@ def main():
                 page.locator(".nc-dlg-own button:has-text('Apply and recost')").click()
                 page.wait_for_function("() => [...document.querySelectorAll('.popup .nc-ct td.nm')].some(t => t.textContent.includes('E3 Unusual density'))")
                 added_ = round(page.evaluate("RP.state.res.total_per_m") - before_add, 2)
+                # a cost line's name (an added cost's note is part of it) is shown as words in a chart's tooltip, never read as HTML
+                page.evaluate("() => { const l = RP.state.res.buckets.flatMap(b => b.lines).find(l => l.name.startsWith('E3 Unusual density')); l.name = '<img id=xss-probe src=x>'; }")
+                page.locator(".popup .seg button:text-is('All sub-costs')").click()
+                page.locator(".popup .seg button:text-is('Bars')").click()
+                page.locator(".popup .bar-row.sub-row", has_text="xss-probe").first.hover()
+                page.wait_for_function("() => { const t = document.querySelector('.pgtip'); return t && !t.hidden && t.textContent.includes('xss-probe'); }", timeout=5000)
+                xss = page.evaluate("() => [!!document.getElementById('xss-probe'), document.querySelector('.pgtip').textContent.includes('<img id=xss-probe')]")
+                page.mouse.move(0, 0)
+                # E16 with nothing typed: the rate card's weaving rate (here below the lowest a person may type) does not block Apply
+                page.evaluate("() => { RP.state.meta.cost_limits['Weaving rate override (Rs/pick)'] = [5, 9]; }")
+                page.click(".popup .nc-el[data-e='16']")
+                page.wait_for_selector(".nc-dlg-own tr[data-own='Weaving rate override (Rs/pick)'] input")
+                untouched_err = page.locator(".nc-dlg-own tr[data-own='Weaving rate override (Rs/pick)'] .ferr:not([hidden])").count()
+                page.locator(".nc-dlg-own button:has-text('Apply and recost')").click()
+                page.wait_for_function("() => !document.querySelector('.nc-dlg-own')", timeout=5000)
+                untouched = [untouched_err, page.evaluate("() => RP.state.sel['Weaving rate override (Rs/pick)'] || ''")]
+                page.evaluate("() => { delete RP.state.meta.cost_limits['Weaving rate override (Rs/pick)']; }")
                 # E2: a warp crimp typed for this fabric (8%): the remark says so; then cleared back to the rate card's
                 page.click(".popup .nc-el[data-e='2']")
                 page.wait_for_selector(".nc-dlg-own tr[data-own='Own warp crimp (%)'] input")
@@ -3848,10 +3865,12 @@ def main():
                 page.wait_for_function("() => ![...document.querySelectorAll('.popup .nc-ct td.nm')].some(t => t.textContent.includes('E3 Unusual density'))")
                 laid = (cols[0][0] < cols[1][0] < cols[2][0] and abs(cols[0][1] - cols[1][1]) <= 2 and abs(cols[2][1] - 2 * cols[0][1]) <= 40 and opened == 6
                         and hot[0] >= 1 and hot[1] and "coming soon" not in soon.lower() and "Add to this fabric" in soon and added_ == 2.5
+                        and xss == [False, True] and untouched == [0, ""]
                         and abs(page.evaluate("RP.state.res.total_per_m") - before_add) < 1e-6)
                 check("New cost: three columns, Elements · Inputs · Right price at 25 / 25 / 50, the six steps open; an element clicked opens its "
                       "panel (its input a link there, lit in the other columns); E3 adds a cost as its own line, E2's crimp typed is said in the "
-                      "Remarks and cleared back to the rate card's (GP, 19 Dec 2026)", laid, f"{cols} open {opened} hot {hot} added {added_} {soon[:200]!r}")
+                      "Remarks and cleared back to the rate card's (GP, 19 Dec 2026); a line's name in a tooltip is words, never HTML; an untouched "
+                      "figure never blocks Apply", laid, f"{cols} open {opened} hot {hot} added {added_} xss {xss} untouched {untouched} {soon[:200]!r}")
                 line_s = page.evaluate("() => [...document.querySelectorAll('.popup .nc-ct tr')].filter(tr => tr.querySelector('.e-chip')).map(tr => tr.textContent)")
                 # Stage 4: each yarn line's chain (one yarn a side here, before Count breakup makes the warp two)
                 chains = page.evaluate("""() => [...document.querySelectorAll('.popup .nc-ct td.mx details.nc-mxmore')].map(d => [d.open, d.querySelector('summary').textContent, d.querySelector('small').textContent])""")

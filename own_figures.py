@@ -11,6 +11,7 @@ the Remarks ("Typed for this fabric: warp crimp 8% (rate card 6%)") and, once sa
 An added cost (Rs a metre and a short note, several to an element) is its own cost line, "E3 Unusual density: <note>", on
 the price like the Extra charge (not marked up)."""
 import json
+import re
 
 # (key in the choices, element, engine input key (engine.compute), label in words, unit, lowest, highest, rates_used items it
 # stands for). Unit "%": typed as a percent (8), the engine's share (0.08). The first three keys of E11 and E16 are the
@@ -47,10 +48,22 @@ BY_INPUT = {f["input"]: f for f in FIGURES}
 # the template's override columns: masters.resolve reads them where it looks the rate up (their ranges stay New cost's own)
 READ_IN_PLACE = ("Warp yarn price override", "Weft yarn price override", "Weaving rate override (Rs/pick)")
 OWN = [f for f in FIGURES if f["key"] not in READ_IN_PLACE]          # the ones apply reads, refused here out of range
+# refused here out of range too: the yarn price overrides (their range in Create cost checks; an upload's row out of range is
+# left out in these words). The weaving rate override keeps New cost's own check.
+CHECKED = OWN + [f for f in FIGURES if f["input"] in ("warp_rate", "weft_rate")]
 ADDED = "Added costs"           # the choice that holds a line's added costs: JSON [{"e": "E3", "rs": 2.5, "note": "..."}]
 ADDED_LIMIT = ("Added cost (Rs/m)", -500, 500)
 NOTE_MAX = 60
 TYPED = "Typed for this fabric"
+NOTE_BANNED = '<>&"'         # never in a note: it becomes part of a cost line's name, shown on every page (and in a tooltip)
+ADDED_MAX = 20               # added costs on one line, at most
+# a figure with no rates_used entry of its own sits in a shared one (masters.resolve's note): (its Item, the word its part
+# of the Value starts with); a figure typed rewrites that part, so Rates used never shows the rate card's beside the typed one
+_IN_SHARED = {"warp_wastage": (("Yarn and process wastage", "warp"),), "weft_wastage": (("Yarn and process wastage", "weft"),),
+              "process_wastage": (("Overhead, margin, weaving wastage", "wastage"),),
+              "overhead": (("Overhead, margin, weaving wastage", "overhead"), ("Mill tier", "overhead")),
+              "margin": (("Overhead, margin, weaving wastage", "margin"), ("Mill tier", "margin")),
+              "small_lot_oh": (("Order size", "overhead"),)}
 assert len(BY_KEY) == len(FIGURES) and len(BY_INPUT) == len(FIGURES)
 
 
@@ -139,6 +152,11 @@ def apply(sel, inp, used, sources, labels, remark, note, card=None, only=None, s
             used[:] = [u for u in used if u.get("Item") not in f["items"]]
             note(item, f"{TYPED} (rate card: " + (say(f, was) if was is not None else "none") + ")", v, f["unit"] if f["unit"] != "%" else "share",
                  f"Typed override: for this fabric only; rate card {say(f, was) if was is not None else 'none'}")
+            for item, word in _IN_SHARED.get(k, ()):
+                for u in used:
+                    if u.get("Item") == item and isinstance(u.get("Value"), str):
+                        u["Value"] = ", ".join(re.sub(rf"^{word} \S+", f"{word} {say(f, v)} ({TYPED.lower()})", p)
+                                               for p in u["Value"].split(", "))
             sources[k] = f"{TYPED} (rate card {say(f, was)})" if was is not None else TYPED
             labels[k] = TYPED
         done[k] = was
@@ -160,6 +178,8 @@ def added(sel):
         raise ValueError(f"'{ADDED}' cannot be read") from None
     if not isinstance(items, list):
         raise ValueError(f"'{ADDED}' cannot be read")
+    if len(items) > ADDED_MAX:
+        raise ValueError(f"At most {ADDED_MAX} costs can be added to one fabric; this one has {len(items)}")
     out, names = [], set()
     for x in items:
         if not isinstance(x, dict):
@@ -174,6 +194,8 @@ def added(sel):
         text = " ".join(str(x.get("note") or "").split())[:NOTE_MAX]
         if not text:
             raise ValueError(f"'{ADDED}': say in a few words what each added cost is for")
+        if any(c in text for c in NOTE_BANNED):
+            raise ValueError(f"'{ADDED}': a note cannot hold < > & or \"")
         name = f"E{e} {_element_name(e)}: {text}"
         n = 2
         while name in names:
@@ -195,16 +217,17 @@ def say_added(v):
 
 def check(sel, limits):
     """Create cost's ranges (rules/choices.py LIMITS, as Create cost checks keeps them) for every figure typed for this fabric
-    and every added cost; raises ValueError naming the first out of range, in words. The template's override columns keep
-    their own checks (New cost's)."""
-    for f in OWN:
+    and every added cost; raises ValueError naming the first out of range, in words. The weaving rate override keeps its own
+    check (New cost's)."""
+    for f in CHECKED:
         x = _num((sel or {}).get(f["key"]))
         if x is None:
             continue
         lo, hi = (limits or {}).get(f["key"]) or (f["lo"], f["hi"])
         if x != x or not lo <= x <= hi:
             u = "%" if f["unit"] == "%" else " " + f["unit"]
-            raise ValueError(f"{f['label']} for this fabric is from {_g(lo)} to {_g(hi)}{u}; leave it blank for the rate card's")
+            card = "the yarn list's" if f["input"] in ("warp_rate", "weft_rate") else "the rate card's"
+            raise ValueError(f"{f['label']} for this fabric is from {_g(lo)} to {_g(hi)}{u}; leave it blank for {card}")
     if ADDED in (sel or {}):
         lo, hi = (limits or {}).get(ADDED_LIMIT[0]) or ADDED_LIMIT[1:]
         for x in added(sel):
@@ -231,4 +254,4 @@ def report(inp, done, sources=None, used=None):
 def catalogue():
     """The list New cost draws its element panels from (/api/meta)."""
     return {"figures": [{k: f[k] for k in ("key", "e", "label", "unit", "lo", "hi")} for f in FIGURES],
-            "added": {"key": ADDED, "limit": ADDED_LIMIT[0], "note_max": NOTE_MAX}}
+            "added": {"key": ADDED, "limit": ADDED_LIMIT[0], "note_max": NOTE_MAX, "max": ADDED_MAX}}

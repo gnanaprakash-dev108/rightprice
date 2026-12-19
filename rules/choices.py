@@ -37,7 +37,7 @@ LIMITS = {
 # GP, 19 Dec 2026: each figure typed for one fabric in an element's panel, and an added cost (own_figures.py, the one list)
 _UNIT_WORDS = {"%": "percent", "Rs/kg": "Rs a kg", "Rs/m": "Rs a metre", "Rs/pick": "Rs a pick"}
 LIMITS.update({f["key"]: (f"{f['label']} for one fabric", _UNIT_WORDS[f["unit"]], f["lo"], f["hi"], "a sensible span for this figure")
-               for f in own_figures.OWN})
+               for f in own_figures.CHECKED})
 LIMITS[own_figures.ADDED_LIMIT[0]] = ("A cost added to an element for one fabric", "Rs a metre", *own_figures.ADDED_LIMIT[1:],
                                       "as the extra charge")
 FROM_ZERO = {f["key"] for f in own_figures.OWN}         # their lowest may be 0

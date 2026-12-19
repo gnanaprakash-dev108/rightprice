@@ -109,6 +109,14 @@ def run(c, check, ready_costs):
           and "E3" in tr["elements"], str(tr.get("own", {}).get("Own warp crimp (%)")))
     bad = c.post("/api/cost", json=dict(new, **{"Own warp crimp (%)": 45}))
     check(f"{k} a warp crimp of 45% is refused in words", bad.status_code == 400 and "from 0 to 30%" in bad.text, bad.text[:200])
+    by = c.post("/api/cost", json=dict(new, **{"Warp yarn price override": 6000}))
+    ok_y = c.post("/api/cost", json=dict(new, **{"Warp yarn price override": 410}))
+    tag = c.post("/api/cost", json=dict(new, **{own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": "<img src=x onerror=alert(1)>"}])}))
+    many = c.post("/api/cost", json=dict(new, **{own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": f"n{i}"} for i in range(21)])}))
+    check(f"{k} refused in words: a warp yarn price override of Rs 6,000/kg (410 costs), a note with <>, 21 added costs",
+          by.status_code == 400 and "from 1 to 5,000 Rs/kg" in by.text and ok_y.status_code == 200
+          and tag.status_code == 400 and "cannot hold" in tag.text and many.status_code == 400 and "At most 20" in many.text,
+          f"{by.status_code} {by.text[:120]} {ok_y.status_code} {tag.status_code} {tag.text[:120]} {many.status_code} {many.text[:120]}")
     sv = c.post("/api/list/add", json=dict(typed, _id=line)).json()
     d5 = ready_costs(c, until=lambda d_: any(r.get("id") == line and (r.get("choices") or {}).get(own_figures.ADDED) for r in d_["rows"]))
     r5 = next((r for r in d5["rows"] if r.get("id") == line), {})

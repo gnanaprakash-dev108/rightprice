@@ -20,6 +20,7 @@ def run(m):
     lines = {ln["name"]: ln for b in add["buckets"] for ln in b["lines"]}
     applies = situations.of_costing(ex, add)
     by_line = situations.for_lines(add, applies)
+    shared = masters.cost(dict(ex, **{"Own overhead (%)": 10, "Own warp yarn wastage (%)": 9}), m)
     const = {c["name"]: c for c in crimp["constants"]}
     q = round(base["total_per_m"], 2)
 
@@ -55,6 +56,20 @@ def run(m):
          "Warp crimp for this fabric is from 0 to 30%" in refused({"Own warp crimp (%)": 45})
          and "say in a few words" in refused({own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": ""}])})
          and "not an element" in refused({own_figures.ADDED: json.dumps([{"e": "E30", "rs": 1, "note": "x"}])})),
+        ("A note with < > & or \" is refused in words (it becomes a cost line's name); 21 added costs are refused, 20 are not",
+         'cannot hold < > & or "' in refused({own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": "<img src=x onerror=alert(1)>"}])})
+         and "cannot hold" in refused({own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": "dyeing & finishing"}])})
+         and "At most 20 costs" in refused({own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": f"n{i}"} for i in range(21)])})
+         and refused({own_figures.ADDED: json.dumps([{"e": "E3", "rs": 1, "note": f"n{i}"} for i in range(20)])}) == ""),
+        ("A warp yarn price override is checked here too (1 to 5,000 Rs/kg): 6,000 and 0.5 refused in words, 410 not",
+         "Warp yarn price for this fabric is from 1 to 5,000 Rs/kg" in refused({"Warp yarn price override": 6000})
+         and "Weft yarn price for this fabric is from 1 to 5,000" in refused({"Weft yarn price override": 0.5})
+         and refused({"Warp yarn price override": 410}) == ""),
+        ("Overhead 10% and warp yarn wastage 9% typed: Rates used's shared entries show the typed figures, never the rate card's beside them",
+         next(u for u in shared["rates_used"] if u["Item"] == "Overhead, margin, weaving wastage")["Value"]
+         == "wastage 6.5%, overhead 10% (typed for this fabric), margin 7.0%"
+         and next(u for u in shared["rates_used"] if u["Item"] == "Yarn and process wastage")["Value"].startswith("warp 9% (typed for this fabric), weft ")
+         and next(u for u in shared["rates_used"] if u["Item"] == "Mill tier")["Value"].startswith("overhead 10% (typed for this fabric)")),
         ("The Log's words for added costs", own_figures.say_added(adds) == "E3 density stripes Rs 2.5/m; E10 slub Rs 1/m"),
         ("The rate master is not changed by any of it", round(masters.cost(ex, m)["total_per_m"], 2) == 198.48),
     ]:

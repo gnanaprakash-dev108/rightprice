@@ -277,6 +277,8 @@ window.RP = (function () {
     return TYPED_NUMBER.test(t) ? Number(t.replace(/,/g, "")) : null;
   };
   const signedFigure = (col, v) => (v > 0 ? "+" : "−") + cellText(col, Math.abs(Number(Number(v).toPrecision(10))));
+  // text put inside a tooltip's or chart's HTML (showTip): a name or note a person typed is shown, never read as HTML
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   function plainBasis(text) {
     const t = words(String(text));
     if (t === "V1 workbook") return "First costing workbook";
@@ -687,7 +689,7 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
+    kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words, esc,
       mayDeleteForever, deleteForever, cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, savedAt, byWho, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo, placeSwitch, placeActs, kpiStrip,
       crumb, titleRow, cardHead, tabRow, chipRow, subSwitch, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, bracketNeg, sameFigure, signedFigure, typedNumber } };
