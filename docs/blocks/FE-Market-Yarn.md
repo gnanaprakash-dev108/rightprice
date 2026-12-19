@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Fill from web indices (19 Dec 2026, branch claude/project-thread-8vm3c5; GP, 18 Dec 2026; not merged)
+
+- A past month with no prices shows, beside Migrate yarn price data, "Fill from web indices" for an Admin (the page's `web_fill`):
+  a popup with From / To months, the dry run as one table (Month when a range · Yarn · Rs/kg proposed · Series · Index then →
+  anchor, or why none), "N proposed · from <anchor> prices", the rule behind ⓘ, and one Save. A price filled this way shows ⚠
+  in aqua before its Rs/kg, its Basis on hover. Styles in `web/pages/yarn.css`.
+
 ## Yarn prices by year and month (14 Dec 2026, branch yarn-month-page, track 2 of "Yarn prices by month"; not merged)
 
 - GP (14 Dec 2026): one table per month, Year (from 2010) and Month at the top with the month as the sub-heading; prices

@@ -67,6 +67,17 @@
 .yp-dialog .yp-file { max-width: 100%; }
 .yp-dialog .yp-rejected ul { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .yp-dialog.yp-big .yp-pop { min-width: min(760px, 88vw); }
+/* Fill from web indices (GP, 18 Dec 2026): a past month's price from web indices marked ⚠ in aqua; the popup's From / To and its table */
+.pg .yarnp .yp-web { color: var(--rp-link); cursor: help; font-size: var(--rp-fs-body); }
+.yp-dialog .yp-mon { height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: var(--panel); color: var(--text); }
+.yp-dialog .yp-info { align-self: center; color: var(--text2); cursor: help; }
+.yp-dialog .yp-wfcount { font-size: var(--rp-fs-label); color: var(--text2); }
+.yp-dialog .yp-wfbody .table-wrap { max-height: min(60vh, 520px); overflow: auto; }
+.yp-dialog[data-yp="webfill"] wa-dialog.dialog { --width: min(940px, calc(100vw - 32px)); }
+.yp-dialog[data-yp="webfill"] div.dialog { width: min(940px, calc(100vw - 32px)); max-width: none; }
+.yp-dialog .yp-wfpop { min-width: 0; }
+.yp-dialog .yp-wfbody td { white-space: normal; }
+.pg .yarnp .yp-empty .yp-webfill { margin-top: -6px; }
 /* a phone (picture 08): the month first, Year and Month under it, the counts, then Upload and Template side by side; one card
    per yarn, the Rs/kg box on the right (no tick box: nothing here acts on picked yarns) */
 @media (max-width: 699.98px) {

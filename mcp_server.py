@@ -88,7 +88,7 @@ mcp = MCPServer(
         "person's role, and lists only the tools that role may use. Every tool that changes something is marked as such; before calling one, tell the "
         "person exactly what will change and get their yes. NEVER CHANGE A RATE (edit_rate_table, add_cotton_price, intake_add_rows, "
         "apply_cost_sheet_drafts, and the dated yarn rates: add_dated_rate, remove_dated_rate, load_market_dated_rates, "
-        "intake_add_dated_rates) unless the person has explicitly asked for that change, and state the old and the new figure first; "
+        "intake_add_dated_rates, yarn_backfill_save) unless the person has explicitly asked for that change, and state the old and the new figure first; "
         "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\" (the fixed key) or as "
         "\"<the person> via Claude\" (Claude's sign-in). "
         "Never ask for or take a key or password in this chat (not in a web address either): prices from a price service, which "
@@ -1245,6 +1245,26 @@ def load_market_dated_rates() -> dict:
     YARN RATES PURCHASE ORDERS ARE COSTED ON, FOR EVERYONE; the person must confirm first. [RATE RULE] Recorded as entered
     by "AI assistant"."""
     return dict(_dated().market_load(who=caller_name()), recorded_as=caller_name())
+
+
+@tool(mirrors="GET /api/yarn-backfill")
+def yarn_backfill_preview(from_month: str, to_month: str = "") -> dict:
+    """What Market prices > Yarn prices' "Fill from web indices" would write for past months (from_month to to_month, YYYY-MM,
+    from 2017-01, before the latest month with prices): per month and yarn the proposed Rs/kg (the latest month's price x the
+    web index of that month / the index at the latest month), the series it follows and its two readings, or why none (a yarn
+    priced in that month already is left as it is). Changes nothing."""
+    from rules import yarn_backfill
+    return yarn_backfill.preview(from_month, to_month or None, True)
+
+
+@tool(mirrors="POST /api/yarn-backfill", writes=True)
+def yarn_backfill_save(months: list) -> dict:
+    """Write the proposals of yarn_backfill_preview for the chosen past months (a list of YYYY-MM) as those months' yarn prices,
+    in one save, as the screen's Save does: only yarns with no price in the month (a backfilled one is replaced only when its
+    figure changed); each Basis starts "⚠ From web". THIS CHANGES THE YARN RATES PURCHASE ORDERS OF THOSE MONTHS ARE COSTED
+    ON, FOR EVERYONE; show the person the preview first: the person must confirm. [RATE RULE] Recorded as entered by the caller."""
+    from rules import yarn_backfill
+    return dict(yarn_backfill.save({"months": months}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/intake/add-dated", writes=True)

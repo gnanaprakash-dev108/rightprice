@@ -72,7 +72,9 @@
     inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); e.stopPropagation(); });
     return inp;
   }
-  const warn = r => rs1(r) ? h("span", { class: "yp-ph", title: r.basis || "Placeholder: no price yet (Rs 1)", "aria-label": "No price yet: " + (r.basis || "Rs 1") }, "⚠") : null;
+  const warn = r => rs1(r) ? h("span", { class: "yp-ph", title: r.basis || "Placeholder: no price yet (Rs 1)", "aria-label": "No price yet: " + (r.basis || "Rs 1") }, "⚠")
+    // a past month's price from web indices (GP, 18 Dec 2026): marked ⚠ as a rate from research, its Basis on hover
+    : r.from_web ? h("span", { class: "yp-web", title: r.basis, "aria-label": "From web indices: " + r.basis }, "⚠") : null;
   function rateCell(r) {
     const tip = r.rate === null && r.dated === false ? NO_DATED : null;
     if (editing()) return h("span", { class: "yp-rate", title: tip }, warn(r), box(r, "rate", "Rs a kg", { inputmode: "decimal", placeholder: tip ? "—" : null }));
@@ -329,7 +331,52 @@
   // ------------------------------------------------------------------ a month with no prices: Migrate (Y6)
   function emptyMonth() {
     return h("span", { class: "yp-empty" }, h("span", { class: "yp-emptyline" }, `No yarn prices for ${P.d.label} yet.`),
-      editing() ? h("button", { type: "button", class: "btn fill yp-migrate", onclick: migratePopup }, "Migrate yarn price data") : null);
+      editing() ? h("button", { type: "button", class: "btn fill yp-migrate", onclick: migratePopup }, "Migrate yarn price data") : null,
+      editing() && P.d.web_fill ? h("button", { type: "button", class: "btn line yp-webfill", onclick: () => webFillPopup() }, "Fill from web indices") : null);
+  }
+  // ------------------------------------------------------------------ Fill from web indices (Admin, GP 18 Dec 2026; rules/yarn_backfill.py)
+  // a past month (or a range): the dry run's proposals as a table, then one Save of the months chosen
+  function webFillPopup() {
+    const d = P.d;
+    const from = h("input", { type: "month", class: "yp-mon", "aria-label": "From month", min: "2017-01", value: d.month });
+    const to = h("input", { type: "month", class: "yp-mon", "aria-label": "To month", min: "2017-01", value: d.month });
+    const body = h("div", { class: "yp-wfbody" }), msg = h("div", { class: "yp-msg", "aria-live": "polite" });
+    let s = null, got = null;
+    const go = h("button", { type: "button", class: "btn fill yp-go", disabled: true, onclick: async () => {
+      const months = got.months.filter(m => m.counts.proposed).map(m => m.month);
+      go.disabled = true;
+      try {
+        const b = await (await postJSON("/api/yarn-backfill", { months, stamp: got.stamp })).json();
+        s.remove();
+        toast(`${fmt(b.written, 0)} yarn ${b.written === 1 ? "price" : "prices"} filled from web indices`);
+        await refresh();
+      } catch (e) { go.disabled = false; fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); if (e.status === 409) show(); }
+    } }, "Save");
+    const show = async () => {
+      fill(msg); fill(body, h("p", { class: "empty" }, "Loading…")); go.disabled = true;
+      try {
+        got = await getJSON(`/api/yarn-backfill?from=${encodeURIComponent(from.value)}&to=${encodeURIComponent(to.value || from.value)}`);
+        const many = got.months.length > 1, rows = [];
+        for (const m of got.months) for (const r of m.rows) {
+          const idx = r.rate === null ? r.why : `${fmt(r.index_then, 1)} → ${fmt(r.index_anchor, 1)}`;
+          rows.push([...(many ? [m.label] : []), r.key, r.rate === null ? "—" : r.rate, r.series_label || "—", idx]);
+        }
+        const n = got.months.reduce((t, m) => t + m.counts.proposed, 0);
+        fill(body, h("p", { class: "yp-wfcount" }, `${fmt(n, 0)} proposed · from ${got.anchor_label} prices`),
+          dataTable({ columns: [...(many ? ["Month"] : []), "Yarn", "Rs/kg proposed", "Series", "Index then → anchor"], rows }, { label: "Proposed yarn prices", filter: true }));
+        go.textContent = n ? `Save ${fmt(n, 0)}` : "Save"; go.disabled = !n;
+      } catch (e) { fill(body); fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); }
+    };
+    from.addEventListener("change", () => { if (!to.value || to.value < from.value) to.value = from.value; show(); });
+    to.addEventListener("change", show);
+    s = dialog("Fill from web indices", h("div", { class: "yp-pop yp-wide yp-wfpop" },
+      h("div", { class: "yp-pops" }, h("label", { class: "yp-pick" }, h("span", { class: "yp-lbl" }, "From"), from),
+        h("label", { class: "yp-pick" }, h("span", { class: "yp-lbl" }, "To"), to),
+        h("span", { class: "yp-info", tabindex: "0", title: "Latest month's price x the web index of the month / the index at the latest month, rounded to Rs 1. A yarn priced in the month already is left as it is. Saved prices are marked ⚠ From web." }, "ⓘ")),
+      body, msg), [h("button", { type: "button", class: "btn yp-cancel", onclick: () => s.remove() }, "Cancel"), go]);
+    s.classList.add("yp-dialog", "yp-big"); s.dataset.yp = "webfill";
+    show();
+    return s;
   }
   function migratePopup() {
     const d = P.d, from = (d.nearest && (d.nearest.earlier || d.nearest.later)) || prevMonth(d.month);
